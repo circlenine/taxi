@@ -3592,3 +3592,74 @@ body.saycl .toc{bottom:calc(42px + env(safe-area-inset-bottom, 0px)) !important}
 @media(prefers-reduced-motion:reduce){
   .bncar.held .bnandon{animation:none}
 }
+
+/* ================================================================
+ *  みんなの記録（ご指示・2026/11/30）
+ *    「Googleスクリプトとしてではなく webページ上に、同じように
+ *      出すことはできないのですか？ UI的にはGoogleスクリプトに
+ *      似せた形がとても使いやすく、見やすいです」
+ *
+ *  ★あちらの紙の形（数のます目・色のふち・縦棒）に合わせています。
+ *  ★地の色は、これまでどおり暗いまま（暗い車内でまぶしくしない）。
+ * ================================================================ */
+.mnkpis{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}
+.mnkpi{background:var(--ink2);border:1px solid var(--ink3);border-radius:12px;
+  padding:8px 6px;text-align:center;min-width:0}
+.mnkpi i{display:block;font-style:normal;font-size:10.5px;color:#FFFFFF;opacity:.72}
+.mnkpi b{display:block;font-size:clamp(14px,4.6vw,19px);font-weight:800;color:#FFFFFF;
+  font-family:var(--mono);line-height:1.25;white-space:nowrap}
+.mnkpi b small{font-size:10.5px;font-weight:600;opacity:.8;margin-left:2px}
+.mncard{border-color:rgba(125,211,252,.42)}
+.mncard.o{border-color:rgba(240,163,59,.45)}
+.mnhead{display:flex;align-items:flex-start;gap:7px;margin:0 0 8px;flex-wrap:wrap}
+.mnhead b{font-size:14px;font-weight:800;color:#FFFFFF}
+.mnhead .sub{font-size:11.5px;color:#FFFFFF;opacity:.7;align-self:center}
+.mnbadge{margin-left:auto;background:var(--ink);border:1px solid var(--ink3);
+  border-radius:9px;padding:4px 9px;font-size:11px;color:#FFFFFF;opacity:.9;
+  text-align:right;line-height:1.35;white-space:nowrap}
+.mnbadge i{font-style:normal;font-weight:800;font-family:var(--mono)}
+.mnbars{display:flex;align-items:flex-end;gap:3px;height:112px;
+  padding:14px 0 0;border-bottom:1px solid var(--ink3)}
+.mnbar{flex:1 1 0;min-width:0;height:100%;position:relative;display:flex;
+  align-items:flex-end}
+.mnbar .fill{display:block;width:100%;border-radius:4px 4px 0 0;
+  background:linear-gradient(180deg,#7DD3FC,#2A6E9E)}
+.mnbar.o .fill{background:linear-gradient(180deg,#F7C488,#B8702A)}
+.mnbar.top .fill{background:linear-gradient(180deg,#FFFFFF,#7DD3FC)}
+.mnbar.o.top .fill{background:linear-gradient(180deg,#FFFFFF,#F0A33B)}
+.mnbar .n{position:absolute;top:-13px;left:-6px;right:-6px;text-align:center;
+  font-size:8.5px;color:#FFFFFF;opacity:.85;font-family:var(--mono);
+  white-space:nowrap;overflow:visible}
+.mnx{display:flex;gap:3px;margin:4px 0 2px}
+.mnx span{flex:1 1 0;min-width:0;text-align:center;font-size:9px;
+  color:#FFFFFF;opacity:.7;overflow:hidden;white-space:nowrap}
+.mnrow{display:flex;align-items:center;gap:7px;padding:5px 0;
+  border-top:1px solid var(--ink3)}
+.mnrow .p{flex:0 0 33%;font-size:12.5px;font-weight:700;color:#FFFFFF;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mnrow .g{flex:1 1 auto;height:7px;background:var(--ink);border-radius:4px;
+  overflow:hidden;min-width:0}
+.mnrow .g i{display:block;height:100%;border-radius:4px;
+  background:linear-gradient(90deg,#7DD3FC,#2A6E9E)}
+.mnrow .r{flex:0 0 auto;text-align:right;white-space:nowrap}
+.mnrow .r b{font-size:12.5px;font-family:var(--mono);color:#FFFFFF}
+.mnrow .r em{display:block;font-style:normal;font-size:10px;color:#FFFFFF;opacity:.72}
+.mnday{display:flex;align-items:baseline;gap:8px;margin:10px 0 2px;
+  padding:4px 0 3px;border-bottom:1px solid var(--ink3)}
+.mnday .d{font-size:13px;font-weight:800;color:#FFFFFF}
+.mnday .s{margin-left:auto;font-size:11px;color:#FFFFFF;opacity:.75;
+  font-family:var(--mono)}
+.mnride{display:flex;align-items:center;gap:8px;padding:5px 7px;margin:3px 0;
+  border-radius:8px;background:var(--ink2);border-left:3px solid var(--ink3)}
+.mnride.bS{border-left-color:#7FA9F0}
+.mnride.bM{border-left-color:#F0A33B}
+.mnride.bL{border-left-color:#6FD8A8}
+.mnride .t{flex:0 0 46px;font-size:12px;font-family:var(--mono);color:#FFFFFF}
+.mnride .p{flex:1 1 auto;min-width:0;font-size:12.5px;color:#FFFFFF;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mnride .m{flex:0 0 auto;font-size:12.5px;font-family:var(--mono);color:#FFFFFF}
+@media (max-width:340px){
+  .mnkpi b{font-size:13px}
+  .mnrow .p{flex-basis:30%}
+  .mnbars{height:96px}
+}

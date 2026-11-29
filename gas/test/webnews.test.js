@@ -2123,13 +2123,14 @@ console.log('■ みんなの記録への行き方（ご質問・2026/11/13）')
   /* 「このみんなの記録、とても良い感じですが
        webサイトにはそのページは載らないのですか？」 */
   t(/<b>みんなの記録<\/b>/.test(app), '★★★≡ の一覧から「みんなの記録」へ行ける');
-  /* ★2026/11/22：別のページへ移らず、この画面の中で開きます。 */
-  t(/function minaOpen\(\)/.test(app) && /class="minaf"/.test(app),
-    '★★★この画面の中で開く');
-  t(/記録カード・ロング/.test(app), '　 何が見られるかが書いてある');
-  t(/出てこないときは、別のページで開く/.test(app),
-    '★★★出てこないときの行き先も、同じ箱に置く（行き止まりにしない）');
-  t(/\.minaf\{/.test(fs.readFileSync(path.join(W, 'style.css'), 'utf8')),
+  /* ★2026/11/30：別の紙を はめこむのではなく、この画面が自分で描きます。
+       はめこむ形は Google のログインが要るので、白いままになりました。 */
+  t(/function paneMina\(\)/.test(app) && /mina:paneMina/.test(app),
+    '★★★この画面の中で描く');
+  t(/立ち回り・記録・付け待ち/.test(app), '　 何が見られるかが書いてある');
+  t(!/function minaOpen\(/.test(app),
+    '★★★別の紙へ行かせない（行き止まりにしない）');
+  t(/\.mncard\{/.test(fs.readFileSync(path.join(W, 'style.css'), 'utf8')),
     '　 その見た目もある');
   t(/<b>仕掛けを起こす<\/b>/.test(app), '　 「仕掛けを起こす」も、そのまま残っている');
 }
@@ -5718,6 +5719,47 @@ console.log('\n■ 走っている車を、押してつかめる（ご指示・2
 
   /* 押せることが分からないと、だれも気づけない */
   t(/車を押すと、止まります/.test(app), '　 押せることを、1行だけ書いてある');
+}
+
+console.log('\n■ みんなの記録を、この画面の中で描く（ご指示・2026/11/30）');
+{
+  /* 「Googleスクリプトとしてではなく webページ上に、同じように
+      出すことはできないのですか？ UI的にはGoogleスクリプトに
+      似せた形がとても使いやすく、見やすいです」 */
+  t(/function paneMina\(\)/.test(app), '★★★この画面が、自分で描く');
+  t(/mina:paneMina/.test(app), '★★★ページとして出せる');
+  t(!/function minaOpen\(/.test(app) && !/<iframe class="minaf"/.test(app),
+    '★★★別の紙を はめこむ形は、もう使っていない');
+  t(/data-t="mina"/.test(app), '　【もっと】から1回で開ける');
+  /* 3つの中身 */
+  t(/const MINA_KINDS = \[/.test(app) && /k:'a', n:'立ち回り'/.test(app) &&
+    /k:'b', n:'記録'/.test(app) && /k:'c', n:'付け待ち'/.test(app),
+    '★★★中は3つ（立ち回り・記録・付け待ち）');
+  t(/\[data-mk\]/.test(app), '　 その3つを押せる');
+  t(/function mnMove_\(/.test(app) && /function mnRides_\(/.test(app) &&
+    /function mnWait_\(/.test(app), '　 3つとも中身がある');
+  /* 数え方を、ほかの画面とそろえる */
+  t(/const F = R\.filter\(hasFare\);/.test(app.slice(app.indexOf('function mnMove_'))),
+    '★★★合計と平均は、金額の入った記録だけ');
+  t(/fareBand\(r\.fare\) === 'L'/.test(app.slice(app.indexOf('function mnMove_'))),
+    '　 ロングの見分けは、ほかの画面と同じ');
+  t(/0〜6時は、その夜の続き/.test(app.slice(app.indexOf('function mnSlots_'),
+    app.indexOf('function mnSlots_') + 200)) ||
+    /0〜6時は、その夜の続き/.test(app), '　 時刻の数え方も、同じ');
+  /* 説明ボタンに、式を書く（2026/11/25 の決まり） */
+  {
+    const i0 = app.indexOf('  mina:{ w: [');
+    t(i0 > 0, '★★★【説明】に出す中身がある');
+    const seg = app.slice(i0, i0 + 900);
+    t(/f: \[/.test(seg), '★★★数え方（式）も書いてある');
+    t(/ロング率 ＝/.test(seg) && /1本の平均金額 ＝/.test(seg), '　 式が具体的');
+  }
+  /* 見た目（Googleスクリプトの形） */
+  t(/\.mnkpis\{display:grid/.test(css2()), '　 数のます目が3つ並ぶ');
+  t(/\.mnbars\{display:flex/.test(css2()), '　 縦棒がある');
+  t(/\.mnbar\.top \.fill\{/.test(css2()), '　 一番高いところが分かる');
+  t(/\.mnride\.bL\{border-left-color:#6FD8A8\}/.test(css2()),
+    '★★★ショート・ミドル・ロングの色は、ほかの画面と同じ');
 }
 
 console.log(fail ? ('\n☓ ' + fail + '件 こけました') : '\n全テスト通過');

@@ -1234,7 +1234,7 @@ function render(){
   const PANES = { in: () => '', hot:paneHot,
     g:paneG, heat:paneG, tl:paneG, sc:paneG, map:paneMap,
     ratio:paneRatio, best:paneBest, tok:paneTok, rep:paneRep, nippo:paneNippo,
-    bara:paneBara, kix:paneKix, tro:paneTro,
+    bara:paneBara, kix:paneKix, tro:paneTro, mina:paneMina,
     /* ★お知らせが一番上（ご指示・2026/11/25）。ふきだしの欄は そのあとへ */
     news: () => paneNews() + paneSays(), ev:paneEv, fb:paneFb, set:paneSet,
     sys: () => (ME.profile.is_admin ? gasStatCard() : '') };
@@ -1408,6 +1408,17 @@ const LEADS = {
         f: ['合計 ＝ 金額の入った記録の、金額のたし算',
             '1本の平均金額 ＝ 合計 ÷ 金額の入った記録の本数',
             '※「不明」は、上下どちらにも数えません（0円として数えると、平均が下がって嘘になります）'] },
+  mina:{ w: ['みんなの記録を、時間・曜日・乗り場で見るところ',
+             '1件ずつの記録を、日べつに並べたもの',
+             '付け待ちの回数と、時間帯べつの待ち時間'],
+        m: '台帳に入っている、みんなの記録',
+        c: '棒の高さは1本の平均金額。合計と平均は、金額の入った記録だけ',
+        n: '「不明」は数えません',
+        f: ['1本の平均金額 ＝ 金額のたし算 ÷ 金額の入った本数',
+            'ロング率 ＝ ロング（¥10,000以上）の本数 ÷ 金額の入った本数',
+            '時間帯べつ ＝ 出発の時刻で分けます（0〜6時は、その夜の続き）',
+            '付け待ち回数 ＝ その乗り場の記録の本数（3件より少ない乗り場は出しません）',
+            '※「不明」は、上下どちらにも数えません'] },
   hot:{ w: ['いまの時刻に、どこへ行くとよいか',
             '夜ぜんたいの、1時間ごとの狙い目',
             'いまの天気と、雨雲の動き'],
@@ -7930,6 +7941,184 @@ function paneTok(){
 function paneBara(){ tokKind = 'bara'; return paneTok(); }
 function paneKix(){  tokKind = 'kix';  return paneTok(); }
 
+/* ================================================================
+ *  みんなの記録（ご指示・2026/11/30）
+ *
+ *  まーく様のご指示：「みんなの記録を、Googleスクリプトとしてではなく
+ *  webページ上に、同じように出すことはできないのですか？
+ *  UI的にはGoogleスクリプトに似せた形がとても使いやすく、見やすいです」
+ *
+ *  ★これまでは、別の紙（Googleスクリプトのページ）を 窓の中に
+ *    はめこんで出していました。あちらは Google のログインが要るので、
+ *    窓の中には出ず、白いままになることがありました。
+ *  ★いまは、この画面が自分で描きます。台帳の記録から その場で数えます。
+ *    ログインも、別のページへの行き来も要りません。
+ *  ★見た目は、あちらの形（数のます目・色の帯・縦棒）に合わせています。
+ *  ★中身は【記録】【グラフ】と同じ記録です。数え方も同じにそろえます
+ *    （合計と平均は 金額の入った記録だけ。「不明」は数えません）。
+ * ================================================================ */
+const MINA_KINDS = [
+  { k:'a', n:'立ち回り', s:'時間・曜日・乗り場' },
+  { k:'b', n:'記録',     s:'1件ずつ 日べつ' },
+  { k:'c', n:'付け待ち', s:'回数と時間帯' }
+];
+let minaKind = 'a';
+function minaKindSet(k){ if (MINA_KINDS.some(x => x.k === k)) minaKind = k; }
+
+/** 数のます目（件数・平均・ロング率） */
+function mnKpi_(l, v, sm){
+  return '<div class="mnkpi"><i>' + esc(l) + '</i><b>' + v +
+         (sm ? '<small>' + esc(sm) + '</small>' : '') + '</b></div>';
+}
+
+/**
+ * 縦棒の欄。
+ *  ★棒の高さは「1本の平均金額」です。件数ではありません。
+ *    件数で高さを決めると、たまたま多い時間が一番よく見えてしまいます。
+ *  ★一番高いところには、白い棒と「最高」の札を出します。
+ */
+function mnBar_(title, sub, items, orange){
+  const ok = items.filter(i => i.v > 0);
+  if (!ok.length) return '';
+  const max = Math.max.apply(null, ok.map(i => i.v));
+  const best = ok.reduce((a, b) => (b.v > a.v ? b : a), ok[0]);
+  const bars = items.map(i =>
+    '<div class="mnbar' + (orange ? ' o' : '') + (i === best ? ' top' : '') + '">' +
+      (i.v > 0 ? '<span class="n">' + (Math.round(i.v / 100) / 10) + '千</span>' : '') +
+      '<span class="fill" style="height:' + Math.round(i.v / max * 100) + '%"></span>' +
+    '</div>').join('');
+  return '<div class="card mncard' + (orange ? ' o' : '') + '">' +
+    '<div class="mnhead"><b>' + esc(title) + '</b><span class="sub">' + esc(sub) + '</span>' +
+    '<span class="mnbadge">最高：' + esc(best.k) + '<br><i>' + yen(best.v) + '</i></span></div>' +
+    '<div class="mnbars">' + bars + '</div>' +
+    '<div class="mnx">' + items.map(i => '<span>' + esc(i.k) + '</span>').join('') + '</div>' +
+    '<p class="note">棒の高さは1本の平均金額（千円）です。' +
+    items.reduce((a, b) => a + b.n, 0) + '件分で数えています。</p></div>';
+}
+
+/** 営業日の見出し（11/30(月) の形） */
+function mnDay_(d){
+  const p = String(d).split('-').map(Number);
+  const t = new Date(p[0], p[1] - 1, p[2]);
+  return p[1] + '/' + p[2] + '(' + WD[t.getDay()] + ')　' + dayName(d);
+}
+
+/** 17時から翌5時までの並び（0〜6時は、その夜の続きとして数えます） */
+function mnSlots_(){
+  const a = [];
+  for (let x = 17; x <= 29; x++) a.push(x);
+  return a;
+}
+function mnSlotName_(x){ return (x >= 24 ? x - 24 : x) + '時'; }
+
+/** ① 立ち回り */
+function mnMove_(R){
+  const F = R.filter(hasFare);
+  const sum = F.reduce((a, r) => a + (+r.fare || 0), 0);
+  const longN = F.filter(r => fareBand(r.fare) === 'L').length;
+  const H = [];
+  H.push('<div class="card mnkpis">' +
+    mnKpi_('件数', R.length, '件') +
+    mnKpi_('1本の平均金額', F.length ? yen(sum / F.length) : '—') +
+    mnKpi_('ロング率', F.length ? Math.round(longN / F.length * 100) : '—', 'パーセント') +
+    '</div>');
+
+  const D = R.filter(r => hasDep(r) && hasFare(r));
+  H.push(mnBar_('時間帯べつ 平均金額', '1時間ごと', mnSlots_().map(x => {
+    const g = D.filter(r => Math.floor(r.dep) === x);
+    return { k: mnSlotName_(x), n: g.length,
+             v: g.length ? g.reduce((a, r) => a + (+r.fare || 0), 0) / g.length : 0 };
+  }), false));
+
+  H.push(mnBar_('営業曜日べつ 平均金額', '1本当たり',
+    ['平日', '金・祝前日', '土', '日・祝'].map(t => {
+      const g = F.filter(r => dayName(r.date) === t);
+      return { k: t, n: g.length,
+               v: g.length ? g.reduce((a, r) => a + (+r.fare || 0), 0) / g.length : 0 };
+    }), true));
+
+  H.push(mnPlace_(R, 'ロングが出た乗り場', r => fareBand(r.fare) === 'L'));
+  return H.join('');
+}
+
+/** 乗り場の並び（多い順）。3件より少ない乗り場は出しません */
+function mnPlace_(R, title, pick){
+  const use = pick ? R.filter(pick) : R;
+  const by = {};
+  use.forEach(r => { const p = r.place || ''; if (!p) return;
+    (by[p] = by[p] || []).push(r); });
+  const list = Object.keys(by).map(p => {
+    const g = by[p], f = g.filter(hasFare);
+    return { p: p, n: g.length,
+             v: f.length ? f.reduce((a, r) => a + (+r.fare || 0), 0) / f.length : 0 };
+  }).filter(x => x.n >= (pick ? 1 : 3)).sort((a, b) => b.n - a.n);
+  if (!list.length) return '<div class="card mncard"><div class="mnhead"><b>' + esc(title) +
+    '</b></div><p class="note">該当データがありません</p></div>';
+  const mx = list[0].n;
+  return '<div class="card mncard"><div class="mnhead"><b>' + esc(title) + '</b>' +
+    '<span class="sub">' + (pick ? '多い順' : '3件以上・多い順') + '</span></div>' +
+    list.map(x =>
+      '<div class="mnrow"><span class="p">' + esc(x.p) + '</span>' +
+      '<span class="g"><i style="width:' + Math.round(x.n / mx * 100) + '%"></i></span>' +
+      '<span class="r"><b>' + x.n + '回</b>' +
+      (x.v ? '<em>' + yen(x.v) + '</em>' : '') + '</span></div>').join('') +
+    '</div>';
+}
+
+/** ② 記録（日ごとに区切って、1件ずつ） */
+function mnRides_(R){
+  const L = [...R].sort((a, b) => (a.date === b.date
+    ? (b.dep || 0) - (a.dep || 0) : (a.date < b.date ? 1 : -1)));
+  const H = [];
+  let cur = '';
+  L.slice(0, 300).forEach(r => {
+    if (r.date !== cur) {
+      cur = r.date;
+      const g = L.filter(x => x.date === cur), f = g.filter(hasFare);
+      H.push('<div class="mnday"><span class="d">' + esc(mnDay_(cur)) + '</span>' +
+        '<span class="s">' + g.length + '件' +
+        (f.length ? '　' + yen(f.reduce((a, x) => a + (+x.fare || 0), 0)) : '') +
+        '</span></div>');
+    }
+    const b = fareBand(r.fare);
+    H.push('<div class="mnride b' + (b || 'X') + '">' +
+      '<span class="t">' + esc(showT(r.dep)) + '</span>' +
+      '<span class="p">' + esc(r.place || '不明') + '</span>' +
+      '<span class="m">' + (hasFare(r) ? yen(r.fare) : '不明') + '</span>' +
+      '</div>');
+  });
+  if (L.length > 300) H.push('<p class="note">新しいものから300件まで出しています。</p>');
+  return '<div class="card mncard">' + H.join('') + '</div>';
+}
+
+/** ③ 付け待ち（回数と、時間帯べつの待ち時間） */
+function mnWait_(R){
+  const H = [];
+  H.push(mnPlace_(R, '付け待ち回数', null));
+  const W = R.filter(r => hasDep(r) && !isUnk(r.wait_min));
+  if (W.length) {
+    H.push(mnBar_('時間帯べつ 待ち時間', '1回あたりの分', mnSlots_().map(x => {
+      const g = W.filter(r => Math.floor(r.dep) === x);
+      return { k: mnSlotName_(x), n: g.length,
+               v: g.length ? g.reduce((a, r) => a + (+r.wait_min || 0), 0) / g.length : 0 };
+    }), true).replace(/棒の高さは1本の平均金額（千円）です。/, '棒の高さは1回あたりの待ち時間です。')
+       .replace(/最高：/, '一番 長い：'));
+  }
+  return H.join('');
+}
+
+function paneMina(){
+  const head = leadCard('mina') +
+    '<div class="card"><h2>みんなの記録</h2>' +
+    gMenu(MINA_KINDS, minaKind, 'data-mk') + '</div>';
+  const R = visible();
+  if (!R.length) return head +
+    '<div class="card"><p class="note">該当データがありません</p></div>';
+  if (minaKind === 'b') return head + mnRides_(R);
+  if (minaKind === 'c') return head + mnWait_(R);
+  return head + mnMove_(R);
+}
+
 /* ------------------------------------------------------------
  *  再現性あるかも（くり返しのお客様）
  *
@@ -8666,10 +8855,11 @@ function fabWire(){
              全画面を映した状態にしてください」）。
          下の行も、2列のます目に入れて 高さを食わないようにします。 */
       sheet.insertAdjacentHTML('beforeend', '<div class="msgrid ms2">' +
-        ((gasInfo && gasInfo.exec)
-          ? '<button class="msrow" id="goMina" type="button">' +
-            '<b>みんなの記録</b><i>記録カード・ロング</i></button>'
-          : '') +
+        /* ★【みんなの記録】は、この画面の中で描きます（ご指示・2026/11/30）。
+             前は別の紙（Googleスクリプトのページ）を窓にはめこんでいたので、
+             ログインが要り、白いままになることがありました。 */
+        '<button class="msrow" data-t="mina" type="button">' +
+        '<b>みんなの記録</b><i>立ち回り・記録・付け待ち</i></button>' +
         /* ★仕組みの様子は、まーく様だけ。ここから開きます
              （ご指摘・2026/11/24「Googleスクリプトに載ってる情報も
                webページに載せてほしいと何度も言ってます」）。
@@ -8699,8 +8889,8 @@ function fabWire(){
       });
       const so = sheet.querySelector('#out');
       if (so && !so.dataset.wired) { so.dataset.wired = '1'; so.addEventListener('click', signOut); }
-      const gm = sheet.querySelector('#goMina');
-      if (gm) gm.onclick = function (){ mOpen(false); minaOpen(); };
+      /* ★【みんなの記録】は、普通のページになりました（ご指示・2026/11/30）。
+           data-t で開くので、ここで受けるものはありません。 */
       const tb2 = sheet.querySelector('#tocBack');
       if (tb2) tb2.onclick = function (){
         try { localStorage.removeItem(TOC_HIDE); } catch (e) {}
@@ -8983,44 +9173,14 @@ function calcHelp(k){
 
 /** 【説明】の箱を出します */
 /* ================================================================
- *  📱 みんなの記録を、この画面の中で開く（ご指示・2026/11/22）
+ *  📱 みんなの記録は、この画面が自分で描きます（ご指示・2026/11/30）
  *
- *  ★「Googleスクリプト（ランキング除く）は、webサイト上に
- *      公開できないのですか？ 埋め込みとかでも良いので、
- *      別ページに移動させない形にして欲しいです」
- *
- *  ★ページの作り（GAS側）は、すでに埋め込みを許しています。
- *    残っているのは「だれが開けるか」の設定だけです。
- *    いまは Google のログインが要る形なので、ログインの画面は
- *    ほかのページの中には出せない決まりになっています。
- *    設定を変えれば、ここにそのまま出ます（まーく様の手で1回）。
- *  ★出てこないときのために、別のページで開く行も、同じ箱に置きます。
- *    行き止まりにしないためです。
+ *  ★前は、別の紙（Googleスクリプトのページ）を 窓の中にはめこんで
+ *    いました。あちらは Google のログインが要るので、窓の中には出ず、
+ *    白いままになることがありました。
+ *  ★いまは paneMina が、台帳の記録から その場で描きます。
+ *    行き来も、ログインも要りません。
  * ================================================================ */
-function minaOpen(){
-  const url = (gasInfo && gasInfo.exec) ? gasInfo.exec : '';
-  if (!url) return;
-  const box = document.createElement('div');
-  box.className = 'modal';
-  box.innerHTML = '<div class="modalbox tall"><h2>みんなの記録</h2>' +
-    '<div class="modalbody nopad">' +
-      '<iframe class="minaf" src="' + esc(url) + '" title="みんなの記録"' +
-      ' loading="lazy" referrerpolicy="no-referrer"></iframe>' +
-    '</div>' +
-    '<div class="modalfoot">' +
-      '<a class="mini" href="' + esc(url) + '" target="_blank" rel="noopener">' +
-      '出てこないときは、別のページで開く</a>' +
-      '<button class="btn" id="minaClose">閉じる</button>' +
-    '</div></div>';
-  document.body.appendChild(box);
-  try { document.body.classList.add('modalon'); } catch (e) {}
-  const close = function (){
-    box.remove();
-    try { document.body.classList.remove('modalon'); } catch (e) {}
-  };
-  box.querySelector('#minaClose').addEventListener('click', close);
-  box.addEventListener('click', function (e){ if (e.target === box) close(); });
-}
 
 function calcPopup(title, lines, suffix){
   const box = document.createElement('div');
@@ -9533,6 +9693,10 @@ function wire(){
   });
   document.querySelectorAll('[data-tk]').forEach(function (b) {
     b.onclick = function () { tokKindSet(b.dataset.tk); render(); };
+  });
+  /* 【みんなの記録】の中の3つ（ご指示・2026/11/30） */
+  document.querySelectorAll('[data-mk]').forEach(function (b) {
+    b.onclick = function () { minaKindSet(b.dataset.mk); render(); };
   });
   document.querySelectorAll('[data-scp]').forEach(function (b) {
     b.onclick = function () {
