@@ -990,6 +990,9 @@ function bodyWire_(){
     if (pd) { pinSetDel(pd.dataset.pindel); return; }
     /* 一番上の絵：いまいる所に合わせる */
     if (q('#bnHere')) { bnAsk(true); return; }
+    /* 一番上の絵：車を押すと つかめます（ご指示・2026/11/29） */
+    const car = q('[data-car]');
+    if (car) { carHold_(car); return; }
     /* ほかのページへ飛ぶボタン */
     const gt = q('[data-goto]');
     if (gt) {
@@ -2276,6 +2279,8 @@ const TUT_STEPS = [
     b:'いま開いてるのが【記録】。\n乗り場・時刻・金額を入れて保存する所や。\n書きかけは、閉じても残るから安心せぇ。' },
   { t:'in',   h:'一番上は、きょうの空と出番',
     b:'天気マークと気温、それに「いつ雨か」。\n走ってる車の数が、そのまま きょうの出勤の人数や。\n絵の中には、日替わりで なんか出てくるで。' },
+  { t:'in',   h:'車は、押したら つかまえられる',
+    b:'走ってる車を押したら、その場で止まる。\n運転席から顔を出して、ひとこと言うで。\nもう一回 押したら、また走り出す。' },
   { t:'in',   h:'車は、しるしを集めると上がる',
     b:'トロフィーを集めると、走る車が変わる。\n軽タクシーから、いつか 金のリムジンまでな。' },
   { t:'in',   h:'入れたら、すぐ下を見てみ',
@@ -2516,7 +2521,7 @@ function troGot_(){
  * 車1台の絵。グレードが上がるほど、長く・低く・飾りが付きます。
  * ★動かしているのは CSS だけなので、絵が増えても電池は食いません。
  */
-function carSvg_(g, y){
+function carSvg_(g, y, fk, nm, ride){
   const long = (g.deco === 'long' || g.deco === 'gold');
   const W  = long ? 44 : 34;                 /* 車の長さ */
   const wh = long ? [11, 33] : [9, 25];      /* 車輪の場所 */
@@ -2526,12 +2531,25 @@ function carSvg_(g, y){
   /* 屋根 */
   o += '<rect x="' + (long ? 13 : 9) + '" y="-1" width="' + (long ? 19 : 15) +
        '" height="6" rx="1.5" fill="' + g.roof + '"/>';
-  /* 窓 */
+  /* 窓（一番 前が 運転席） */
   o += '<rect x="' + (long ? 15 : 11) + '" y="0" width="5" height="4" fill="#2B3350"/>' +
        '<rect x="' + (long ? 21 : 17) + '" y="0" width="5" height="4" fill="#2B3350"/>';
   if (long) o += '<rect x="27" y="0" width="4" height="4" fill="#2B3350"/>';
+  /* ★運転席の窓から、顔を出します（ご指示・2026/11/29
+       「タクシーの運転席の窓から、各ユーザーの顔を出したりして、
+         一言言うなど」）。
+     ★顔の絵があるのは4人です。無い方は、黒い影の顔にします。
+       別の人の顔を当てはめると、だれの車か分からなくなります。 */
+  o += carDrv_(long ? 29.5 : 20, fk, nm);
   /* 行灯 */
-  o += '<rect x="' + (long ? 19 : 14) + '" y="-4" width="6" height="3" rx="1" fill="#E23B30"/>';
+  /* ★行灯は、顔に かぶらないよう うしろ寄りに置きます。
+       つかまえている間だけ、ここが光ります（つかんだ と分かるように）。 */
+  o += '<rect class="bnandon" x="' + (long ? 17 : 11) +
+       '" y="-4" width="6" height="3" rx="1" fill="#E23B30"/>';
+  /* ★たまに、お客さまが乗っています（ご指示・2026/11/29「飽きのこない作りに」）。
+       どの車に乗っているかは 日によって変わります。 */
+  if (ride) o += '<circle cx="' + (long ? 17.5 : 13.5) + '" cy="2.2" r="2.1" fill="#0E1322"/>' +
+                 '<circle cx="' + (long ? 17.5 : 13.5) + '" cy="1.9" r="1.5" fill="#D9B48F"/>';
   /* 飾り（グレードが上のときだけ） */
   if (g.deco === 'line')
     o += '<rect x="3" y="9" width="' + (W - 6) + '" height="1.2" fill="#FFFFFF" opacity=".55"/>';
@@ -2547,6 +2565,137 @@ function carSvg_(g, y){
   o += '<rect x="' + (W - 3) + '" y="7" width="5" height="2" fill="#FFF3C4" opacity=".85"/>';
   o += '</g>';
   return o;
+}
+
+/**
+ * 運転席の窓から出ている顔（ご指示・2026/11/29）。
+ *  ★顔の絵（4人）は、そのまま丸く切り抜いて出します。
+ *    絵が無い方（マーク・カイト）は、黒い影の顔にします。
+ *    よその人の顔を当てはめると、だれの車か分からなくなるためです。
+ *  ★古い機種（iOS）では href が効かないので、xlink:href も一緒に書きます。
+ *    片方しか読めない機種でも、どちらかで出ます。
+ */
+function carDrv_(cx, fk, nm){
+  let o = '<g class="bndrv" transform="translate(' + cx + ',1.2)">';
+  /* 窓わく（顔が乗る ところ） */
+  o += '<rect x="-4.6" y="-0.4" width="9.2" height="4.4" rx="1" fill="#1A2138"/>';
+  if (fk) {
+    const u = (typeof sayFaceSrc === 'function') ? sayFaceSrc(fk, true) : '';
+    /* ★薄い色のふちを付けます。
+         暗い窓に そのまま重ねると、顔と窓が ひとかたまりに見えます。 */
+    o += '<circle r="4.9" fill="#F4EEE2" opacity=".92"/>' +
+         '<image clip-path="url(#bnfcclip)" x="-4.2" y="-4.2" width="8.4" height="8.4" ' +
+         'preserveAspectRatio="xMidYMid slice" href="' + u + '" xlink:href="' + u + '"/>';
+  } else {
+    /* 絵の無い方。帽子をかぶった 影の顔にします */
+    o += '<circle r="4.6" fill="#F4EEE2" opacity=".92"/>' +
+         '<circle cy="0.4" r="3.6" fill="#E3BE98"/>' +
+         '<path d="M-3.6 -0.9 Q0 -4.6 3.6 -0.9 Z" fill="#141A2A"/>';
+  }
+  o += '</g>';
+  return o;
+}
+
+/* ------------------------------------------------------------
+ *  走っている車と、乗っている人の むすびつけ
+ *    ★顔の絵があるのは4人です（CLAUDE.md の表のとおり）。
+ *      ダイスケ＝黒T／シュン＝白T／ジンキチ＝帽子／アナル＝黒スーツ。
+ *    ★マークとカイトの絵はありません。影の顔にします。
+ * ---------------------------------------------------------- */
+const CREW_FACE = {
+  'ダイスケ': 'dai',
+  'シュン':   'shun',
+  'ジンキチ': 'jin',
+  'アナル':   'ana'
+};
+function crewFace_(nm){ return CREW_FACE[nm] || ''; }
+
+/** その顔の「ふわっと出る字」（台帳で各自が変えた字が入っています） */
+function carFx_(fk){
+  try {
+    const a = (typeof FACES !== 'undefined' && FACES) ? FACES : [];
+    for (let i = 0; i < a.length; i++) if (a[i].k === fk) return a[i].fx || '';
+  } catch (e) {}
+  return '';
+}
+
+/* ------------------------------------------------------------
+ *  車を押すと、つかめます（ご指示・2026/11/29）
+ *    「タップして、タクシーを掴めたり
+ *      もっと面白要素(タクシーの運転席の窓から、各ユーザーの顔を
+ *      出したりして、一言言うなど)
+ *      色々面白おかしくして、飽きのこない作りにしてください」
+ *
+ *  ★押すと その場で止まり、運転席の人が ひとこと言います。
+ *    もう一度 押すと、また走り出します。
+ *  ★止めっぱなしにならないよう、6秒で ひとりでに走り出します。
+ *  ★つかめるのは1台ずつ。何台も止めると、絵が止まってしまいます。
+ *  ★ひとことは、1回めは その人の決まり文句。
+ *    2回めからは、みんなが足した ふきだしの言葉を使います
+ *    （同じ言葉ばかりだと、すぐ飽きるためです）。
+ *  ★字は絵（SVG）の中ではなく、普通の字として重ねます。
+ *    絵の中の字は 横に伸びて読めなくなるためです。
+ * ---------------------------------------------------------- */
+function carHold_(el){
+  try {
+    const card = el.closest ? el.closest('.bncard') : null;
+    if (!card) return;
+    const bub = card.querySelector('.bnbub');
+    const was = el.classList.contains('held');
+    /* いま止まっている車を、ぜんぶ 放します */
+    const held = card.querySelectorAll('.bncar.held');
+    for (let i = 0; i < held.length; i++) held[i].classList.remove('held');
+    if (bub) { bub.hidden = true; bub.innerHTML = ''; }
+    if (carHold_.t) { clearTimeout(carHold_.t); carHold_.t = 0; }
+    /* もう一度 押したときは、放すだけです */
+    if (was) return;
+
+    el.classList.add('held');
+    if (!bub) return;
+
+    const nm = el.getAttribute('data-cn') || '';
+    const fk = el.getAttribute('data-cf') || '';
+    /* 何回め 押されたか（1回めは 決まり文句） */
+    const hn = (+el.getAttribute('data-hn') || 0) + 1;
+    el.setAttribute('data-hn', hn);
+    let line = '';
+    if (hn === 1) line = carFx_(fk);
+    if (!line) {
+      try { const sy = sayNext(); line = (sy && sy.t) ? sy.t : ''; } catch (e) {}
+    }
+    if (!line) line = 'ご安全に。';
+
+    bub.innerHTML =
+      (fk ? '<img class="bnbf" alt="" decoding="async">' : '') +
+      '<b class="bnbn"></b><span class="bnbt"></span>';
+    if (fk) {
+      const im = bub.querySelector('.bnbf');
+      if (im && typeof sayFaceSrc === 'function') im.src = sayFaceSrc(fk, true);
+    }
+    bub.querySelector('.bnbn').textContent = nm || 'だれか';
+    bub.querySelector('.bnbt').textContent = line;
+    bub.hidden = false;
+
+    /* 車のいる所の まうえに置きます（絵の はしからは出しません） */
+    try {
+      const r = el.getBoundingClientRect(), c = card.getBoundingClientRect();
+      const w = bub.offsetWidth || 150;
+      let x = (r.left - c.left) + (r.width / 2) - (w / 2);
+      x = Math.max(6, Math.min(c.width - w - 6, x));
+      bub.style.left = Math.round(x) + 'px';
+      bub.style.top = Math.max(4, Math.round(r.top - c.top - bub.offsetHeight - 6)) + 'px';
+    } catch (e) {}
+
+    /* 6秒たったら、また走り出します */
+    carHold_.t = setTimeout(function (){
+      try {
+        el.classList.remove('held');
+        bub.hidden = true;
+        bub.innerHTML = '';
+      } catch (e) {}
+      carHold_.t = 0;
+    }, 6000);
+  } catch (e) {}
 }
 
 /* ------------------------------------------------------------
@@ -2686,7 +2835,9 @@ function bannerSvg(area, sky, wx){
   /* 空 */
   s += '<defs><linearGradient id="bnsky" x1="0" y1="0" x2="0" y2="1">' +
        '<stop offset="0" stop-color="' + sky.a + '"/>' +
-       '<stop offset="1" stop-color="' + sky.b + '"/></linearGradient></defs>' +
+       '<stop offset="1" stop-color="' + sky.b + '"/></linearGradient>' +
+       /* 運転席の顔を、丸く切り抜く型（ご指示・2026/11/29） */
+       '<clipPath id="bnfcclip"><circle r="4.2"/></clipPath></defs>' +
        '<rect width="' + W + '" height="' + H + '" fill="url(#bnsky)"/>';
   /* 星（夜だけ） */
   if (sky.s > 0) {
@@ -2737,13 +2888,29 @@ function bannerSvg(area, sky, wx){
   /* ★タクシーは、きょう出ている人数だけ走らせます（ご指示・2026/11/24）。
        少しずつ ずらして出すので、団子になりません。 */
   {
-    const n = Math.max(1, crewToday().length);
+    const who = crewToday();
+    const n = Math.max(1, who.length);
     /* ★車の形は、そろえたしるしの数で変わります（ご指示・2026/11/25） */
     const g = carGrade();
+    /* ★1台ずつ 速さを変えます（ご指示・2026/11/29「飽きのこない作りに」）。
+         ぜんぶ同じ速さだと、並んだまま流れて 見ていてつまらないためです。 */
+    const spd = [11, 9.6, 12.4, 10.4, 13, 8.9];
+    /* きょうの日付。お客さまの乗っている車を、日ごとに変えるために使います */
+    const dayN = (function (){ const d = new Date();
+      return d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate(); })();
     for (let i = 0; i < n; i++) {
-      s += '<g class="bncar' + (g.deco === 'gold' ? ' gold' : '') +
-           '" style="animation-delay:' + (-i * 2.1).toFixed(1) + 's">' +
-           carSvg_(g, GND - 12) + '</g>';
+      const nm = who[i] || '';
+      const fk = crewFace_(nm);
+      /* ★押せるように、名前と顔を 札に書いておきます（ご指示・2026/11/29）。
+           押したときに、その人の顔とひとことを出すためです。 */
+      s += '<g class="bncar' + (g.deco === 'gold' ? ' gold' : '') + '" data-car="' + i +
+           '" data-cn="' + esc(nm) + '" data-cf="' + esc(fk) + '"' +
+           ' style="animation-delay:' + (-i * 2.1).toFixed(1) + 's;' +
+           'animation-duration:' + spd[i % spd.length] + 's">' +
+           /* 指で押せる広さを、車のまわりに足します（車だけでは細すぎます） */
+           '<rect x="-3" y="' + (GND - 22) + '" width="' + (g.deco === 'long' || g.deco === 'gold' ? 50 : 40) +
+           '" height="26" fill="#000000" opacity="0" pointer-events="all"/>' +
+           carSvg_(g, GND - 12, fk, nm, ((dayN + i * 3) % 5) < 2) + '</g>';
     }
   }
   /* 雨（降っているときだけ） */
@@ -2933,6 +3100,10 @@ function bannerCard(){
     ? (wx.dTemp <= -2 ? ' down' : (wx.dTemp >= 2 ? ' up' : '')) : '';
   return '<div class="bncard">' +
     bannerSvg(area, sky, wx) +
+    /* ★車を押したときの ふきだしの置き場（ご指示・2026/11/29）。
+         字は絵（SVG）の中に書くと 横に伸びて読みにくいので、
+         普通の字として 絵の上に重ねます。 */
+    '<div class="bnbub" hidden></div>' +
     '<div class="bnover">' +
       '<span class="bnwhere">' + esc(area.n) + '</span>' +
       '<span class="bnwhen">' + esc(sky.n) + '　' +
@@ -2979,6 +3150,8 @@ function bannerCard(){
     '<div class="bnfoot">' +
       (bnPos ? '<span class="bnnote">いまいる所に合わせています</span>'
              : '<button class="mini" id="bnHere">いまいる所に合わせる</button>') +
+      /* ★押せることが分からないと、だれも気づけません（1行だけ） */
+      '<span class="bnnote">車を押すと、止まります</span>' +
       /* ★雨雲レーダーへのボタンも、外しました（ご指示・2026/11/25） */
     '</div>' +
   '</div>';

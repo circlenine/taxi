@@ -5228,9 +5228,11 @@ console.log('\n■ グラフの動き（ご指示・2026/11/24）');
 
   /* ⑥ ★動きを切っておられる方の画面では、必ず止める */
   {
-    const i0 = css.lastIndexOf('@media(prefers-reduced-motion:reduce)');
-    t(i0 > 0, '★★★動きを切る設定を見ている');
-    const seg = css.slice(i0, i0 + 400);
+    /* ★動きを切る設定は、1か所ではありません（足すたびに増えます）。
+         どこに書いてあっても見つかるよう、ぜんぶ つなげて見ます。 */
+    const segs = css.match(/@media\(prefers-reduced-motion:reduce\)\{[\s\S]*?\n\}/g) || [];
+    t(segs.length > 0, '★★★動きを切る設定を見ている');
+    const seg = segs.join('\n');
     ['.gline', '.gdot', '.gwait', '.gride', '.gcol', '.bar', '.trow',
      '.bandbar > span', '.trobar > span', '#panes .card'].forEach(function (k){
       t(seg.indexOf(k) !== -1, '　 ' + k + ' も止める');
@@ -5384,7 +5386,7 @@ console.log('\n■ 走る車のグレード（ご指示・2026/11/25）');
     '★★★いまの車と、つぎの車が出せる');
   t(/function troGot_\(\)\{/.test(app) && /x\.on; \}\)\.length;/.test(app),
     '★★★そろえたしるしの数から決める（作り物の数を使わない）');
-  t(/carSvg_\(g, GND - 12\)/.test(app), '★★★絵も、そのグレードで描き分ける');
+  t(/carSvg_\(g, GND - 12/.test(app), '★★★絵も、そのグレードで描き分ける');
   t(/<span class="bncarn"><i>いまの車<\/i>/.test(app), '★★★いまの車の名前を出す');
   t(/つぎは ' \+ esc\(nx\.n\)/.test(app), '　 つぎの車と、あと何つかも出す');
   /* 一番上まで行ったときに、行き止まりにしない */
@@ -5624,7 +5626,8 @@ console.log('\n■ シロタクの案内は、いまの画面に合っている�
     t(seg.indexOf(w) === -1, '　 もう無いものを案内しない：' + w);
   });
   /* いま出ているものは、案内にある */
-  ['乗り場別 オススメ時間帯', '色の見方', 'ふきだし', 'パーセント'].forEach(function (w){
+  ['乗り場別 オススメ時間帯', '色の見方', 'ふきだし', 'パーセント',
+   '押したら つかまえられる'].forEach(function (w){
     t(seg.indexOf(w) !== -1, '★★★いま出ているものを案内する：' + w);
   });
   /* 行き先は、ぜんぶ ほんとうにある画面であること */
@@ -5657,6 +5660,64 @@ console.log('\n■ 【もっと】は、全画面に出す（ご指示・2026/11
   /* 同じものを2つ出さない */
   t(!/'<button class="msrow" data-t="sys" type="button">'/.test(app),
     '★★★【仕組み】を、2か所に出さない');
+}
+
+console.log('\n■ 走っている車を、押してつかめる（ご指示・2026/11/29）');
+{
+  /* 「タップして、タクシーを掴めたり
+      もっと面白要素(タクシーの運転席の窓から、各ユーザーの顔を出したりして、
+      一言言うなど) 色々面白おかしくして、飽きのこない作りにしてください」 */
+  t(/data-car="' \+ i/.test(app), '★★★車に、押すための札が付いている');
+  t(/data-cn="' \+ esc\(nm\) \+ '"/.test(app), '　 どの人の車かを、札に書いている');
+  t(/pointer-events="all"/.test(app), '★★★指で押せる広さを、車のまわりに足している');
+  /* 押しどころは body でまとめて受ける（2026/11/25 の決まり） */
+  {
+    const w = app.slice(app.indexOf('function bodyWire_'), app.indexOf('function setTxt_'));
+    t(w.indexOf("q('[data-car]')") !== -1, '★★★押しどころは、body でまとめて受ける');
+  }
+  t(/function carHold_\(/.test(app), '　 つかむ係がある');
+  t(/el\.classList\.add\('held'\)/.test(app), '　 押すと、その車が止まる');
+  t(/\.bncar\.held\{animation-play-state:paused/.test(css2()),
+    '★★★止まるのは、動きを止めるだけ（絵は描き直さない）');
+  t(/carHold_\.t = setTimeout/.test(app), '★★★6秒で、ひとりでに走り出す');
+  t(/for \(let i = 0; i < held\.length; i\+\+\) held\[i\]\.classList\.remove\('held'\)/.test(app),
+    '　 つかめるのは1台ずつ（ぜんぶ止まると、絵が止まる）');
+
+  /* 顔は、その人のもの。よその人の顔を当てはめない */
+  t(/const CREW_FACE = \{/.test(app), '★★★だれの顔かの表がある');
+  [['ダイスケ', 'dai'], ['シュン', 'shun'], ['ジンキチ', 'jin'], ['アナル', 'ana']].forEach(function (x){
+    t(new RegExp("'" + x[0] + "':\\s*'" + x[1] + "'").test(app),
+      '　 ' + x[0] + ' の顔は ' + x[1]);
+  });
+  t(/function carDrv_\(/.test(app), '　 運転席の窓から 顔を出す係がある');
+  t(/xlink:href="' \+ u \+ '"/.test(app), '　 古い機種でも、顔の絵が出る');
+  t(/clipPath id="bnfcclip"/.test(app), '　 顔を丸く切り抜く型がある');
+
+  /* ひとこと */
+  t(/function carFx_\(/.test(app), '　 その人の決まり文句を使う');
+  t(/sayNext\(\)/.test(app.slice(app.indexOf('function carHold_'))),
+    '★★★2回めからは、みんなが足した ふきだしの言葉を使う');
+  t(/<div class="bnbub" hidden>/.test(app), '　 ふきだしの置き場が、絵の箱の中にある');
+  t(/\.bnbub\{position:absolute/.test(css2()), '　 ふきだしは、絵の上に重ねる');
+  t(/x = Math\.max\(6, Math\.min\(c\.width - w - 6, x\)\)/.test(app),
+    '★★★ふきだしは、絵のはしから はみ出さない');
+
+  /* 飽きさせない工夫 */
+  t(/const spd = \[11, 9\.6/.test(app), '　 1台ずつ 速さが違う');
+  t(/if \(ride\) o \+=/.test(app), '　 たまに、お客さまが乗っている');
+  t(/\.bncar\.held \.bnandon\{animation:bnandon/.test(css2()),
+    '　 つかまえている間は、行灯が光る');
+
+  /* 動きを切っておられる方の画面では、1つも動かさない */
+  {
+    const rm = css2().match(/@media\(prefers-reduced-motion:reduce\)\{[^}]*\}/g) || [];
+    const all = rm.join(' ');
+    t(all.indexOf('.bnbub:not([hidden])') !== -1, '★★★ふきだしの動きも、切れる');
+    t(all.indexOf('.bncar.held .bnandon') !== -1, '★★★行灯の光も、切れる');
+  }
+
+  /* 押せることが分からないと、だれも気づけない */
+  t(/車を押すと、止まります/.test(app), '　 押せることを、1行だけ書いてある');
 }
 
 console.log(fail ? ('\n☓ ' + fail + '件 こけました') : '\n全テスト通過');
