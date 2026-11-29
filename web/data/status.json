@@ -1,8 +1,8 @@
 {
- "at": "2026-11-30 08:28",
- "ver": "U194ver / V131ver",
+ "at": "2026-11-30 08:49",
+ "ver": "U195ver / V132ver",
  "sync": {
-  "at": "11-30 05:53",
+  "at": "11-30 08:38",
   "n": 0
  },
  "trig": 8,
@@ -44,10 +44,10 @@
   }
  ],
  "web": true,
- "beat": "11-30 05:51",
- "beatMin": 157,
- "stop": true,
- "budMin": 28,
+ "beat": "11-30 08:41",
+ "beatMin": 8,
+ "stop": false,
+ "budMin": 29,
  "budMax": 90,
  "budStop": 60,
  "verNo": 380,
