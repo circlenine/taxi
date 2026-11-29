@@ -246,6 +246,8 @@ async function reload(){
     db.from('rides').select('*').order('work_date', { ascending: false }).order('dep', { ascending: false }).limit(5000)
   ]);
   names = {}; (ps || []).forEach(p => names[p.id] = p.display_name);
+  /* 記録が入れ替わったので、人ごとのしるしの数も数え直します */
+  try { troGotClear_(); } catch (e) {}
   if (error) { msg = jaError(error); msgBad = true; records = []; }
   else records = fillRides((rs || []).map(rowToRec));
   render();
@@ -1218,6 +1220,8 @@ function render(){
      **トロフィーを押しても何も出ない／設定の切り替えが効かない／
        ピンの場所を決められない**状態になっていました。 */
   bodyWire_();
+  /* 長押しで車をつかむ受け付け（1回だけ付けます・ご指示・2026/11/30） */
+  try { carDragWire_(); } catch (e) {}
   /* 見ているあいだは、足あとを新しくしておきます（上の tabLoad の見分けに使います） */
   tabTouch();
   /* ★「集計」と「全記録」は、ご指示でなくしました（2026/11/12）。
@@ -1244,6 +1248,11 @@ function render(){
   if (tab === 'bara' || tab === 'kix') { tokKindSet(tab); tab = 'tok'; tabSave(); }
   if (!PANES[tab]) tab = 'in';
   $('#panes').innerHTML = PANES[tab]();
+  /* ★いきなり起きること（爆発・ロケラン…）は、絵のある画面だけ。
+       ほかの画面では、黙って止めます（ご指示・2026/11/30）。 */
+  try { if (tab === 'in') bnHapStart_(); else bnHapStop_(); } catch (e) {}
+  /* ★開いたときに1度だけ、だれかが「アンロックしてねぇヤツ…」と言います */
+  try { if (tab === 'in') setTimeout(bnTaunt_, 900); } catch (e) {}
   /* 新規の記録は、過去の記録より上に出します（ご指示・2026/11/13）。
      仕掛けが止まっていそうなときは、その上に 赤い帯を出します。 */
   /* ★並びは 新規の記録 → 直近の記録 → 過去の記録（ご指示・2026/11/16
@@ -2148,13 +2157,23 @@ function troNewsPush(){
     const nm = String((ME.profile && (ME.profile.display_name || ME.profile.title)) || 'あなた');
     /* ★みんなのぶんを、新しい順に出します（ご指示・2026/11/25）。
          台帳の棚がまだ無いときは、自分のぶんだけ出ます。 */
-    const lines = (troMarks || []).map(function (x){
-      return String(x.who || '') + 'がアンロック数' + x.mark + 'を達成しました';
-    }).filter(function (t){ return t.indexOf('が') > 0; });
+    /*
+     * ★自分のぶんは、自分の画面には出しません（ご指示・2026/11/30
+     *   「マークのアンロック情報だけは通知しなくて大丈夫です
+     *     それ以外のメンバーがアンロック解除したら、通知出てくる形に」）。
+     *   自分が取ったことは、取ったときに その場で分かるためです。
+     * ★だれのお知らせかに合わせて、その人の顔を付けます。
+     */
+    const me = String((ME.user && ME.user.id) || '');
+    const lines = (troMarks || []).filter(function (x){
+      return String(x.user_id || '') !== me;
+    }).map(function (x){
+      const who = String(x.who || '');
+      return { t: who + 'がアンロック数' + x.mark + 'を達成しました',
+               k: crewFace_(who) };
+    }).filter(function (o){ return o.t.indexOf('が') > 0; });
     if (hit.length) {
       const m = hit[hit.length - 1];
-      const mine = nm + 'がアンロック数' + m + 'を達成しました';
-      if (lines.indexOf(mine) === -1) lines.unshift(mine);
       /* まだ台帳に入れていなければ、1度だけ入れます */
       const had = (troMarks || []).some(function (x){
         return String(x.user_id) === String(ME.user && ME.user.id) && Number(x.mark) === m;
@@ -2587,24 +2606,54 @@ function carSvg_(g, y, fk, nm, ride){
  *    片方しか読めない機種でも、どちらかで出ます。
  */
 function carDrv_(cx, fk, nm){
+  /*
+   * ★顔は、車より大きいくらいに でかくします（ご指示・2026/11/30
+   *   「各車の窓の顔ですが もっとコミカルに、バカでかくして良いです」）。
+   *   車の高さは9しかないので、顔は その倍ほど（半径8）にして、
+   *   屋根の上まで はみ出させます。マンガの形です。
+   * ★首だけ窓の中に残すと、「窓から出している」ことが分かります。
+   */
   let o = '<g class="bndrv" transform="translate(' + cx + ',1.2)">';
-  /* 窓わく（顔が乗る ところ） */
+  /* 窓わく（首が入る ところ） */
   o += '<rect x="-4.6" y="-0.4" width="9.2" height="4.4" rx="1" fill="#1A2138"/>';
+  /* 首 */
+  o += '<rect x="-1.8" y="-4" width="3.6" height="5" rx="1.4" fill="#E3BE98"/>';
+  o += '<g class="bnhead">';
   if (fk) {
     const u = (typeof sayFaceSrc === 'function') ? sayFaceSrc(fk, true) : '';
-    /* ★薄い色のふちを付けます。
-         暗い窓に そのまま重ねると、顔と窓が ひとかたまりに見えます。 */
-    o += '<circle r="4.9" fill="#F4EEE2" opacity=".92"/>' +
-         '<image clip-path="url(#bnfcclip)" x="-4.2" y="-4.2" width="8.4" height="8.4" ' +
+    /* ★白いふちを太めに付けます。
+         暗い窓や、よその絵に重なっても、顔の形が分かるようにするためです。 */
+    o += '<circle cy="-6.4" r="8.6" fill="#FFFFFF" opacity=".95"/>' +
+         '<image clip-path="url(#bnfcclip)" x="-8" y="-14.4" width="16" height="16" ' +
          'preserveAspectRatio="xMidYMid slice" href="' + u + '" xlink:href="' + u + '"/>';
   } else {
-    /* 絵の無い方。帽子をかぶった 影の顔にします */
-    o += '<circle r="4.6" fill="#F4EEE2" opacity=".92"/>' +
-         '<circle cy="0.4" r="3.6" fill="#E3BE98"/>' +
-         '<path d="M-3.6 -0.9 Q0 -4.6 3.6 -0.9 Z" fill="#141A2A"/>';
+    /* 絵の無い方。帽子をかぶった 影の顔にします（よその人の顔は当てません） */
+    o += '<circle cy="-6.4" r="8.6" fill="#FFFFFF" opacity=".95"/>' +
+         '<circle cy="-5.6" r="7" fill="#E3BE98"/>' +
+         '<path d="M-7 -7.6 Q0 -15.4 7 -7.6 Z" fill="#141A2A"/>' +
+         '<circle cx="-2.6" cy="-6" r="1.1" fill="#141A2A"/>' +
+         '<circle cx="2.6" cy="-6" r="1.1" fill="#141A2A"/>' +
+         '<path d="M-2.4 -2.6 Q0 -0.6 2.4 -2.6" stroke="#141A2A" stroke-width="0.9" ' +
+         'fill="none" stroke-linecap="round"/>';
   }
-  o += '</g>';
+  o += '</g></g>';
   return o;
+}
+
+/**
+ * つかまれている間に出る あせ（💦）。
+ *  ★ふだんは見えません。つかんだときだけ出ます（CSS）。
+ *  ★絵文字ではなく、形で描きます。機種によって 絵文字の大きさが
+ *    まるで違うので、車の横で巨大になることがあるためです。
+ */
+function carSweat_(y){
+  const d = function (x, yy, s){
+    return '<path d="M' + x + ' ' + (yy - 3 * s) +
+           ' q' + (2 * s) + ' ' + (2.4 * s) + ' 0 ' + (3.4 * s) +
+           ' q' + (-2 * s) + ' ' + (-1 * s) + ' 0 ' + (-3.4 * s) + 'Z" fill="#7FC4F2"/>';
+  };
+  return '<g class="bnswt" transform="translate(0,' + y + ')">' +
+         d(-4, -6, 1) + d(26, -9, .85) + d(12, -13, .7) + '</g>';
 }
 
 /* ------------------------------------------------------------
@@ -2620,6 +2669,47 @@ const CREW_FACE = {
   'アナル':   'ana'
 };
 function crewFace_(nm){ return CREW_FACE[nm] || ''; }
+
+/* ------------------------------------------------------------
+ *  車のグレードは、その人のしるしの数で決める（2026/11/30・しくじり）
+ *
+ *  ★まーく様のご指摘：「僕が金のリムジンになったのはいいですが
+ *    どうして全ての車が金色になってしまっているのでしょうか」
+ *  ★走っている車ぜんぶに、**自分のしるしの数**を当てはめていました。
+ *    ご自分が金のリムジンになると、ほかの方の車まで金になります。
+ *    車は「その人」を出しているので、これでは嘘になります。
+ *  ★いまは、1台ずつ その人の記録から数えます。
+ *    だれの記録か分からない車は、一番下の車にします（決めつけない）。
+ * ---------------------------------------------------------- */
+function crewKey_(s){
+  return String(s == null ? '' : s).replace(/[\s　・]/g, '');
+}
+/** その名前の人（台帳の名前と突き合わせます） */
+function crewUid_(nm){
+  const k = crewKey_(nm);
+  if (!k) return '';
+  for (const id in names) { if (crewKey_(names[id]) === k) return id; }
+  return '';
+}
+/** その人が そろえたしるしの数（その人の記録から、その場で数えます） */
+let troGotCache_ = {};
+function troGotClear_(){ troGotCache_ = {}; }
+function troGotOf_(uid){
+  const key = String(uid || '');
+  if (!key) return 0;
+  if (troGotCache_[key] != null) return troGotCache_[key];
+  let n = 0;
+  try {
+    const st = troStat(records.filter(function (r){
+      return String(r.user_id || '') === key;
+    }));
+    n = TRO_LIST.filter(function (x){
+      try { return (Number(x.v(st)) || 0) >= x.need; } catch (e2) { return false; }
+    }).length;
+  } catch (e) { n = 0; }
+  troGotCache_[key] = n;
+  return n;
+}
 
 /** その顔の「ふわっと出る字」（台帳で各自が変えた字が入っています） */
 function carFx_(fk){
@@ -2647,7 +2737,82 @@ function carFx_(fk){
  *  ★字は絵（SVG）の中ではなく、普通の字として重ねます。
  *    絵の中の字は 横に伸びて読めなくなるためです。
  * ---------------------------------------------------------- */
+/* ================================================================
+ *  長押しで、車をつかんで動かす（ご指示・2026/11/30）
+ *
+ *  まーく様のご指示：「各車はタップ長押して動かせるようにできないでしょうか
+ *  持ったら、💦みたいなものをだして、焦ってたり」
+ *
+ *  ★押したまま 0.3秒で「つかんだ」。指について動きます。
+ *    離すと、もとの道へ すっと戻って、また走り出します。
+ *  ★つかんでいる間は、あせ（💦）が出ます。
+ *  ★動かしているのは、車の中の箱だけです。走る動きとは別にしてあるので、
+ *    道から飛び出したまま固まることはありません。
+ *  ★指の動き（px）を、絵の中の長さに直してから動かします。
+ *    直さないと、細い機種では 倍ほど大きく動いてしまいます。
+ * ================================================================ */
+let carDrag_ = null;
+function carGrabOn_(el){
+  try {
+    el.classList.add('grab');
+    carHold_.skip = Date.now();         /* 長押しの後に、ふきだしを出さない */
+    if (navigator.vibrate) { try { navigator.vibrate(12); } catch (e) {} }
+  } catch (e) {}
+}
+function carDragEnd_(){
+  const d = carDrag_;
+  carDrag_ = null;
+  if (!d) return;
+  try { clearTimeout(d.t); } catch (e) {}
+  if (!d.on) return;
+  try {
+    d.el.classList.remove('grab');
+    const g = d.el.querySelector('.bndrag');
+    if (g) {
+      g.classList.add('back');
+      g.setAttribute('transform', 'translate(0,0)');
+      setTimeout(function (){ try { g.classList.remove('back'); } catch (e) {} }, 420);
+    }
+    /* ★放した拍子に、たまに大当たりが始まります（ご指示・2026/11/30） */
+    if (d.moved && Math.random() < 0.34) setTimeout(bnFever_, 260);
+  } catch (e) {}
+}
+function carDragWire_(){
+  if (carDragWire_.done || typeof document === 'undefined') return;
+  carDragWire_.done = true;
+  const B = document.body;
+  B.addEventListener('pointerdown', function (e){
+    const car = e.target.closest ? e.target.closest('[data-car]') : null;
+    if (!car) return;
+    const svg = car.closest('svg');
+    if (!svg) return;
+    const r = svg.getBoundingClientRect();
+    const d = { el: car, x0: e.clientX, y0: e.clientY, on: false, moved: false,
+      kx: 320 / (r.width || 1), ky: 130 / (r.height || 1), t: 0 };
+    d.t = setTimeout(function (){ d.on = true; carGrabOn_(car); }, 300);
+    carDrag_ = d;
+  }, { passive: true });
+  B.addEventListener('pointermove', function (e){
+    const d = carDrag_;
+    if (!d) return;
+    const dx = e.clientX - d.x0, dy = e.clientY - d.y0;
+    if (!d.on) {
+      /* つかむ前に指が動いたら、ページを動かしたいのだと見なします */
+      if (Math.abs(dx) > 9 || Math.abs(dy) > 9) { clearTimeout(d.t); carDrag_ = null; }
+      return;
+    }
+    d.moved = true;
+    const g = d.el.querySelector('.bndrag');
+    if (g) g.setAttribute('transform', 'translate(' +
+      (dx * d.kx).toFixed(1) + ',' + (dy * d.ky).toFixed(1) + ')');
+  }, { passive: true });
+  B.addEventListener('pointerup', carDragEnd_, { passive: true });
+  B.addEventListener('pointercancel', carDragEnd_, { passive: true });
+}
+
 function carHold_(el){
+  /* 長押しで動かしたあとは、ふきだしを出しません（つかんだだけのため） */
+  if (carHold_.skip && Date.now() - carHold_.skip < 700) return;
   try {
     const card = el.closest ? el.closest('.bncard') : null;
     if (!card) return;
@@ -2697,6 +2862,9 @@ function carHold_(el){
       bub.style.top = Math.max(4, Math.round(r.top - c.top - bub.offsetHeight - 6)) + 'px';
     } catch (e) {}
 
+    /* ★たまに、押しただけで大当たりが始まります（ご指示・2026/11/30） */
+    if (Math.random() < 0.12) setTimeout(bnFever_, 700);
+
     /* 6秒たったら、また走り出します */
     carHold_.t = setTimeout(function (){
       try {
@@ -2707,6 +2875,244 @@ function carHold_(el){
       carHold_.t = 0;
     }, 6000);
   } catch (e) {}
+}
+
+/* ================================================================
+ *  「○○アンロックしてねぇヤツ、いねぇよなぁ！？」（ご指示・2026/11/30）
+ *
+ *  まーく様のご指示：「車イラストページでも
+ *  ○○アンロックしてねぇヤツ、いねぇよなぁ！？ と、開いた時に
+ *  1回は見れる形で 対象のメンバーの顔から、吹き出しを出して、
+ *  文言をだして見れるようにして欲しいです」
+ *
+ *  ★出すのは **1回の開きにつき1度だけ**。毎回出すと、うるさくなります。
+ *  ★中身は「まだ取っていないしるし」から1つ。取るものが無ければ出しません。
+ *  ★顔は、絵のある4人から1人。名前も出します（だれが言っているか分かるように）。
+ * ================================================================ */
+let bnTaunted_ = false;
+function bnTaunt_(){
+  if (bnTaunted_) return;
+  const card = document.querySelector('.bncard');
+  if (!card) return;
+  let yet = [];
+  try { yet = troAll().filter(function (x){ return !x.on; }); } catch (e) { yet = []; }
+  if (!yet.length) return;                       /* ぜんぶ取っていれば、言いません */
+  bnTaunted_ = true;
+  const t = yet[Math.floor(Math.random() * yet.length)];
+  let fc = null;
+  try { fc = facePick(); } catch (e) { fc = null; }
+  if (!fc) return;
+  const box = document.createElement('div');
+  box.className = 'bntaunt';
+  box.innerHTML =
+    '<span class="tf"><img alt="" decoding="async"><b></b></span>' +
+    '<span class="tb"></span>';
+  const im = box.querySelector('img');
+  if (im && typeof sayFaceSrc === 'function') im.src = sayFaceSrc(fc.k, true);
+  box.querySelector('.tf b').textContent = fc.n;
+  box.querySelector('.tb').textContent =
+    '「' + String(t.n || '') + '」アンロックしてねぇヤツ、いねぇよなぁ！？';
+  card.appendChild(box);
+  /* ★絵の中（空のすぐ下）に置きます。箱の一番下に置くと、
+       天気やボタンの上にかぶってしまうためです。 */
+  try {
+    const svg = card.querySelector('.bnsvg');
+    if (svg) box.style.top = Math.max(8, svg.clientHeight - (box.offsetHeight || 46) - 6) + 'px';
+  } catch (e) {}
+  const away = function (){ try { box.remove(); } catch (e) {} };
+  box.addEventListener('click', away);
+  setTimeout(away, 8000);
+}
+
+/* ================================================================
+ *  いきなり起きること（ご指示・2026/11/30）
+ *
+ *  まーく様のご指示：「いきなり建物が爆発したり、ロケラン撃ってくる
+ *  世紀末が出てきたり … 色々ぶっ飛んだ要素を沢山盛り込んでください」
+ *
+ *  ★25〜55秒に1回、でたらめに1つ起きます。数秒で消えます。
+ *  ★動かしているのは CSS だけ。絵を描き直していないので、
+ *    電池も通信も食いません。
+ *  ★動きを切っておられる方の画面では、1つも起こしません。
+ * ================================================================ */
+const BN_HAPS = ['boom', 'rocket', 'ufo', 'meteor', 'money', 'kaiju'];
+let bnHapT_ = 0;
+function bnHapStop_(){
+  try { clearTimeout(bnHapT_); } catch (e) {}
+  bnHapT_ = 0;
+}
+function bnHapStart_(){
+  bnHapStop_();
+  try {
+    if (window.matchMedia &&
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  } catch (e) {}
+  const next = function (){
+    bnHapT_ = setTimeout(function (){
+      try { bnHapGo_(); } catch (e) {}
+      next();
+    }, 25000 + Math.floor(Math.random() * 30000));
+  };
+  next();
+}
+/** 1つ起こします（絵の中に足して、数秒で外します） */
+function bnHapGo_(k){
+  const svg = document.querySelector('.bncard .bnsvg');
+  if (!svg) { bnHapStop_(); return; }
+  const kind = k || BN_HAPS[Math.floor(Math.random() * BN_HAPS.length)];
+  const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+  g.setAttribute('class', 'bnhap hp-' + kind);
+  g.innerHTML = bnHapSvg_(kind);
+  svg.appendChild(g);
+  /* 画面ごと ゆれるもの（爆発・隕石・怪獣）だけ、箱もゆらします */
+  if (kind === 'boom' || kind === 'meteor' || kind === 'kaiju') {
+    const card = svg.closest('.bncard');
+    if (card) {
+      card.classList.add('shake');
+      setTimeout(function (){ try { card.classList.remove('shake'); } catch (e) {} }, 700);
+    }
+  }
+  /* ★ロケランは、当たって爆発するところまで（世紀末なので） */
+  if (kind === 'rocket') setTimeout(function (){ try { bnHapGo_('boom'); } catch (e) {} }, 2200);
+  setTimeout(function (){ try { g.remove(); } catch (e) {} }, 4200);
+  /* ★たまに、そのまま大当たりが始まります（いきなり画面が変わります） */
+  if (!k && Math.random() < 0.14) setTimeout(bnFever_, 2600);
+}
+/** それぞれの絵（道と空の上に、1つだけ置きます） */
+function bnHapSvg_(k){
+  if (k === 'boom') {
+    /* ビルが爆発します */
+    const x = 60 + Math.floor(Math.random() * 180);
+    return '<g class="hpboom" transform="translate(' + x + ',62)">' +
+      '<path d="M0 -22 L7 -8 L22 -11 L12 2 L24 12 L8 12 L10 26 L-1 15 L-13 25 ' +
+      'L-11 11 L-26 11 L-15 1 L-24 -11 L-9 -8 Z" fill="#F7B23B"/>' +
+      '<path d="M0 -14 L5 -5 L14 -7 L8 2 L15 8 L5 8 L6 17 L-1 10 L-8 16 ' +
+      'L-7 7 L-16 7 L-9 1 L-15 -7 L-6 -5 Z" fill="#FFF0B8"/></g>' +
+      '<g class="hpsmoke" transform="translate(' + x + ',52)">' +
+      '<circle r="9" fill="#6B7280" opacity=".55"/>' +
+      '<circle cx="11" cy="-5" r="6" fill="#6B7280" opacity=".4"/>' +
+      '<circle cx="-11" cy="-4" r="7" fill="#6B7280" opacity=".45"/></g>';
+  }
+  if (k === 'rocket') {
+    /* 世紀末。右からロケットランチャーを撃ってきます */
+    return '<g class="hpmad" transform="translate(296,' + (112 - 16) + ')">' +
+      '<circle cx="0" cy="-4" r="4" fill="#2B3350"/>' +
+      '<rect x="-4" y="0" width="8" height="12" rx="2" fill="#3A2F2A"/>' +
+      '<rect x="-16" y="-2" width="16" height="4" rx="1.6" fill="#4B5563"/>' +
+      '<path d="M-2 -8 L6 -12 L8 -6 Z" fill="#8B2F2F"/></g>' +
+      '<g class="hpshot"><path d="M0 0 L10 0 L14 2.5 L10 5 L0 5 Z" fill="#E23B30"/>' +
+      '<path d="M0 1 L-9 2.5 L0 4 Z" fill="#F7B23B"/></g>';
+  }
+  if (k === 'ufo') {
+    /* UFOが、車を吊り上げようとします */
+    return '<g class="hpufo">' +
+      '<path d="M0 30 L-20 92 L20 92 Z" fill="#8FE3C0" opacity=".22"/>' +
+      '<ellipse cx="0" cy="26" rx="22" ry="7" fill="#C9D3E6"/>' +
+      '<ellipse cx="0" cy="21" rx="11" ry="8" fill="#8FE3C0" opacity=".9"/>' +
+      '<circle cx="-13" cy="28" r="2" fill="#FFE08A"/>' +
+      '<circle cx="0" cy="29" r="2" fill="#FFE08A"/>' +
+      '<circle cx="13" cy="28" r="2" fill="#FFE08A"/></g>';
+  }
+  if (k === 'meteor') {
+    return '<g class="hpmet">' +
+      '<path d="M0 0 L-26 -12 L-24 -4 L-30 -2 Z" fill="#F7B23B" opacity=".75"/>' +
+      '<circle r="4.5" fill="#FFF0B8"/></g>';
+  }
+  if (k === 'money') {
+    /* 万札が降ります（縁起かつぎ） */
+    let o = '<g class="hpmoney">';
+    for (let i = 0; i < 9; i++) {
+      o += '<g class="mn' + i + '" style="animation-delay:' + (i * .18).toFixed(2) + 's">' +
+           '<rect x="' + (14 + i * 34) + '" y="-12" width="15" height="8" rx="1.5" ' +
+           'fill="#C9E7C0" stroke="#7FA98A" stroke-width="0.6"/></g>';
+    }
+    return o + '</g>';
+  }
+  /* 怪獣が、ビルのうしろを歩きます */
+  return '<g class="hpkaiju">' +
+    '<path d="M0 0 L8 -26 L14 -30 L20 -26 L26 -6 L34 -4 L34 4 L22 4 L20 -8 ' +
+    'L12 -6 L10 6 L2 6 Z" fill="#2F6B4F"/>' +
+    '<circle cx="17" cy="-25" r="1.6" fill="#FFE08A"/>' +
+    '<path d="M-2 2 L-14 10 L-2 8 Z" fill="#2F6B4F"/></g>';
+}
+
+/* ================================================================
+ *  「ボタンを押せッ!!!!!」（ご指示・2026/11/30）
+ *
+ *  まーく様のご指示：「いきなり画面自体が変わって
+ *  ボタンと押せッ!!!!!(パチンコの大当たり前)という演出で
+ *  ボタンを押した時に、今日は どの乗り場で、どこまでのロング…の
+ *  縁起の良い、大当たり演出の占い結果を出したり」
+ *
+ *  ★これは **占い**です。記録からの予想ではありません。
+ *    画面にも、そう書きます（本当の見込みだと思われると困るため）。
+ *  ★出てくる乗り場だけは、**本当にロングが出た乗り場**から選びます。
+ *    無い所の名前を出すと、知らない乗り場を探しにいかせてしまいます。
+ *  ★結果は その日かぎり。開き直しても変わりません（1日1つ）。
+ * ================================================================ */
+const BN_TOI = ['奈良', '京都', '滋賀', '和歌山', '三重', '神戸', '姫路',
+                '岡山', '名古屋', '福井', '伊勢', '白浜'];
+/** その日の数（同じ日は、だれが見ても同じ結果） */
+function bnSeed_(){
+  const d = new Date();
+  const u = String((ME && ME.user && ME.user.id) || '');
+  let h = d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate();
+  for (let i = 0; i < u.length; i++) h = (h * 31 + u.charCodeAt(i)) % 99991;
+  return h;
+}
+/** きょうの占い（乗り場は、本当にロングが出た所から） */
+function bnUranai_(){
+  const h = bnSeed_();
+  let pl = [];
+  try {
+    const R = records.filter(function (r){
+      return hasFare(r) && fareBand(r.fare) === 'L' && r.place;
+    });
+    pl = [...new Set(R.map(function (r){ return r.place; }))];
+    if (!pl.length) pl = [...new Set(records.map(function (r){ return r.place; }).filter(Boolean))];
+  } catch (e) { pl = []; }
+  const place = pl.length ? pl[h % pl.length] : '';
+  const toi = BN_TOI[(h >> 3) % BN_TOI.length];
+  const hour = 17 + ((h >> 5) % 12);
+  return { place: place, toi: toi,
+           hour: (hour >= 24 ? hour - 24 : hour) + '時台' };
+}
+/** 大当たりの演出を出します */
+function bnFever_(){
+  if (document.querySelector('.fever')) return;
+  const box = document.createElement('div');
+  box.className = 'modal fever';
+  box.innerHTML =
+    '<div class="fvbox">' +
+      '<div class="fvtop">' +
+        '<div class="fvsub">き、来たか…！？</div>' +
+        '<div class="fvbig">ボタンを押せッ!!!!!</div>' +
+      '</div>' +
+      '<button class="fvbtn" id="fvGo" type="button">押</button>' +
+      '<div class="fvfoot"><button class="mini" id="fvNo">やめとく</button></div>' +
+    '</div>';
+  document.body.appendChild(box);
+  try { document.body.classList.add('modalon'); } catch (e) {}
+  const close = function (){
+    try { box.remove(); document.body.classList.remove('modalon'); } catch (e) {}
+  };
+  box.querySelector('#fvNo').addEventListener('click', close);
+  box.querySelector('#fvGo').addEventListener('click', function (){
+    const u = bnUranai_();
+    box.querySelector('.fvbox').innerHTML =
+      '<div class="fvhit">大当たり</div>' +
+      '<div class="fvres">' +
+        '<p class="l">きょうの縁起</p>' +
+        (u.place ? '<p class="b">' + esc(u.place) + '</p>' : '') +
+        '<p class="l">この乗り場から、' + esc(u.hour) + '</p>' +
+        '<p class="b2">' + esc(u.toi) + 'まで ロング</p>' +
+      '</div>' +
+      '<p class="note">これは占いです。記録からの予想ではありません。' +
+      '乗り場だけ、本当にロングが出た所から選んでいます。</p>' +
+      '<div class="fvfoot"><button class="btn" id="fvNo2">閉じる</button></div>';
+    box.querySelector('#fvNo2').addEventListener('click', close);
+    try { if (navigator.vibrate) navigator.vibrate([30, 60, 30, 60, 120]); } catch (e) {}
+  });
 }
 
 /* ------------------------------------------------------------
@@ -2848,7 +3254,7 @@ function bannerSvg(area, sky, wx){
        '<stop offset="0" stop-color="' + sky.a + '"/>' +
        '<stop offset="1" stop-color="' + sky.b + '"/></linearGradient>' +
        /* 運転席の顔を、丸く切り抜く型（ご指示・2026/11/29） */
-       '<clipPath id="bnfcclip"><circle r="4.2"/></clipPath></defs>' +
+       '<clipPath id="bnfcclip"><circle cy="-6.4" r="7.6"/></clipPath></defs>' +
        '<rect width="' + W + '" height="' + H + '" fill="url(#bnsky)"/>';
   /* 星（夜だけ） */
   if (sky.s > 0) {
@@ -2901,8 +3307,10 @@ function bannerSvg(area, sky, wx){
   {
     const who = crewToday();
     const n = Math.max(1, who.length);
-    /* ★車の形は、そろえたしるしの数で変わります（ご指示・2026/11/25） */
-    const g = carGrade();
+    /* ★車の形は、そろえたしるしの数で変わります（ご指示・2026/11/25）。
+         ★1台ずつ **その人の** 数で決めます（ご指摘・2026/11/30）。
+           自分の数を ぜんぶに当てはめていたので、ご自分が金になると
+           みんなの車まで金になっていました。 */
     /* ★1台ずつ 速さを変えます（ご指示・2026/11/29「飽きのこない作りに」）。
          ぜんぶ同じ速さだと、並んだまま流れて 見ていてつまらないためです。 */
     const spd = [11, 9.6, 12.4, 10.4, 13, 8.9];
@@ -2912,6 +3320,8 @@ function bannerSvg(area, sky, wx){
     for (let i = 0; i < n; i++) {
       const nm = who[i] || '';
       const fk = crewFace_(nm);
+      const uid = crewUid_(nm);
+      const g = carGrade(uid ? troGotOf_(uid) : 0);
       /* ★押せるように、名前と顔を 札に書いておきます（ご指示・2026/11/29）。
            押したときに、その人の顔とひとことを出すためです。 */
       s += '<g class="bncar' + (g.deco === 'gold' ? ' gold' : '') + '" data-car="' + i +
@@ -2919,9 +3329,16 @@ function bannerSvg(area, sky, wx){
            ' style="animation-delay:' + (-i * 2.1).toFixed(1) + 's;' +
            'animation-duration:' + spd[i % spd.length] + 's">' +
            /* 指で押せる広さを、車のまわりに足します（車だけでは細すぎます） */
-           '<rect x="-3" y="' + (GND - 22) + '" width="' + (g.deco === 'long' || g.deco === 'gold' ? 50 : 40) +
-           '" height="26" fill="#000000" opacity="0" pointer-events="all"/>' +
-           carSvg_(g, GND - 12, fk, nm, ((dayN + i * 3) % 5) < 2) + '</g>';
+           /* ★つかんで動かす箱（ご指示・2026/11/30）。
+                動かすのは この中だけにします。外の g は走る動きに
+                使っているので、両方を同じところで動かすと けんかします。 */
+           '<g class="bndrag">' +
+           /* 指で押せる広さを、車のまわりに足します（車だけでは細すぎます） */
+           '<rect x="-3" y="' + (GND - 30) + '" width="' + (g.deco === 'long' || g.deco === 'gold' ? 50 : 40) +
+           '" height="34" fill="#000000" opacity="0" pointer-events="all"/>' +
+           carSvg_(g, GND - 12, fk, nm, ((dayN + i * 3) % 5) < 2) +
+           carSweat_(GND - 12) +
+           '</g></g>';
     }
   }
   /* 雨（降っているときだけ） */
@@ -3162,7 +3579,7 @@ function bannerCard(){
       (bnPos ? '<span class="bnnote">いまいる所に合わせています</span>'
              : '<button class="mini" id="bnHere">いまいる所に合わせる</button>') +
       /* ★押せることが分からないと、だれも気づけません（1行だけ） */
-      '<span class="bnnote">車を押すと、止まります</span>' +
+      '<span class="bnnote">車を押すと止まります。長押しでつかめます</span>' +
       /* ★雨雲レーダーへのボタンも、外しました（ご指示・2026/11/25） */
     '</div>' +
   '</div>';

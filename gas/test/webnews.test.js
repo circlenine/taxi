@@ -5517,7 +5517,7 @@ console.log('\n■ 走る車と、しるし（ご指示・2026/11/25）');
   });
   /* 区切りのよいアンロックを、ふきだしに出します */
   t(/const TRO_MARKS = \[10, 25, 50, 75, 100\];/.test(app), '★★★区切りは 10・25・50・75・100');
-  t(/がアンロック数' \+ m \+ 'を達成しました'/.test(app), '★★★その文が出る');
+  t(/'がアンロック数' \+ x\.mark \+ 'を達成しました'/.test(app), '★★★その文が出る');
   /* ★みんなの画面に出します（台帳の棚 tro_marks を使います） */
   t(/from\('tro_marks'\)/.test(app), '★★★みんなのぶんも、台帳から読む');
   t(/create table if not exists public\.tro_marks/.test(
@@ -5718,7 +5718,8 @@ console.log('\n■ 走っている車を、押してつかめる（ご指示・2
   }
 
   /* 押せることが分からないと、だれも気づけない */
-  t(/車を押すと、止まります/.test(app), '　 押せることを、1行だけ書いてある');
+  t(/車を押すと止まります。長押しでつかめます/.test(app),
+    '　 押せることを、1行だけ書いてある');
 }
 
 console.log('\n■ みんなの記録を、この画面の中で描く（ご指示・2026/11/30）');
@@ -5760,6 +5761,73 @@ console.log('\n■ みんなの記録を、この画面の中で描く（ご指�
   t(/\.mnbar\.top \.fill\{/.test(css2()), '　 一番高いところが分かる');
   t(/\.mnride\.bL\{border-left-color:#6FD8A8\}/.test(css2()),
     '★★★ショート・ミドル・ロングの色は、ほかの画面と同じ');
+}
+
+console.log('\n■ 車は その人のもの・つかめる・ぶっ飛んだ要素（ご指示・2026/11/30）');
+{
+  /* ★しくじり：走っている車 ぜんぶに「自分のしるしの数」を当てていた。
+       ご自分が金のリムジンになると、みんなの車まで金になっていた。 */
+  t(/function troGotOf_\(uid\)/.test(app), '★★★その人のしるしの数を、その人の記録から数える');
+  t(/const g = carGrade\(uid \? troGotOf_\(uid\) : 0\);/.test(app),
+    '★★★車は1台ずつ、その人の数で決める');
+  t(!/const g = carGrade\(\);[\s\S]{0,400}for \(let i = 0; i < n; i\+\+\)/.test(app),
+    '★★★ぜんぶに同じ数を当てはめていない');
+  t(/function crewUid_\(nm\)/.test(app), '　 名前から、その人を見つける');
+  t(/troGotClear_\(\)/.test(app), '　 記録が入れ替わったら、数え直す');
+
+  /* 顔を バカでかく */
+  t(/r="8\.6"/.test(app), '★★★顔は、車より大きいくらい');
+  t(/class="bnhead"/.test(app), '　 顔だけを動かせる');
+
+  /* 長押しでつかむ */
+  t(/function carDragWire_\(\)/.test(app), '★★★長押しで、車をつかめる');
+  t(/carDragWire_\.done/.test(app), '　 受け付けは1回だけ付ける');
+  t(/kx: 320 \/ \(r\.width \|\| 1\)/.test(app),
+    '★★★指の動きを、絵の中の長さに直してから動かす');
+  t(/class="bndrag"/.test(app) && /\.bndrag\.back\{transition:/.test(css2()),
+    '　 離すと、もとの道へ戻る');
+  t(/function carSweat_\(/.test(app) && /\.bncar\.grab \.bnswt path\{animation:/.test(css2()),
+    '★★★つかんでいる間は、あせが出る');
+  t(/carHold_\.skip/.test(app), '　 長押しのあとに、ふきだしを出さない');
+
+  /* いきなり起きること */
+  t(/const BN_HAPS = \['boom', 'rocket', 'ufo', 'meteor', 'money', 'kaiju'\]/.test(app),
+    '★★★爆発・ロケラン・UFO・隕石・万札・怪獣');
+  t(/function bnHapStart_\(\)/.test(app) && /bnHapStop_\(\)/.test(app),
+    '　 ほかの画面では、黙って止める');
+  t(/prefers-reduced-motion: reduce\)'\)\.matches\) return;/.test(app),
+    '★★★動きを切っておられる方の画面では、1つも起こさない');
+
+  /* 大当たり（占い） */
+  t(/function bnFever_\(\)/.test(app) && /ボタンを押せッ!!!!!/.test(app),
+    '★★★「ボタンを押せッ!!!!!」の演出がある');
+  t(/これは占いです。記録からの予想ではありません。/.test(app),
+    '★★★占いだと、画面にはっきり書く（記録からの予想と まちがえさせない）');
+  t(/fareBand\(r\.fare\) === 'L' && r\.place/.test(app),
+    '★★★乗り場は、本当にロングが出た所から選ぶ');
+  t(/function bnSeed_\(\)/.test(app), '　 結果は その日かぎり（開き直しても変わらない）');
+
+  /* アンロックのお知らせ */
+  t(/String\(x\.user_id \|\| ''\) !== me;/.test(app),
+    '★★★自分のぶんは、自分の画面には出さない');
+  t(/k: crewFace_\(who\)/.test(app), '★★★その人の顔を付ける');
+  t(/say\.face/.test(sh2()), '　 ふきだしが、その顔を使う');
+
+  /* 開いたときの一言 */
+  t(/function bnTaunt_\(\)/.test(app), '★★★開いたときに1度だけ、だれかが言う');
+  t(/アンロックしてねぇヤツ、いねぇよなぁ！？/.test(app), '　 文言はそのまま');
+  t(/if \(bnTaunted_\) return;/.test(app), '　 毎回は出さない');
+  t(/\.bntaunt\{position:absolute/.test(css2()), '　 その見た目もある');
+
+  /* 動きを切っておられる方の画面では、ぜんぶ止まる */
+  {
+    const segs = css2().match(/@media\(prefers-reduced-motion:reduce\)\{[\s\S]*?\n\}/g) || [];
+    const all = segs.join('\n');
+    ['.bncar.grab .bnswt path', '.hpboom', '.hpmad', '.hpkaiju', '.fvbig', '.bntaunt']
+      .forEach(function (k){
+        t(all.indexOf(k) !== -1, '　 ' + k + ' も止める');
+      });
+  }
 }
 
 console.log(fail ? ('\n☓ ' + fail + '件 こけました') : '\n全テスト通過');

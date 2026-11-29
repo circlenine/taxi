@@ -3663,3 +3663,112 @@ body.saycl .toc{bottom:calc(42px + env(safe-area-inset-bottom, 0px)) !important}
   .mnrow .p{flex-basis:30%}
   .mnbars{height:96px}
 }
+
+/* ================================================================
+ *  つかんで動かす・いきなり起きること・大当たり（ご指示・2026/11/30）
+ *    「各車はタップ長押して動かせるようにできないでしょうか
+ *      持ったら、💦みたいなものをだして、焦ってたり
+ *      いきなり建物が爆発したり、ロケラン撃ってくる世紀末が…
+ *      ボタンと押せッ!!!!!(パチンコの大当たり前)という演出で」
+ *
+ *  ★動かしているのは CSS だけ。絵を描き直していません。
+ *  ★動きを切っておられる方の画面では、1つも動かしません（一番下）。
+ * ================================================================ */
+.bncar.grab{animation-play-state:paused;
+  filter:drop-shadow(0 0 4px rgba(255,216,110,.95))}
+.bndrag.back{transition:transform .34s cubic-bezier(.3,1.4,.5,1)}
+/* あせ（つかんでいる間だけ） */
+.bnswt{opacity:0}
+@keyframes bnswt{0%{opacity:0;transform:translateY(0) scale(.6)}
+  35%{opacity:1}100%{opacity:0;transform:translateY(-7px) scale(1.15)}}
+.bncar.grab .bnswt{opacity:1}
+.bncar.grab .bnswt path{animation:bnswt .9s ease-out infinite}
+.bncar.grab .bnswt path:nth-child(2){animation-delay:.3s}
+.bncar.grab .bnswt path:nth-child(3){animation-delay:.6s}
+/* つかんでいる間は、顔がふるえます（焦っている） */
+@keyframes bnpanic{0%,100%{transform:translateX(0)}
+  25%{transform:translateX(-.8px)}75%{transform:translateX(.8px)}}
+.bncar.grab .bnhead{animation:bnpanic .12s linear infinite}
+
+/* いきなり起きること */
+.bncard.shake{animation:bncardShake .5s ease-in-out}
+@keyframes bncardShake{0%,100%{transform:translate(0,0)}
+  20%{transform:translate(-3px,2px)}40%{transform:translate(3px,-2px)}
+  60%{transform:translate(-2px,-2px)}80%{transform:translate(2px,2px)}}
+@keyframes hpboom{0%{transform:scale(.2);opacity:0}
+  18%{transform:scale(1.15);opacity:1}60%{transform:scale(1);opacity:1}
+  100%{transform:scale(1.3);opacity:0}}
+.hpboom{animation:hpboom 1.5s ease-out forwards;transform-origin:center}
+@keyframes hpsmoke{0%{opacity:0;transform:translateY(0) scale(.5)}
+  30%{opacity:.8}100%{opacity:0;transform:translateY(-26px) scale(1.6)}}
+.hpsmoke{animation:hpsmoke 3.2s ease-out forwards}
+@keyframes hpmad{0%{transform:translateX(40px);opacity:0}
+  20%,80%{transform:translateX(0);opacity:1}
+  100%{transform:translateX(40px);opacity:0}}
+.hpmad{animation:hpmad 3.6s ease-in-out forwards}
+@keyframes hpshot{0%{transform:translate(280px,92px);opacity:0}
+  18%{opacity:1}92%{transform:translate(30px,92px);opacity:1}
+  100%{transform:translate(20px,92px);opacity:0}}
+.hpshot{animation:hpshot 1.6s linear .7s forwards;opacity:0}
+@keyframes hpufo{0%{transform:translate(-40px,6px)}
+  40%,60%{transform:translate(160px,6px)}100%{transform:translate(360px,6px)}}
+.hpufo{animation:hpufo 4s ease-in-out forwards}
+@keyframes hpmet{0%{transform:translate(330px,-20px)}
+  100%{transform:translate(40px,120px)}}
+.hpmet{animation:hpmet 1.5s linear forwards}
+@keyframes hpmoney{0%{transform:translateY(0);opacity:0}
+  12%{opacity:1}100%{transform:translateY(140px) rotate(28deg);opacity:0}}
+.hpmoney > g{animation:hpmoney 3.4s linear forwards;opacity:0}
+@keyframes hpkaiju{0%{transform:translate(-40px,86px)}
+  100%{transform:translate(340px,86px)}}
+.hpkaiju{animation:hpkaiju 4.2s linear forwards}
+
+/* 大当たり（パチンコの、当たる前のあれ） */
+.fever{z-index:2200;background:rgba(6,2,8,.92)}
+.fvbox{width:min(92vw,420px);text-align:center;padding:18px 14px;
+  border-radius:16px;background:linear-gradient(180deg,#2A0B14,#120610);
+  border:2px solid #E23B30;box-shadow:0 0 28px rgba(226,59,48,.55)}
+@keyframes fvflash{0%,100%{opacity:1}50%{opacity:.35}}
+.fvsub{font-size:13px;color:#FFD86E;margin:0 0 6px;letter-spacing:.08em}
+.fvbig{font-size:clamp(22px,7.4vw,34px);font-weight:900;color:#FFFFFF;
+  line-height:1.15;text-shadow:0 0 12px rgba(226,59,48,.9);
+  animation:fvflash .34s steps(1) infinite}
+.fvbtn{margin:16px auto 10px;display:block;width:132px;height:132px;
+  border-radius:50%;border:5px solid #FFF0B8;color:#FFFFFF;
+  font-size:46px;font-weight:900;cursor:pointer;
+  background:radial-gradient(circle at 35% 30%,#FF6A5E,#9E1710);
+  box-shadow:0 10px 0 #6E0E09,0 0 26px rgba(255,120,90,.7)}
+.fvbtn:active{transform:translateY(8px);box-shadow:0 2px 0 #6E0E09}
+.fvfoot{margin-top:6px}
+.fvhit{font-size:clamp(26px,9vw,44px);font-weight:900;color:#FFD86E;
+  text-shadow:0 0 16px rgba(255,216,110,.9);animation:fvflash .3s steps(1) 6}
+.fvres{margin:10px 0 6px}
+.fvres .l{margin:2px 0;font-size:12.5px;color:#FFFFFF;opacity:.9}
+.fvres .b{margin:4px 0;font-size:clamp(20px,6.6vw,30px);font-weight:900;color:#FFFFFF}
+.fvres .b2{margin:4px 0;font-size:clamp(18px,6vw,26px);font-weight:900;color:#6FD8A8}
+.fever .note{color:#FFFFFF;opacity:.82}
+
+@media(prefers-reduced-motion:reduce){
+  .bncar.grab .bnswt path,.bncar.grab .bnhead,.bncard.shake,
+  .hpboom,.hpsmoke,.hpmad,.hpshot,.hpufo,.hpmet,.hpmoney > g,.hpkaiju,
+  .fvbig,.fvhit{animation:none}
+  .bndrag.back{transition:none}
+  .hpshot,.hpmoney > g{opacity:1}
+}
+/* 「○○アンロックしてねぇヤツ、いねぇよなぁ！？」（ご指示・2026/11/30） */
+.bntaunt{position:absolute;left:8px;right:8px;top:8px;z-index:4;
+  display:flex;align-items:flex-end;gap:7px;cursor:pointer}
+.bntaunt .tf{flex:0 0 auto;display:flex;flex-direction:column;align-items:center}
+.bntaunt .tf img{width:34px;height:34px;border-radius:50%;
+  border:2px solid #FFD86E;background:#0C1020;object-fit:cover}
+.bntaunt .tf b{font-size:9px;color:#FFD86E;margin-top:1px}
+.bntaunt .tb{flex:1 1 auto;min-width:0;padding:7px 10px;border-radius:12px;
+  background:rgba(10,14,28,.94);border:1px solid rgba(255,216,110,.6);
+  font-size:12.5px;line-height:1.35;color:#FFFFFF;
+  box-shadow:0 3px 10px rgba(0,0,0,.45)}
+@keyframes bntauntIn{0%{opacity:0;transform:translateY(8px)}100%{opacity:1;transform:none}}
+.bntaunt{animation:bntauntIn .3s ease-out both}
+@media (max-width:340px){ .bntaunt .tb{font-size:11.5px;padding:6px 8px} }
+@media(prefers-reduced-motion:reduce){
+  .bntaunt{animation:none}
+}

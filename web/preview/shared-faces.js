@@ -130,7 +130,17 @@ const SAY_MAX = 34;
  * ★お知らせがあるときは、まずそれを出し、そのあと ふだんの交互に戻ります。
  */
 let _sayNews = [];
-function sayNewsSet(list){ _sayNews = (list || []).slice(0, 6); }
+/*
+ * ★お知らせは、字だけでも、{ t:字, k:顔のしるし } でも入れられます
+ *   （ご指示・2026/11/30「各メンバーのアンロック解除時は
+ *     きちんと、メンバーにあったイラストで統一してほしい」）。
+ *   顔のしるしが入っていれば、その人の顔を出します。
+ */
+function sayNewsSet(list){
+  _sayNews = (list || []).slice(0, 6).map(function (x){
+    return (x && typeof x === 'object') ? x : { t: String(x == null ? '' : x), k: '' };
+  });
+}
 
 /* 必ず交互に出します（ぼやき → ありがとう → ぼやき → …） */
 let _sayTurn = 0;
@@ -139,8 +149,8 @@ function sayNext(){
   /* 3回に1回は、お知らせを出します（毎回だと、ひとことが出なくなります） */
   if (_sayNews.length && (_sayTurn % 3 === 2)) {
     _sayTurn++;
-    const t = _sayNews[(_sayNewsAt++) % _sayNews.length];
-    return { t: t, good: true, news: true };
+    const x = _sayNews[(_sayNewsAt++) % _sayNews.length];
+    return { t: x.t, good: true, news: true, face: x.k || '' };
   }
   const arr = (_sayTurn++ % 2 === 0) ? _sayB : _sayG;
   return { t: pick(arr), good: arr === _sayG };
