@@ -12071,18 +12071,17 @@ function vnGasPush_() {
      *     （時間でしぼると、止まったときの戻り道が古いままになるため）。
      */
     /*
-     * ★外から起こせる受け口の住所も、いっしょに置きます（2026/11/30・ご指示）。
-     *   いままで置いていた住所は、外から叩くと断られます（403）。
-     *   止まったときに こちらから起こせなかったのは、これが理由でした。
-     *   まだ用意できていなければ、空のままにします（置き方は変えません）。
+     * ★外から起こせる受け口の住所は、ここには置きません（2026/11/30）。
+     *   この紙は、だれでも開けるところに出ます。
+     *   鍵なしで叩ける住所を ここに書くと、だれにでも叩かれ、
+     *   1日90分の持ち時間を 他人に使い切られてしまいます。
+     *   その住所は、ドライブの「クロちゃんへの報告.txt」にだけ出します
+     *   （まーく様とクロちゃんしか見られない紙です）。
      */
-    let open = "";
-    try { open = (typeof updOpenUrl_ === "function") ? String(updOpenUrl_() || "") : ""; } catch (e) { open = ""; }
-
     try {
       const pr1 = PropertiesService.getScriptProperties();
-      if (String(pr1.getProperty("VN_GAS_URL") || "") === (url + "|" + open)) return true;
-      pr1.setProperty("VN_GAS_URL", url + "|" + open);
+      if (String(pr1.getProperty("VN_GAS_URL") || "") === url) return true;
+      pr1.setProperty("VN_GAS_URL", url);
     } catch (e) {}
 
     const base = "https://api.github.com/repos/" + updRepo_() + "/contents/" + VN_GAS_PATH;
@@ -12101,13 +12100,13 @@ function vnGasPush_() {
       }
     } catch (e) {}
 
-    /* 住所が どちらも同じなら、置き直しません */
+    /* 住所が同じなら、置き直しません */
     try {
       const old = JSON.parse(prev);
-      if (old && String(old.exec || "") === url && String(old.open || "") === open) return true;
+      if (old && String(old.exec || "") === url) return true;
     } catch (e) {}
 
-    const body = { exec: url, open: open,
+    const body = { exec: url,
       at: Utilities.formatDate(new Date(), "Asia/Tokyo", "yyyy-MM-dd HH:mm") };
     const payload = { message: "受け口の住所を置き直した（じどう）",
                       content: Utilities.base64Encode(JSON.stringify(body, null, 1), Utilities.Charset.UTF_8),
