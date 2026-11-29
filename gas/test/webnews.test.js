@@ -3294,7 +3294,7 @@ console.log('■ 記録の表と、色の決まり（ご指示・2026/11/12）')
     t(/function vnGasPush_\(/.test(vn), '★★★GASが、受け口の住所を置き直す');
     t(/VN_GAS_PATH = "web\/data\/gas\.json"/.test(vn), '　 置き場も同じ');
     t(/vnGasPush_\(\);/.test(vn), '　 1日の仕事の中から呼んでいる');
-    t(/String\(old\.exec \|\| ""\) === url\) return true/.test(vn),
+    t(/String\(old\.exec \|\| ""\) === url && String\(old\.open \|\| ""\) === open\) return true/.test(vn),
       '　 住所が同じときは、置き直さない（むだに作り直さない）');
   }
 

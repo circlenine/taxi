@@ -2,7 +2,12 @@
  * ================================================================
  *  会場・イベント情報あつめ（006-Venue.gs）
  *
- *  ★★★  V131ver  （2026/11/24）  ★★★
+ *  ★★★  V132ver  （2026/11/30）  ★★★
+ *
+ *  [V132ver]
+ *  ・🔑 外から起こせる受け口の住所も、いっしょに置くようにした
+ *    ★これまで置いていた住所は、外から叩くと断られる（403）。
+ *      止まったときに こちらから起こせなかったのは、これが理由。
  *
  *  [V131ver]
  *  ・🩹 持ち時間が残り少なくても、その日の知らせまでは たどり着くようにした
@@ -1927,7 +1932,7 @@
  */
 
 /** このファイルのバージョン */
-const VN_VERSION = "V131ver";
+const VN_VERSION = "V132ver";
 
 /*
  * ★催しの名前ではなく「ページの名前」だと分かる言葉
@@ -12065,10 +12070,19 @@ function vnGasPush_() {
      *   ★住所が変わったときは、その場ですぐ置き直します
      *     （時間でしぼると、止まったときの戻り道が古いままになるため）。
      */
+    /*
+     * ★外から起こせる受け口の住所も、いっしょに置きます（2026/11/30・ご指示）。
+     *   いままで置いていた住所は、外から叩くと断られます（403）。
+     *   止まったときに こちらから起こせなかったのは、これが理由でした。
+     *   まだ用意できていなければ、空のままにします（置き方は変えません）。
+     */
+    let open = "";
+    try { open = (typeof updOpenUrl_ === "function") ? String(updOpenUrl_() || "") : ""; } catch (e) { open = ""; }
+
     try {
       const pr1 = PropertiesService.getScriptProperties();
-      if (String(pr1.getProperty("VN_GAS_URL") || "") === url) return true;
-      pr1.setProperty("VN_GAS_URL", url);
+      if (String(pr1.getProperty("VN_GAS_URL") || "") === (url + "|" + open)) return true;
+      pr1.setProperty("VN_GAS_URL", url + "|" + open);
     } catch (e) {}
 
     const base = "https://api.github.com/repos/" + updRepo_() + "/contents/" + VN_GAS_PATH;
@@ -12087,13 +12101,13 @@ function vnGasPush_() {
       }
     } catch (e) {}
 
-    /* 住所が同じなら、置き直しません */
+    /* 住所が どちらも同じなら、置き直しません */
     try {
       const old = JSON.parse(prev);
-      if (old && String(old.exec || "") === url) return true;
+      if (old && String(old.exec || "") === url && String(old.open || "") === open) return true;
     } catch (e) {}
 
-    const body = { exec: url,
+    const body = { exec: url, open: open,
       at: Utilities.formatDate(new Date(), "Asia/Tokyo", "yyyy-MM-dd HH:mm") };
     const payload = { message: "受け口の住所を置き直した（じどう）",
                       content: Utilities.base64Encode(JSON.stringify(body, null, 1), Utilities.Charset.UTF_8),

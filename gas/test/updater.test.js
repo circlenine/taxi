@@ -7785,5 +7785,52 @@ console.log('\n■ その場で台帳に入れるとき、営業日の形をそ�
   t(/入れました：" \+ day/.test(seg), '　 控えに出る営業日も、読める形');
 }
 
+console.log('\n■ 外から起こせる受け口を、1つだけ持つ（2026/11/30・ご指示）');
+{
+  /* まーく様のご指示：「絶対に止まらない仕組みにしてください」
+     ★いままでの受け口は、外から叩くと断られた（403）。
+       だから止まったとき、まーく様に1回 押していただくしか
+       戻す道がなかった。ここを、こちらから起こせるようにする。 */
+  const U = require('fs').readFileSync(
+    require('path').join(__dirname, '..', '005-Updater.gs'), 'utf8');
+  const V = require('fs').readFileSync(
+    require('path').join(__dirname, '..', '006-Venue.gs'), 'utf8');
+  const seg = U.slice(U.indexOf('function updOpenGateTick_'),
+                      U.indexOf('const UPD_DEPLOY_KEEP'));
+
+  t(/function updOpenGateTick_\(\)/.test(U), '★★★外から起こす受け口を用意する係がある');
+  t(/function updOpenUrl_\(\)/.test(U), '　 その住所を読める');
+  t(/updApi_\("\/deployments", "post"/.test(seg),
+    '★★★公開を新しく作る（いまある公開は、古い決まりのままのため）');
+  t(/description: "外から起こす用"/.test(seg), '　 何のための公開か、名前で分かる');
+  t(/if \(deps\.length >= UPD_DEPLOY_MAX\) return false;/.test(seg),
+    '★★★枠が満杯なら、何もしない（古い公開を消さない）');
+  t(!/updLineHookSet_/.test(seg),
+    '★★★LINEの登録には、いっさい触らない（触ると記録が止まる）');
+  t(/if \(now && updUrlAlive_\(now\)\) return false;/.test(seg),
+    '　 すでに開けるなら、作り直さない');
+  t(/UPD_OPEN_MIN = 24 \* 60/.test(U), '　 確かめるのは1日1回');
+  /* ひとりでに動く入口から呼ばれていること */
+  {
+    const a = U.slice(U.indexOf('function updAutoPullTick_'),
+                      U.indexOf('function updAutoPullTick_') + 2600);
+    t(/updOpenGateTick_\(\)/.test(a), '★★★ひとりでに動く所から呼ばれている');
+    t(/try \{ updOpenGateTick_\(\); \} catch/.test(a), '　 こけても、ほかを止めない');
+  }
+  /* 住所を外に置く（止まっていても、こちらから読める所） */
+  t(/const body = \{ exec: url, open: open,/.test(V),
+    '★★★外から起こす住所も、いっしょに置く');
+  t(/String\(old\.open \|\| ""\) === open/.test(V),
+    '　 どちらか変わったときだけ、置き直す');
+  /* どこまで進んだかが残る */
+  t(/pr\.setProperty\("UPD_STEP",/.test(U), '★★★取り込みが どこまで進んだか、残す');
+  t(/stepPut\("取り込みを始めました"\)/.test(U) &&
+    /取り込みは おわりました/.test(U), '　 始めと おわりの両方');
+  t(/put\("■ 取り込み：" \+ st, true\)/.test(U), '　 報告の紙にも出る');
+  t(/put\("■ 外から起こす受け口："/.test(U), '　 受け口があるかも、報告の紙に出る');
+  /* 鍵は1文字も書かない */
+  t(!/eyJ[A-Za-z0-9_-]{10,}/.test(seg), '★★★鍵の字を、1文字も書いていない');
+}
+
 console.log(ng ? '\n✗ ' + ng + '件 失敗\n' : '\n✓ すべて通りました\n');
 process.exit(ng ? 1 : 0);

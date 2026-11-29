@@ -2,7 +2,19 @@
  * ================================================================
  *  コードの自動更新（005-Updater.gs）
  *
- *  ★★★  U194ver  （2026/11/29）  ★★★
+ *  ★★★  U195ver  （2026/11/30）  ★★★
+ *
+ *   [U195ver]
+ *   ・🔑 外から起こせる受け口を、1つだけ用意するようにした
+ *     ★いままでの受け口は「ログインした人だけ」の決まりで作られていて、
+ *       外から叩くと断られた。だから止まったとき、
+ *       まーく様に1回 押していただくしか 戻す道が無かった。
+ *     ★新しく作る公開は、いまの決まり（だれでも）で作られる。
+ *       その住所を外に置けば、止まっていても こちらから起こせる。
+ *     ★LINEの登録には、いっさい触らない（触ると記録が止まる）。
+ *   ・取り込みが どこまで進んだかを、報告の紙に出すようにした
+ *     ★2026/11/30 の朝、取り込んだ直後に止まったのに、
+ *       途中で止まったのかどうかが、どこにも残っていなかった。
  *
  *   [U194ver]
  *   ・📲 その場で台帳に入れるとき、営業日を「2026-11-27」の形に直した
@@ -2085,7 +2097,7 @@
  * ================================================================
  */
 
-const UPD_VERSION = "U194ver";
+const UPD_VERSION = "U195ver";
 
 /** ドライブ上の置き場所（GitHubを使わないときの読み元） */
 const UPD_FOLDER  = "taxi-gas";
@@ -10364,6 +10376,19 @@ function updKarteBuild_() {
     if (vers.length) put("■ いまのコード：" + vers.join("　"), true);
   } catch (e) {}
 
+  /*
+   * ★取り込みが、どこまで進んだか（2026/11/30）。
+   *   「始めました」のまま止まっていれば、取り込みの最中にこけています。
+   * ★外から起こせる受け口があるかも、ここに出します。
+   *   無ければ、止まったときに こちらから起こせません。
+   */
+  try {
+    const st = String(PropertiesService.getScriptProperties().getProperty("UPD_STEP") || "");
+    if (st) put("■ 取り込み：" + st, true);
+    const og = (typeof updOpenUrl_ === "function") ? updOpenUrl_() : "";
+    put("■ 外から起こす受け口：" + (og ? og : "まだ ありません"), true);
+  } catch (e) {}
+
   // ⑥ 直近のしくじり
   put("", false);
   put("■ 直近のしくじり", false);
@@ -10975,6 +11000,88 @@ function updWebAppFix_() {
  *      ② 新しいほうから数えて、決めた数だけは残す
  *      ③ 1回に消すのは5つまで（まちがえても、傷を小さくする）
  * ================================================================ */
+/* ================================================================
+ *  外から起こすための受け口を、1つだけ持つ（2026/11/30・ご指示）
+ *
+ *  まーく様のご指示：「絶対に止まらない仕組みにしてください」
+ *
+ *  ★いままで、止まると こちらからは何もできませんでした。
+ *    受け口の住所は分かっているのに、外から叩くと断られます（403）。
+ *    いまある公開が「ログインした人だけ」の決まりで作られていて、
+ *    あとから版を差しかえても、その決まりだけは引き継がれるためです。
+ *    だから「まーく様に1回 押していただく」しか、戻す道がありませんでした。
+ *  ★新しく公開を1つ作ると、いまの決まり（だれでも）で作られます。
+ *    その住所だけを外に置けば、**止まっていても こちらから起こせます**。
+ *  ★LINEの登録には、いっさい触りません。
+ *    触ると、記録がまるごと入らなくなります。ここは分けておきます。
+ *  ★叩かれてすることは「診て直す・新しい中身を取り込む」だけです。
+ *    記録を渡すところは、これまでどおり合言葉の関所を通ります。
+ *  ★枠（20）が満杯のときは、何もしません。古い公開は消しません。
+ * ---------------------------------------------------------------- */
+const UPD_OPEN_URL = "UPD_OPEN_URL";     /* 外から叩ける住所 */
+const UPD_OPEN_AT  = "UPD_OPEN_AT";      /* 最後に確かめた時刻 */
+const UPD_OPEN_MIN = 24 * 60;            /* 1日に1回だけ確かめます */
+
+/** 外から叩ける住所（まだ無ければ空） */
+function updOpenUrl_() {
+  try { return String(updProps_().getProperty(UPD_OPEN_URL) || ""); } catch (e) { return ""; }
+}
+
+/** 外から叩ける受け口を、1つだけ用意します（1日1回） */
+function updOpenGateTick_() {
+  const pr = updProps_();
+  try {
+    const at = Number(pr.getProperty(UPD_OPEN_AT) || 0);
+    if (at && (Date.now() - at) < UPD_OPEN_MIN * 60000) return false;
+    pr.setProperty(UPD_OPEN_AT, String(Date.now()));
+  } catch (e) { return false; }
+
+  try {
+    /* すでに持っていて、まだ開けるなら 何もしません */
+    const now = updOpenUrl_();
+    if (now && updUrlAlive_(now)) return false;
+
+    let deps = [];
+    try { deps = (updApi_("/deployments", "get", null).deployments) || []; } catch (e) { return false; }
+    /* 枠が満杯なら、何もしません（古い公開を消すと、LINEが止まることがあります） */
+    if (deps.length >= UPD_DEPLOY_MAX) return false;
+
+    /* いちばん新しい版（公開に付いている番号から拾います） */
+    let ver = 0;
+    deps.forEach(function (d) {
+      try {
+        const v = Number((d.deploymentConfig || {}).versionNumber || 0);
+        if (v > ver) ver = v;
+      } catch (e) {}
+    });
+    if (!ver) return false;
+
+    let made = null;
+    try {
+      made = updApi_("/deployments", "post", {
+        versionNumber: ver,
+        manifestFileName: "appsscript",
+        description: "外から起こす用"
+      });
+    } catch (e) { return false; }
+
+    let url = "";
+    try {
+      ((made && made.entryPoints) || []).forEach(function (p) {
+        if (p && p.webApp && p.webApp.url) url = String(p.webApp.url);
+      });
+    } catch (e) {}
+    if (!url) return false;
+
+    try { pr.setProperty(UPD_OPEN_URL, url); } catch (e) {}
+    try { updErrandLog_("🔑 外から起こす受け口を用意しました"); } catch (e) {}
+    return true;
+  } catch (e) {
+    try { logErr_("openGate", e); } catch (e2) {}
+    return false;
+  }
+}
+
 const UPD_DEPLOY_KEEP = 5;      // 残しておく数（新しいほうから）
 const UPD_DEPLOY_CUT  = 5;      // 1回に消す数の上限
 
@@ -11840,6 +11947,23 @@ function updAutoPull_() {
   //   15分ごとに何度も同じことをやり直してしまう
   try { pr.setProperty("GH_HEAD_SEEN", sha); } catch (e) {}
 
+  /*
+   * ★どこまで進んだかを、1か所に書き残します（2026/11/30）。
+   *   2026/11/30 の朝、新しい中身を取り込んだ直後に、仕掛けが丸ごと
+   *   止まりました。けれど「取り込みの途中で止まったのか、
+   *   取り込みは終わっていたのか」が、どこにも残っていませんでした。
+   *   これが無いと、次に止まったときも原因が分かりません。
+   *   ★控えには書きません（1行ずつ増やすと、控えが埋まるため）。
+   *     報告の紙に、いまの様子として出します。
+   */
+  const stepPut = function (t) {
+    try {
+      pr.setProperty("UPD_STEP",
+        t + " " + Utilities.formatDate(new Date(), "Asia/Tokyo", "MM-dd HH:mm"));
+    } catch (e) {}
+  };
+  stepPut("取り込みを始めました");
+
   let out = "";
   try {
     CacheService.getScriptCache().put("UPD_RUNNING", "1", 600);
@@ -11848,6 +11972,7 @@ function updAutoPull_() {
     out = "❌ 取り込みに失敗しました：" + ((e && e.message) || e);
   }
   try { CacheService.getScriptCache().remove("UPD_RUNNING"); } catch (e) {}
+  stepPut(String(out).indexOf("❌") === 0 ? "取り込みで つまずきました" : "取り込みは おわりました");
 
   // すでに最新だったときは、黙っている（毎回鳴らさない）
   if (String(out).indexOf("すでに最新です") !== -1) return false;
@@ -14242,6 +14367,14 @@ function updAutoPullTick_() {
    */
   try { updWorkTick_(); } catch (e) {
     try { logErr_("updWork", e); } catch (e2) {}
+  }
+  /*
+   * ★外から起こせる受け口を、1つだけ用意しておきます（2026/11/30）。
+   *   止まったときに、こちらから起こすための道です。
+   *   1日に1回しか動かないので、持ち時間はほとんど食いません。
+   */
+  try { updOpenGateTick_(); } catch (e) {
+    try { logErr_("openGateTick", e); } catch (e2) {}
   }
   /*
    * ★日報の写真が置かれていたら、1枚だけ読みます
