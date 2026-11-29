@@ -7764,5 +7764,26 @@ console.log('\n■ LINEの記録を、その場で台帳にも入れる（ご指
   }
 }
 
+console.log('\n■ その場で台帳に入れるとき、営業日の形をそろえる（2026/11/29・しくじり）');
+{
+  /* ★日付そのもの（Date）を渡していたため、
+       「同じものが入っていないか」を聞く合言葉が通らず、
+       二重に入らない守りが まったく効いていませんでした。
+       20分おきの取り込みは「2026-11-27」の形で入れるので、
+       ここも同じ形にそろえないと、いつまでも食い違ったままです。 */
+  const U = require('fs').readFileSync(
+    require('path').join(__dirname, '..', '005-Updater.gs'), 'utf8');
+  const seg = U.slice(U.indexOf('function sbRideNow_'),
+                      U.indexOf('function sbRideNow_') + 3000);
+  t(/const day\s*=\s*updDayText_\(rec\.bizDate\)/.test(seg),
+    '★★★営業日を「2026-11-27」の形に直してから使う');
+  t(/work_date=eq\." \+ encodeURIComponent\(day\)/.test(seg),
+    '★★★聞くときも、直した営業日を使う');
+  t(/work_date: day,/.test(seg), '★★★入れるときも、直した営業日を使う');
+  t(!/encodeURIComponent\(rec\.bizDate\)/.test(seg) && !/work_date: rec\.bizDate/.test(seg),
+    '★★★日付そのものを、そのまま渡していない');
+  t(/入れました：" \+ day/.test(seg), '　 控えに出る営業日も、読める形');
+}
+
 console.log(ng ? '\n✗ ' + ng + '件 失敗\n' : '\n✓ すべて通りました\n');
 process.exit(ng ? 1 : 0);

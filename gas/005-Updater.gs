@@ -2,7 +2,13 @@
  * ================================================================
  *  コードの自動更新（005-Updater.gs）
  *
- *  ★★★  U193ver  （2026/11/25）  ★★★
+ *  ★★★  U194ver  （2026/11/29）  ★★★
+ *
+ *   [U194ver]
+ *   ・📲 その場で台帳に入れるとき、営業日を「2026-11-27」の形に直した
+ *     ★日付そのものを渡していたため、「同じものが入っていないか」を
+ *       聞く合言葉が通らず、二重に入らない守りが効いていなかった。
+ *     ★控えに出る営業日も、読める形になった。
  *
  *   [U193ver]
  *   ・📲 台帳へ その場で入れた結果を、控えに1行だけ残すようにした
@@ -2079,7 +2085,7 @@
  * ================================================================
  */
 
-const UPD_VERSION = "U193ver";
+const UPD_VERSION = "U194ver";
 
 /** ドライブ上の置き場所（GitHubを使わないときの読み元） */
 const UPD_FOLDER  = "taxi-gas";
@@ -12301,10 +12307,20 @@ function sbRideNow_(rec) {
 
     const dep  = sbDep_(rec.time);
     const fare = sbNum_(rec.money);
+    /*
+     * ★営業日は、かならず「2026-11-27」の形に直してから使います。
+     *   ここは もともと日付そのもの（Date）を そのまま渡していたため、
+     *   台帳に「同じものが入っていないか」を聞く合言葉が通らず、
+     *   **二重に入らない守りが、まったく効いていませんでした**。
+     *   20分おきの取り込みは日付の形で入れるので、
+     *   形をそろえないと、いつまでも食い違ったままになります。
+     */
+    const day  = updDayText_(rec.bizDate);
+    if (!day) return false;
 
     /* すでに同じものが入っていないか、1件だけ聞きます（軽い問い合わせです） */
     try {
-      const q = "rides?select=id&work_date=eq." + encodeURIComponent(rec.bizDate) +
+      const q = "rides?select=id&work_date=eq." + encodeURIComponent(day) +
                 (dep  == null ? "&dep=is.null"  : "&dep=eq."  + dep) +
                 (fare == null ? "&fare=is.null" : "&fare=eq." + fare) + "&limit=1";
       const had = sbGet_(q);
@@ -12313,7 +12329,7 @@ function sbRideNow_(rec) {
 
     const row = {
       user_id: uid,
-      work_date: rec.bizDate,
+      work_date: day,
       place: String(rec.place || ""),
       dep: dep,
       wait_min: sbNum_(rec.wait),
@@ -12343,8 +12359,8 @@ function sbRideNow_(rec) {
     try {
       if (typeof updErrandLog_ === "function") {
         updErrandLog_(ok
-          ? ("📲 台帳へ その場で入れました：" + rec.bizDate + " " + (rec.time || "時刻なし"))
-          : ("📲 台帳に入れられませんでした（" + code + "）：" + rec.bizDate));
+          ? ("📲 台帳へ その場で入れました：" + day + " " + (rec.time || "時刻なし"))
+          : ("📲 台帳に入れられませんでした（" + code + "）：" + day));
       }
     } catch (e3) {}
     return ok;
