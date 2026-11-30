@@ -1,7 +1,16 @@
 /**
  * ================================================================
  *  僕はグールだ【記録用】 スプレッドシート  統合スクリプト
- *  ★★★  C090ver  （2026/11/25）  ★★★   ← もとは version 232
+ *  ★★★  C091ver  （2026/12/01）  ★★★   ← もとは version 232
+ *
+ *  [C091ver]
+ *  ・🔧 「すでにフィルタが適用されています」で、並べ替えの枠を
+ *    張り直せないことがあったのを直した
+ *    ★外したあとに1回 書き出してから作る。だめなら1回だけ やり直す。
+ *    ★張り直せないと、空白行まで並べ替えの対象に入っていた。
+ *    ★確認用スプシのほうも、先に外してから作るようにした
+ *      （こちらは止まると、1枚も作れなかった）。
+ *    ★見つけるテストが gas/test/filter.test.js
  *
  *  [C090ver]
  *  ・📲 記録を、スプシより先に 台帳（ウェブ）へも入れるようにした
@@ -933,7 +942,7 @@ function なおす() {
 /* ============ 1. 基本設定 ============ */
 
 /** このファイルのバージョン（メニュー「ℹ️ バージョンを確認」に出る） */
-const CODE_VERSION = "C090ver";
+const CODE_VERSION = "C091ver";
 
 /* ================================================================
  *  記録用スプシを開く（くっついていても、離れていても）
@@ -4179,14 +4188,33 @@ function formatTab_(sheet) {
   return before !== after;
 }
 
-/** フィルタを「3行目〜最終データ行」に張り直す（空白行を含めない） */
+/** フィルタを「3行目〜最終データ行」に張り直す（空白行を含めない）
+ *
+ *  ★「すでにフィルタが適用されています」というしくじりが残っていた
+ *    （2026-11-30 12:21）。外したつもりで、外れていなかった。
+ *    Googleは外した結果を すぐには書かないので、
+ *    外したあとに1回 書き出して（flush）から作り直す。
+ *  ★それでもだめなら、もう一度 外してから 1回だけ やり直す。
+ *    ここで作れないと、空白行まで並べ替えの対象に入ってしまう。
+ */
 function resetFilter_(sheet, lastRow) {
   try {
     const f = sheet.getFilter();
-    if (f) f.remove();
+    if (f) {
+      f.remove();
+      /* 外したことを、先に書き出す（これが無いと、まだ在ることになる） */
+      try { SpreadsheetApp.flush(); } catch (e0) {}
+    }
     if (lastRow < 3) return;
 
-    sheet.getRange(3, 1, lastRow - 2, LAST_COL - 1).createFilter();   // K列は対象外
+    try {
+      sheet.getRange(3, 1, lastRow - 2, LAST_COL - 1).createFilter();   // K列は対象外
+    } catch (e1) {
+      /* もう一度だけ。残っていれば外して、書き出してから作る */
+      const g = sheet.getFilter();
+      if (g) { g.remove(); try { SpreadsheetApp.flush(); } catch (e2) {} }
+      sheet.getRange(3, 1, lastRow - 2, LAST_COL - 1).createFilter();
+    }
   } catch (e) { logErr_("filter", e); }
 }
 
@@ -6747,6 +6775,9 @@ function buildRepairPreviewSheet(text, fromStr, toStr) {
   sh.setFrozenRows(2);
   [180, 60, 110, 110, 110, 100, 100, 80, 160, 160, 60, 100, 200]
     .forEach(function (w, i) { sh.setColumnWidth(i + 1, w); });
+  /* ★すでにフィルタが張ってあると、ここで止まって
+       確認用スプシが1枚も作れなくなる。先に外しておく。 */
+  try { const of_ = sh.getFilter(); if (of_) { of_.remove(); SpreadsheetApp.flush(); } } catch (e) {}
   sh.getRange(2, 1, Math.max(rows.length + 1, 1), header.length).createFilter();
 
   progSet_(100, "完了");
