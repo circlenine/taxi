@@ -204,6 +204,8 @@ const filtOn = () => !!onlyPlace || !!onlyCat || !!onlyBig || !!onlyDay ||
   /* 足されたひとことを読みます（台帳に棚が無くても、黙って元のまま） */
   loadSays();
   loadFaces();
+  /* きょうの出勤の直しも読みます（棚が無くても、黙って勤務表のまま） */
+  loadShifts();
   /* 区切りのアンロックを、みんなのぶんも読みます（ご指示・2026/11/25）。
      台帳に棚が無くても、黙って自分のぶんだけ出ます。 */
   troMarksLoad();
@@ -995,6 +997,11 @@ function bodyWire_(){
     /* 一番上の絵：車を押すと つかめます（ご指示・2026/11/29） */
     const car = q('[data-car]');
     if (car) { carHold_(car); return; }
+    /* 一番上の絵：きょうの出勤を その場で直す（ご指示・2026/11/30） */
+    if (q('#crewEdit')) { shiftOpen = !shiftOpen; render(); return; }
+    const ct = q('[data-crewt]');
+    if (ct) { shiftToggle_(ct.dataset.crewt); return; }
+    if (q('#crewReset')) { shiftReset_(); return; }
     /* ほかのページへ飛ぶボタン */
     const gt = q('[data-goto]');
     if (gt) {
@@ -3659,11 +3666,101 @@ function crewOff_(han, d){
   return KYU1.indexOf(i) !== -1;
 }
 
-/** きょう出ている人（名前の並び） */
+/* ================================================================
+ *  きょうの出勤を、その場で直す（ご指示・2026/11/30）
+ *    「本日の出庫者は すぐ下かどっかに編集ボタンを添えて
+ *      すぐ人数の修正、誰が休みか出勤かを すぐ切り替えられるように」
+ *
+ *  ★出番表は**写真から読んだもの**なので、1日ずれることがあります。
+ *    ずれたままでは、走っている車の数も 名前も 合いません。
+ *    だから、画面でその場で直せる形にします。
+ *  ★直したものは台帳（shifts）に入り、**みんなの画面が同じになります**。
+ *    棚がまだ無いときは、その機械の中だけに残します（止めません）。
+ *    そのときは、画面に「この機械の中だけ」と出します（黙らないため）。
+ * ================================================================ */
+let shiftRows = [];        /* 台帳から読んだ、きょうのぶん */
+let shiftOpen = false;     /* 直す欄を、開いているか */
+let shiftLocalOnly = false; /* 台帳に入らず、この機械の中だけになったか */
+
+/** その日を「2026-11-30」の形にします（台帳の日付と そろえるため） */
+function shiftDay_(d){
+  const dt = d || new Date();
+  return dt.getFullYear() + '-' + ('0' + (dt.getMonth() + 1)).slice(-2) +
+         '-' + ('0' + dt.getDate()).slice(-2);
+}
+function shiftLocKey_(day){ return 'tn_shift_' + day; }
+/** その機械の中に残したぶん（台帳が重いときでも、すぐ画面に出すため） */
+function shiftLoc_(day){
+  try {
+    const v = localStorage.getItem(shiftLocKey_(day));
+    const o = v ? JSON.parse(v) : null;
+    return (o && typeof o === 'object') ? o : {};
+  } catch (e) { return {}; }
+}
+function shiftLocSet_(day, map){
+  try { localStorage.setItem(shiftLocKey_(day), JSON.stringify(map)); } catch (e) {}
+}
+/** 名前 → 出勤かどうか（直されたぶんだけ）。台帳のほうを後に重ねます */
+function shiftMap_(d){
+  const day = shiftDay_(d || new Date());
+  const m = shiftLoc_(day);
+  shiftRows.forEach(function (r){
+    if (String(r.d) === day) m[r.n] = !!r.onduty;
+  });
+  return m;
+}
+
+/** きょう出ている人（名前の並び）。直されていれば、そちらが勝ちます */
 function crewToday(d){
   const dt = d || new Date();
-  return CREW.filter(function (c){ return !crewOff_(c.han, dt); })
-             .map(function (c){ return c.n; });
+  const fix = shiftMap_(dt);
+  return CREW.filter(function (c){
+    if (fix[c.n] != null) return !!fix[c.n];
+    return !crewOff_(c.han, dt);
+  }).map(function (c){ return c.n; });
+}
+
+/** きょうのぶんを、台帳から読みます（棚が無くても、黙って元のまま） */
+async function loadShifts(){
+  try {
+    const { data, error } = await db.from('shifts')
+      .select('d,n,onduty').eq('d', shiftDay_(new Date())).limit(40);
+    if (error || !data) return;
+    shiftRows = data;
+    render();
+  } catch (e) {}
+}
+
+/** 名前を押したとき。出勤と休みを入れ替えます */
+async function shiftToggle_(n){
+  if (!CREW.some(function (c){ return c.n === n; })) return;
+  const dt = new Date(), day = shiftDay_(dt);
+  const next = crewToday(dt).indexOf(n) === -1;   /* いま休みなら、出勤にします */
+  /* ★先に、その機械の中へ。画面を待たせません */
+  const m = shiftLoc_(day); m[n] = next; shiftLocSet_(day, m);
+  const i = shiftRows.findIndex(function (r){ return r.n === n && String(r.d) === day; });
+  if (i >= 0) shiftRows[i].onduty = next; else shiftRows.push({ d: day, n: n, onduty: next });
+  render();
+  /* つぎに台帳へ。入らなければ、この機械の中だけに残ります */
+  try {
+    const { error } = await db.from('shifts').upsert(
+      { d: day, n: n, onduty: next,
+        user_id: (ME.user && ME.user.id) || null,
+        updated_at: new Date().toISOString() },
+      { onConflict: 'd,n' });
+    shiftLocalOnly = !!error;
+  } catch (e) { shiftLocalOnly = true; }
+  render();
+}
+
+/** 【勤務表どおりに戻す】。きょう直したぶんを、ぜんぶ取り消します */
+async function shiftReset_(){
+  const day = shiftDay_(new Date());
+  try { localStorage.removeItem(shiftLocKey_(day)); } catch (e) {}
+  shiftRows = shiftRows.filter(function (r){ return String(r.d) !== day; });
+  shiftLocalOnly = false;
+  render();
+  try { await db.from('shifts').delete().eq('d', day); } catch (e) {}
 }
 
 /** 一番上の絵（【記録】の先頭） *//** 一番上の絵（【記録】の先頭） */
@@ -3704,10 +3801,30 @@ function bannerCard(){
          走っている車の数は、この人数と同じです。 */
     (function (){
       const w = crewToday();
-      if (!w.length) return '<div class="bncrew"><b>きょうは 出番なし</b></div>';
-      return '<div class="bncrew"><b>きょうの出勤 ' + w.length + '人</b>' +
-        '<span>' + esc(w.join('・')) + '</span>' +
-        '<i>決まった勤務表から出しています。実際はお休みの場合があります</i></div>';
+      let o = '<div class="bncrew">' +
+        '<b>' + (w.length ? ('きょうの出勤 ' + w.length + '人') : 'きょうは 出番なし') + '</b>';
+      if (w.length) o += '<span>' + esc(w.join('・')) + '</span>';
+      o += '<i>決まった勤務表から出しています。実際はお休みの場合があります</i>';
+      /* ★その場で直せるボタン（ご指示・2026/11/30）。
+           出番表は写真から読んだものなので、ずれることがあります。 */
+      o += '<button class="bncrewb" id="crewEdit" type="button">' +
+           (shiftOpen ? '閉じる' : '私は出勤じゃない') + '</button>';
+      if (shiftOpen) {
+        o += '<div class="bncrewe">' +
+          '<p>名前を押すと、出勤と休みが入れ替わります。</p>' +
+          CREW.map(function (c){
+            const on = w.indexOf(c.n) !== -1;
+            return '<button class="crewt' + (on ? ' on' : '') + '" type="button" ' +
+              'data-crewt="' + esc(c.n) + '"><b>' + esc(c.n) + '</b>' +
+              '<i>' + (on ? '出勤' : '休み') + '</i></button>';
+          }).join('') +
+          '<p class="crewnt">' + (shiftLocalOnly
+            ? 'いまは、この機械の中だけに残っています'
+            : 'みんなの画面も、同じになります') + '</p>' +
+          '<button class="bncrewr" id="crewReset" type="button">勤務表どおりに戻す</button>' +
+          '</div>';
+      }
+      return o + '</div>';
     })() +
     /* ★いまの車（ご指示・2026/11/25「走る車は、トロフィー数に応じて
          グレードが高い車に変更していってください」）。

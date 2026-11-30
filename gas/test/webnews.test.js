@@ -5839,6 +5839,42 @@ console.log('\n■ 車は その人のもの・つかめる・ぶっ飛んだ要
   }
 }
 
+console.log('\n■ きょうの出勤を、その場で直す（ご指示・2026/11/30）');
+{
+  /* 「本日の出庫者は すぐ下かどっかに編集ボタンを添えて
+       すぐ人数の修正、誰が休みか出勤かを すぐ切り替えられるように」 */
+  t(/id="crewEdit"/.test(app) && /私は出勤じゃない/.test(app),
+    '★★★出勤の欄のすぐ下に、直すボタンがある');
+  t(/data-crewt="/.test(app), '★★★名前を押すと、出勤と休みが入れ替わる');
+  t(/勤務表どおりに戻す/.test(app) && /function shiftReset_/.test(app),
+    '★★★勤務表どおりに戻せる');
+  /* ★直したぶんが勝つこと。ここが効かないと、押しても数が変わらない */
+  t(/function crewToday\(d\)\{?[\s\S]{0,420}if \(fix\[c\.n\] != null\) return !!fix\[c\.n\];/
+    .test(app), '★★★直したぶんが、勤務表より先に使われる');
+  /* ★走っている車の数も、同じ係から出ていること（ずれると嘘になる） */
+  t(/const who = crewToday\(\);/.test(app), '　 走っている車の数も、同じ係から出る');
+  /* ★押しどころは body でまとめて受ける（2026/11/25 の決まり） */
+  t(/if \(q\('#crewEdit'\)\)/.test(app) && /q\('\[data-crewt\]'\)/.test(app),
+    '★★★押しどころは bodyWire_ に足している');
+  /* ★台帳に入れば、みんなの画面が同じになること */
+  const sql2 = fs.readFileSync(path.join(W, 'supabase', 'pending.sql'), 'utf8');
+  t(/create table if not exists public\.shifts/.test(sql2), '★★★台帳の棚（shifts）がある');
+  t(/alter table public\.shifts enable row level security/.test(sql2), '　 守り（RLS）が入っている');
+  t(/shifts_select on public\.shifts/.test(sql2), '　 読めるのは、ログインした人だけ');
+  t(/function loadShifts/.test(app) && /\n  loadShifts\(\);/.test(app),
+    '★★★開いたときに、台帳から読む');
+  t(/onConflict: 'd,n'/.test(app), '　 同じ日・同じ人は、1行だけ');
+  /* ★台帳に入らなかったときは、黙らない（この機械の中だけ と出す） */
+  t(/shiftLocalOnly/.test(app) && /いまは、この機械の中だけに残っています/.test(app),
+    '★★★台帳に入らなければ、そう画面に出す（黙らない）');
+  /* ★日付の形を そろえる（ずれると、台帳と突き合わせられない） */
+  t(/function shiftDay_/.test(app) && /\('0' \+ dt\.getDate\(\)\)\.slice\(-2\)/.test(app),
+    '　 日付は「2026-11-30」の形にそろえる');
+  /* ★字は真っ白（2026/11/11 のご指示） */
+  t(/\.crewt b\{[^}]*color:#FFFFFF/.test(css2()), '　 名前の字は、真っ白');
+  t(/\.crewt\{[^}]*min-height:44px/.test(css2()), '　 押しどころは 44px');
+}
+
 console.log('\n■ 絵の中の字と、出勤の注意書き（ご指示・2026/11/30）');
 {
   /* 「今日の出来事とかの文字は全くいりません」 */

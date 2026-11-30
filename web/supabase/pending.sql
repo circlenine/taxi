@@ -333,3 +333,44 @@ create policy tro_marks_insert on public.tro_marks
   for insert to authenticated with check (user_id = auth.uid());
 
 grant select, insert on public.tro_marks to authenticated;
+
+-- ------------------------------------------------------------
+-- ⑫ きょうの出勤を、その場で直す
+--      （まーく様のご指示・2026/11/30
+--        「本日の出庫者は すぐ下かどっかに編集ボタンを添えて
+--          すぐ人数の修正、誰が休みか出勤かを すぐ切り替えられるように」）
+--
+--    ★出番表は「写真から読んだもの」なので、1日ずれることがあります。
+--      ずれたままでは、走っている車の数も 名前も 合いません。
+--    ★ここに入るのは「どの日・だれ・出勤か休みか」だけです。
+--      売上の記録には、いっさい触りません。
+--    ★読めるのは、ログインした人みんな（みんなの画面をそろえるため）。
+--      入れ替えも、だれでもできます（走っている人が すぐ直せるように）。
+-- ------------------------------------------------------------
+create table if not exists public.shifts (
+  d          date not null,
+  n          text not null,              -- 呼び名（シュン・マーク など）
+  onduty     boolean not null default true,
+  user_id    uuid references auth.users(id) on delete set null,
+  updated_at timestamptz not null default now(),
+  primary key (d, n)
+);
+alter table public.shifts enable row level security;
+
+drop policy if exists shifts_select on public.shifts;
+create policy shifts_select on public.shifts
+  for select to authenticated using (true);
+
+drop policy if exists shifts_insert on public.shifts;
+create policy shifts_insert on public.shifts
+  for insert to authenticated with check (true);
+
+drop policy if exists shifts_update on public.shifts;
+create policy shifts_update on public.shifts
+  for update to authenticated using (true);
+
+drop policy if exists shifts_delete on public.shifts;
+create policy shifts_delete on public.shifts
+  for delete to authenticated using (true);
+
+grant select, insert, update, delete on public.shifts to authenticated;

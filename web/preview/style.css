@@ -3293,6 +3293,26 @@ body{padding-top:calc(var(--topH) + 8px);padding-bottom:28px}
 .bncrew b{font-size:13px;font-weight:700;color:var(--gold)}
 .bncrew span{font-size:12.5px;color:#FFFFFF;line-height:1.5}
 .bncrew i{font-style:normal;font-size:10.5px;color:#FFFFFF;opacity:.8}
+/* ★きょうの出勤を その場で直す（ご指示・2026/11/30）。
+     出番表は写真から読んだものなので、ずれることがあります。 */
+.bncrewb{align-self:flex-start;margin-top:6px;min-height:34px;padding:0 12px;
+  border-radius:9px;border:1px solid var(--line);background:rgba(255,255,255,.1);
+  color:#FFFFFF;font-size:12.5px;font-weight:700;cursor:pointer}
+.bncrewe{margin-top:8px;padding-top:8px;border-top:1px solid var(--ink3);
+  display:flex;flex-wrap:wrap;gap:6px}
+.bncrewe p{flex:0 0 100%;margin:0;font-size:12.5px;color:#FFFFFF}
+.bncrewe .crewnt{font-size:12px;color:#FFFFFF;opacity:.85}
+.crewt{flex:0 0 auto;min-height:44px;padding:4px 12px;border-radius:10px;
+  border:1px solid var(--line);background:rgba(255,255,255,.06);
+  color:#FFFFFF;cursor:pointer;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;gap:1px}
+.crewt b{font-size:13px;font-weight:700;color:#FFFFFF}
+.crewt i{font-style:normal;font-size:10.5px;color:#FFFFFF;opacity:.8}
+.crewt.on{border-color:var(--gold);background:rgba(240,185,66,.18)}
+.crewt.on b{color:var(--gold)}
+.bncrewr{flex:0 0 100%;min-height:40px;border-radius:10px;
+  border:1px solid var(--line);background:rgba(255,255,255,.08);
+  color:#FFFFFF;font-size:12.5px;font-weight:700;cursor:pointer}
 
 /* ---------- はじめての案内（シロタク） ---------- */
 /* ご指示・2026/11/24「もっとゲームにあるように
