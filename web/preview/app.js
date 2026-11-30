@@ -1017,6 +1017,8 @@ function bodyWire_(){
     const t = e.target;
     if (!t || !t.id) return;
     if (t.id === 'setTro') { troPopOffSet(!!t.checked); return; }
+    /* おふざけ演出（寸劇・爆発・大当たり）を、まるごと切る（ご指示・2026/11/30） */
+    if (t.id === 'setFun') { funOffSet(!t.checked); return; }
     if (t.id === 'setToc') {
       try {
         if (t.checked) localStorage.setItem(TOC_HIDE, '1');
@@ -2268,6 +2270,12 @@ function paneSet(){
     '<label class="setrow"><input type="checkbox" id="setToc"' +
       (hid ? ' checked' : '') + '>' +
       '<span><b>目次を出さない</b><i>右上に出る目次を、隠します。</i></span></label>' +
+    /* ★走っている最中に うるさいときのために、まるごと切れるようにします
+         （ご指示・2026/11/30 のおふざけ演出）。 */
+    '<label class="setrow"><input type="checkbox" id="setFun"' +
+      (funOff() ? '' : ' checked') + '>' +
+      '<span><b>おふざけ演出を出す</b>' +
+      '<i>寸劇・爆発・大当たりを出します。切ると、1つも出ません。</i></span></label>' +
     '<div class="setrow btns">' +
       '<span><b>ボタン位置</b><i>固定ボタンを、どちらの手に寄せるか。</i></span>' +
       '<span class="setb"><button class="chip" data-hand="l">左利き</button>' +
@@ -2949,7 +2957,9 @@ function bnHapStart_(){
   } catch (e) {}
   const next = function (){
     bnHapT_ = setTimeout(function (){
-      try { bnHapGo_(); } catch (e) {}
+      /* ★3回に1回くらいは、寸劇のほうを出します（ご指示・2026/11/30）。
+           同じ爆発ばかりだと、すぐ飽きるためです。 */
+      try { if (Math.random() < 0.34) bnSkit_(); else bnHapGo_(); } catch (e) {}
       next();
     }, 25000 + Math.floor(Math.random() * 30000));
   };
@@ -2957,6 +2967,7 @@ function bnHapStart_(){
 }
 /** 1つ起こします（絵の中に足して、数秒で外します） */
 function bnHapGo_(k){
+  if (funOff() && !k) return;              /* 【設定】で切ってあれば、出しません */
   const svg = document.querySelector('.bncard .bnsvg');
   if (!svg) { bnHapStop_(); return; }
   const kind = k || BN_HAPS[Math.floor(Math.random() * BN_HAPS.length)];
@@ -3077,8 +3088,128 @@ function bnUranai_(){
   return { place: place, toi: toi,
            hour: (hour >= 24 ? hour - 24 : hour) + '時台' };
 }
+/* ================================================================
+ *  寸劇（ご指示・2026/11/30）
+ *
+ *  まーく様のご指示：「急に、劇画調の顔がドアップで出てきたり
+ *  cm風の、意味不明な実写映像や
+ *  まるで意味がわからない映画宣伝パロディ
+ *  とにかく、おふざけで気が紛れて、笑える要素をたくさん取り入れて、
+ *  飽きがこないようにしてください」
+ *
+ *  ★実写の映像は撮れないので、**いまある4人の顔**で作ります。
+ *    本人の顔なので、そのほうが笑えます。お金も1円もかかりません。
+ *  ★出てくる言葉は、組み合わせで**毎回 違う**ようにします。
+ *    同じものが続くと、3回で飽きます。
+ *  ★よその会社の名前・作品の名前は、1つも使いません。
+ *  ★**音は鳴らしません。**走っている最中に鳴ると危ないためです。
+ *  ★数秒で消えます。画面を押せば、その場で消えます。
+ *  ★【設定】の「おふざけ演出」で、まるごと切れます。
+ *  ★動きを切っておられる方の画面では、1つも出しません。
+ * ================================================================ */
+/* CM風。ありえない商品名を、その場で組み立てます */
+const SKIT_ATAMA = ['ウルトラ', 'ハイパー', '無添加', '新世代', '電動',
+                    '完全無欠', '深夜専用', '謎の', '第三の'];
+const SKIT_MONO  = ['たわし', 'まくら', '急須', 'ホース', 'スリッパ',
+                    '座布団', 'ちくわ', 'バケツ', 'しゃもじ', '湯たんぽ'];
+const SKIT_COPY  = ['これ、1本でいけます。', 'もう、戻れない。',
+                    'なぜか、売れてます。', '家族が、黙りました。',
+                    '2本目は、まだありません。', '使い道は、ご自由に。',
+                    '朝まで、そばに。', '意味は、あとから来ます。'];
+const SKIT_SHIME = ['新発売。', 'お求めは、お近くの乗り場で。',
+                    '※個人の感想です。', '数に、かぎりはありません。',
+                    'お問い合わせは、ございません。'];
+/* 映画の予告風。1行ずつ出します */
+const SKIT_L1 = ['その夜、', '2026年、冬。', 'だれも、知らなかった。',
+                 '静まり返る、大阪。', 'メーターだけが、見ていた。'];
+const SKIT_L2 = ['男は、ハンドルを握った。', '無線が、鳴った。',
+                 '信号は、ずっと赤だった。', 'ワイパーが、止まらない。',
+                 '最後の1本が、残っていた。'];
+const SKIT_TTL = ['深夜の帝王', '終電のあと', '空車のまま', '回送',
+                  '新地、午前2時', 'メーター倒して', '帰れない夜'];
+const SKIT_END = ['近日、公開。', '公開は、未定です。', 'たぶん、やりません。',
+                  '全国、1か所で公開。'];
+/* 劇画のドアップで出る字 */
+const SKIT_GEKI = ['ドドドドド', 'ゴゴゴゴゴ', 'ザワ…ザワ…', 'ゾクッ',
+                   'ギギギギ', 'ドクン', 'バキィ', 'ゴゴォ'];
+const SKIT_KINDS = ['geki', 'cm', 'yokoku'];
+
+/** おふざけ演出を出してよいか（【設定】で切れます） */
+const FUN_OFF_KEY = 'tn_fun_off';
+function funOff(){
+  try { return localStorage.getItem(FUN_OFF_KEY) === '1'; } catch (e) { return false; }
+}
+function funOffSet(v){
+  try {
+    if (v) localStorage.setItem(FUN_OFF_KEY, '1');
+    else localStorage.removeItem(FUN_OFF_KEY);
+  } catch (e) {}
+}
+const skitPick_ = function (a){ return a[Math.floor(Math.random() * a.length)]; };
+
+/** 寸劇を1つ出します（数秒で消えます） */
+function bnSkit_(kind){
+  if (funOff()) return;
+  /* ★動きを切っておられる方の画面では、出しません（絵が大きく動くため） */
+  try {
+    if (window.matchMedia &&
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  } catch (e) {}
+  if (document.querySelector('.skit') || document.querySelector('.fever')) return;
+  let fc = null;
+  try { fc = facePick(); } catch (e) { fc = null; }
+  if (!fc) return;
+  const k = kind || skitPick_(SKIT_KINDS);
+  const src = (typeof sayFaceSrc === 'function') ? sayFaceSrc(fc.k, false) : '';
+  const box = document.createElement('div');
+  box.className = 'skit sk-' + k;
+  let inner = '';
+  let msec = 3400;
+
+  if (k === 'geki') {
+    /* 劇画のドアップ。白黒にして、集中線と効果音を重ねます */
+    inner =
+      '<div class="skline"></div>' +
+      '<img class="skface" alt="" decoding="async">' +
+      '<b class="skoto">' + esc(skitPick_(SKIT_GEKI)) + '</b>' +
+      '<span class="skwho">' + esc(fc.n) + '</span>';
+    msec = 2400;
+  } else if (k === 'cm') {
+    /* CM風。商品名は、その場で組み立てます（毎回 違います） */
+    const nm = skitPick_(SKIT_ATAMA) + skitPick_(SKIT_MONO) + '　' + fc.n;
+    inner =
+      '<div class="skcm">' +
+      '<p class="c1">' + esc(skitPick_(SKIT_COPY)) + '</p>' +
+      '<img class="skface2" alt="" decoding="async">' +
+      '<p class="c2">' + esc(nm) + '</p>' +
+      '<p class="c3">' + esc(skitPick_(SKIT_SHIME)) + '</p>' +
+      '</div>';
+    msec = 4200;
+  } else {
+    /* 映画の予告風。字が1行ずつ出て、題が出ます */
+    inner =
+      '<div class="skmv">' +
+      '<p class="m1">' + esc(skitPick_(SKIT_L1)) + '</p>' +
+      '<p class="m2">' + esc(skitPick_(SKIT_L2)) + '</p>' +
+      '<img class="skface3" alt="" decoding="async">' +
+      '<p class="m3">' + esc(skitPick_(SKIT_TTL)) + '</p>' +
+      '<p class="m4">主演　' + esc(fc.n) + '</p>' +
+      '<p class="m5">' + esc(skitPick_(SKIT_END)) + '</p>' +
+      '</div>';
+    msec = 5200;
+  }
+  box.innerHTML = inner;
+  const im = box.querySelector('img');
+  if (im && src) im.src = src;
+  document.body.appendChild(box);
+  const away = function (){ try { box.remove(); } catch (e) {} };
+  box.addEventListener('click', away);
+  setTimeout(away, msec);
+}
+
 /** 大当たりの演出を出します */
 function bnFever_(){
+  if (funOff()) return;                    /* 【設定】で切ってあれば、出しません */
   if (document.querySelector('.fever')) return;
   const box = document.createElement('div');
   box.className = 'modal fever';

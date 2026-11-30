@@ -5830,5 +5830,50 @@ console.log('\n■ 車は その人のもの・つかめる・ぶっ飛んだ要
   }
 }
 
+console.log('\n■ 寸劇（劇画・CM風・映画の予告風）（ご指示・2026/11/30）');
+{
+  /* 「急に、劇画調の顔がドアップで出てきたり／cm風の、意味不明な…／
+      まるで意味がわからない映画宣伝パロディ」 */
+  t(/function bnSkit_\(kind\)/.test(app), '★★★寸劇を出す係がある');
+  t(/const SKIT_KINDS = \['geki', 'cm', 'yokoku'\]/.test(app), '★★★3つある');
+  t(/filter:grayscale\(1\) contrast\(2\.1\)/.test(css2()), '　 劇画は、白黒で濃くする');
+  t(/\.skline\{position:absolute/.test(css2()), '　 集中線がある');
+  /* 言葉は、組み合わせで毎回ちがう */
+  ['SKIT_ATAMA', 'SKIT_MONO', 'SKIT_COPY', 'SKIT_SHIME',
+   'SKIT_L1', 'SKIT_L2', 'SKIT_TTL', 'SKIT_END', 'SKIT_GEKI'].forEach(function (k){
+    t(new RegExp('const ' + k + '\\s*=\\s*\\[').test(app), '　 ' + k + ' がある');
+  });
+  t(/skitPick_\(SKIT_ATAMA\) \+ skitPick_\(SKIT_MONO\)/.test(app),
+    '★★★商品名は、その場で組み立てる（毎回 違う）');
+  /* 顔は、いまある4人のもの */
+  t(/fc = facePick\(\);/.test(app.slice(app.indexOf('function bnSkit_'))),
+    '　 顔は、いまある4人から');
+  /* 音は鳴らさない（走っている最中に鳴ると危ない） */
+  t(!/new Audio\(/.test(app) && !/\.play\(\)/.test(app),
+    '★★★音は1つも鳴らさない');
+  /* 必ず消える */
+  t(/setTimeout\(away, msec\)/.test(app), '★★★数秒で、ひとりでに消える');
+  t(/box\.addEventListener\('click', away\)/.test(app), '　 押しても消える');
+  /* まるごと切れる */
+  t(/const FUN_OFF_KEY = 'tn_fun_off'/.test(app) && /function funOff\(\)/.test(app),
+    '★★★【設定】で、まるごと切れる');
+  t(/id="setFun"/.test(app) && /t\.id === 'setFun'/.test(app), '　 その切り替えが効く');
+  t(/function bnHapGo_\(k\)\{[\s\S]{0,120}funOff\(\)/.test(app.replace(/\n\s*/g, '')) ||
+    /if \(funOff\(\) && !k\) return;/.test(app),
+    '★★★切ったら、爆発なども出ない');
+  /* 動きを切っておられる方の画面では、出さない */
+  {
+    const seg = app.slice(app.indexOf('function bnSkit_'),
+                          app.indexOf('function bnSkit_') + 700);
+    t(/prefers-reduced-motion: reduce\)'\)\.matches\) return;/.test(seg),
+      '★★★動きを切っておられる方の画面では、出さない');
+  }
+  {
+    const segs = css2().match(/@media\(prefers-reduced-motion:reduce\)\{[\s\S]*?\n\}/g) || [];
+    t(segs.join('\n').indexOf('.skit{display:none}') !== -1,
+      '　 見た目の側でも止める（二重に止める）');
+  }
+}
+
 console.log(fail ? ('\n☓ ' + fail + '件 こけました') : '\n全テスト通過');
 process.exit(fail ? 1 : 0);
