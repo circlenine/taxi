@@ -5,6 +5,10 @@
  *  ★★★  U196ver  （2026/11/30）  ★★★
  *
  *   [U196ver]
+ *   ・🔑 外から起こす受け口は、**1つだけ**にした（作り足さない）
+ *     ★片づけで消さない決まりにしたので、作り足すと公開の枠（20）が
+ *       埋まり、LINEの受け口を直せなくなる。そこまで行くと全部 止まる。
+ *     ★開けるかどうかも控えて、報告の紙に そのまま出す。
  *   ・🔑 外から起こす受け口を、古い公開の片づけで消さないようにした
  *     ★作った同じ日に、片づけのほうが消していた。
  *       住所だけが残り、叩くと開かない（404）状態だった。
@@ -10393,7 +10397,11 @@ function updKarteBuild_() {
     const st = String(PropertiesService.getScriptProperties().getProperty("UPD_STEP") || "");
     if (st) put("■ 取り込み：" + st, true);
     const og = (typeof updOpenUrl_ === "function") ? updOpenUrl_() : "";
-    put("■ 外から起こす受け口：" + (og ? og : "まだ ありません"), true);
+    let ogok = "";
+    try { ogok = String(PropertiesService.getScriptProperties()
+      .getProperty(UPD_OPEN_OK) || ""); } catch (e) {}
+    put("■ 外から起こす受け口：" +
+        (og ? (og + (ogok ? "（開けます）" : "（まだ開けません）")) : "まだ ありません"), true);
   } catch (e) {}
 
   // ⑥ 直近のしくじり
@@ -11034,6 +11042,7 @@ const UPD_OPEN_MIN  = 180;               /* 3時間に1回だけ確かめます 
  *   住所だけが残って「開けない住所」になっていました。
  */
 const UPD_OPEN_DESC = "外から起こす用";
+const UPD_OPEN_OK   = "UPD_OPEN_OK";     /* 前に確かめたとき、開けたかどうか */
 
 /** 外から叩ける住所（まだ無ければ空） */
 function updOpenUrl_() {
@@ -11058,6 +11067,40 @@ function updOpenGateTick_() {
     try { deps = (updApi_("/deployments", "get", null).deployments) || []; } catch (e) { return false; }
     /* 枠が満杯なら、何もしません（古い公開を消すと、LINEが止まることがあります） */
     if (deps.length >= UPD_DEPLOY_MAX) return false;
+
+    const urlOf = function (d) {
+      let u = "";
+      try {
+        ((d && d.entryPoints) || []).forEach(function (p) {
+          if (p && p.webApp && p.webApp.url) u = String(p.webApp.url);
+        });
+      } catch (e) {}
+      return u;
+    };
+    /*
+     * ★すでに「外から起こす用」があるなら、**ぜったいに作り足しません**。
+     *   作るたびに公開の枠（20）を1つ使います。しかも この公開は
+     *   片づけで消さない決まりにしたので、作り足すと枠が埋まり、
+     *   **LINEの受け口を直せなくなります**。そこまで行くと、全部 止まります。
+     * ★あるのに開けないときは、そのまま置いて、知らせるだけにします。
+     */
+    const mine = deps.filter(function (d) {
+      try { return String((d.deploymentConfig || {}).description || "") === UPD_OPEN_DESC; }
+      catch (e) { return false; }
+    });
+    if (mine.length) {
+      const u0 = urlOf(mine[0]);
+      const ok0 = u0 ? updUrlAlive_(u0) : false;
+      try {
+        if (u0) pr.setProperty(UPD_OPEN_URL, u0);
+        pr.setProperty(UPD_OPEN_OK, ok0 ? "1" : "");
+      } catch (e) {}
+      if (!ok0) {
+        try { updErrandLog_("🔑 外から起こす受け口が、まだ開けません（作り足しはしません）"); }
+        catch (e) {}
+      }
+      return ok0;
+    }
 
     /* いちばん新しい版（公開に付いている番号から拾います） */
     let ver = 0;
@@ -11087,17 +11130,23 @@ function updOpenGateTick_() {
     if (!url) return false;
 
     /*
-     * ★ほんとうに開けるかを確かめてから覚えます。
-     *   開けない住所を覚えると、報告の紙に「ここから起こせます」と
-     *   書いてあるのに、叩くと開かない、ということになります。
+     * ★作ったばかりのときは、開けるようになるまで 少しかかります。
+     *   4秒 待ってから確かめます（1日に1回だけなので、軽いままです）。
+     * ★開けても開けなくても、住所は覚えます。
+     *   覚えないと、次に来たときに また作ってしまい、枠を食うためです。
+     *   開けたかどうかは、別に控えて、報告の紙に そのまま出します。
      */
-    if (!updUrlAlive_(url)) {
-      try { updErrandLog_("🔑 外から起こす受け口を作りましたが、まだ開けません"); } catch (e) {}
-      return false;
-    }
-    try { pr.setProperty(UPD_OPEN_URL, url); } catch (e) {}
-    try { updErrandLog_("🔑 外から起こす受け口を用意しました"); } catch (e) {}
-    return true;
+    try { Utilities.sleep(4000); } catch (e) {}
+    const ok = updUrlAlive_(url);
+    try {
+      pr.setProperty(UPD_OPEN_URL, url);
+      pr.setProperty(UPD_OPEN_OK, ok ? "1" : "");
+    } catch (e) {}
+    try {
+      updErrandLog_(ok ? "🔑 外から起こす受け口を用意しました"
+                       : "🔑 外から起こす受け口を作りましたが、まだ開けません");
+    } catch (e) {}
+    return ok;
   } catch (e) {
     try { logErr_("openGate", e); } catch (e2) {}
     return false;

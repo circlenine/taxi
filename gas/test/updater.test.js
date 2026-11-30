@@ -7821,8 +7821,18 @@ console.log('\n■ 外から起こせる受け口を、1つだけ持つ（2026/1
     t(/urlOf\(d\) === updOpenUrl_\(\)\) continue;/.test(tr),
       '　 住所でも、もう一度 止める（二重に止める）');
   }
-  t(/if \(!updUrlAlive_\(url\)\) \{/.test(seg),
-    '★★★ほんとうに開けるかを確かめてから覚える');
+  /* ★作り足すと、公開の枠（20）が埋まって LINEの受け口を直せなくなる。
+       片づけで消さない決まりにしたぶん、ここは特に危ない。 */
+  t(/if \(mine\.length\) \{/.test(seg),
+    '★★★すでに1つあれば、ぜったいに作り足さない');
+  t(/const ok = updUrlAlive_\(url\);/.test(seg),
+    '★★★ほんとうに開けるかを確かめる');
+  t(/Utilities\.sleep\(4000\)/.test(seg),
+    '　 作ったばかりのときは、少し待ってから確かめる');
+  t(/pr\.setProperty\(UPD_OPEN_OK, ok \? "1" : ""\)/.test(seg),
+    '★★★開けたかどうかも控える（報告の紙が嘘にならないように）');
+  t(/（開けます）/.test(U) && /（まだ開けません）/.test(U),
+    '　 報告の紙に、そのまま出る');
   /* ひとりでに動く入口から呼ばれていること */
   {
     const a = U.slice(U.indexOf('function updAutoPullTick_'),
