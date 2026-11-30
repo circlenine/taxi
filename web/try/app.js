@@ -2624,24 +2624,26 @@ function carDrv_(cx, fk, nm){
   let o = '<g class="bndrv" transform="translate(' + cx + ',1.2)">';
   /* 窓わく（首が入る ところ） */
   o += '<rect x="-4.6" y="-0.4" width="9.2" height="4.4" rx="1" fill="#1A2138"/>';
-  /* 首 */
-  o += '<rect x="-1.8" y="-4" width="3.6" height="5" rx="1.4" fill="#E3BE98"/>';
   o += '<g class="bnhead">';
   if (fk) {
     const u = (typeof sayFaceSrc === 'function') ? sayFaceSrc(fk, true) : '';
-    /* ★白いふちを太めに付けます。
-         暗い窓や、よその絵に重なっても、顔の形が分かるようにするためです。 */
-    o += '<circle cy="-6.4" r="8.6" fill="#FFFFFF" opacity=".95"/>' +
-         '<image clip-path="url(#bnfcclip)" x="-8" y="-14.4" width="16" height="16" ' +
-         'preserveAspectRatio="xMidYMid slice" href="' + u + '" xlink:href="' + u + '"/>';
+    /*
+     * ★丸く切り抜きません（ご指示・2026/11/30）。
+     *   顔の絵は、まわりが すきとおっています（透過）。
+     *   そのまま置けば、顔だけが出ます。丸く切ると、髪や帽子が切れます。
+     * ★大きさは、**車より顔のほうが大きく**します。
+     *   車は高さ17ほど。顔は29にして、屋根のはるか上まで出します。
+     */
+    o += '<image x="-13" y="-25" width="26" height="29" ' +
+         'preserveAspectRatio="xMidYMax meet" href="' + u + '" xlink:href="' + u + '"/>';
   } else {
-    /* 絵の無い方。帽子をかぶった 影の顔にします（よその人の顔は当てません） */
-    o += '<circle cy="-6.4" r="8.6" fill="#FFFFFF" opacity=".95"/>' +
-         '<circle cy="-5.6" r="7" fill="#E3BE98"/>' +
-         '<path d="M-7 -7.6 Q0 -15.4 7 -7.6 Z" fill="#141A2A"/>' +
-         '<circle cx="-2.6" cy="-6" r="1.1" fill="#141A2A"/>' +
-         '<circle cx="2.6" cy="-6" r="1.1" fill="#141A2A"/>' +
-         '<path d="M-2.4 -2.6 Q0 -0.6 2.4 -2.6" stroke="#141A2A" stroke-width="0.9" ' +
+    /* 絵の無い方。帽子をかぶった 影の顔にします（よその人の顔は当てません）。
+       大きさは、絵のある方と そろえます。 */
+    o += '<circle cy="-11" r="12" fill="#E3BE98"/>' +
+         '<path d="M-12 -13 Q0 -27 12 -13 Z" fill="#141A2A"/>' +
+         '<circle cx="-4.4" cy="-11.6" r="1.9" fill="#141A2A"/>' +
+         '<circle cx="4.4" cy="-11.6" r="1.9" fill="#141A2A"/>' +
+         '<path d="M-4.2 -5 Q0 -1.4 4.2 -5" stroke="#141A2A" stroke-width="1.5" ' +
          'fill="none" stroke-linecap="round"/>';
   }
   o += '</g></g>';
@@ -3384,8 +3386,9 @@ function bannerSvg(area, sky, wx){
   s += '<defs><linearGradient id="bnsky" x1="0" y1="0" x2="0" y2="1">' +
        '<stop offset="0" stop-color="' + sky.a + '"/>' +
        '<stop offset="1" stop-color="' + sky.b + '"/></linearGradient>' +
-       /* 運転席の顔を、丸く切り抜く型（ご指示・2026/11/29） */
-       '<clipPath id="bnfcclip"><circle cy="-6.4" r="7.6"/></clipPath></defs>' +
+       /* ★丸く切り抜く型は、やめました（ご指示・2026/11/30）。
+            顔の絵は すきとおっているので、そのまま置けば顔だけが出ます。 */
+       '</defs>' +
        '<rect width="' + W + '" height="' + H + '" fill="url(#bnsky)"/>';
   /* 星（夜だけ） */
   if (sky.s > 0) {
@@ -3465,8 +3468,8 @@ function bannerSvg(area, sky, wx){
                 使っているので、両方を同じところで動かすと けんかします。 */
            '<g class="bndrag">' +
            /* 指で押せる広さを、車のまわりに足します（車だけでは細すぎます） */
-           '<rect x="-3" y="' + (GND - 30) + '" width="' + (g.deco === 'long' || g.deco === 'gold' ? 50 : 40) +
-           '" height="34" fill="#000000" opacity="0" pointer-events="all"/>' +
+           '<rect x="-3" y="' + (GND - 50) + '" width="' + (g.deco === 'long' || g.deco === 'gold' ? 50 : 40) +
+           '" height="54" fill="#000000" opacity="0" pointer-events="all"/>' +
            carSvg_(g, GND - 12, fk, nm, ((dayN + i * 3) % 5) < 2) +
            carSweat_(GND - 12) +
            '</g></g>';

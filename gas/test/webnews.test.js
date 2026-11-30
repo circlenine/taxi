@@ -5692,7 +5692,9 @@ console.log('\n■ 走っている車を、押してつかめる（ご指示・2
   });
   t(/function carDrv_\(/.test(app), '　 運転席の窓から 顔を出す係がある');
   t(/xlink:href="' \+ u \+ '"/.test(app), '　 古い機種でも、顔の絵が出る');
-  t(/clipPath id="bnfcclip"/.test(app), '　 顔を丸く切り抜く型がある');
+  /* ★丸く切り抜く型は、やめました（ご指示・2026/11/30）。
+       顔の絵は すきとおっているので、そのまま置けば顔だけが出ます。 */
+  t(!/clipPath id="bnfcclip"/.test(app), '　 丸く切り抜く型は、もう無い');
 
   /* ひとこと */
   t(/function carFx_\(/.test(app), '　 その人の決まり文句を使う');
@@ -5776,8 +5778,15 @@ console.log('\n■ 車は その人のもの・つかめる・ぶっ飛んだ要
   t(/troGotClear_\(\)/.test(app), '　 記録が入れ替わったら、数え直す');
 
   /* 顔を バカでかく */
-  t(/r="8\.6"/.test(app), '★★★顔は、車より大きいくらい');
+  /* ★丸く切り抜かず、すきとおった絵を そのまま置く（ご指示・2026/11/30）。
+       丸く切ると、髪や帽子が切れてしまう。 */
+  t(/<image x="-13" y="-25" width="26" height="29"/.test(app),
+    '★★★顔は、車（高さ17）より大きい（高さ29）');
+  t(!/clip-path="url\(#bnfcclip\)"/.test(app) && !/clipPath id="bnfcclip"/.test(app),
+    '★★★丸く切り抜かない（すきとおった絵を そのまま置く）');
   t(/class="bnhead"/.test(app), '　 顔だけを動かせる');
+  t(/'<rect x="-3" y="' \+ \(GND - 50\)/.test(app),
+    '　 大きい顔まで、指で押せる');
 
   /* 長押しでつかむ */
   t(/function carDragWire_\(\)/.test(app), '★★★長押しで、車をつかめる');
