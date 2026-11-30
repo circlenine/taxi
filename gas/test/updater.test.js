@@ -7802,14 +7802,27 @@ console.log('\n■ 外から起こせる受け口を、1つだけ持つ（2026/1
   t(/function updOpenUrl_\(\)/.test(U), '　 その住所を読める');
   t(/updApi_\("\/deployments", "post"/.test(seg),
     '★★★公開を新しく作る（いまある公開は、古い決まりのままのため）');
-  t(/description: "外から起こす用"/.test(seg), '　 何のための公開か、名前で分かる');
+  t(/description: UPD_OPEN_DESC/.test(seg) && /UPD_OPEN_DESC = "外から起こす用"/.test(U),
+    '　 何のための公開か、名前で分かる');
   t(/if \(deps\.length >= UPD_DEPLOY_MAX\) return false;/.test(seg),
     '★★★枠が満杯なら、何もしない（古い公開を消さない）');
   t(!/updLineHookSet_/.test(seg),
     '★★★LINEの登録には、いっさい触らない（触ると記録が止まる）');
   t(/if \(now && updUrlAlive_\(now\)\) return false;/.test(seg),
     '　 すでに開けるなら、作り直さない');
-  t(/UPD_OPEN_MIN = 24 \* 60/.test(U), '　 確かめるのは1日1回');
+  t(/UPD_OPEN_MIN  = 180/.test(U), '　 確かめるのは3時間に1回');
+  /* ★作った同じ日に、片づけのほうが消していた（2026/11/30・しくじり）。
+       住所だけが残り、叩くと開かない状態になっていた。 */
+  {
+    const tr = U.slice(U.indexOf('function updTrimDeployments_'),
+                       U.indexOf('function updTrimDeployments_') + 2000);
+    t(/=== UPD_OPEN_DESC\) continue;/.test(tr),
+      '★★★外から起こす受け口は、片づけでも消さない');
+    t(/urlOf\(d\) === updOpenUrl_\(\)\) continue;/.test(tr),
+      '　 住所でも、もう一度 止める（二重に止める）');
+  }
+  t(/if \(!updUrlAlive_\(url\)\) \{/.test(seg),
+    '★★★ほんとうに開けるかを確かめてから覚える');
   /* ひとりでに動く入口から呼ばれていること */
   {
     const a = U.slice(U.indexOf('function updAutoPullTick_'),

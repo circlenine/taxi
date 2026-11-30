@@ -2,7 +2,14 @@
  * ================================================================
  *  コードの自動更新（005-Updater.gs）
  *
- *  ★★★  U195ver  （2026/11/30）  ★★★
+ *  ★★★  U196ver  （2026/11/30）  ★★★
+ *
+ *   [U196ver]
+ *   ・🔑 外から起こす受け口を、古い公開の片づけで消さないようにした
+ *     ★作った同じ日に、片づけのほうが消していた。
+ *       住所だけが残り、叩くと開かない（404）状態だった。
+ *     ★作ったあと、ほんとうに開けるかを確かめてから覚えるようにした。
+ *     ★確かめる間かくを、1日1回から3時間に1回にした（戻り道なので）。
  *
  *   [U195ver]
  *   ・🔑 外から起こせる受け口を、1つだけ用意するようにした
@@ -2097,7 +2104,7 @@
  * ================================================================
  */
 
-const UPD_VERSION = "U195ver";
+const UPD_VERSION = "U196ver";
 
 /** ドライブ上の置き場所（GitHubを使わないときの読み元） */
 const UPD_FOLDER  = "taxi-gas";
@@ -11018,9 +11025,15 @@ function updWebAppFix_() {
  *    記録を渡すところは、これまでどおり合言葉の関所を通ります。
  *  ★枠（20）が満杯のときは、何もしません。古い公開は消しません。
  * ---------------------------------------------------------------- */
-const UPD_OPEN_URL = "UPD_OPEN_URL";     /* 外から叩ける住所 */
-const UPD_OPEN_AT  = "UPD_OPEN_AT";      /* 最後に確かめた時刻 */
-const UPD_OPEN_MIN = 24 * 60;            /* 1日に1回だけ確かめます */
+const UPD_OPEN_URL  = "UPD_OPEN_URL";    /* 外から叩ける住所 */
+const UPD_OPEN_AT   = "UPD_OPEN_AT";     /* 最後に確かめた時刻 */
+const UPD_OPEN_MIN  = 180;               /* 3時間に1回だけ確かめます */
+/*
+ * ★この名前の公開は、古い公開の片づけでも **絶対に消しません**（2026/11/30）。
+ *   いちど作ったのに、同じ日の片づけで消されてしまい、
+ *   住所だけが残って「開けない住所」になっていました。
+ */
+const UPD_OPEN_DESC = "外から起こす用";
 
 /** 外から叩ける住所（まだ無ければ空） */
 function updOpenUrl_() {
@@ -11061,7 +11074,7 @@ function updOpenGateTick_() {
       made = updApi_("/deployments", "post", {
         versionNumber: ver,
         manifestFileName: "appsscript",
-        description: "外から起こす用"
+        description: UPD_OPEN_DESC
       });
     } catch (e) { return false; }
 
@@ -11073,6 +11086,15 @@ function updOpenGateTick_() {
     } catch (e) {}
     if (!url) return false;
 
+    /*
+     * ★ほんとうに開けるかを確かめてから覚えます。
+     *   開けない住所を覚えると、報告の紙に「ここから起こせます」と
+     *   書いてあるのに、叩くと開かない、ということになります。
+     */
+    if (!updUrlAlive_(url)) {
+      try { updErrandLog_("🔑 外から起こす受け口を作りましたが、まだ開けません"); } catch (e) {}
+      return false;
+    }
     try { pr.setProperty(UPD_OPEN_URL, url); } catch (e) {}
     try { updErrandLog_("🔑 外から起こす受け口を用意しました"); } catch (e) {}
     return true;
@@ -11116,6 +11138,15 @@ function updTrimDeployments_() {
   for (let i = live.length - 1; i >= UPD_DEPLOY_KEEP && n < UPD_DEPLOY_CUT; i--) {
     const d = live[i];
     if (keepUrl && urlOf(d) === keepUrl) continue;      // ★使っているものは消さない
+    /*
+     * ★「外から起こす用」は、何があっても消しません（2026/11/30・しくじり）。
+     *   作った同じ日に ここで消していたため、覚えた住所が開けませんでした。
+     *   止まったときの戻り道なので、ここが消えると こちらから手が出せません。
+     */
+    try {
+      if (String((d.deploymentConfig || {}).description || "") === UPD_OPEN_DESC) continue;
+      if (urlOf(d) && urlOf(d) === updOpenUrl_()) continue;
+    } catch (e) {}
     try { updApi_("/deployments/" + d.deploymentId, "delete", null); n++; }
     catch (e) { /* 消せなくても、次へ */ }
   }
