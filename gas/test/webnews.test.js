@@ -5839,11 +5839,34 @@ console.log('\n■ 車は その人のもの・つかめる・ぶっ飛んだ要
   }
 }
 
+console.log('\n■ 絵の中の字と、出勤の注意書き（ご指示・2026/11/30）');
+{
+  /* 「今日の出来事とかの文字は全くいりません」 */
+  t(!/'きょうの出来事：/.test(app), '★★★「きょうの出来事：○○」の字は出さない');
+  t(/const BN_EVENTS = \[/.test(app), '　 絵のほうは、これまでどおり出る');
+  /* 「基本スケジュールに沿った表示のため、お休みの場合があります」のような形に */
+  t(/決まった勤務表から出しています。実際はお休みの場合があります/.test(app),
+    '★★★出勤の注意書きを、分かる言い方にした');
+  t(!/<i>基本スケジュールのため/.test(app),
+    '　 前の言い方は、残っていない');
+}
+
 console.log('\n■ 寸劇（劇画・CM風・映画の予告風）（ご指示・2026/11/30）');
 {
   /* 「急に、劇画調の顔がドアップで出てきたり／cm風の、意味不明な…／
       まるで意味がわからない映画宣伝パロディ」 */
   t(/function bnSkit_\(kind\)/.test(app), '★★★寸劇を出す係がある');
+  /* ★画面ぜんぶを覆わない（ご指示・2026/11/30）。
+       覆うと「読み込み中の画面」と見分けがつかなかった。
+       車が走っている絵の中だけに出す。 */
+  t(/\.skit\{position:absolute;top:0;left:0;right:0;bottom:auto;/.test(css2()),
+    '★★★画面ぜんぶを覆わない（絵の中だけ）');
+  t(/card\.appendChild\(box\);/.test(app), '★★★絵の箱の中に出す');
+  t(/box\.style\.height = svg\.clientHeight \+ 'px'/.test(app),
+    '★★★覆うのは「車が走っている所」だけ（天気や出勤の行は隠さない）');
+  t(/if \(!document\.querySelector\('\.bncard'\)\) return;/.test(app),
+    '　 絵の無い画面では、そもそも出さない');
+  t(/animation:skScene/.test(css2()), '★★★場面を切り替える（絵の高さに収めるため）');
   t(/const SKIT_KINDS = \['geki', 'cm', 'yokoku'\]/.test(app), '★★★3つある');
   t(/filter:grayscale\(1\) contrast\(2\.1\)/.test(css2()), '　 劇画は、白黒で濃くする');
   t(/\.skline\{position:absolute/.test(css2()), '　 集中線がある');

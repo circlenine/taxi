@@ -3152,6 +3152,7 @@ const skitPick_ = function (a){ return a[Math.floor(Math.random() * a.length)]; 
 /** 寸劇を1つ出します（数秒で消えます） */
 function bnSkit_(kind){
   if (funOff()) return;
+  if (!document.querySelector('.bncard')) return;   /* 絵のある画面だけ */
   /* ★動きを切っておられる方の画面では、出しません（絵が大きく動くため） */
   try {
     if (window.matchMedia &&
@@ -3177,33 +3178,51 @@ function bnSkit_(kind){
       '<span class="skwho">' + esc(fc.n) + '</span>';
     msec = 2400;
   } else if (k === 'cm') {
-    /* CM風。商品名は、その場で組み立てます（毎回 違います） */
+    /*
+     * CM風。商品名は、その場で組み立てます（毎回 違います）。
+     * ★絵の高さ（130ほど）に収めるため、**場面を切り替え**ます。
+     *   ぜんぶ縦に並べると、上の行が絵からはみ出して切れました。
+     */
     const nm = skitPick_(SKIT_ATAMA) + skitPick_(SKIT_MONO) + '　' + fc.n;
     inner =
       '<div class="skcm">' +
-      '<p class="c1">' + esc(skitPick_(SKIT_COPY)) + '</p>' +
-      '<img class="skface2" alt="" decoding="async">' +
-      '<p class="c2">' + esc(nm) + '</p>' +
-      '<p class="c3">' + esc(skitPick_(SKIT_SHIME)) + '</p>' +
-      '</div>';
+      '<div class="sc1"><p class="c1">' + esc(skitPick_(SKIT_COPY)) + '</p></div>' +
+      '<div class="sc2">' +
+        '<img class="skface2" alt="" decoding="async">' +
+        '<p class="c2">' + esc(nm) + '</p>' +
+        '<p class="c3">' + esc(skitPick_(SKIT_SHIME)) + '</p>' +
+      '</div></div>';
     msec = 4200;
   } else {
-    /* 映画の予告風。字が1行ずつ出て、題が出ます */
+    /* 映画の予告風。字が1行ずつ出て、最後に題が出ます（場面を切り替えます） */
     inner =
       '<div class="skmv">' +
-      '<p class="m1">' + esc(skitPick_(SKIT_L1)) + '</p>' +
-      '<p class="m2">' + esc(skitPick_(SKIT_L2)) + '</p>' +
-      '<img class="skface3" alt="" decoding="async">' +
-      '<p class="m3">' + esc(skitPick_(SKIT_TTL)) + '</p>' +
-      '<p class="m4">主演　' + esc(fc.n) + '</p>' +
-      '<p class="m5">' + esc(skitPick_(SKIT_END)) + '</p>' +
-      '</div>';
+      '<div class="sc1"><p class="m1">' + esc(skitPick_(SKIT_L1)) + '</p></div>' +
+      '<div class="sc2"><p class="m2">' + esc(skitPick_(SKIT_L2)) + '</p></div>' +
+      '<div class="sc3">' +
+        '<img class="skface3" alt="" decoding="async">' +
+        '<p class="m3">' + esc(skitPick_(SKIT_TTL)) + '</p>' +
+        '<p class="m4">主演　' + esc(fc.n) + '</p>' +
+        '<p class="m5">' + esc(skitPick_(SKIT_END)) + '</p>' +
+      '</div></div>';
     msec = 5200;
   }
   box.innerHTML = inner;
   const im = box.querySelector('img');
   if (im && src) im.src = src;
-  document.body.appendChild(box);
+  /*
+   * ★画面ぜんぶを覆いません（ご指示・2026/11/30）。
+   *   覆うと「読み込み中の画面」と見分けがつきませんでした。
+   *   **車が走っている絵の中**に出します。
+   */
+  const card = document.querySelector('.bncard');
+  if (!card) return;
+  card.appendChild(box);
+  /* ★覆うのは「車が走っている所」だけ。天気や出勤の行は、隠しません。 */
+  try {
+    const svg = card.querySelector('.bnsvg');
+    if (svg) box.style.height = svg.clientHeight + 'px';
+  } catch (e) {}
   const away = function (){ try { box.remove(); } catch (e) {} };
   box.addEventListener('click', away);
   setTimeout(away, msec);
@@ -3608,7 +3627,7 @@ function bnAdvice(wx){
  *    だから、昼夜1の公休の日を覚えておけば、ほかの班も出せます。
  *  ★月度は毎月16日はじまり。その中の何日目かで決まります。
  *  ★**写真から読んだ表**なので、1日ずれていることがあります。
- *    だから画面にも「基本スケジュールのため、休みの場合があります」と
+ *    だから画面にも「実際はお休みの場合があります」と
  *    必ず添えます。直すときは、下の KYU1 の数字だけを直せば足ります。
  * ================================================================ */
 /* ★名前は、台帳の呼び名にそろえます（ご指示・2026/11/25
@@ -3688,17 +3707,14 @@ function bannerCard(){
       if (!w.length) return '<div class="bncrew"><b>きょうは 出番なし</b></div>';
       return '<div class="bncrew"><b>きょうの出勤 ' + w.length + '人</b>' +
         '<span>' + esc(w.join('・')) + '</span>' +
-        '<i>基本スケジュールのため、休みの場合があります</i></div>';
+        '<i>決まった勤務表から出しています。実際はお休みの場合があります</i></div>';
     })() +
     /* ★いまの車（ご指示・2026/11/25「走る車は、トロフィー数に応じて
          グレードが高い車に変更していってください」）。
        つぎの車まで あと何個かも出します。 */
-    /* ★きょうの出来事（1日に1つ・ご指示・2026/11/25）。
-         何が出ているのか分かるように、名前を小さく書きます。 */
-    (function (){
-      const e = bnEvent_(bnSky(new Date().getHours()), bnWx);
-      return e ? '<div class="bnev2">きょうの出来事：<b>' + esc(e.n) + '</b></div>' : '';
-    })() +
+    /* ★「きょうの出来事：○○」の字は、出しません（ご指示・2026/11/30）。
+         絵の中に出ているので、名前を書く必要がありませんでした。
+         絵のほうは、これまでどおり出ます。 */
     (function (){
       const got = troGot_();
       const g = carGrade(got), nx = carNext(got);
