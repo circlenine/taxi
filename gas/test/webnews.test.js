@@ -5780,8 +5780,8 @@ console.log('\n■ 車は その人のもの・つかめる・ぶっ飛んだ要
   /* 顔を バカでかく */
   /* ★丸く切り抜かず、すきとおった絵を そのまま置く（ご指示・2026/11/30）。
        丸く切ると、髪や帽子が切れてしまう。 */
-  t(/<image x="-13" y="-25" width="26" height="29"/.test(app),
-    '★★★顔は、車（高さ17）より大きい（高さ29）');
+  t(/<image x="-14\.5" y="-34" width="29" height="38"/.test(app),
+    '★★★顔は、車（高さ17）の2倍近い（高さ38）');
   t(!/clip-path="url\(#bnfcclip\)"/.test(app) && !/clipPath id="bnfcclip"/.test(app),
     '★★★丸く切り抜かない（すきとおった絵を そのまま置く）');
   t(/class="bnhead"/.test(app), '　 顔だけを動かせる');
@@ -5873,6 +5873,35 @@ console.log('\n■ きょうの出勤を、その場で直す（ご指示・2026
   /* ★字は真っ白（2026/11/11 のご指示） */
   t(/\.crewt b\{[^}]*color:#FFFFFF/.test(css2()), '　 名前の字は、真っ白');
   t(/\.crewt\{[^}]*min-height:44px/.test(css2()), '　 押しどころは 44px');
+}
+
+console.log('\n■ 車の窓からの顔（ご指示・2026/12/02）');
+{
+  /* 「くるまの2倍近くの大きさくらいに。しっかり遠目でも分かるように」
+     車は高さ17ほど。顔は38（2倍以上）にします。 */
+  const m = app.match(/<image x="-14\.5" y="-34" width="(\d+)" height="(\d+)"/);
+  t(!!m, '★★★窓からの顔を出している');
+  const fh = m ? Number(m[2]) : 0;
+  t(fh >= 34, '★★★顔は、車（高さ17）の2倍近い大きさ', fh);
+  t(/preserveAspectRatio="xMidYMax meet"/.test(app),
+    '　 形はゆがめない（下そろえ）');
+  /* ★丸く切り抜かない・丸いふちを付けない */
+  t(!/clipPath/.test(app), '★★★丸く切り抜かない');
+  const c = css2();
+  t(/\.bnbub \.bnbf\{[^}]*object-fit:contain/.test(c) &&
+    !/\.bnbub \.bnbf\{[^}]*border-radius/.test(c),
+    '★★★ふきだしの横の顔に、丸いふちを付けない');
+  t(!/\.bntaunt \.tf img\{[^}]*border-radius/.test(c),
+    '★★★ひとことの顔にも、丸いふちを付けない');
+  /* ★絵そのものが「顔だけ」になっていること（肩のかたまりが無い）。
+       たて長でなければ、肩が残っています。 */
+  const fs = require('fs');
+  ['dai_s', 'shun_s', 'jin_s', 'ana_s'].forEach(function (n){
+    const b = fs.readFileSync(path.join(W, 'img', n + '.png'));
+    const w = b.readUInt32BE(16), h = b.readUInt32BE(20);
+    t(h > w, '★★★' + n + ' は顔だけ（たて長）', w + 'x' + h);
+    t(h < 110, '　 ' + n + ' 肩のかたまりが切ってある', h);
+  });
 }
 
 console.log('\n■ 絵の中の字と、出勤の注意書き（ご指示・2026/11/30）');
