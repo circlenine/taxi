@@ -1260,6 +1260,8 @@ function render(){
   /* ★いきなり起きること（爆発・ロケラン…）は、絵のある画面だけ。
        ほかの画面では、黙って止めます（ご指示・2026/11/30）。 */
   try { if (tab === 'in') bnHapStart_(); else bnHapStop_(); } catch (e) {}
+  /* ★たまに、だれかが窓から顔を出して ひとこと言います（ご指示・2026/12/03） */
+  try { if (tab === 'in') bnFaceStart_(); else bnFaceStop_(); } catch (e) {}
   /* ★開いたときに1度だけ、だれかが「アンロックしてねぇヤツ…」と言います */
   try { if (tab === 'in') setTimeout(bnTaunt_, 900); } catch (e) {}
   /* 新規の記録は、過去の記録より上に出します（ご指示・2026/11/13）。
@@ -2663,6 +2665,15 @@ function carDrv_(cx, fk, nm, g, wx0, wx1){
        'fill="#0D1322"/>';
   o += '<path d="M' + (x0 + 2.6) + ' 3.6 L' + (x0 + 6.4) + ' -3.2 L' + (x0 + 9) + ' -3.2 L' +
        (x0 + 5.2) + ' 3.6 Z" fill="#FFFFFF" opacity=".10"/>';
+  /*
+   * ★★★ 顔は「たまに」出します（ご指示・2026/12/03
+   *   「常時顔を出すとかではなく たまに、窓から顔を出して、
+   *     なにかセリフを言う、に変えてください」）。
+   *   ずっと出ていると見慣れてしまい、おもしろくありません。
+   *   ふだんは この箱ごと隠し、順番が回ってきた車・押された車・
+   *   つかまれた車だけ出します（見た目の側で出し入れします）。
+   */
+  o += '<g class="bnface">';
   o += '<g class="bndrv" transform="translate(' + cx + ',0)">';
   o += '<g class="bnhead">';
   if (fk) {
@@ -2686,6 +2697,7 @@ function carDrv_(cx, fk, nm, g, wx0, wx1){
     /* ④ 窓わくに乗せた ひじ（袖は暗い色。だれの服かは決めません） */
     o += '<path d="M' + (cx + 1.6) + ' 4.1 q4 -2.6 6.4 -.2 l0 .2 Z" fill="#1C2335"/>';
   }
+  o += '</g>';
   return o;
 }
 
@@ -2810,6 +2822,12 @@ function carGrabOn_(el){
     el.classList.add('grab');
     carHold_.skip = Date.now();         /* 長押しの後に、ふきだしを出さない */
     if (navigator.vibrate) { try { navigator.vibrate(12); } catch (e) {} }
+    /*
+     * ★つかまれたら、窓から顔を出して あわてます（ご指示・2026/12/03）。
+     *   言うことは、そのつど でたらめに選びます（毎回 同じだと飽きます）。
+     */
+    el.classList.add('face');
+    carBub_(el, BN_OMG[Math.floor(Math.random() * BN_OMG.length)]);
   } catch (e) {}
 }
 function carDragEnd_(){
@@ -2820,6 +2838,15 @@ function carDragEnd_(){
   if (!d.on) return;
   try {
     d.el.classList.remove('grab');
+    /* 放したら、顔も ふきだしも 引っこめます（出したままにしません） */
+    setTimeout(function (){
+      try {
+        if (d.el.classList.contains('held') || d.el.classList.contains('grab')) return;
+        d.el.classList.remove('face');
+        const card = d.el.closest('.bncard'), bub = card && card.querySelector('.bnbub');
+        if (bub && card && !card.querySelector('.bncar.held')) { bub.hidden = true; bub.innerHTML = ''; }
+      } catch (e) {}
+    }, 1200);
     const g = d.el.querySelector('.bndrag');
     if (g) {
       g.classList.add('back');
@@ -2890,6 +2917,105 @@ function carDragWire_(){
   }, { passive: true });
 }
 
+/*
+ * ★おどろきのひとこと（ご指示・2026/12/03
+ *   「タップして持つ時は、窓から顔を出して慌てている感じにして
+ *     うわぁあああ…!!!! みたいな、さまざまな驚きのセリフを
+ *     ランダムに出せるように」）。
+ * ★全角14文字まで（一番 細い機種で切れない大きさです）。
+ */
+const BN_OMG = [
+  'うわぁあああ…!!!!', 'ちょ、ちょっと待てッ', 'おわッ、浮いてる！？',
+  '落ちる落ちるぅ！！', 'なんでやねぇぇん！', 'た、助けてくれぇ！',
+  'ひぃぃ、高い高いッ', 'やめんかいッ！！', 'ぎゃー！手ぇ離して',
+  'こ、腰が…腰がぁ！', 'うおおお回るッ！！', 'めまいがするぅ…！',
+  'わ、わ、わ、わ、わ！', 'どこ持っとんねん！', 'ふぁっ！？ なにこれ',
+  'ぬわぁーっ！！！', 'き、気ぃ失うわッ', 'もうカンベンして〜'
+];
+
+/** その車の上に、ふきだしを1つ出します（顔も あわせて出します） */
+function carBub_(el, line){
+  try {
+    const card = el.closest ? el.closest('.bncard') : null;
+    if (!card) return;
+    const bub = card.querySelector('.bnbub');
+    if (!bub) return;
+    const nm = el.getAttribute('data-cn') || '';
+    const fk = el.getAttribute('data-cf') || '';
+    bub.innerHTML =
+      (fk ? '<img class="bnbf" alt="" decoding="async">' : '') +
+      '<b class="bnbn"></b><span class="bnbt"></span>';
+    if (fk) {
+      const im = bub.querySelector('.bnbf');
+      if (im && typeof sayFaceSrc === 'function') im.src = sayFaceSrc(fk, true);
+    }
+    bub.querySelector('.bnbn').textContent = nm || 'だれか';
+    bub.querySelector('.bnbt').textContent = line;
+    bub.hidden = false;
+    /* 車のいる所の まうえに置きます（絵の はしからは出しません） */
+    const r = el.getBoundingClientRect(), c = card.getBoundingClientRect();
+    const w = bub.offsetWidth || 150;
+    let x = (r.left - c.left) + (r.width / 2) - (w / 2);
+    x = Math.max(6, Math.min(c.width - w - 6, x));
+    bub.style.left = Math.round(x) + 'px';
+    bub.style.top = Math.max(4, Math.round(r.top - c.top - bub.offsetHeight - 6)) + 'px';
+  } catch (e) {}
+}
+
+/* ================================================================
+ *  たまに、だれかが窓から顔を出して ひとこと言います
+ *  （ご指示・2026/12/03）
+ *
+ *  ★9〜18秒に1台だけ。4秒ほどで、また引っこみます。
+ *  ★顔の絵がある方（4人）の車だけです。
+ *  ★押されている車・つかまれている車には、割りこみません。
+ * ================================================================ */
+let bnFaceT_ = 0;
+function bnFaceStop_(){
+  try { clearTimeout(bnFaceT_); } catch (e) {}
+  bnFaceT_ = 0;
+}
+function bnFaceStart_(){
+  if (bnFaceT_) return;            /* すでに数えているなら、そのまま待ちます */
+  const next = function (){
+    bnFaceT_ = setTimeout(function (){
+      try { bnFaceGo_(); } catch (e) {}
+      next();
+    }, 9000 + Math.floor(Math.random() * 9000));
+  };
+  next();
+}
+function bnFaceGo_(){
+  const card = document.querySelector('.bncard');
+  if (!card) { bnFaceStop_(); return; }
+  /* いま だれかが押している・つかんでいるときは、割りこみません */
+  if (card.querySelector('.bncar.held') || card.querySelector('.bncar.grab')) return;
+  const all = [];
+  const cars = card.querySelectorAll('.bncar[data-cf]');
+  for (let i = 0; i < cars.length; i++) {
+    if (cars[i].getAttribute('data-cf')) all.push(cars[i]);
+  }
+  if (!all.length) return;
+  const el = all[Math.floor(Math.random() * all.length)];
+  const fk = el.getAttribute('data-cf') || '';
+  /* 1回めは その人の決まり文句。2回めからは、みんなが足した言葉 */
+  const n = (+el.getAttribute('data-fn') || 0) + 1;
+  el.setAttribute('data-fn', n);
+  let line = (n === 1) ? carFx_(fk) : '';
+  if (!line) { try { const sy = sayNext(); line = (sy && sy.t) ? sy.t : ''; } catch (e) {} }
+  if (!line) line = 'ご安全に。';
+  el.classList.add('face');
+  carBub_(el, line);
+  setTimeout(function (){
+    try {
+      if (el.classList.contains('held') || el.classList.contains('grab')) return;
+      el.classList.remove('face');
+      const bub = card.querySelector('.bnbub');
+      if (bub && !card.querySelector('.bncar.held')) { bub.hidden = true; bub.innerHTML = ''; }
+    } catch (e) {}
+  }, 4200);
+}
+
 function carHold_(el){
   /* 長押しで動かしたあとは、ふきだしを出しません（つかんだだけのため） */
   if (carHold_.skip && Date.now() - carHold_.skip < 700) return;
@@ -2921,26 +3047,7 @@ function carHold_(el){
     }
     if (!line) line = 'ご安全に。';
 
-    bub.innerHTML =
-      (fk ? '<img class="bnbf" alt="" decoding="async">' : '') +
-      '<b class="bnbn"></b><span class="bnbt"></span>';
-    if (fk) {
-      const im = bub.querySelector('.bnbf');
-      if (im && typeof sayFaceSrc === 'function') im.src = sayFaceSrc(fk, true);
-    }
-    bub.querySelector('.bnbn').textContent = nm || 'だれか';
-    bub.querySelector('.bnbt').textContent = line;
-    bub.hidden = false;
-
-    /* 車のいる所の まうえに置きます（絵の はしからは出しません） */
-    try {
-      const r = el.getBoundingClientRect(), c = card.getBoundingClientRect();
-      const w = bub.offsetWidth || 150;
-      let x = (r.left - c.left) + (r.width / 2) - (w / 2);
-      x = Math.max(6, Math.min(c.width - w - 6, x));
-      bub.style.left = Math.round(x) + 'px';
-      bub.style.top = Math.max(4, Math.round(r.top - c.top - bub.offsetHeight - 6)) + 'px';
-    } catch (e) {}
+    carBub_(el, line);
 
     /* ★たまに、押しただけで大当たりが始まります（ご指示・2026/11/30） */
     if (Math.random() < 0.12) setTimeout(bnFever_, 700);

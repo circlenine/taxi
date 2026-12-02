@@ -3819,6 +3819,10 @@ body.saycl .toc{bottom:calc(42px + env(safe-area-inset-bottom, 0px)) !important}
      出ると、車をつかむどころではありません。 */
 .bncard .bnsvg{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 .bncar.grab,.bncar.held{touch-action:none}
+/* ★顔は、ふだん出しません（ご指示・2026/12/03）。
+     順番が回ってきた車・押された車・つかまれた車だけ、窓から出ます。 */
+.bncar .bnface{display:none}
+.bncar.face .bnface,.bncar.grab .bnface,.bncar.held .bnface{display:block}
 .bntaunt{position:absolute;left:8px;right:8px;top:8px;z-index:4;
   display:flex;align-items:flex-end;gap:7px;cursor:pointer}
 .bntaunt .tf{flex:0 0 auto;display:flex;flex-direction:column;align-items:center}

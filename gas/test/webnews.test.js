@@ -5926,6 +5926,41 @@ console.log('\n■ 読み込み中の絵は、見えている所のまん中（�
     '★★★読み込みが終わったら、必ず消える');
 }
 
+console.log('\n■ 顔は たまに・つかむと あわてる（ご指示・2026/12/03）');
+{
+  const c = css2();
+  /* 「常時顔を出すとかではなく たまに、窓から顔を出して、なにかセリフを言う」 */
+  t(/class="bnface"/.test(app), '★★★顔は、出し入れできる箱に入っている');
+  t(/\.bncar \.bnface\{display:none\}/.test(c), '★★★ふだんは、顔を出さない');
+  t(/\.bncar\.face \.bnface,\.bncar\.grab \.bnface,\.bncar\.held \.bnface\{display:block\}/.test(c),
+    '　 順番が回った車・押された車・つかまれた車だけ出る');
+  t(/function bnFaceStart_\(\)/.test(app) && /function bnFaceGo_\(\)/.test(app),
+    '★★★たまに、だれかが顔を出して ひとこと言う');
+  t(/if \(bnFaceT_\) return;/.test(app),
+    '　 すでに数えているなら、立て直さない（出なくなるため）');
+  t(/bnFaceStart_\(\); else bnFaceStop_\(\)/.test(app),
+    '　 絵のある画面だけ。ほかでは止める');
+  t(/if \(card\.querySelector\('\.bncar\.held'\) \|\| card\.querySelector\('\.bncar\.grab'\)\) return;/.test(app),
+    '　 押されている車には、割りこまない');
+
+  /* 「つかむ時は、窓から顔を出して慌てている感じに」 */
+  const g = app.slice(app.indexOf('function carGrabOn_('),
+                      app.indexOf('function carGrabOn_(') + 1200);
+  t(/classList\.add\('face'\)/.test(g), '★★★つかむと、窓から顔を出す');
+  t(/carBub_\(el, BN_OMG\[/.test(g), '★★★おどろきのひとことを、でたらめに出す');
+  const m = app.match(/const BN_OMG = \[([\s\S]*?)\];/);
+  t(!!m, '　 おどろきのひとことの一覧がある');
+  const omg = m ? m[1].split(',').map(function (x){ return x.trim().replace(/^'|'$/g, ''); })
+                     .filter(function (x){ return x; }) : [];
+  t(omg.length >= 8, '★★★毎回 同じにならないだけの数がある', omg.length);
+  t(/うわぁあああ/.test(m ? m[1] : ''), '　 「うわぁあああ…!!!!」が入っている');
+  /* ひとことは全角14文字まで（一番 細い機種で切れない大きさ） */
+  const nagai = omg.filter(function (x){ return [...x].length > 14; });
+  t(!nagai.length, '★★★14文字を超えるものが無い（細い機種で切れる）', nagai.join('／'));
+  /* 出したままにしない */
+  t(/el\.classList\.remove\('face'\)/.test(app), '　 しばらくすると、引っこむ');
+}
+
 console.log('\n■ 指で、車をつかんで動かせる（ご指摘・2026/12/03）');
 {
   /* iPhoneでは、長押しでつかめても、指を動かした瞬間に落ちていました。
