@@ -1,7 +1,16 @@
 /**
  * ================================================================
  *  僕はグールだ【記録用】 スプレッドシート  統合スクリプト
- *  ★★★  C091ver  （2026/12/01）  ★★★   ← もとは version 232
+ *  ★★★  C092ver  （2026/12/02）  ★★★   ← もとは version 232
+ *
+ *  [C092ver]
+ *  ・📮 順番待ちが取れないときに、LINEの記録が消えていたのを直した
+ *    ★前は、順番待ちでしくじると その下が まるごと動かず、
+ *      記録が その場で消えていた。LINEへは「受け取りました」と
+ *      返すので送り直されず、だれも気づけなかった。
+ *      実際に 11-27 15:12 と 11-19 20:17 に起きていた。
+ *    ★取れなくても書く。同じ記録を2本 入れない守りは別にある。
+ *    ★見つけるテストが gas/test/postlock.test.js
  *
  *  [C091ver]
  *  ・🔧 「すでにフィルタが適用されています」で、並べ替えの枠を
@@ -942,7 +951,7 @@ function なおす() {
 /* ============ 1. 基本設定 ============ */
 
 /** このファイルのバージョン（メニュー「ℹ️ バージョンを確認」に出る） */
-const CODE_VERSION = "C091ver";
+const CODE_VERSION = "C092ver";
 
 /* ================================================================
  *  記録用スプシを開く（くっついていても、離れていても）
@@ -2047,8 +2056,24 @@ function doPost(e) {
   }
 
   const lock = LockService.getScriptLock();
+  /*
+   * ★★★ 順番待ちが取れなくても、あきらめません（2026/12/02）。
+   *
+   *   前は waitLock がしくじると、**その下が まるごと動きませんでした**。
+   *   つまり **LINEに書いた記録が、その場で消えていました**。
+   *   こちらは LINEへ「受け取りました」と返すので、LINEは送り直しません。
+   *   だれも気づけないまま、売上が1本 消えます。
+   *   実際に 2026-11-27 15:12 と 11-19 20:17 に起きていました。
+   *
+   *   順番待ちは「同時に書いて、ぶつからないため」のものですが、
+   *   同じ記録を2本 入れない守りは **別にあります**
+   *   （営業日・時刻・金額が同じなら入れない）。
+   *   だから、取れなくても **書くほうを優先します**。
+   */
+  let gotLock = false;
+  try { lock.waitLock(20000); gotLock = true; }
+  catch (eLk) { try { logErr_("doPostLock", eLk); } catch (e0) {} }
   try {
-    lock.waitLock(20000);
     const body = body0 || JSON.parse(e.postData.contents);
     // LINEから届いた時刻を残す。「連携が生きているか」を後で確かめられるようにする
     try {
@@ -2087,7 +2112,7 @@ function doPost(e) {
   } catch (err) {
     logErr_("doPost", err);
   } finally {
-    try { lock.releaseLock(); } catch (e2) {}
+    if (gotLock) { try { lock.releaseLock(); } catch (e2) {} }
   }
   return ContentService.createTextOutput(JSON.stringify({ status: "ok" }))
     .setMimeType(ContentService.MimeType.JSON);

@@ -2,7 +2,15 @@
  * ================================================================
  *  コードの自動更新（005-Updater.gs）
  *
- *  ★★★  U197ver  （2026/12/02）  ★★★
+ *  ★★★  U198ver  （2026/12/02）  ★★★
+ *
+ *   [U198ver]
+ *   ・🔎 「版が200で満杯」が本当かどうかを、確かめられるようにした
+ *     ★ずっと「満杯」と書いていたが、確かめていなかった。
+ *       いちばん新しい版の番号が増えていれば、まだ作れている。
+ *     ★LINEの受け口が「どの版で動いているか」も報告の紙に出す。
+ *       いちばん新しい版と同じなら、入れものの作り直しは要らない。
+ *     ★まーく様に手を動かしていただかなくても、分かる。
  *
  *   [U197ver]
  *   ・📮 「LINEからの記録が入らない → 直しました」をくり返し、
@@ -2119,7 +2127,7 @@
  * ================================================================
  */
 
-const UPD_VERSION = "U197ver";
+const UPD_VERSION = "U198ver";
 
 /** ドライブ上の置き場所（GitHubを使わないときの読み元） */
 const UPD_FOLDER  = "taxi-gas";
@@ -10376,7 +10384,25 @@ function updKarteBuild_() {
     const vs = (updApi_("/versions", "get", null).versions) || [];
     let top = 0;
     vs.forEach(function (v) { if (Number(v.versionNumber) > top) top = Number(v.versionNumber); });
-    put("■ 版：いちばん新しいのは " + top + "（200で満杯）", true);
+    /*
+     * ★「200で満杯」と書きつづけていましたが、**ほんとうに満杯かを
+     *   確かめていませんでした**（2026/12/02）。
+     *   いちばん新しい版の番号が増えていれば、まだ作れています。
+     *   ここが分かると、入れものを作り直す必要があるかどうかが、
+     *   まーく様に手を動かしていただかなくても 分かります。
+     */
+    let note = "";
+    try {
+      const pr2 = updProps_();
+      const prev = Number(pr2.getProperty("UPD_VER_TOP") || 0);
+      if (top > prev) {
+        pr2.setProperty("UPD_VER_TOP", String(top));
+        pr2.setProperty("UPD_VER_AT", Utilities.formatDate(new Date(), "Asia/Tokyo", "MM-dd HH:mm"));
+      }
+      const at = String(pr2.getProperty("UPD_VER_AT") || "");
+      note = at ? "（最後に増えたのは " + at + "）" : "（増えたところを まだ見ていません）";
+    } catch (e2) {}
+    put("■ 版：いちばん新しいのは " + top + note, true);
   } catch (e) {
     put("■ 版：調べられませんでした", true);
   }
@@ -10386,6 +10412,26 @@ function updKarteBuild_() {
       return d && d.deploymentConfig && Number(d.deploymentConfig.versionNumber) > 0;
     });
     put("■ 公開：" + live.length + "こ（" + UPD_DEPLOY_MAX + "で満杯）", true);
+    /*
+     * ★LINEの受け口が「どの版で動いているか」を出します（2026/12/02）。
+     *   いちばん新しい版と同じなら、**入れものを作り直す必要はありません**。
+     *   古いままなら、そこではじめて作り直す話になります。
+     *   いままで、ここを確かめる手だてが どこにもありませんでした。
+     */
+    try {
+      const mine = (typeof updWebAppUrl_ === "function") ? updWebAppUrl_() : "";
+      let lv = 0;
+      if (mine) {
+        live.forEach(function (d) {
+          (d.entryPoints || []).forEach(function (ep) {
+            if (ep && ep.webApp && ep.webApp.url === mine) {
+              lv = Number(d.deploymentConfig.versionNumber) || 0;
+            }
+          });
+        });
+      }
+      if (lv) put("■ LINEの受け口が動かしている版：" + lv, true);
+    } catch (e3) {}
   } catch (e) {
     put("■ 公開：調べられませんでした", true);
   }
@@ -13483,6 +13529,7 @@ const UPD_DEEP_KEYS = [
   "UPD_DR_AT", "UPD_LINE_SLOW_AT", "UPD_WORK_SEEN", "UPD_TELL_SAME",
   "UPD_WHY_SEEN", "UPD_KARTE_SIG", "UPD_VSAVE_DONE", "UPD_DEPLOY_TELL",
   "UPD_DR_TELL", "UPD_SAY_LOG", "LAST_OPENCHECK", "GH_SHAS", "GH_HEAD_SEEN",
+  "UPD_VER_TOP", "UPD_VER_AT",
   "VN_SEEN", "VN_ALIVE", "LR_TELL_COUNT", "RPFIX_SPAN"
 ];
 
