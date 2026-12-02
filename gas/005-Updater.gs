@@ -2,7 +2,18 @@
  * ================================================================
  *  コードの自動更新（005-Updater.gs）
  *
- *  ★★★  U196ver  （2026/11/30）  ★★★
+ *  ★★★  U197ver  （2026/12/02）  ★★★
+ *
+ *   [U197ver]
+ *   ・📮 「LINEからの記録が入らない → 直しました」をくり返し、
+ *     同じ知らせを何通も出していたのを止めた
+ *     ★Apps Script の受け口は、必ず302（行き先を教え返す）を返す。
+ *       Google の決まりごとで、壊れているのとは関係がない。
+ *       それを「届かない」と見ていたので、20分おきに鳴り続けていた。
+ *       記録そのものは、ずっと入っていた。
+ *     ★知らせの重なり止めが「最後の1本」しか覚えていなかったので、
+ *       交互に出る文はすり抜けていた。近ごろの数本を覚えるようにした。
+ *     ★見つけるテストが gas/test/hooktest.test.js
  *
  *   [U196ver]
  *   ・🔑 外から起こす受け口は、**1つだけ**にした（作り足さない）
@@ -2108,7 +2119,7 @@
  * ================================================================
  */
 
-const UPD_VERSION = "U196ver";
+const UPD_VERSION = "U197ver";
 
 /** ドライブ上の置き場所（GitHubを使わないときの読み元） */
 const UPD_FOLDER  = "taxi-gas";
@@ -10735,6 +10746,21 @@ function updLineHookTest_() {
      * ★「間に合わなかった」と「届かなかった」は、分けて言います。
      *   同じ扱いにすると、何を直せばよいか分からなくなります。
      */
+    /*
+     * ★★★ 302 は「壊れている」ではありません（2026/12/02・しくじり）。
+     *
+     *   Apps Script の受け口（/exec）は、**必ず** いったん
+     *   script.googleusercontent.com へ行き先を教え返します（302）。
+     *   これは Google の決まりごとで、壊れているのとは関係ありません。
+     *   LINE は ほんとうに記録を届けるときには、その行き先まで
+     *   ちゃんと付いていきます。だから記録は入っていました。
+     *
+     *   それなのに「300番台＝届かない」と見ていたので、
+     *   20分おきに「入らない → 直しました」をくり返し、
+     *   まーく様のLINEに 同じ知らせを何通も出してしまいました。
+     *   直っていないものを直し続け、鳴り続けていた形です。
+     */
+    if (sc >= 300 && sc < 400) return { ok: true, why: "" };
     const why = String(j.reason || "");
     if (/TIMEOUT/i.test(why) || sc === 408) {
       return { ok: false, slow: true, why: "受け口の返事が間に合いませんでした（" + why + "）" };
@@ -11212,7 +11238,7 @@ function updDrTell_(text) {
   try { pr.setProperty(DR_TELL_KEY, key); } catch (e) {}
   try {
     const me = updMe_();
-    if (me && typeof lrPush_ === "function") {
+    if (me && typeof lrPush_ === "function" && updSayOnce_(text)) {
       lrPush_(me, [{ type: "text", text: text }]);
     }
   } catch (e) {}
@@ -11220,6 +11246,43 @@ function updDrTell_(text) {
     const sh = mainSS_().getSheetByName(PANEL_TAB);
     if (sh && typeof panelSay_ === "function") panelSay_(sh, text);
   } catch (e) {}
+}
+
+/* 近ごろ LINEへ送った知らせの覚え書き（同じものを鳴らさないため） */
+const UPD_SAY_LOG = "UPD_SAY_LOG";
+
+/**
+ * その知らせを、いまLINEへ送ってよいか。
+ *
+ * ★★★ 同じ知らせは、1日に1回まで（2026/12/02・しくじり）。
+ *
+ *   上の覚え書きは「最後に出した1本」しか見ていませんでした。
+ *   そのため「入らない → 直しました → 入らない → 直しました」と
+ *   **交互に** 出るときは、毎回「前と違う文」になるので
+ *   すり抜け、20分おきに鳴り続けました。
+ *   だから **近ごろ送った数本を覚えておいて**、
+ *   そのどれかと同じなら、24時間は送りません。
+ *
+ * ★止めるのは「LINEへ送ること」だけです。
+ *   スプシの控えには、これまでどおり毎回 書きます。
+ *   鳴らさないことと、記録を残さないことは別の話で、
+ *   控えが消えると、あとで何が起きていたのか追えなくなります。
+ */
+function updSayOnce_(text) {
+  const key = String(text || "").slice(0, 40);
+  if (!key) return false;
+  const now = Date.now();
+  const pr = updProps_();
+  let log = [];
+  try { log = JSON.parse(String(pr.getProperty(UPD_SAY_LOG) || "[]")); } catch (e) { log = []; }
+  if (!Array.isArray(log)) log = [];
+  /* 1日より古い覚え書きは落とします（1日たてば、また言えます） */
+  log = log.filter(function (x){ return x && (now - Number(x.t || 0)) < 24 * 3600 * 1000; });
+  if (log.some(function (x){ return String(x.k) === key; })) return false;
+  log.push({ k: key, t: now });
+  if (log.length > 8) log = log.slice(-8);
+  try { pr.setProperty(UPD_SAY_LOG, JSON.stringify(log)); } catch (e) {}
+  return true;
 }
 
 /**
@@ -13419,7 +13482,7 @@ const UPD_DEEP_KEYS = [
   "PANEL_WATCH_AT", "PANEL_TIDY_OK",
   "UPD_DR_AT", "UPD_LINE_SLOW_AT", "UPD_WORK_SEEN", "UPD_TELL_SAME",
   "UPD_WHY_SEEN", "UPD_KARTE_SIG", "UPD_VSAVE_DONE", "UPD_DEPLOY_TELL",
-  "UPD_DR_TELL", "LAST_OPENCHECK", "GH_SHAS", "GH_HEAD_SEEN",
+  "UPD_DR_TELL", "UPD_SAY_LOG", "LAST_OPENCHECK", "GH_SHAS", "GH_HEAD_SEEN",
   "VN_SEEN", "VN_ALIVE", "LR_TELL_COUNT", "RPFIX_SPAN"
 ];
 
