@@ -2859,8 +2859,35 @@ function carDragWire_(){
     if (g) g.setAttribute('transform', 'translate(' +
       (dx * d.kx).toFixed(1) + ',' + (dy * d.ky).toFixed(1) + ')');
   }, { passive: true });
+  /*
+   * ★★★ iPhoneでは、ここまでは動いていませんでした（2026/12/03）。
+   *   指を動かした瞬間に「ページを動かすほう」が勝ち、
+   *   つかんだ車が その場で落ちていました（pointercancel）。
+   *   パソコンの検査では指を使わないので、気づけませんでした。
+   *   つかんでいる間だけ、ページが動くのを止めます。
+   *   ここだけは passive にできません（止めるには preventDefault が要る）。
+   */
+  B.addEventListener('touchmove', function (e){
+    const d = carDrag_;
+    if (!d || !d.on) return;
+    if (e.cancelable) e.preventDefault();
+    const t = e.touches && e.touches[0];
+    if (!t) return;
+    d.moved = true;
+    const dx = t.clientX - d.x0, dy = t.clientY - d.y0;
+    const g = d.el.querySelector('.bndrag');
+    if (g) g.setAttribute('transform', 'translate(' +
+      (dx * d.kx).toFixed(1) + ',' + (dy * d.ky).toFixed(1) + ')');
+  }, { passive: false });
   B.addEventListener('pointerup', carDragEnd_, { passive: true });
-  B.addEventListener('pointercancel', carDragEnd_, { passive: true });
+  B.addEventListener('touchend', carDragEnd_, { passive: true });
+  /* つかんでいる間の「取り消し」は、無視します。
+     これを拾うと、指が少し動いただけで車が落ちます。 */
+  B.addEventListener('pointercancel', function (){
+    const d = carDrag_;
+    if (d && d.on) return;
+    carDragEnd_();
+  }, { passive: true });
 }
 
 function carHold_(el){
@@ -2966,12 +2993,14 @@ function bnTaunt_(){
   box.querySelector('.tb').textContent =
     '「' + String(t.n || '') + '」アンロックしてねぇヤツ、いねぇよなぁ！？';
   card.appendChild(box);
-  /* ★絵の中（空のすぐ下）に置きます。箱の一番下に置くと、
-       天気やボタンの上にかぶってしまうためです。 */
-  try {
-    const svg = card.querySelector('.bnsvg');
-    if (svg) box.style.top = Math.max(8, svg.clientHeight - (box.offsetHeight || 46) - 6) + 'px';
-  } catch (e) {}
+  /*
+   * ★空の上のほうに置きます（2026/12/03）。
+   *   前は 絵の下のほう＝**車の上**に置いていたので、
+   *   出ている8秒のあいだ、車を押しても長押ししても
+   *   ぜんぶ この字が受け取ってしまい、何も起きませんでした。
+   *   開いた直後の8秒は、一番さわる時間です。
+   */
+  box.style.top = '6px';
   const away = function (){ try { box.remove(); } catch (e) {} };
   box.addEventListener('click', away);
   setTimeout(away, 8000);
@@ -2995,6 +3024,13 @@ function bnHapStop_(){
   bnHapT_ = 0;
 }
 function bnHapStart_(){
+  /*
+   * ★★★ すでに動いているなら、そのまま待ちます（2026/12/03）。
+   *   前は ここで毎回 立て直していました。画面は えらび直すたびに
+   *   描き直されるので、25〜55秒の数えが **いつも0に戻り**、
+   *   爆発もロケランも、ほとんど出ませんでした。
+   */
+  if (bnHapT_) return;
   bnHapStop_();
   try {
     if (window.matchMedia &&

@@ -3811,6 +3811,14 @@ body.saycl .toc{bottom:calc(42px + env(safe-area-inset-bottom, 0px)) !important}
   .hpshot,.hpmoney > g{opacity:1}
 }
 /* 「○○アンロックしてねぇヤツ、いねぇよなぁ！？」（ご指示・2026/11/30） */
+/* ★字そのものだけを押せるようにします（2026/12/03）。
+     箱ぜんたいが押しどころだったので、下の車に指が届きませんでした。 */
+.bntaunt{pointer-events:none}
+.bntaunt .tb,.bntaunt .tf{pointer-events:auto}
+/* ★長押しで iPhone の「画像を保存」が出ないようにします。
+     出ると、車をつかむどころではありません。 */
+.bncard .bnsvg{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+.bncar.grab,.bncar.held{touch-action:none}
 .bntaunt{position:absolute;left:8px;right:8px;top:8px;z-index:4;
   display:flex;align-items:flex-end;gap:7px;cursor:pointer}
 .bntaunt .tf{flex:0 0 auto;display:flex;flex-direction:column;align-items:center}

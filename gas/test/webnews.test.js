@@ -5926,6 +5926,42 @@ console.log('\n■ 読み込み中の絵は、見えている所のまん中（�
     '★★★読み込みが終わったら、必ず消える');
 }
 
+console.log('\n■ 指で、車をつかんで動かせる（ご指摘・2026/12/03）');
+{
+  /* iPhoneでは、長押しでつかめても、指を動かした瞬間に落ちていました。
+     「ページを動かすほう」が勝って、つかみが取り消されるためです。
+     パソコンの検査では指を使わないので、気づけませんでした。 */
+  const dw = app.slice(app.indexOf('function carDragWire_()'),
+                       app.indexOf('function carDragWire_()') + 2600);
+  t(/addEventListener\('touchmove'/.test(dw),
+    '★★★指で動かしたときにも、ちゃんと動く');
+  t(/\{ passive: false \}/.test(dw),
+    '★★★つかんでいる間は、ページが動かないようにする');
+  t(/e\.preventDefault\(\)/.test(dw), '　 止める中身が入っている');
+  t(/if \(d && d\.on\) return;/.test(dw),
+    '★★★つかんでいる間の「取り消し」は、無視する（指が少し動くと落ちていた）');
+  t(/addEventListener\('touchend'/.test(dw), '　 指を離したら、道へ戻る');
+  const c = css2();
+  t(/-webkit-touch-callout:none/.test(c),
+    '★★★長押しで「画像を保存」が出ないようにする');
+  t(/\.bncar\.grab,\.bncar\.held\{touch-action:none\}/.test(c),
+    '　 つかんでいる間は、画面を動かさない');
+
+  /* いきなり起きること（爆発・ロケラン…）が、ほとんど出ていなかった */
+  const hs = app.slice(app.indexOf('function bnHapStart_()'),
+                       app.indexOf('function bnHapStart_()') + 900);
+  t(/if \(bnHapT_\) return;/.test(hs),
+    '★★★すでに数えているなら、立て直さない（毎回0に戻って出なかった）');
+  t(hs.indexOf('if (bnHapT_) return;') < hs.indexOf('bnHapStop_();'),
+    '　 立て直しより先に、見張る');
+
+  /* 「アンロックしてねぇヤツ…」が、車をふさいでいた */
+  t(/\.bntaunt\{pointer-events:none\}/.test(c),
+    '★★★字そのものだけを押しどころにする（下の車に指が届く）');
+  t(/box\.style\.top = '6px';/.test(app),
+    '　 字は、空の上のほうに置く（車の上に置かない）');
+}
+
 console.log('\n■ ふきだしの顔と名前（ご指摘・2026/12/03）');
 {
   /* 「名前と顔が被りすぎてるので ちゃんと調整してください」
