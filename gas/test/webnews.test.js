@@ -5780,12 +5780,12 @@ console.log('\n■ 車は その人のもの・つかめる・ぶっ飛んだ要
   /* 顔を バカでかく */
   /* ★丸く切り抜かず、すきとおった絵を そのまま置く（ご指示・2026/11/30）。
        丸く切ると、髪や帽子が切れてしまう。 */
-  t(/<image x="-38\.5" y="-97" width="77" height="101"/.test(app),
-    '★★★顔は、車（高さ17）の6倍ほど（高さ101・前の3倍）');
+  t(/<image x="-19\.5" y="-47" width="39" height="51"/.test(app),
+    '★★★顔は、車（高さ17）の3倍ほど（高さ51）');
   t(!/clip-path="url\(#bnfcclip\)"/.test(app) && !/clipPath id="bnfcclip"/.test(app),
     '★★★丸く切り抜かない（すきとおった絵を そのまま置く）');
   t(/class="bnhead"/.test(app), '　 顔だけを動かせる');
-  t(/'<rect x="-20" y="' \+ \(GND - 112\)/.test(app),
+  t(/'<rect x="-8" y="' \+ \(GND - 62\)/.test(app),
     '　 大きい顔まで、指で押せる');
 
   /* 長押しでつかむ */
@@ -5906,10 +5906,10 @@ console.log('\n■ 車の窓からの顔（ご指示・2026/12/02）');
 {
   /* 「くるまの2倍近くの大きさくらいに。しっかり遠目でも分かるように」
      車は高さ17ほど。顔は38（2倍以上）にします。 */
-  const m = app.match(/<image x="-38\.5" y="-97" width="(\d+)" height="(\d+)"/);
+  const m = app.match(/<image x="-19\.5" y="-47" width="(\d+)" height="(\d+)"/);
   t(!!m, '★★★窓からの顔を出している');
   const fh = m ? Number(m[2]) : 0;
-  t(fh >= 90, '★★★顔は、前の3倍の大きさ（高さ101）', fh);
+  t(fh >= 45, '★★★顔は、車（高さ17）より ずっと大きい（高さ51）', fh);
   t(/preserveAspectRatio="xMidYMax meet"/.test(app),
     '　 形はゆがめない（下そろえ）');
   /* ★丸く切り抜かない・丸いふちを付けない */
@@ -5921,9 +5921,9 @@ console.log('\n■ 車の窓からの顔（ご指示・2026/12/02）');
     '★★★絵の無い方に、影の顔を出さない');
   t(/顔の絵があるのは4人だけ/.test(app), '　 顔が出るのは4人だけ');
   /* ★顔を3倍にしたので、絵そのものも上へ広げた（頭が切れないように） */
-  t(/const TOP = -70, VH = H - TOP;/.test(app), '★★★絵を上へ広げた（頭が切れない）');
+  t(/const TOP = -20, VH = H - TOP;/.test(app), '★★★絵を上へ広げた（頭が切れない）');
   t(/viewBox="0 ' \+ TOP \+ ' /.test(app), '　 広げたぶんを、絵の枠にも入れた');
-  t(/\.bnsvg\{[^}]*height:min\(52vw,230px\)/.test(css2()),
+  t(/\.bnsvg\{[^}]*height:min\(40vw,175px\)/.test(css2()),
     '　 画面でも、そのぶん高くする（のびて見えないように）');
   const c = css2();
   t(/\.bnbub \.bnbf\{[^}]*object-fit:contain/.test(c) &&

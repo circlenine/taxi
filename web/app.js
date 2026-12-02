@@ -2644,9 +2644,9 @@ function carDrv_(cx, fk, nm){
      *   いまは首のところで切ってあるので、顔の形だけが出ます。
      * ★★★大きさは **車の2倍近く**（ご指示・2026/12/02
      *   「しっかり遠目でも分かるようにしてください」）。
-     *   車は高さ17ほど。顔は38にして、屋根のはるか上まで出します。
+     *   車は高さ17ほど。顔は51にして、屋根の上まで出します。
      */
-    o += '<image x="-38.5" y="-97" width="77" height="101" ' +
+    o += '<image x="-19.5" y="-47" width="39" height="51" ' +
          'preserveAspectRatio="xMidYMax meet" href="' + u + '" xlink:href="' + u + '"/>';
   }
   /*
@@ -3441,7 +3441,7 @@ function bannerSvg(area, sky, wx){
    *   地面（GND）は動かさず、**空のほうだけ上へ伸ばす**ので、
    *   ビルも車も、これまでと同じ所に立ったままです。
    */
-  const TOP = -70, VH = H - TOP;
+  const TOP = -20, VH = H - TOP;
   const hs = BN_SKYLINE[area.k] || BN_SKYLINE.umeda;
   const lit = (sky.k === 'night' || sky.k === 'deep' || sky.k === 'dawn');
   let s = '<svg class="bnsvg" viewBox="0 ' + TOP + ' ' + W + ' ' + VH + '" preserveAspectRatio="none" aria-hidden="true">';
@@ -3534,8 +3534,8 @@ function bannerSvg(area, sky, wx){
                 使っているので、両方を同じところで動かすと けんかします。 */
            '<g class="bndrag">' +
            /* 指で押せる広さを、車のまわりに足します（車だけでは細すぎます） */
-           '<rect x="-20" y="' + (GND - 112) + '" width="' + (g.deco === 'long' || g.deco === 'gold' ? 90 : 80) +
-           '" height="116" fill="#000000" opacity="0" pointer-events="all"/>' +
+           '<rect x="-8" y="' + (GND - 62) + '" width="' + (g.deco === 'long' || g.deco === 'gold' ? 62 : 52) +
+           '" height="68" fill="#000000" opacity="0" pointer-events="all"/>' +
            carSvg_(g, GND - 12, fk, nm, ((dayN + i * 3) % 5) < 2) +
            carSweat_(GND - 12) +
            '</g></g>';
