@@ -2567,50 +2567,75 @@ function troGot_(){
  * ★動かしているのは CSS だけなので、絵が増えても電池は食いません。
  */
 function carSvg_(g, y, fk, nm, ride){
+  /*
+   * ★★★ 窓から、ちゃんと顔が出ているように描きます
+   *   （ご指示・2026/12/03「ちゃんと窓から顔が出てるようにしてください」）。
+   *   前は、小さな車の上に 大きな顔を そのまま重ねていたので、
+   *   **顔だけが宙に浮いて**見えていました。直したのは3つです。
+   *   ① 車を 1.45倍にして、窓を「顔が通る大きさ」に開ける
+   *   ② 窓の中を暗くして、顔のうしろに「車内」を見せる
+   *   ③ 顔の あごを、ドアのふち（窓わく）で かくす
+   *   地面に着く高さは、これまでと同じにしてあります（浮きません）。
+   */
+  const SC = 1.72;
   const long = (g.deco === 'long' || g.deco === 'gold');
-  const W  = long ? 44 : 34;                 /* 車の長さ */
-  const wh = long ? [11, 33] : [9, 25];      /* 車輪の場所 */
-  let o = '<g transform="translate(0,' + y + ')">';
-  /* 車体 */
-  o += '<rect x="2" y="4" width="' + (W - 4) + '" height="9" rx="2" fill="' + g.body + '"/>';
-  /* 屋根 */
-  o += '<rect x="' + (long ? 13 : 9) + '" y="-1" width="' + (long ? 19 : 15) +
-       '" height="6" rx="1.5" fill="' + g.roof + '"/>';
-  /* 窓（一番 前が 運転席） */
-  o += '<rect x="' + (long ? 15 : 11) + '" y="0" width="5" height="4" fill="#2B3350"/>' +
-       '<rect x="' + (long ? 21 : 17) + '" y="0" width="5" height="4" fill="#2B3350"/>';
-  if (long) o += '<rect x="27" y="0" width="4" height="4" fill="#2B3350"/>';
-  /* ★運転席の窓から、顔を出します（ご指示・2026/11/29
-       「タクシーの運転席の窓から、各ユーザーの顔を出したりして、
-         一言言うなど」）。
-     ★顔の絵があるのは4人です。無い方は、黒い影の顔にします。
-       別の人の顔を当てはめると、だれの車か分からなくなります。 */
-  o += carDrv_(long ? 29.5 : 20, fk, nm);
-  /* 行灯 */
-  /* ★行灯は、顔に かぶらないよう うしろ寄りに置きます。
-       つかまえている間だけ、ここが光ります（つかんだ と分かるように）。 */
-  o += '<rect class="bnandon" x="' + (long ? 17 : 11) +
-       '" y="-4" width="6" height="3" rx="1" fill="#E23B30"/>';
-  /* ★たまに、お客さまが乗っています（ご指示・2026/11/29「飽きのこない作りに」）。
-       どの車に乗っているかは 日によって変わります。 */
-  if (ride) o += '<circle cx="' + (long ? 17.5 : 13.5) + '" cy="2.2" r="2.1" fill="#0E1322"/>' +
-                 '<circle cx="' + (long ? 17.5 : 13.5) + '" cy="1.9" r="1.5" fill="#D9B48F"/>';
+  const W  = long ? 52 : 40;                  /* 車の長さ */
+  const wh = long ? [14, 43] : [11, 31];      /* 車輪の場所 */
+  /* 客室。うしろは立ち、前はガラスを寝かせます（いまのタクシーの形） */
+  const b0 = long ?  8 :  5, b1 = long ? 44 : 34;   /* 下のはし */
+  const t0 = b0 + 2,         t1 = b1 - 5;           /* 屋根のはし */
+  const wx0 = b0 + 2.2,      wx1 = t1 - 0.8;        /* 窓のはし */
+  let o = '<g transform="translate(0,' + (y + 16 - 16 * SC) + ') scale(' + SC + ')">';
+  /* 地面に落ちる影（これが無いと、車が浮いて見えます） */
+  o += '<ellipse cx="' + (W / 2) + '" cy="15.6" rx="' + (W / 2 - 1) +
+       '" ry="1.9" fill="#000000" opacity=".38"/>';
+  /* 客室 */
+  o += '<path d="M' + b0 + ' 5 L' + t0 + ' -5 L' + t1 + ' -5 L' + b1 + ' 5 Z" fill="' + g.roof + '"/>';
+  /* 車体（下まわり） */
+  o += '<rect x="1.2" y="4.6" width="' + (W - 2.4) + '" height="8.6" rx="2.6" fill="' + g.body + '"/>';
+  /* 上から当たる光と、下にたまる影（これだけで ぐっと立体に見えます） */
+  o += '<rect x="2.6" y="5.1" width="' + (W - 5.2) + '" height="1.5" rx=".7" fill="#FFFFFF" opacity=".20"/>';
+  o += '<rect x="2.2" y="11.4" width="' + (W - 4.4) + '" height="1.9" rx=".9" fill="#000000" opacity=".26"/>';
+  /* 屋根にも、薄く光を乗せます */
+  o += '<path d="M' + (t0 + .6) + ' -4.4 L' + (t1 - .6) + ' -4.4 L' + (t1 - 1.6) +
+       ' -3.2 L' + (t0 + 1.6) + ' -3.2 Z" fill="#FFFFFF" opacity=".16"/>';
+  /* ドアの合わせ目 */
+  o += '<rect x="' + ((b0 + b1) / 2) + '" y="5.4" width=".5" height="6.4" fill="#000000" opacity=".30"/>';
+  /* ★運転席の窓から、顔を出します（ご指示・2026/11/29）。
+       顔の絵があるのは4人です。絵の無い方には、顔を出しません。 */
+  o += carDrv_((long ? 31 : 22), fk, nm, g, wx0, wx1);
+  /* 行灯（顔に かぶらないよう うしろ寄り）。つかまえている間だけ光ります */
+  o += '<g class="bnandon">' +
+       '<rect x="' + (t0 + 1) + '" y="-8.4" width="7" height="3.6" rx="1.4" fill="#E23B30"/>' +
+       '<rect x="' + (t0 + 1.7) + '" y="-7.9" width="5.6" height="1.2" rx=".6" ' +
+       'fill="#FFFFFF" opacity=".45"/></g>';
+  /* ★たまに、お客さまが乗っています（うしろの席） */
+  if (ride) o += '<circle cx="' + (wx0 + 3.4) + '" cy="1.4" r="2.4" fill="#0E1322"/>' +
+                 '<circle cx="' + (wx0 + 3.4) + '" cy="1" r="1.7" fill="#D9B48F"/>';
   /* 飾り（グレードが上のときだけ） */
   if (g.deco === 'line')
-    o += '<rect x="3" y="9" width="' + (W - 6) + '" height="1.2" fill="#FFFFFF" opacity=".55"/>';
+    o += '<rect x="3" y="9.4" width="' + (W - 6) + '" height="1.2" rx=".6" fill="#FFFFFF" opacity=".55"/>';
   if (g.deco === 'long')
-    o += '<rect x="3" y="9" width="' + (W - 6) + '" height="1.2" fill="#C9D3E6" opacity=".7"/>';
+    o += '<rect x="3" y="9.4" width="' + (W - 6) + '" height="1.2" rx=".6" fill="#C9D3E6" opacity=".7"/>';
   if (g.deco === 'gold')
-    o += '<rect x="3" y="9" width="' + (W - 6) + '" height="1.6" fill="#FFF6D6" opacity=".9"/>' +
-         '<rect x="2" y="3" width="' + (W - 4) + '" height="1" fill="#FFF6D6" opacity=".8"/>';
-  /* 車輪 */
-  o += '<circle cx="' + wh[0] + '" cy="13" r="2.6" fill="#11131A"/>' +
-       '<circle cx="' + wh[1] + '" cy="13" r="2.6" fill="#11131A"/>';
-  /* 前の灯り */
-  o += '<rect x="' + (W - 3) + '" y="7" width="5" height="2" fill="#FFF3C4" opacity=".85"/>';
+    o += '<rect x="3" y="9.4" width="' + (W - 6) + '" height="1.6" rx=".8" fill="#FFF6D6" opacity=".9"/>' +
+         '<rect x="2.4" y="3.6" width="' + (W - 4.8) + '" height="1" fill="#FFF6D6" opacity=".8"/>';
+  /* 車輪（タイヤ・ホイール・軸）と、タイヤの上の ふくらみ */
+  o += wh.map(function (x){
+    return '<path d="M' + (x - 4.6) + ' 13.2 a4.6 4.6 0 0 1 9.2 0 Z" fill="#000000" opacity=".35"/>' +
+           '<circle cx="' + x + '" cy="13.2" r="3.4" fill="#0C0E14"/>' +
+           '<circle cx="' + x + '" cy="13.2" r="1.9" fill="#9AA4B8"/>' +
+           '<circle cx="' + x + '" cy="13.2" r=".8" fill="#E4E9F2"/>';
+  }).join('');
+  /* 前の灯り（薄く広がる光も足します）と、うしろの赤い灯り */
+  o += '<ellipse cx="' + (W - 0.4) + '" cy="8.4" rx="6.5" ry="2.6" fill="#FFF3C4" opacity=".22"/>' +
+       '<rect x="' + (W - 3) + '" y="7.2" width="3" height="2.4" rx="1.1" fill="#FFF8DA"/>' +
+       '<rect x="1.1" y="7.4" width="2" height="2.2" rx=".9" fill="#FF6A5E" opacity=".9"/>';
   o += '</g>';
   return o;
 }
+
+
 
 /**
  * 運転席の窓から出ている顔（ご指示・2026/11/29）。
@@ -2620,45 +2645,51 @@ function carSvg_(g, y, fk, nm, ride){
  *  ★古い機種（iOS）では href が効かないので、xlink:href も一緒に書きます。
  *    片方しか読めない機種でも、どちらかで出ます。
  */
-function carDrv_(cx, fk, nm){
+function carDrv_(cx, fk, nm, g, wx0, wx1){
   /*
-   * ★顔は、車より大きいくらいに でかくします（ご指示・2026/11/30
-   *   「各車の窓の顔ですが もっとコミカルに、バカでかくして良いです」）。
-   *   車の高さは9しかないので、顔は その倍ほど（半径8）にして、
-   *   屋根の上まで はみ出させます。マンガの形です。
-   * ★首だけ窓の中に残すと、「窓から出している」ことが分かります。
+   * ★★★ 顔が「窓から出ている」ように見せます（ご指示・2026/12/03）。
+   *   ① 窓を、顔が通る大きさに開ける（中は暗い車内）
+   *   ② 顔の下のはしを、窓の下より **下** まで伸ばす
+   *   ③ そのうえに ドアのふち（窓わく）を かぶせて、あごを かくす
+   *   ④ 窓わくに ひじを乗せる
+   *   この4つが そろって、はじめて「出ている」ように見えます。
+   *   ③が無いと、顔だけが宙に浮いた絵になります。
    */
-  let o = '<g class="bndrv" transform="translate(' + cx + ',1.2)">';
-  /* 窓わく（首が入る ところ） */
-  o += '<rect x="-4.6" y="-0.4" width="9.2" height="4.4" rx="1" fill="#1A2138"/>';
+  const body = (g && g.body) || '#F2C230';
+  const x0 = (wx0 == null ? cx - 10 : wx0), x1 = (wx1 == null ? cx + 10 : wx1);
+  let o = '';
+  /* ① 窓（中は暗い車内）。ガラスの映り込みも 薄く入れます */
+  o += '<path d="M' + (x0 + 1.4) + ' 4.2 L' + (x0 + 2.6) + ' -3.6 L' + x1 + ' -3.6 L' + x1 + ' 4.2 Z" ' +
+       'fill="#0D1322"/>';
+  o += '<path d="M' + (x0 + 2.6) + ' 3.6 L' + (x0 + 6.4) + ' -3.2 L' + (x0 + 9) + ' -3.2 L' +
+       (x0 + 5.2) + ' 3.6 Z" fill="#FFFFFF" opacity=".10"/>';
+  o += '<g class="bndrv" transform="translate(' + cx + ',0)">';
   o += '<g class="bnhead">';
   if (fk) {
     const u = (typeof sayFaceSrc === 'function') ? sayFaceSrc(fk, true) : '';
     /*
-     * ★丸く切り抜きません（ご指示・2026/11/30）。
-     *   顔の絵は、まわりが すきとおっています（透過）。
-     *   そのまま置けば、顔だけが出ます。丸く切ると、髪や帽子が切れます。
-     * ★★★絵そのものを「顔だけ」にしました（ご指示・2026/12/02）。
-     *   前の絵は、顔の下に **肩のかたまり** が入っていました。
-     *   そこが丸く残るので、丸いふちを付けたように見えていました。
-     *   いまは首のところで切ってあるので、顔の形だけが出ます。
-     * ★★★大きさは **車の2倍近く**（ご指示・2026/12/02
-     *   「しっかり遠目でも分かるようにしてください」）。
-     *   車は高さ17ほど。顔は51にして、屋根の上まで出します。
+     * ★丸く切り抜きません（ご指示・2026/11/30）。顔の絵は すきとおっています。
+     * ★見える大きさは、これまでと同じ（39×51）です。車を1.45倍にしたので、
+     *   ここでは その分だけ小さい数で描きます（39/1.45・51/1.45）。
+     * ★下のはしは、窓の下（y=4.2）より **下**（y=5.6）まで伸ばします。
+     *   そこへ ふちをかぶせるので、窓から出ているように見えます。
      */
-    o += '<image x="-19.5" y="-47" width="39" height="51" ' +
+    o += '<image x="-11.3" y="-24.9" width="22.7" height="29.7" ' +
          'preserveAspectRatio="xMidYMax meet" href="' + u + '" xlink:href="' + u + '"/>';
   }
-  /*
-   * ★★★ 絵の無い方には、顔を出しません（ご指示・2026/12/03
-   *   「誰だか知らん人も混じってますので それは除外してください」）。
-   *   前は 丸い影の顔を出していましたが、だれの顔でもないので
-   *   「知らない人」に見えていました。丸いふちにも見えます。
-   *   顔の絵があるのは4人だけ。ほかの方の車は、窓だけで走ります。
-   */
   o += '</g></g>';
+  if (fk) {
+    /* ③ ドアの ふち（窓わく）。窓の はしから はしまで、顔の前に出します */
+    o += '<rect x="' + (x0 + .6) + '" y="3.9" width="' + (x1 - x0) + '" height="2.1" rx="1" fill="' + body + '"/>' +
+         '<rect x="' + (x0 + .6) + '" y="3.9" width="' + (x1 - x0) + '" height=".8" rx=".4" ' +
+         'fill="#FFFFFF" opacity=".35"/>';
+    /* ④ 窓わくに乗せた ひじ（袖は暗い色。だれの服かは決めません） */
+    o += '<path d="M' + (cx + 1.6) + ' 4.1 q4 -2.6 6.4 -.2 l0 .2 Z" fill="#1C2335"/>';
+  }
   return o;
 }
+
+
 
 /**
  * つかまれている間に出る あせ（💦）。
@@ -2673,7 +2704,9 @@ function carSweat_(y){
            ' q' + (-2 * s) + ' ' + (-1 * s) + ' 0 ' + (-3.4 * s) + 'Z" fill="#7FC4F2"/>';
   };
   return '<g class="bnswt" transform="translate(0,' + y + ')">' +
-         d(-4, -6, 1) + d(26, -9, .85) + d(12, -13, .7) + '</g>';
+         /* ★車が大きくなったので、あせも 顔のまわりへ移しました（2026/12/03）。
+              前の場所は、いまは顔のうしろに隠れて見えませんでした。 */
+         d(2, -46, 1) + d(62, -52, .85) + d(34, -68, .7) + '</g>';
 }
 
 /* ------------------------------------------------------------
@@ -3451,6 +3484,21 @@ function bannerSvg(area, sky, wx){
        '<stop offset="1" stop-color="' + sky.b + '"/></linearGradient>' +
        /* ★丸く切り抜く型は、やめました（ご指示・2026/11/30）。
             顔の絵は すきとおっているので、そのまま置けば顔だけが出ます。 */
+       /*
+        * ★★★ 街なみと道路にも、上から下への色あいを付けます
+        *   （ご指示・2026/12/03「車、背景のイラストも もっとリアル調に」）。
+        *   のっぺりした四角の塗りだと、絵というより図形に見えていました。
+        *   色あいは ここで1度だけ決めて、ビルぜんぶで使い回します（軽いまま）。
+        */
+       '<linearGradient id="bnb1" x1="0" y1="0" x2="0" y2="1">' +
+       '<stop offset="0" stop-color="#3A4874"/><stop offset="1" stop-color="#1A2238"/></linearGradient>' +
+       '<linearGradient id="bnb2" x1="0" y1="0" x2="0" y2="1">' +
+       '<stop offset="0" stop-color="#27335A"/><stop offset="1" stop-color="#151C2E"/></linearGradient>' +
+       '<linearGradient id="bnhz" x1="0" y1="0" x2="0" y2="1">' +
+       '<stop offset="0" stop-color="' + sky.b + '" stop-opacity="0"/>' +
+       '<stop offset="1" stop-color="' + sky.b + '" stop-opacity=".55"/></linearGradient>' +
+       '<linearGradient id="bnrd" x1="0" y1="0" x2="0" y2="1">' +
+       '<stop offset="0" stop-color="#232838"/><stop offset="1" stop-color="#12151E"/></linearGradient>' +
        '</defs>' +
        '<rect x="0" y="' + TOP + '" width="' + W + '" height="' + VH + '" fill="url(#bnsky)"/>';
   /* 星・月・お日さまは、広がった空の上のほうへ上げます */
@@ -3470,15 +3518,26 @@ function bannerSvg(area, sky, wx){
     s += '<circle cx="278" cy="26" r="11" fill="#FFE08A" opacity=".95"/>';
   }
   s += '</g>';
-  /* 遠いビル（薄い） */
-  s += '<g opacity=".45">' + hs.map(function (h, i){
+  /* 遠いビル（薄い）。てっぺんに 薄い明かりを置くと、奥行きが出ます */
+  s += '<g opacity=".5">' + hs.map(function (h, i){
     const x = i * 27 + 4, w = 22, y = GND - h * .7;
-    return '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + (GND - y) + '" fill="#1B2440"/>';
+    return '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + (GND - y) + '" fill="url(#bnb2)"/>' +
+           '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="1" fill="#55659B" opacity=".5"/>';
   }).join('') + '</g>';
+  /* 空の底に、薄い かすみ（遠くのビルの足もとが ぼやけて見えます） */
+  s += '<rect x="0" y="' + (GND - 34) + '" width="' + W + '" height="34" fill="url(#bnhz)"/>';
   /* 手前のビル＋窓 */
   s += hs.map(function (h, i){
     const x = i * 26 + 10, w = 20, y = GND - h;
-    let g = '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + (GND - y) + '" fill="#242E4E"/>';
+    /* 本体（上は明るく、下は暗い）＋ 左に当たる光 ＋ 右に落ちる影 ＋ 屋上 */
+    let g = '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + (GND - y) + '" fill="url(#bnb1)"/>' +
+            '<rect x="' + x + '" y="' + y + '" width="2.4" height="' + (GND - y) + '" fill="#FFFFFF" opacity=".10"/>' +
+            '<rect x="' + (x + w - 2.4) + '" y="' + y + '" width="2.4" height="' + (GND - y) +
+            '" fill="#000000" opacity=".22"/>' +
+            '<rect x="' + (x - 1) + '" y="' + (y - 1.6) + '" width="' + (w + 2) + '" height="1.6" fill="#4A5A8E"/>';
+    /* 屋上の赤い灯り（高いビルだけ。夜の街らしく見えます） */
+    if (h > 46) g += '<circle class="bnwin" cx="' + (x + w / 2) + '" cy="' + (y - 3.4) +
+                     '" r="1.3" fill="#FF6A5E" style="animation-delay:' + ((i % 5) * .9).toFixed(2) + 's"/>';
     if (lit) {
       for (let r = 0; r < Math.floor(h / 14); r++) {
         for (let c = 0; c < 2; c++) {
@@ -3498,7 +3557,10 @@ function bannerSvg(area, sky, wx){
   const bnEv = bnEvent_(sky, wx);
   s += bnEventSvg_(bnEv, W, GND);
   /* 道路 */
-  s += '<rect x="0" y="' + GND + '" width="' + W + '" height="' + (H - GND) + '" fill="#171B26"/>';
+  s += '<rect x="0" y="' + GND + '" width="' + W + '" height="' + (H - GND) + '" fill="url(#bnrd)"/>' +
+       /* 歩道のふちと、そこに落ちる影。道と地面の境目が分かります */
+       '<rect x="0" y="' + GND + '" width="' + W + '" height="1.4" fill="#4A5366" opacity=".7"/>' +
+       '<rect x="0" y="' + (GND + 1.4) + '" width="' + W + '" height="3" fill="#000000" opacity=".28"/>';
   s += '<g class="bnlane">' + [0,1,2,3,4,5,6,7,8,9,10].map(function (i){
     return '<rect x="' + (i * 32) + '" y="' + (GND + 10) + '" width="16" height="2" fill="#6E7788"/>';
   }).join('') + '</g>';
@@ -3534,8 +3596,8 @@ function bannerSvg(area, sky, wx){
                 使っているので、両方を同じところで動かすと けんかします。 */
            '<g class="bndrag">' +
            /* 指で押せる広さを、車のまわりに足します（車だけでは細すぎます） */
-           '<rect x="-8" y="' + (GND - 62) + '" width="' + (g.deco === 'long' || g.deco === 'gold' ? 62 : 52) +
-           '" height="68" fill="#000000" opacity="0" pointer-events="all"/>' +
+           '<rect x="-8" y="' + (GND - 66) + '" width="' + (g.deco === 'long' || g.deco === 'gold' ? 88 : 70) +
+           '" height="72" fill="#000000" opacity="0" pointer-events="all"/>' +
            carSvg_(g, GND - 12, fk, nm, ((dayN + i * 3) % 5) < 2) +
            carSweat_(GND - 12) +
            '</g></g>';
