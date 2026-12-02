@@ -87,5 +87,56 @@ console.log('■ LINEへ送る道は、必ずこの関所を通る');
      '★★★確かめるのは、送る前（あとで確かめても遅い）');
 }
 
+/* ================================================================
+ *  知らないグループへは、はじめから1文字も出さない（2026/12/03）
+ *
+ *  まーく様に「なぜ毎回 持ち越すのか」とご指摘をいただいた所です。
+ *  前は「そのグループのIDが分かったら控えに入れる」形だったので、
+ *  IDが分かるまで守りが1枚しかなく、ずっと持ち越しのままでした。
+ *  いまは、送り先として入れたグループ以外は ぜんぶ止めます。
+ * ================================================================ */
+{
+  const code = fs.readFileSync(path.join(__dirname, '..', '001-Code.gs'), 'utf8');
+  const i = code.indexOf('function lineBlockedTo_(');
+  const body = code.slice(i, code.indexOf('\nfunction ', i + 1));
+  ok(/\/\^\[CR\]\/\.test\(to\)/.test(body),
+     '★★★グループ（C）と部屋（R）は、名ざしで許したものだけ');
+  ok(/getProperty\("GROUP_ID"\)/.test(body),
+     '★★★許すのは、まーく様が入れた送り先だけ');
+  ok(/if \(!ok \|\| to !== ok\) return true;/.test(body),
+     '★★★入っていない・食い違うときは、止める');
+  ok(/catch \(e\) \{ return true; \}/.test(body),
+     '　 読めないときも、送らないほうを選ぶ');
+
+  /* 返事（reply）にも、同じ止めが要る（push だけでは すり抜ける） */
+  const j = code.indexOf('function lineReplyMsgs_(');
+  const rb = code.slice(j, code.indexOf('\nfunction ', j + 1));
+  ok(rb.indexOf('lineBlockedTo_(LINE_CUR_TO)') !== -1,
+     '★★★返事も止める（知らないグループで話しかけられたとき）');
+  ok(rb.indexOf('lineBlockedTo_') < rb.indexOf('UrlFetchApp'),
+     '　 確かめるのは、送る前');
+}
+
+/* ================================================================
+ *  しばらく外した会場は、その日になったら ひとりでに戻る（2026/12/03）
+ * ================================================================ */
+{
+  const vn = fs.readFileSync(path.join(__dirname, '..', '006-Venue.gs'), 'utf8');
+  ok(/function vnOnNow_\(x\)/.test(vn),
+     '★★★「この日から見に行く」のふるいがある');
+  ok(/filter\(function \(x\) \{ return vnOnNow_\(x\); \}\)/.test(vn),
+     '★★★会場の一覧に、そのふるいが掛かっている');
+  ok(/name: "エディオンアリーナ大阪"[\s\S]{0,160}from: "2027-02-01"/.test(vn),
+     '★★★エディオンアリーナ大阪は、2027/2/1 から ひとりでに戻る');
+  ok(!/\/\/ \{ name: "エディオンアリーナ大阪"/.test(vn),
+     '　 「あとで戻す」と書いたまま 止めていない');
+  /* その日が来ていないものは、ほんとうに落ちるか（中身を動かして確かめる） */
+  const f = new Function('x', vn.slice(vn.indexOf('function vnOnNow_(x)'),
+    vn.indexOf('\nconst VN_SOURCES')).replace('function vnOnNow_(x) {', '') .replace(/\}\s*$/, '') + '');
+  ok(f({ from: '2099-01-01' }) === false, '★★★まだ先の日付のものは、入らない');
+  ok(f({ from: '2000-01-01' }) === true,  '★★★日が来たものは、入る');
+  ok(f({}) === true, '　 日付の書いていないものは、これまでどおり入る');
+}
+
 console.log(fail ? ('\n☓ ' + fail + '件 こけました') : '\n全テスト通過');
 process.exit(fail ? 1 : 0);

@@ -1,7 +1,15 @@
 /**
  * ================================================================
  *  僕はグールだ【記録用】 スプレッドシート  統合スクリプト
- *  ★★★  C092ver  （2026/12/02）  ★★★   ← もとは version 232
+ *  ★★★  C093ver  （2026/12/03）  ★★★   ← もとは version 232
+ *
+ *  [C093ver]
+ *  ・🚫 知らないグループへは、はじめから1文字も出さないようにした
+ *    ★前は「送ってはいけないグループのIDを調べて控えに入れる」形で、
+ *      そのIDが分かるまで守りが1枚しかなかった。
+ *      いまは、まーく様が入れた送り先のグループ以外は ぜんぶ止める。
+ *    ★返事（reply）にも同じ止めを掛けた。前は push だけだったので、
+ *      知らないグループで話しかけられると、そこへ返事が出ていた。
  *
  *  [C092ver]
  *  ・📮 順番待ちが取れないときに、LINEの記録が消えていたのを直した
@@ -951,7 +959,7 @@ function なおす() {
 /* ============ 1. 基本設定 ============ */
 
 /** このファイルのバージョン（メニュー「ℹ️ バージョンを確認」に出る） */
-const CODE_VERSION = "C092ver";
+const CODE_VERSION = "C093ver";
 
 /* ================================================================
  *  記録用スプシを開く（くっついていても、離れていても）
@@ -2193,6 +2201,26 @@ function rememberGroupId_(ev) {
 function lineBlockedTo_(id) {
   const to = String(id || "");
   if (!to) return false;
+  /*
+   * ★★★ ここを「知らないグループは、ぜんぶ止める」に変えました（2026/12/03）。
+   *
+   *   それまでは「送ってはいけないグループのIDを調べて、控えに入れる」形でした。
+   *   ＝そのIDが分かるまで、守りが1枚しかありません。
+   *   しかも、IDはだれかが公式アカウントに話しかけないと分からないので、
+   *   いつまでも「分かったら入れる」という持ち越しのままでした。
+   *
+   *   いまは逆です。**まーく様が入れた送り先のグループ以外は、ぜんぶ止めます。**
+   *   情報あつめ用のグループのIDが分からなくても、はじめから1文字も出ません。
+   *   新しいグループに入れられても、同じです。
+   *   （お一人あて＝Uで始まる相手は、これまでどおり送れます）
+   */
+  try {
+    if (/^[CR]/.test(to)) {
+      const ok = String(PropertiesService.getScriptProperties()
+        .getProperty("GROUP_ID") || "");
+      if (!ok || to !== ok) return true;
+    }
+  } catch (e) { return true; }   /* 読めないときは、送らないほうを選びます */
   try {
     const raw = PropertiesService.getScriptProperties().getProperty("NG_GROUP_IDS") || "";
     return raw.split(/[,\s]+/).some(function (x) { return x && x === to; });
@@ -3229,6 +3257,19 @@ function lineFallbackPush_(messages) {
 
 function lineReplyMsgs_(replyToken, messages) {
   if (!messages || !messages.length) return false;
+  /*
+   * ★★★ 返事（reply）にも、同じ止めを掛けます（2026/12/03）。
+   *   push だけ止めていたので、**知らないグループで だれかが
+   *   公式アカウントに話しかけると、そこへ返事が出ていました。**
+   *   情報あつめ用のグループは「読むだけ」なので、1文字も出しません。
+   */
+  try {
+    if (typeof lineBlockedTo_ === "function" && lineBlockedTo_(LINE_CUR_TO)) {
+      try { logErr_("lineReply_blocked",
+        new Error("送ってはいけない相手なので、返事も止めました")); } catch (e) {}
+      return false;
+    }
+  } catch (e) {}
   let why = "";
   if (replyToken) {
     try {
