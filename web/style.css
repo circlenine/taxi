@@ -2692,7 +2692,10 @@ nav button:last-child:nth-child(9){grid-column:span 2}
  * ================================================================ */
 .bncard{position:relative;margin:0 0 14px;border-radius:12px;overflow:hidden;
   border:1px solid var(--ink3);background:#0B1130}
-.bnsvg{display:block;width:100%;height:min(34vw,150px)}
+/* ★顔を3倍にしたぶん、絵そのものも高くします（ご指示・2026/12/03）。
+     絵の中の長さ（viewBox）も同じだけ広げてあるので、
+     車やビルが のびて見えることはありません。 */
+.bnsvg{display:block;width:100%;height:min(52vw,230px)}
 .bnover{position:absolute;left:10px;top:9px;display:flex;flex-direction:column;gap:2px}
 .bnwhere{font-size:13px;font-weight:700;color:#FFFFFF;
   background:rgba(8,10,20,.58);border-radius:6px;padding:2px 8px}

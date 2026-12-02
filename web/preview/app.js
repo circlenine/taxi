@@ -2646,18 +2646,16 @@ function carDrv_(cx, fk, nm){
      *   「しっかり遠目でも分かるようにしてください」）。
      *   車は高さ17ほど。顔は38にして、屋根のはるか上まで出します。
      */
-    o += '<image x="-14.5" y="-34" width="29" height="38" ' +
+    o += '<image x="-38.5" y="-97" width="77" height="101" ' +
          'preserveAspectRatio="xMidYMax meet" href="' + u + '" xlink:href="' + u + '"/>';
-  } else {
-    /* 絵の無い方。帽子をかぶった 影の顔にします（よその人の顔は当てません）。
-       大きさは、絵のある方と そろえます。 */
-    o += '<circle cy="-14" r="15" fill="#E3BE98"/>' +
-         '<path d="M-15 -16 Q0 -34 15 -16 Z" fill="#141A2A"/>' +
-         '<circle cx="-5.5" cy="-14.5" r="2.4" fill="#141A2A"/>' +
-         '<circle cx="5.5" cy="-14.5" r="2.4" fill="#141A2A"/>' +
-         '<path d="M-5.2 -6 Q0 -1.4 5.2 -6" stroke="#141A2A" stroke-width="1.8" ' +
-         'fill="none" stroke-linecap="round"/>';
   }
+  /*
+   * ★★★ 絵の無い方には、顔を出しません（ご指示・2026/12/03
+   *   「誰だか知らん人も混じってますので それは除外してください」）。
+   *   前は 丸い影の顔を出していましたが、だれの顔でもないので
+   *   「知らない人」に見えていました。丸いふちにも見えます。
+   *   顔の絵があるのは4人だけ。ほかの方の車は、窓だけで走ります。
+   */
   o += '</g></g>';
   return o;
 }
@@ -3436,9 +3434,17 @@ function bnEventSvg_(e, W, GND){
 
 function bannerSvg(area, sky, wx){
   const W = 320, H = 130, GND = 112;
+  /*
+   * ★★★ 絵を「上へ」広げます（ご指示・2026/12/03
+   *   「今の大きさより3倍くらい大きくしてください」）。
+   *   顔を3倍にすると、いまの高さ（130）では 頭が切れます。
+   *   地面（GND）は動かさず、**空のほうだけ上へ伸ばす**ので、
+   *   ビルも車も、これまでと同じ所に立ったままです。
+   */
+  const TOP = -70, VH = H - TOP;
   const hs = BN_SKYLINE[area.k] || BN_SKYLINE.umeda;
   const lit = (sky.k === 'night' || sky.k === 'deep' || sky.k === 'dawn');
-  let s = '<svg class="bnsvg" viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none" aria-hidden="true">';
+  let s = '<svg class="bnsvg" viewBox="0 ' + TOP + ' ' + W + ' ' + VH + '" preserveAspectRatio="none" aria-hidden="true">';
   /* 空 */
   s += '<defs><linearGradient id="bnsky" x1="0" y1="0" x2="0" y2="1">' +
        '<stop offset="0" stop-color="' + sky.a + '"/>' +
@@ -3446,7 +3452,9 @@ function bannerSvg(area, sky, wx){
        /* ★丸く切り抜く型は、やめました（ご指示・2026/11/30）。
             顔の絵は すきとおっているので、そのまま置けば顔だけが出ます。 */
        '</defs>' +
-       '<rect width="' + W + '" height="' + H + '" fill="url(#bnsky)"/>';
+       '<rect x="0" y="' + TOP + '" width="' + W + '" height="' + VH + '" fill="url(#bnsky)"/>';
+  /* 星・月・お日さまは、広がった空の上のほうへ上げます */
+  s += '<g transform="translate(0,-58)">';
   /* 星（夜だけ） */
   if (sky.s > 0) {
     const st = [[20,18],[54,30],[88,14],[131,26],[170,12],[205,30],[243,18],[280,28],[300,15],[113,40],[228,42]];
@@ -3461,6 +3469,7 @@ function bannerSvg(area, sky, wx){
     /* 昼のお日さま */
     s += '<circle cx="278" cy="26" r="11" fill="#FFE08A" opacity=".95"/>';
   }
+  s += '</g>';
   /* 遠いビル（薄い） */
   s += '<g opacity=".45">' + hs.map(function (h, i){
     const x = i * 27 + 4, w = 22, y = GND - h * .7;
@@ -3525,8 +3534,8 @@ function bannerSvg(area, sky, wx){
                 使っているので、両方を同じところで動かすと けんかします。 */
            '<g class="bndrag">' +
            /* 指で押せる広さを、車のまわりに足します（車だけでは細すぎます） */
-           '<rect x="-3" y="' + (GND - 50) + '" width="' + (g.deco === 'long' || g.deco === 'gold' ? 50 : 40) +
-           '" height="54" fill="#000000" opacity="0" pointer-events="all"/>' +
+           '<rect x="-20" y="' + (GND - 112) + '" width="' + (g.deco === 'long' || g.deco === 'gold' ? 90 : 80) +
+           '" height="116" fill="#000000" opacity="0" pointer-events="all"/>' +
            carSvg_(g, GND - 12, fk, nm, ((dayN + i * 3) % 5) < 2) +
            carSweat_(GND - 12) +
            '</g></g>';
