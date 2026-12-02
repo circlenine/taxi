@@ -5810,8 +5810,14 @@ console.log('\n■ 車は その人のもの・つかめる・ぶっ飛んだ要
   /* 大当たり（占い） */
   t(/function bnFever_\(\)/.test(app) && /ボタンを押せッ!!!!!/.test(app),
     '★★★「ボタンを押せッ!!!!!」の演出がある');
-  t(/これは占いです。記録からの予想ではありません。/.test(app),
+  t(/占いです（記録からの予想ではありません）。/.test(app),
     '★★★占いだと、画面にはっきり書く（記録からの予想と まちがえさせない）');
+  /* ★★★画面ぜんぶを覆わない（ご指示・2026/12/02）。
+       「いきなり全体を埋めるとビビる要素でしかない」 */
+  t(/\.fever\{position:absolute;top:0;left:0;right:0;bottom:auto;/.test(css2()),
+    '★★★大当たりも、車の絵の中だけに出す');
+  t(/const card = document\.querySelector\('\.bncard'\);\n  if \(!card\) return;[\s\S]{0,900}card\.appendChild\(box\);/.test(app),
+    '★★★絵の箱の中に出す（絵の無い画面では出さない）');
   t(/fareBand\(r\.fare\) === 'L' && r\.place/.test(app),
     '★★★乗り場は、本当にロングが出た所から選ぶ');
   t(/function bnSeed_\(\)/.test(app), '　 結果は その日かぎり（開き直しても変わらない）');

@@ -3244,37 +3244,63 @@ function bnSkit_(kind){
 function bnFever_(){
   if (funOff()) return;                    /* 【設定】で切ってあれば、出しません */
   if (document.querySelector('.fever')) return;
+  /*
+   * ★★★出すのは「車が走っている絵の中」だけ（ご指示・2026/12/02）。
+   *   前は画面ぜんぶを 赤く覆っていました。走っている最中に
+   *   いきなり全部が変わると、おどろくだけで 楽しくありません。
+   *   絵の箱（.bncard）の中に入れ、高さも絵に合わせます。
+   *   絵の無い画面では、そもそも出しません。
+   */
+  const card = document.querySelector('.bncard');
+  if (!card) return;
   const box = document.createElement('div');
-  box.className = 'modal fever';
+  box.className = 'fever';
   box.innerHTML =
     '<div class="fvbox">' +
-      '<div class="fvtop">' +
-        '<div class="fvsub">き、来たか…！？</div>' +
-        '<div class="fvbig">ボタンを押せッ!!!!!</div>' +
-      '</div>' +
+      '<div class="fvsub">き、来たか…！？</div>' +
+      '<div class="fvbig">ボタンを押せッ!!!!!</div>' +
       '<button class="fvbtn" id="fvGo" type="button">押</button>' +
       '<div class="fvfoot"><button class="mini" id="fvNo">やめとく</button></div>' +
     '</div>';
-  document.body.appendChild(box);
-  try { document.body.classList.add('modalon'); } catch (e) {}
-  const close = function (){
-    try { box.remove(); document.body.classList.remove('modalon'); } catch (e) {}
+  card.appendChild(box);
+  /* 覆うのは「車が走っている所」だけ。天気や出勤の行は隠しません */
+  try {
+    const svg = card.querySelector('.bnsvg');
+    if (svg) {
+      box.style.top = svg.offsetTop + 'px';
+      box.style.height = svg.clientHeight + 'px';
+    }
+  } catch (e) {}
+  /*
+   * ★絵の高さは、機種によって ずいぶん違います（320pxの機種で109px、
+   *   430pxの機種で146px）。字の大きさを決め打ちにすると、
+   *   細い機種で はみ出します。だから **入らなければ、そのぶん縮めます**。
+   */
+  const fit = function (){
+    try {
+      const bx = box.querySelector('.fvbox'); if (!bx) return;
+      bx.style.transform = '';
+      const room = box.clientHeight - 6, h = bx.scrollHeight;
+      if (room > 0 && h > room) bx.style.transform = 'scale(' + (room / h).toFixed(3) + ')';
+    } catch (e) {}
   };
+  fit();
+  const close = function (){ try { box.remove(); } catch (e) {} };
   box.querySelector('#fvNo').addEventListener('click', close);
   box.querySelector('#fvGo').addEventListener('click', function (){
     const u = bnUranai_();
+    /* ★結果も、同じ絵の中に収めます。字数は絵の高さに合わせて short に */
     box.querySelector('.fvbox').innerHTML =
       '<div class="fvhit">大当たり</div>' +
       '<div class="fvres">' +
-        '<p class="l">きょうの縁起</p>' +
         (u.place ? '<p class="b">' + esc(u.place) + '</p>' : '') +
-        '<p class="l">この乗り場から、' + esc(u.hour) + '</p>' +
-        '<p class="b2">' + esc(u.toi) + 'まで ロング</p>' +
+        '<p class="b2">' + esc(u.hour) + '　' + esc(u.toi) + 'まで ロング</p>' +
       '</div>' +
-      '<p class="note">これは占いです。記録からの予想ではありません。' +
+      '<p class="note">占いです（記録からの予想ではありません）。' +
       '乗り場だけ、本当にロングが出た所から選んでいます。</p>' +
-      '<div class="fvfoot"><button class="btn" id="fvNo2">閉じる</button></div>';
+      '<div class="fvfoot"><button class="mini" id="fvNo2">閉じる</button></div>';
     box.querySelector('#fvNo2').addEventListener('click', close);
+    fit();
     try { if (navigator.vibrate) navigator.vibrate([30, 60, 30, 60, 120]); } catch (e) {}
   });
 }
