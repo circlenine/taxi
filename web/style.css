@@ -599,7 +599,24 @@ footer{color:var(--muted);font-size:11px;text-align:center;padding:26px 8px 0;li
 .login .btn{width:100%;padding:13px}
 .login .foot{text-align:center;margin-top:16px;font-size:11.5px;color:var(--muted);line-height:1.9}
 .login .foot a{color:var(--muted);text-decoration:underline}
-.boot{display:grid;place-items:center;min-height:100vh;color:var(--muted);font-size:13px}
+/* ★★★ 読み込み中の絵は、**見えている所のまん中**に出します
+     （ご指示・2026/12/03「下にズレてるので きちんと各スマホに
+       あった中央にしてください」）。
+
+     ズレていた理由：本文には **上の帯のぶんの余白**（94px）が
+     ずっと付いています。読み込み中は帯が出ていないのに、
+     その余白だけが効いて、絵が そのぶん下へ落ちていました。
+     下の「読み込んでいます…」が、ブラウザの帯のうしろに隠れます。
+
+     だから本文の流れから外し、画面に貼り付けます。
+     貼り付けた箱の inset:0 は、iPhone では
+     **いま見えている所**になるので、どの機種でも まん中に来ます。
+     ノッチや下の線のぶんも、内がわで避けます。 */
+.boot{position:fixed;inset:0;z-index:60;overflow:hidden;
+  display:grid;place-items:center;background:var(--ink);
+  box-sizing:border-box;
+  padding:calc(8px + env(safe-area-inset-top)) 10px calc(8px + env(safe-area-inset-bottom));
+  color:var(--muted);font-size:13px}
 /* ------------------------------------------------------------
  *  読み込み中の絵（ご指示・2026/11/13）
  *
@@ -618,6 +635,11 @@ footer{color:var(--muted);font-size:11px;text-align:center;padding:26px 8px 0;li
      人物の肩も真横で切れます（実際にそうなりました・2026/11/13）。 */
 .bstage{position:relative;width:min(80vw,310px);height:min(80vw,310px);
   display:grid;place-items:center}
+/* ★背の低い機種では、絵のほうを縮めます。
+     縮めないと、名前と「読み込んでいます」が 画面の外へ出ます。 */
+@supports (height:100dvh){
+  .bstage{width:min(80vw,46dvh,310px);height:min(80vw,46dvh,310px)}
+}
 
 /* ① 集中線。まん中はあけて、人物が沈まないようにします */
 .blines{position:absolute;left:-50%;top:-50%;width:200%;height:200%;
