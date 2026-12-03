@@ -144,7 +144,7 @@ console.log('\n■ タブの名前（スマホでいちばん効くところ）'
 {
   const ss = F('mnBuild_')();
   const names = ss.getSheets().map(s => s.getName());
-  t(names.join('／') === '目次／合図／満杯／読取／予定／困り／天気／客層',
+  t(names.join('／') === '目次／記録／合図／満杯／読取／予定／困り／天気／客層',
     '★目次のとおりの並びになる（' + names.join('／') + '）', names.join('／'));
 
   /*

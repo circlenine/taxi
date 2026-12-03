@@ -1,7 +1,19 @@
 /**
  * ================================================================
  *  僕はグールだ【記録用】 スプレッドシート  統合スクリプト
- *  ★★★  C095ver  （2026/12/03）  ★★★   ← もとは version 232
+ *  ★★★  C096ver  （2026/12/03）  ★★★   ← もとは version 232
+ *
+ *  [C096ver]
+ *  ・📅 LINEの一番下の行に書いた日付を、営業日として使うようにした
+ *    ★前は、送った時刻だけで営業日を決めていた。あとから前の日の
+ *      記録を送ると、きょうの売上として入り、その日と ほんとうの日の
+ *      両方の数字が狂っていた。
+ *    ★12/2 ／ 12-2 ／ 12月2日 ／ 12/2(火) ／ 1202 ／ 2026/12/2 ／
+ *      2日 ／ きのう ／ おととい など、考えうる書き方に ぜんぶ合わせた。
+ *    ★年を書かなければ、過ぎたほうの年にする（1/1に「12/31」は前の年）。
+ *    ★日付として外すと読めなくなる行（じつは金額だった等）は、
+ *      元に戻して読み直す。記録が1本 消えるほうが、ずっと重いため。
+ *    ★スプシも台帳も同じ営業日を見るので、両方に そのまま出る。
  *
  *  [C095ver]
  *  ・🚫 知らないグループへは、はじめから1文字も出さないようにした
@@ -959,7 +971,7 @@ function なおす() {
 /* ============ 1. 基本設定 ============ */
 
 /** このファイルのバージョン（メニュー「ℹ️ バージョンを確認」に出る） */
-const CODE_VERSION = "C095ver";
+const CODE_VERSION = "C096ver";
 
 /* ================================================================
  *  記録用スプシを開く（くっついていても、離れていても）
@@ -3673,6 +3685,130 @@ function classifyTok_(t){
   return { type:"text", v:t };
 }
 
+/* ============ 3-6. 一番下の行の日付（ご指示・2026/12/03）============
+ *
+ *  まーく様のご指示：「lineにて 1番下の行に日付があった場合
+ *    きちんと、その日付に修正してスプシやwebサイトに反映されてるでしょうか
+ *    また日付の書き方は様々な考えうる全てのパターンに対応してるでしょうか」
+ *
+ *  ★これまでは、**送った時刻だけ**で営業日を決めていました。
+ *    あとから前の日の記録を送ると、きょうの売上として入ってしまい、
+ *    日ごとの数字が 両方とも狂います。
+ *  ★一番下の行が「日付だけ」の行なら、その日を営業日にします。
+ *    スプシも台帳（TAXI NOTE）も、同じ `bizDate` を見ているので、
+ *    ここを直せば 両方に そのまま出ます。
+ *  ★読める書き方（どれでも）
+ *      12/2  12-2  12.2  12月2日  12/2(火)  12/2 火  12／2（火）
+ *      2026/12/2  26/12/2  2026年12月2日
+ *      1202（4桁）  261202  20261202
+ *      2日（今月。先の日付になるときは先月）
+ *      きょう／今日／本日／きのう／昨日／前日／おととい／一昨日
+ *      頭に「日付：」「営業日：」が付いていても読みます
+ *  ★年を書かなければ、**過ぎたほうの年**にします。
+ *    1月2日に「12/31」と書けば、前の年の12月31日です。
+ *    書いた年が先の日付になることは無いので、取り違えません。
+ *  ★先の日（あすより後）と、1年より前は 日付とみなしません。
+ *    打ち間違いを、そのまま記録に入れないためです。
+ * ================================================================ */
+
+/* 「(火)」「（火曜）」「 火」「(Tue)」のような曜日を、おしりから外します。
+   書いてあっても、日付そのものは 数字のほうで決めます。 */
+const RIDE_WD_RE = /(?:[（(\[]\s*(?:[日月火水木金土]曜?日?|Mon|Tue|Wed|Thu|Fri|Sat|Sun)\s*[)）\]]|[\s　]+(?:[日月火水木金土]曜?日?|Mon|Tue|Wed|Thu|Fri|Sat|Sun))\s*$/i;
+
+/* ことばで書かれた日。営業日を起点に さかのぼります。 */
+const RIDE_WORD_DAYS = [
+  { re: /^(?:きょう|今日|本日|当日)$/,            back: 0 },
+  { re: /^(?:きのう|昨日|前日)$/,                 back: 1 },
+  { re: /^(?:おととい|一昨日|いっさくじつ)$/,     back: 2 },
+  { re: /^(?:さきおととい|一昨昨日)$/,            back: 3 }
+];
+
+/**
+ * 「日付だけの1行」かどうかを見て、営業日（正午のDate）を返す。
+ * 日付でなければ null。
+ */
+function rideDateLine_(line, sentAt) {
+  let t = String(line == null ? "" : line).trim();
+  if (!t || t.length > 24) return null;
+
+  /* 全角の数字・記号を半角にそろえます（iPhoneでは全角が混ざります） */
+  t = t.replace(/[０-９]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 0xFEE0); })
+       .replace(/[／]/g, "/").replace(/[．]/g, ".")
+       .replace(/[－ー−‐―–—]/g, "-")
+       .trim();
+
+  /* 「日付：」「営業日 :」のような頭を外します */
+  t = t.replace(/^(?:日付|日にち|営業日|営業曜日|date)\s*[:：]?\s*/i, "").trim();
+  if (!t) return null;
+
+  const now  = sentAt || new Date();
+  const base = businessDate_(now);               /* きょうの営業日 */
+
+  /* --- ことばで書かれたもの --- */
+  for (let i = 0; i < RIDE_WORD_DAYS.length; i++) {
+    if (RIDE_WORD_DAYS[i].re.test(t)) {
+      const d = new Date(base.getTime());
+      d.setDate(d.getDate() - RIDE_WORD_DAYS[i].back);
+      return d;
+    }
+  }
+
+  /* --- 曜日のかっこを外します（12/2(火) → 12/2） --- */
+  t = t.replace(RIDE_WD_RE, "").trim();
+  if (!t) return null;
+
+  let y = null, mo = null, da = null;
+
+  /* 「2日」だけ … 今月の2日。先の日付になるときは先月にします */
+  const only = t.match(/^(\d{1,2})日$/);
+  if (only) {
+    da = +only[1];
+    y  = base.getFullYear();
+    mo = base.getMonth() + 1;
+  } else {
+    /* 年・月を「/」にそろえ、おしりの「日」を落とします */
+    t = t.replace(/[年月]/g, "/").replace(/日\s*$/, "").replace(/[\-\.]/g, "/").trim();
+    t = t.replace(/\/+$/, "");
+    if (!/^[0-9]+(\/[0-9]+)*$/.test(t) || t.length > 10) return null;
+
+    if (t.indexOf("/") === -1) {
+      /* 区切りが無いときは、月日はかならず4桁です
+         （「895」だと 8月95日か 89月5日か 決められないため） */
+      if (t.length === 4)                    { y = base.getFullYear(); mo = +t.slice(0, 2); da = +t.slice(2); }
+      else if (t.length >= 5 && t.length <= 8) {
+        y  = resolveYear_(t.slice(0, t.length - 4), base.getFullYear());
+        mo = +t.slice(-4, -2); da = +t.slice(-2);
+      } else return null;
+    } else {
+      const q = t.split("/");
+      if (q.length === 2)      { y = base.getFullYear(); mo = +q[0]; da = +q[1]; }
+      else if (q.length === 3) { y = resolveYear_(q[0], base.getFullYear()); mo = +q[1]; da = +q[2]; }
+      else return null;
+    }
+  }
+
+  if (!(mo >= 1 && mo <= 12) || !(da >= 1 && da <= 31)) return null;
+  let d = new Date(y, mo - 1, da, 12, 0, 0);
+  if (d.getMonth() !== mo - 1 || d.getDate() !== da) return null;   /* 2月30日など */
+
+  /*
+   * ★年を書いていないときは、**過ぎたほうの年**にします。
+   *   1月2日に「12/31」と書くのは、前の年の大みそかのことです。
+   *   先の年にしてしまうと、1年先の売上として入ります。
+   */
+  const wroteYear = /^[0-9]{5,}$/.test(t) || t.split("/").length === 3;
+  const DAY = 86400000;
+  if (!wroteYear && d.getTime() - base.getTime() > DAY) {
+    const back = new Date(y - 1, mo - 1, da, 12, 0, 0);
+    if (back.getMonth() === mo - 1 && back.getDate() === da) d = back;
+  }
+
+  /* 先の日（あすより後）と、1年より前は、打ち間違いとみなして使いません */
+  if (d.getTime() - base.getTime() > DAY) return null;
+  if (base.getTime() - d.getTime() > 400 * DAY) return null;
+  return d;
+}
+
 function parseRideMessage_(text, sentAt){
   const raw = String(text);
   if (/テスト|ﾃｽﾄ|てすと|\btest\b/i.test(raw)) return null;   // テスト投稿は記録しない
@@ -3683,6 +3819,25 @@ function parseRideMessage_(text, sentAt){
   if (raw.length > 300) return null;                          // 長すぎる投稿は記録しない
   const lines = raw.replace(/\r/g,"").split("\n")
     .map(function(s){return s.trim();}).filter(function(s){return s!=="";});
+  if (!lines.length || lines.length > 11) return null;
+
+  /*
+   * ★一番下の行が日付なら、その日を営業日にします（ご指示・2026/12/03）。
+   *   ただし、その行を外すと読めなくなる場合（じつは金額だった等）は、
+   *   元に戻して もう一度読みます。記録を落とすほうが、ずっと重いためです。
+   */
+  let day = null, body = lines;
+  if (lines.length >= 2) {
+    const d0 = rideDateLine_(lines[lines.length - 1], sentAt);
+    if (d0) { day = d0; body = lines.slice(0, lines.length - 1); }
+  }
+  let rec0 = parseRideBody_(body, sentAt, day);
+  if (!rec0 && day) rec0 = parseRideBody_(lines, sentAt, null);
+  return rec0;
+}
+
+/** 記録の中身を読む（日付の行を外したあとの行が渡ってきます） */
+function parseRideBody_(lines, sentAt, day){
   if (!lines.length || lines.length > 10) return null;
 
   const items = [];
@@ -3773,7 +3928,8 @@ function parseRideMessage_(text, sentAt){
   if (!place) return null;
 
   return {
-    bizDate: businessDate_(sentAt),
+    /* 日付の行が書いてあれば その日。無ければ、送った時刻から決めます */
+    bizDate: day || businessDate_(sentAt),
     time: time,
     money: money,
     wait: waits.length ? waits[0] : "",
