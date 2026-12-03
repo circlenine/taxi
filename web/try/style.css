@@ -789,6 +789,17 @@ footer{color:var(--muted);font-size:11px;text-align:center;padding:26px 8px 0;li
 @media(max-width:380px){.brow{grid-template-columns:88px 1fr}
   .lhead,.lrow{grid-template-columns:20px 1fr 52px 70px}}
 
+/* 「どういうデータなのか」の欄（ご指示・2026/12/03）
+   ★長い1文にしません。「いつの」「どの曜日の」「何時の」「だれの」
+     「何件」を、分けて並べます。走りながら読むためです。 */
+.dwhat{list-style:none;margin:6px 0 10px;padding:8px 10px;
+  border:1px solid var(--ink3);border-radius:10px;background:var(--ink2)}
+.dwhat li{display:grid;grid-template-columns:84px 1fr;gap:8px;
+  font-size:12.5px;line-height:1.5;padding:2px 0;color:var(--paper)}
+.dwhat li b{font-weight:700;font-size:12px;opacity:.85}
+.dwhat li span{word-break:break-all}
+@media(max-width:360px){.dwhat li{grid-template-columns:76px 1fr;font-size:12px}}
+
 /* 乗り場ランキング（ミドル以上の割合）・ご指示 2026/12/03
    ★割合が一番大きい字。走る前に見るのは、ここだけで足ります。
    ★色は BANDS（ほかの画面と同じ）。中で style で入れています。 */
@@ -3862,8 +3873,17 @@ body.saycl .toc{bottom:calc(42px + env(safe-area-inset-bottom, 0px)) !important}
 .bntaunt .tb,.bntaunt .tf{pointer-events:auto}
 /* ★長押しで iPhone の「画像を保存」が出ないようにします。
      出ると、車をつかむどころではありません。 */
-.bncard .bnsvg{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
-.bncar.grab,.bncar.held{touch-action:none}
+.bncard .bnsvg{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;
+  /* ★★★ここが、長押しで動かせなかった原因です（2026/12/03）。
+       「指でページを動かすのを止める」決まり（touch-action）は、
+       **絵の中の部品に書いても、ブラウザが見てくれません**。
+       絵そのもの（svg）に書かないと効きません。
+       前は「つかんだあとの車」に書いていたので、1つも効いておらず、
+       指を動かした瞬間に ページを動かすほうが勝って、
+       車が その場で落ちていました。
+       ★絵の上だけは、指でページが動きません。
+         絵は一番上の130pxほどなので、その下からは これまでどおり動きます。 */
+  touch-action:none}
 /* ★顔は、ふだん出しません（ご指示・2026/12/03）。
      順番が回ってきた車・押された車・つかまれた車だけ、窓から出ます。 */
 .bncar .bnface{display:none}

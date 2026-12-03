@@ -1316,6 +1316,26 @@ console.log('■ 乗り場と期間でしぼる（ご指示・2026/11/12）');
   t(/mbL" style="width:' \+ lw\.toFixed\(1\) \+ '%;background:' \+ BANDS\[2\]\.c/.test(app),
     '　 ロングの色も同じ');
   t(/3件以上たまった乗り場が、まだありません。/.test(app), '　 空のときも、黙らない');
+  /* ---- 「どういうデータなのか」の根拠（ご指示・2026/12/03）
+         「確実な根拠（曜日別、時間帯、データ数）はしっかり分かるようにして
+           どういうデータなのか分かるようにしてください」 */
+  t(/function dataWhat_\(rs, hr, shown\)\{/.test(app), '★★★根拠を出す係がある');
+  t(/dataWhat_\(rs, hourPick, rk\.length\)/.test(app), '　 ランキングの頭に出る');
+    t(/うち3件以上は ' \+ shown \+ 'か所/.test(app),
+      '★★★並んでいる乗り場の数も、その場に書く');
+  {
+    const w = app.slice(app.indexOf('function dataWhat_('),
+                        app.indexOf('function midRankCard('));
+    t(/li\('期間'/.test(w),       '★★★いつの記録か（期間）');
+    t(/li\('営業曜日'/.test(w),   '★★★どの曜日か');
+    t(/li\('時間帯'/.test(w),     '★★★何時台か');
+    t(/li\('だれの記録'/.test(w), '★★★だれの記録か');
+    t(/li\('数えた記録'/.test(w), '★★★何件 数えたか');
+    t(/金額が不明の ' \+ unk \+ '件は数えていません/.test(w),
+      '★★★数えていない「不明」の件数も、その場に書く');
+    t(/const o = bandCount\(rs\)/.test(w),
+      '★★★件数も、金額の入った記録のぶん');
+  }
   {
     const css = fs.readFileSync(path.join(W, 'style.css'), 'utf8');
     t(/\.mrow\{/.test(css) && /\.mrow \.mbar\{/.test(css), '　 見た目の決まりも入っている');
@@ -6149,7 +6169,7 @@ console.log('\n■ 指で、車をつかんで動かせる（ご指摘・2026/12
      「ページを動かすほう」が勝って、つかみが取り消されるためです。
      パソコンの検査では指を使わないので、気づけませんでした。 */
   const dw = app.slice(app.indexOf('function carDragWire_()'),
-                       app.indexOf('function carDragWire_()') + 2600);
+                       app.indexOf('function carDragWire_()') + 4200);
   t(/addEventListener\('touchmove'/.test(dw),
     '★★★指で動かしたときにも、ちゃんと動く');
   t(/\{ passive: false \}/.test(dw),
@@ -6161,8 +6181,20 @@ console.log('\n■ 指で、車をつかんで動かせる（ご指摘・2026/12
   const c = css2();
   t(/-webkit-touch-callout:none/.test(c),
     '★★★長押しで「画像を保存」が出ないようにする');
-  t(/\.bncar\.grab,\.bncar\.held\{touch-action:none\}/.test(c),
-    '　 つかんでいる間は、画面を動かさない');
+  /* ★★★ここが、長押しで動かせなかった原因です（2026/12/03）。
+       「指でページを動かすのを止める」決まり（touch-action）は、
+       絵の中の部品（.bncar）に書いても、ブラウザが見てくれません。
+       絵そのもの（.bnsvg）に書かないと、1つも効きません。 */
+  t(/\.bncard \.bnsvg\{[\s\S]{0,900}?touch-action:none\}/.test(c),
+    '★★★止めるのは、絵そのもの（絵の中の部品では効かない）');
+  t(!/\.bncar\.grab,\.bncar\.held\{touch-action:none\}/.test(c),
+    '　 効かない書き方は、残っていない');
+  t(/carScroll_/.test(dw) && /window\.scrollBy\(0, dy\)/.test(dw),
+    '★★★絵の上をなぞったときは、こちらで画面を動かす');
+  t(/function carScrollEnd_\(\)/.test(app), '　 指を離したあと、少しすべる');
+  t(/prefers-reduced-motion: reduce/.test(app.slice(app.indexOf('function carScrollEnd_'),
+      app.indexOf('function carScrollEnd_') + 900)),
+    '★★★動きを切っておられる方の画面では、すべらせない');
 
   /* いきなり起きること（爆発・ロケラン…）が、ほとんど出ていなかった */
   const hs = app.slice(app.indexOf('function bnHapStart_()'),

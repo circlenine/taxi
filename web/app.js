@@ -2813,6 +2813,29 @@ function carFx_(fk){
  *    直さないと、細い機種では 倍ほど大きく動いてしまいます。
  * ================================================================ */
 let carDrag_ = null;
+/* 絵の上を なぞったときに、こちらで画面を動かすための控え。
+   y … 直前の指の高さ　v … 最後の動き（放したあとの「すべり」に使います） */
+const carScroll_ = { y: null, v: 0, t: 0 };
+function carScrollEnd_(){
+  const v0 = carScroll_.v;
+  carScroll_.y = null; carScroll_.v = 0;
+  try { cancelAnimationFrame(carScroll_.t); } catch (e) {}
+  /* ★指を はじいたときに、ぴたりと止まると不自然です。
+       少しだけ すべらせて、普通の画面と同じ感じにします。
+       動きを切っておられる方の画面では、すべらせません。 */
+  if (Math.abs(v0) < 6) return;
+  try {
+    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  } catch (e) {}
+  let v = v0 * 1.6;
+  const step = function (){
+    v *= 0.92;
+    if (Math.abs(v) < 0.5) return;
+    try { window.scrollBy(0, v); } catch (er) { return; }
+    carScroll_.t = requestAnimationFrame(step);
+  };
+  carScroll_.t = requestAnimationFrame(step);
+}
 function carGrabOn_(el){
   try {
     el.classList.add('grab');
@@ -2857,6 +2880,13 @@ function carDragWire_(){
   if (carDragWire_.done || typeof document === 'undefined') return;
   carDragWire_.done = true;
   const B = document.body;
+  /* 新しく指が触れたら、なぞりの控えを まっさらにします。
+     （前の指の高さが残っていると、いきなり飛びます）
+     すべっている途中なら、そこで止めます（普通の画面と同じ）。 */
+  B.addEventListener('touchstart', function (){
+    carScroll_.y = null; carScroll_.v = 0;
+    try { cancelAnimationFrame(carScroll_.t); } catch (e) {}
+  }, { passive: true });
   B.addEventListener('pointerdown', function (e){
     const car = e.target.closest ? e.target.closest('[data-car]') : null;
     if (!car) return;
@@ -2874,7 +2904,8 @@ function carDragWire_(){
     const dx = e.clientX - d.x0, dy = e.clientY - d.y0;
     if (!d.on) {
       /* つかむ前に指が動いたら、ページを動かしたいのだと見なします */
-      if (Math.abs(dx) > 9 || Math.abs(dy) > 9) { clearTimeout(d.t); carDrag_ = null; }
+      /* ★少しだけ指がゆれるのは、普通です。せまくすると、つかめません。 */
+      if (Math.abs(dx) > 14 || Math.abs(dy) > 14) { clearTimeout(d.t); carDrag_ = null; }
       return;
     }
     d.moved = true;
@@ -2892,9 +2923,25 @@ function carDragWire_(){
    */
   B.addEventListener('touchmove', function (e){
     const d = carDrag_;
-    if (!d || !d.on) return;
-    if (e.cancelable) e.preventDefault();
     const t = e.touches && e.touches[0];
+    /*
+     * ★絵の上では、ブラウザに画面を動かさせません（上の決まり）。
+     *   そのかわり、車をつかんでいないときは こちらで動かします。
+     *   これが無いと、絵の上に指を置いたまま上下になぞっても
+     *   画面が1ミリも動かず、「固まった」と思わせてしまいます。
+     */
+    if (!d || !d.on) {
+      if (!t || !e.target || !e.target.closest || !e.target.closest('.bnsvg')) return;
+      const y = t.clientY;
+      if (carScroll_.y != null) {
+        const dy = carScroll_.y - y;
+        carScroll_.v = dy;                       /* 放したあとの すべり用 */
+        try { window.scrollBy(0, dy); } catch (er) {}
+      }
+      carScroll_.y = y;
+      return;
+    }
+    if (e.cancelable) e.preventDefault();
     if (!t) return;
     d.moved = true;
     const dx = t.clientX - d.x0, dy = t.clientY - d.y0;
@@ -2903,7 +2950,10 @@ function carDragWire_(){
       (dx * d.kx).toFixed(1) + ',' + (dy * d.ky).toFixed(1) + ')');
   }, { passive: false });
   B.addEventListener('pointerup', carDragEnd_, { passive: true });
-  B.addEventListener('touchend', carDragEnd_, { passive: true });
+  B.addEventListener('touchend', function (){
+    carScrollEnd_();
+    carDragEnd_();
+  }, { passive: true });
   /* つかんでいる間の「取り消し」は、無視します。
      これを拾うと、指が少し動いただけで車が落ちます。 */
   B.addEventListener('pointercancel', function (){
@@ -8024,9 +8074,48 @@ function midRank(rs){
     .sort(function (a, b){ return b.pct - a.pct || b.o.n - a.o.n || b.avg - a.avg; });
 }
 
+/* ----------------------------------------------------------------
+ *  この表は「どういうデータなのか」を、頭に出します
+ *  （ご指示・2026/12/03「確実な根拠（曜日別、時間帯、データ数）は
+ *    しっかり分かるようにして、どういうデータなのか分かるように」）。
+ *
+ *  ★走る前に見るものなので、長い1文にしません。
+ *    「いつの」「どの曜日の」「何時の」「だれの」「何件」を、分けて並べます。
+ *  ★数えた件数は、**金額の入った記録のぶん**です。
+ *    「不明」が何件あって、数えていないのかも、その場に書きます。
+ * ---------------------------------------------------------------- */
+function dataWhat_(rs, hr, shown){
+  const ds = rs.map(function (r){ return r.date; }).filter(Boolean).sort();
+  const o = bandCount(rs);
+  const pl = {};
+  rs.forEach(function (r){ if (r.place) pl[r.place] = 1; });
+  const unk = rs.length - o.n;
+  const day = (DAY_CHIPS.filter(function (d){ return d.k === onlyDay; })[0] || {}).n || 'すべて';
+  const li = function (k, v){
+    return '<li><b>' + esc(k) + '</b><span>' + esc(v) + '</span></li>';
+  };
+  let o2 = '<ul class="dwhat">';
+  /* ★「期間」と「ほんとうに記録のあった日」は、分けて書きます。
+       1行にまとめると、日付が2組 並んで、どちらのことか分かりません。 */
+  o2 += li('期間', periodLabel());
+  if (ds.length) o2 += li('記録のある日', fmtD(ds[0]) + '〜' + fmtD(ds[ds.length - 1]));
+  o2 += li('営業曜日', day);
+  o2 += li('時間帯', (hr === '' || hr == null) ? 'すべての時間' : (hr + '時台'));
+  o2 += li('だれの記録', onlyMine ? '自分だけ' : '全員');
+  if (onlyPlace) o2 += li('乗り場', splitSel(onlyPlace).place || onlyPlace);
+  if (onlyBig || onlyCat) o2 += li('エリア', [onlyBig, onlyCat].filter(Boolean).join('／'));
+  /* ★「乗り場 17か所」とだけ書くと、並んでいるのが5行のときに
+       どこへ消えたのか分かりません。3件以上の数も、その場に書きます。 */
+  o2 += li('数えた記録', o.n + '件（乗り場 ' + Object.keys(pl).length + 'か所' +
+    (shown == null ? '' : '／うち3件以上は ' + shown + 'か所') + '）' +
+    (unk > 0 ? '／金額が不明の ' + unk + '件は数えていません' : ''));
+  return o2 + '</ul>';
+}
+
 function midRankCard(rs, n){
   const rk = midRank(rs);
-  const head = '<div class="card"><h2>乗り場ランキング（ミドル以上）</h2>';
+  const head = '<div class="card"><h2>乗り場ランキング（ミドル以上）</h2>' +
+    dataWhat_(rs, hourPick, rk.length);
   const note = '<p class="note">ミドル以上＝¥5,000以上。' +
     '金額の入った記録だけで数えています。3件未満の乗り場は出しません。</p>' +
     '<p class="mleg"><span><i style="background:' + BANDS[1].c + '"></i>ミドル</span>' +
