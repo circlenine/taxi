@@ -1009,6 +1009,8 @@ function bodyWire_(){
       render(); window.scrollTo(0, 0);
       return;
     }
+    /* 乗り場ランキングの【表の見方】（ご指示・2026/12/03） */
+    if (q('[data-mhelp]')) { midHelpPop_(); return; }
     /* 【説明】は、いま開いているページの話を出します */
     if (q('[data-lead]')) { leadPopup(tab); return; }
     /* 設定の「はじめての案内を もう一度」 */
@@ -8123,6 +8125,13 @@ function midRankCard(rs, n){
    *   「他」は、乗り場ではなく **「他」の欄の字**（関空・バラシ）で
    *   決まるので、同じ乗り場でも エリアが変わることがあります。
    *   先に分けておけば、そこも正しく分かれます。
+   *
+   * ★見せ方は、まーく様にいただいた「乗り場別のロング率」の表に
+   *   合わせました（ご指示・2026/12/03）。取り入れたのは4つです。
+   *     ① 割合の下に「21/53」と、**何件中 何件か**を小さく出す
+   *     ② 件数が少ない行には **※**（1件で数字が大きく動くため）
+   *     ③ 割合が高いほど **色を濃く**（どこが良いか 一目で分かる）
+   *     ④ 「表の見方」と「注意」を、押したら出る箱にまとめる
    */
   const byBig = {};
   rs.forEach(function (r){ const b = recBig(r); (byBig[b] = byBig[b] || []).push(r); });
@@ -8133,6 +8142,11 @@ function midRankCard(rs, n){
          色は ほかの画面と同じ（同じ言葉が画面ごとに違う色だと、覚え直しになります）。 */
       const mw = x.o.n ? (x.o.M / x.o.n * 100) : 0;
       const lw = x.o.n ? (x.o.L / x.o.n * 100) : 0;
+      /* ★割合が高いほど、数字の後ろを濃くします。
+           薄い色の上に字を乗せても読めるよう、濃さは4割までにしてあります。 */
+      const heat = 'background:rgba(240,163,59,' + (0.05 + x.pct / 100 * 0.33).toFixed(3) + ')';
+      /* ★件数が少ない行の ※。1本 増えるだけで割合が大きく動きます。 */
+      const few = x.o.n < MID_FEW_N;
       return '<a class="mrow" href="' + mapUrl(x.p) + '" target="_blank" rel="noopener">' +
         /* ★乗り場の名前を、先に書きます。
              地図へ行く行には、あとから 📍 が「はじめの中身」に入ります。
@@ -8141,7 +8155,9 @@ function midRankCard(rs, n){
              書く順を入れ替えても、見た目の並びは変わりません。 */
         '<span class="mp">' + esc(x.p) + '<i>' + esc(x.cat) + '</i></span>' +
         '<span class="mi">' + (i + 1) + '</span>' +
-        '<span class="mv"><b>' + x.pct.toFixed(1) + '</b><i>パーセント</i></span>' +
+        '<span class="mv" style="' + heat + '"><b>' + x.pct.toFixed(1) +
+          (few ? '<span class="mks">※</span>' : '') + '</b>' +
+          '<i>パーセント</i><em>' + (x.o.M + x.o.L) + '/' + x.o.n + '</em></span>' +
         '<span class="mbar">' +
           '<span class="mbM" style="width:' + mw.toFixed(1) + '%;background:' + BANDS[1].c + '"></span>' +
           '<span class="mbL" style="width:' + lw.toFixed(1) + '%;background:' + BANDS[2].c + '"></span>' +
@@ -8151,14 +8167,14 @@ function midRankCard(rs, n){
     }).join('');
   };
 
-  let body = '', shown = 0;
+  let body = '', shown = 0, few = 0, all = [];
   BIG_ORDER.forEach(function (bk){
     const mine = byBig[bk];
     if (!mine || !mine.length) return;        /* そのエリアの記録が1件も無ければ、出しません */
     const rk = midRank(mine).slice(0, n || 10);
     shown += rk.length;
-    body += '<h3 class="mbig">' + esc(bk) + '<i>' +
-      rk.length + 'か所</i></h3>';
+    rk.forEach(function (x){ all.push(x); if (x.o.n < MID_FEW_N) few++; });
+    body += '<h3 class="mbig">' + esc(bk) + '<i>' + rk.length + 'か所</i></h3>';
     body += rk.length
       ? '<div class="mrank">' + rowsOf(rk) + '</div>'
       /* ★黙って飛ばしません。「まだ足りないだけ」と分かるようにします。 */
@@ -8166,16 +8182,57 @@ function midRankCard(rs, n){
   });
 
   const head = '<div class="card"><h2>乗り場ランキング（ミドル以上）</h2>' +
+    /* ★見出しのすぐ下に、言葉の意味を書きます（いただいた表と同じ形）。
+         これが無いと「ミドル以上」が何を指すのか、人によって変わります。 */
+    '<p class="mdef">ミドル以上＝¥5,000以上（ミドル＋ロング）</p>' +
     dataWhat_(rs, hourPick, shown);
-  const note = '<p class="note">ミドル以上＝¥5,000以上。' +
-    '金額の入った記録だけで数えています。3件未満の乗り場は出しません。</p>' +
+  const note = '<p class="note">金額の入った記録だけで数えています。3件未満の乗り場は出しません。' +
+    (few ? '※は' + MID_FEW_N + '件未満です。' : '') + '</p>' +
     '<p class="mleg"><span><i style="background:' + BANDS[1].c + '"></i>ミドル</span>' +
-    '<span><i style="background:' + BANDS[2].c + '"></i>ロング</span></p>';
+    '<span><i style="background:' + BANDS[2].c + '"></i>ロング</span>' +
+    '<button class="mhelp" type="button" data-mhelp="1">表の見方</button></p>';
   if (!body) {
     return head + note +
       '<p class="note">3件以上たまった乗り場が、まだありません。</p></div>';
   }
+  /* 一番高い所・一番低い所を、箱の中で1行にして出すために覚えておきます */
+  midRankCard.last = all;
   return head + note + body + '</div>';
+}
+
+/* 件数が少ないと見なす数。これより下の行には ※ を付けます。
+   いただいた表は「40件未満に※」でした。こちらは全体の件数が
+   ずっと少ないので、同じ考え方で 10件にしてあります。 */
+const MID_FEW_N = 10;
+
+/**
+ * 【表の見方】の箱。いただいた表の「表の見方・読めること」「注意」に
+ * ならって、**この数字が何で、何ではないか**を一度にまとめて出します。
+ * ページの上に出しっぱなしにすると、走りながら読む画面が埋まるので、
+ * 押したときだけ出します。
+ */
+function midHelpPop_(){
+  const all = midRankCard.last || [];
+  const hi = all.slice().sort(function (a, b){ return b.pct - a.pct; })[0];
+  const lo = all.slice().sort(function (a, b){ return a.pct - b.pct; })[0];
+  const line = function (x){
+    return x ? x.p + '（' + x.o.n + '件中 ' + (x.o.M + x.o.L) + '件）' : '';
+  };
+  const L = [
+    'ミドル以上＝¥5,000以上。ミドル（¥5,000〜9,999）とロング（¥10,000以上）を合わせた数です。',
+    '割合の下の「2/3」は、ミドル以上の件数 ÷ 金額の入った件数です。',
+    '※が付いている行は、金額の入った記録が' + MID_FEW_N + '件に届いていません。1件 増えるだけで割合が大きく動きます。',
+    '色が濃いほど、ミドル以上の割合が高い乗り場です。',
+    '北・南・他は、それぞれ別に数えています。順位も、そのエリアの中の順位です。',
+    '名前の違う乗り場（新地1番と新地2番など）は、別の乗り場として数えています。'
+  ];
+  if (hi) L.push('一番高いのは ' + line(hi) + '。一番低いのは ' + line(lo) + '。');
+  L.push('― 注意 ―');
+  L.push('「待てば、この割合で当たる」という意味ではありません。');
+  L.push('乗せた中の割合なので、時間帯や曜日の違いが混ざります。絞り込みで狭めると、より近い数字になります。');
+  L.push('みなさんの記録を合わせた割合です。【だれの記録】を「自分だけ」にすると、自分の割合になります。');
+  L.push('金額が「不明」の記録は、1件も数えていません。0円として数えると、割合が低く出て嘘になるためです。');
+  calcPopup('乗り場ランキング', L, '　表の見方');
 }
 
 function longRows(rank, n){

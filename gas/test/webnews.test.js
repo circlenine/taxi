@@ -1332,6 +1332,31 @@ console.log('■ 乗り場と期間でしぼる（ご指示・2026/11/12）');
   t(/midRank\(mine\)/.test(app),
     '★★★数えるのも、エリアごと（関空・バラシも正しく分かれる）');
   t(/<h3 class="mbig">/.test(app), '　 エリアの見出しを出す');
+  /* ★いただいた「乗り場別のロング率」の表に合わせた所（ご指示・2026/12/03
+       「こういう書き方例をしっかり参考にして取り入れてください」）。 */
+  t(/<em>' \+ \(x\.o\.M \+ x\.o\.L\) \+ '\/' \+ x\.o\.n \+ '<\/em>/.test(app),
+    '★★★割合の下に「何件中 何件か」を出す');
+  t(/const MID_FEW_N = 10;/.test(app) && /const few = x\.o\.n < MID_FEW_N;/.test(app) &&
+    /few \? '<span class="mks">※<\/span>' : ''/.test(app),
+    '★★★件数が少ない行には ※（1件で数字が大きく動くため）');
+  t(/class="mks"/.test(app), '　 その ※ の印');
+  t(/rgba\(240,163,59,' \+ \(0\.05 \+ x\.pct \/ 100 \* 0\.33\)/.test(app),
+    '★★★割合が高いほど、後ろを濃くする');
+  t(/data-mhelp/.test(app) && /function midHelpPop_\(\)/.test(app),
+    '★★★「表の見方」と「注意」を、押したら出る箱にまとめる');
+  t(/if \(q\('\[data-mhelp\]'\)\) \{ midHelpPop_\(\); return; \}/.test(app),
+    '★★★押しどころは bodyWire_ に足す（作り直しても外れない）');
+  t(/一番高いのは ' \+ line\(hi\)/.test(app), '　 一番高い所と低い所も、その場で数えて出す');
+  t(/「待てば、この割合で当たる」という意味ではありません。/.test(app),
+    '★★★この数字が「何ではないか」も書く');
+  t(/<p class="mdef">ミドル以上＝¥5,000以上（ミドル＋ロング）<\/p>/.test(app),
+    '★★★見出しのすぐ下に、言葉の意味を書く');
+  {
+    const css1 = fs.readFileSync(path.join(W, 'style.css'), 'utf8');
+    t(/\.mrow \.mv em\{/.test(css1) && /\.mrow \.mv \.mks\{/.test(css1) &&
+      /\.mleg \.mhelp\{/.test(css1) && /\.mdef\{/.test(css1),
+      '　 見た目の決まりも、ぜんぶ入っている');
+  }
   {
     const css0 = fs.readFileSync(path.join(W, 'style.css'), 'utf8');
     t(/\.mbig\{/.test(css0), '　 エリアの見出しの決まりも入っている');
