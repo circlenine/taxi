@@ -1292,6 +1292,77 @@ console.log('■ 乗り場と期間でしぼる（ご指示・2026/11/12）');
   t(!/function spotRank\(/.test(app), '　 その係も、残っていない');
   t(/一番上が、いま走る枠です/.test(app), '★★★どれが「いま」かを、はっきり書く');
 
+  /* ---- 乗り場ランキング（ミドル以上の割合）・ご指示 2026/12/03 ----
+       「乗り場ランキングを出して、乗り場別に ミドル以上が出る確率を
+         パーセンテージで出して見やすくしてください」
+     こわいのは、次の3つです。
+       ① 「不明」を0円として数えると、割合が低く出て 嘘になります
+       ② 1件しかない乗り場を「100パーセント」と並べると、走る先を間違えます
+       ③ ミドル以上なのに、ロングだけで数えてしまう　　　　　　　　　 */
+  t(/function midRank\(/.test(app), '★★★乗り場べつに数える係がある');
+  t(/function midRankCard\(/.test(app), '　 その表を作る係もある');
+  t(app.indexOf('out += midRankCard(pickRs);') !== -1,
+    '★★★時間帯べつランキングの、すぐ下に出る');
+  t(/<h2>乗り場ランキング（ミドル以上）<\/h2>/.test(app), '　 題が分かる言葉');
+  t(/\(o\.M \+ o\.L\) \/ o\.n/.test(app),
+    '★★★ミドル以上＝ミドル＋ロング（ロングだけで数えない）');
+  t(/function midRank\(rs\)\{[\s\S]{0,400}?bandCount\(m\[p\]\)/.test(app),
+    '★★★金額の入った記録だけで数える（「不明」は数えない）');
+  t(/function midRank\(rs\)\{[\s\S]{0,700}?x\.o\.n >= HOT_MIN_N/.test(app),
+    '★★★3件未満の乗り場は出さない');
+  t(/<i>パーセント<\/i>/.test(app), '★★★「％」ではなく「パーセント」と書く');
+  t(/mbM" style="width:' \+ mw\.toFixed\(1\) \+ '%;background:' \+ BANDS\[1\]\.c/.test(app),
+    '★★★色は、ほかの画面と同じ（BANDS）');
+  t(/mbL" style="width:' \+ lw\.toFixed\(1\) \+ '%;background:' \+ BANDS\[2\]\.c/.test(app),
+    '　 ロングの色も同じ');
+  t(/3件以上たまった乗り場が、まだありません。/.test(app), '　 空のときも、黙らない');
+  {
+    const css = fs.readFileSync(path.join(W, 'style.css'), 'utf8');
+    t(/\.mrow\{/.test(css) && /\.mrow \.mbar\{/.test(css), '　 見た目の決まりも入っている');
+    t(/\.mleg\{/.test(css), '　 どの色が何かを、字でも出す');
+  }
+  /* ---- 実際に数えて確かめる（目で見るだけでは気づけません） ---- */
+  {
+    const src = app.slice(app.indexOf('function midRank(rs){'),
+                          app.indexOf('function midRankCard('));
+    const mb = { console: { log: function(){} } };
+    vm.createContext(mb);
+    vm.runInContext(
+      'const HOT_MIN_N = 3;' +
+      'function recCat(){ return "ｴﾘｱ"; }' +
+      /* 本物と同じ数え方：金額が空（不明）の記録は、1本も数えません */
+      'function bandCount(rs){ let n=0,S=0,M=0,L=0; rs.forEach(function(r){' +
+      '  if (r.fare === "" || r.fare == null) return; n++;' +
+      '  if (r.fare >= 10000) L++; else if (r.fare >= 5000) M++; else S++; });' +
+      '  return { n:n, S:S, M:M, L:L }; }' +
+      'function bandAvg(rs){ const v = rs.filter(function(r){' +
+      '  return !(r.fare === "" || r.fare == null); });' +
+      '  return v.length ? v.reduce(function(a,r){ return a + r.fare; },0) / v.length : 0; }' +
+      src, mb);
+    const mr = n => vm.runInContext('midRank(' + JSON.stringify(n) + ')', mb);
+    const R = [
+      /* 梅田：6本のうち 金額が入っているのは5本（うちミドル2・ロング2）→ 80.0 */
+      { place:'梅田', fare:12000 }, { place:'梅田', fare:11000 },
+      { place:'梅田', fare:6000 },  { place:'梅田', fare:5000 },
+      { place:'梅田', fare:3000 },  { place:'梅田', fare:'' },
+      /* 難波：3本ぜんぶロング → 100.0 */
+      { place:'難波', fare:10000 }, { place:'難波', fare:10000 }, { place:'難波', fare:20000 },
+      /* 天王寺：2本だけ → 出さない */
+      { place:'天王寺', fare:9000 }, { place:'天王寺', fare:9000 },
+      /* 京橋：金額が入っているのは2本だけ（不明が3本）→ 出さない */
+      { place:'京橋', fare:8000 }, { place:'京橋', fare:8000 },
+      { place:'京橋', fare:'' }, { place:'京橋', fare:'' }, { place:'京橋', fare:'' }
+    ];
+    const got = mr(R);
+    t(got.length === 2, '★★★3件未満は、ほんとうに出ない', got.map(x => x.p));
+    t(got[0].p === '難波' && got[0].pct === 100, '★★★割合の高い順', got[0]);
+    t(got[1].p === '梅田' && got[1].pct === 80,
+      '★★★「不明」を0円として数えない（梅田は 5本で 80.0）', got[1]);
+    t(got[1].o.n === 5, '　 件数も、金額の入ったぶんだけ', got[1].o.n);
+    t(!got.some(x => x.p === '京橋'),
+      '★★★「不明」ばかりの乗り場は、件数が足りないので出さない');
+  }
+
   /* ---- 期の区切りを、実際に動かして確かめる ---- */
   const box = { console: { log: function(){} } };
   vm.createContext(box);

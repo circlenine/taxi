@@ -8001,6 +8001,64 @@ function longNote(rank){
       'かわりに、1本の平均金額が高い順に並べています。</div>'
     : '';
 }
+/* ================================================================
+ *  乗り場ランキング（ミドル以上が出る割合）
+ *  ご指示・2026/12/03「乗り場ランキングを出して、乗り場別に
+ *  ミドル以上が出る確率をパーセンテージで出して見やすくしてください」
+ *
+ *  ★ミドル以上＝**¥5,000以上**（ミドルとロングを合わせたもの）。
+ *  ★数えるのは、**金額の入った記録だけ**。
+ *    「不明」を0円として数えると、割合が低く出て 嘘になります。
+ *  ★**3件より少ない乗り場は出しません。** 1件は たまたまの1本で、
+ *    それを「100パーセント」と並べると、走る先を間違えます。
+ * ================================================================ */
+function midRank(rs){
+  const m = {};
+  rs.forEach(function (r){ const p = r.place; if (p) (m[p] = m[p] || []).push(r); });
+  return Object.keys(m).map(function (p){
+    const o = bandCount(m[p]);
+    return { p: p, o: o,
+             pct: o.n ? Math.round((o.M + o.L) / o.n * 1000) / 10 : 0,
+             avg: bandAvg(m[p]), cat: recCat(m[p][0]) };
+  }).filter(function (x){ return x.o.n >= HOT_MIN_N; })
+    .sort(function (a, b){ return b.pct - a.pct || b.o.n - a.o.n || b.avg - a.avg; });
+}
+
+function midRankCard(rs, n){
+  const rk = midRank(rs);
+  const head = '<div class="card"><h2>乗り場ランキング（ミドル以上）</h2>';
+  const note = '<p class="note">ミドル以上＝¥5,000以上。' +
+    '金額の入った記録だけで数えています。3件未満の乗り場は出しません。</p>' +
+    '<p class="mleg"><span><i style="background:' + BANDS[1].c + '"></i>ミドル</span>' +
+    '<span><i style="background:' + BANDS[2].c + '"></i>ロング</span></p>';
+  if (!rk.length) {
+    return head + note +
+      '<p class="note">3件以上たまった乗り場が、まだありません。</p></div>';
+  }
+  const rows = rk.slice(0, n || 12).map(function (x, i){
+    /* 帯は、そのまま割合です（ミドルぶん＋ロングぶん）。
+       色は ほかの画面と同じ（同じ言葉が画面ごとに違う色だと、覚え直しになります）。 */
+    const mw = x.o.n ? (x.o.M / x.o.n * 100) : 0;
+    const lw = x.o.n ? (x.o.L / x.o.n * 100) : 0;
+    return '<a class="mrow" href="' + mapUrl(x.p) + '" target="_blank" rel="noopener">' +
+      /* ★乗り場の名前を、先に書きます。
+           地図へ行く行には、あとから 📍 が「はじめの中身」に入ります。
+           順番のます目が先だと「📍1」になって、22pxの中で折れていました。
+           ます目の場所は下の決まり（grid-template-areas）で決めているので、
+           書く順を入れ替えても、見た目の並びは変わりません。 */
+      '<span class="mp">' + esc(x.p) + '<i>' + esc(x.cat) + '</i></span>' +
+      '<span class="mi">' + (i + 1) + '</span>' +
+      '<span class="mv"><b>' + x.pct.toFixed(1) + '</b><i>パーセント</i></span>' +
+      '<span class="mbar">' +
+        '<span class="mbM" style="width:' + mw.toFixed(1) + '%;background:' + BANDS[1].c + '"></span>' +
+        '<span class="mbL" style="width:' + lw.toFixed(1) + '%;background:' + BANDS[2].c + '"></span>' +
+      '</span>' +
+      '<span class="mn">' + x.o.n + '件（ミドル ' + x.o.M + '・ロング ' + x.o.L + '）' +
+      '<i>平均 ' + yen(x.avg) + '</i></span></a>';
+  }).join('');
+  return head + note + '<div class="mrank">' + rows + '</div></div>';
+}
+
 function longRows(rank, n){
   if (!rank.length) return '<div class="note">3件以上たまった乗り場が、まだありません。</div>';
   /* ★ロングが1本も出ていないときは、0％の行を並べません（2026/11/22）。
@@ -8111,6 +8169,14 @@ function paneRatio(){
   /* ★オススメ時間帯は、もう一番上に出してあります（上の topCard）。
        ここでくり返すと、同じ表が2つ ならびます。 */
   let out = hourPlanCard(D);
+
+  /* ★乗り場ランキング（ミドル以上）。ご指示・2026/12/03
+       「乗り場ランキングを出して、乗り場別に ミドル以上が出る確率を
+         パーセンテージで出して見やすくしてください」。
+     ロングだけだと、そこそこ良い乗り場が1つも見えませんでした。
+     時間帯べつのランキング（すぐ上）の次に置きます。
+     えらんだ時間帯があれば、その時間だけで数えます。 */
+  out += midRankCard(pickRs);
 
   /* ① ロングが出やすい乗り場（えらんだ時間帯があれば、その時間だけ） */
   out +=
