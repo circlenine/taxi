@@ -9037,9 +9037,17 @@ function mnWait_(R){
 }
 
 function paneMina(){
+  /*
+   * ★絞り込みも、この画面に出します（ご指示・2026/12/03
+   *   「UIもほぼ同じにしてください」）。
+   *   Googleスクリプトの画面には 期間・だれの・営業曜日が 並んでいました。
+   *   こちらには それが無く、変えるには ほかの画面へ戻る必要がありました。
+   *   出すのは、どの画面でも同じ4つ（乗り場／営業曜日／期間／だれの）です。
+   */
   const head = leadCard('mina') +
     '<div class="card"><h2>みんなの記録</h2>' +
-    gMenu(MINA_KINDS, minaKind, 'data-mk') + '</div>';
+    gMenu(MINA_KINDS, minaKind, 'data-mk') +
+    filterChips(true) + '</div>';
   const R = visible();
   if (!R.length) return head +
     '<div class="card"><p class="note">該当データがありません</p></div>';
@@ -9784,11 +9792,8 @@ function fabWire(){
              全画面を映した状態にしてください」）。
          下の行も、2列のます目に入れて 高さを食わないようにします。 */
       sheet.insertAdjacentHTML('beforeend', '<div class="msgrid ms2">' +
-        /* ★【みんなの記録】は、この画面の中で描きます（ご指示・2026/11/30）。
-             前は別の紙（Googleスクリプトのページ）を窓にはめこんでいたので、
-             ログインが要り、白いままになることがありました。 */
-        '<button class="msrow" data-t="mina" type="button">' +
-        '<b>みんなの記録</b><i>立ち回り・記録・付け待ち</i></button>' +
+        /* ★【みんなの記録】は、上のメニューに出しました（ご指示・2026/12/03）。
+             ここに置くと、ここからは同じものが2つ出てしまいます。 */
         /* ★仕組みの様子は、まーく様だけ。ここから開きます
              （ご指摘・2026/11/24「Googleスクリプトに載ってる情報も
                webページに載せてほしいと何度も言ってます」）。

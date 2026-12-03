@@ -1512,8 +1512,10 @@ console.log('■ 名前と、画面のちがい（ご指示・2026/11/12）');
     /* ★2026/11/24：上の帯に6つ（記録・いま・グラフ・割合・地図・もっと）。
          そえ字は出しません（1段に収めるため）。 */
     {
+      /* ★2026/12/03：【みんな】を足して6つ＋【もっと】。
+           320pxでも1段に収まり、字が切れないことを実際に測って確かめました。 */
       const n6 = (navH.match(/data-t="/g) || []).length;
-      t(n6 === 5, '★★★押しどころは5つ＋【もっと】', n6);
+      t(n6 === 6, '★★★押しどころは6つ＋【もっと】', n6);
       const mo = h3.slice(h3.indexOf('<nav id="more"'), h3.indexOf('</nav>', h3.indexOf('<nav id="more"')));
       ['ev','tok','tro','nippo','news','fb','set'].forEach(function (k){
         t(mo.indexOf('data-t="' + k + '"') !== -1, '　 ' + k + ' は【もっと】の中');
@@ -1534,8 +1536,8 @@ console.log('■ 名前と、画面のちがい（ご指示・2026/11/12）');
     /* ★「いま」＝いま どこへ行くとよいか。ドライバーが一番 知りたいものを
          2番目に置きます（ご指摘・2026/11/24「タクシードライバーであれば
          知りたい要素について、どう操作したら良いのか全く分かりません」）。 */
-    t(ord.join(',') === 'in,hot,g,ratio,map',
-      '★★★並びは 記録→いま→グラフ→割合→地図（＋もっと）', ord.join(','));
+    t(ord.join(',') === 'in,hot,g,ratio,map,mina',
+      '★★★並びは 記録→いま→グラフ→割合→地図→みんな（＋もっと）', ord.join(','));
     /* ★【天気】は、押しどころの行から外しました（ご指示・2026/11/23
          「天気ページは一旦やめて 記録ページの1番上に…」）。
        雨雲レーダーだけは、一番上の絵と ≡ から いつでも開けます。 */
@@ -2122,12 +2124,17 @@ console.log('■ みんなの記録への行き方（ご質問・2026/11/13）')
   const app = fs.readFileSync(path.join(W, 'app.js'), 'utf8');
   /* 「このみんなの記録、とても良い感じですが
        webサイトにはそのページは載らないのですか？」 */
-  t(/<b>みんなの記録<\/b>/.test(app), '★★★≡ の一覧から「みんなの記録」へ行ける');
+  /* ★2026/12/03：上のメニューから1回で開けます。
+       それまでは【もっと】の中の下のほうにあり、見つけていただけませんでした。 */
+  const idxH = fs.readFileSync(path.join(W, 'index.html'), 'utf8');
+  t(/<button data-t="mina"[^>]*><b>みんな<\/b><\/button>/.test(idxH),
+    '★★★上のメニューから「みんな」へ1回で行ける');
   /* ★2026/11/30：別の紙を はめこむのではなく、この画面が自分で描きます。
        はめこむ形は Google のログインが要るので、白いままになりました。 */
   t(/function paneMina\(\)/.test(app) && /mina:paneMina/.test(app),
     '★★★この画面の中で描く');
-  t(/立ち回り・記録・付け待ち/.test(app), '　 何が見られるかが書いてある');
+  t(/立ち回り/.test(app) && /付け待ち/.test(app),
+    '　 中の3つ（立ち回り・記録・付け待ち）がある');
   t(!/function minaOpen\(/.test(app),
     '★★★別の紙へ行かせない（行き止まりにしない）');
   t(/\.mncard\{/.test(fs.readFileSync(path.join(W, 'style.css'), 'utf8')),
@@ -2191,9 +2198,10 @@ console.log('■ 【仕掛けを起こす】は、まーく様だけ（ご質問
        札の名前が fsrow → msrow に変わっています。 */
   t(/\(\(ME\.profile && ME\.profile\.is_admin && gasInfo && gasInfo\.exec\)\s*\n?\s*\?[\s\S]{0,160}'<a class="msrow wake"/.test(app),
     '★★★【もっと】の【仕掛けを起こす】も、まーく様だけ');
-  t(/<b>みんなの記録<\/b>/.test(app)
-    && app.indexOf('<b>みんなの記録</b>') < app.indexOf('<b>仕掛けを起こす</b>'),
-    '　 「みんなの記録」は、みなさんに出したまま');
+  /* ★2026/12/03：【みんな】は上のメニューへ移しました（みなさんに出したまま）。
+       【仕掛けを起こす】だけが まーく様だけ、という形は変わりません。 */
+  t(/<button data-t="mina"/.test(fs.readFileSync(path.join(W, 'index.html'), 'utf8')),
+    '　 「みんな」は、みなさんに出したまま（上のメニュー）');
 }
 
 console.log('■ ふきだしに、自由に足せる（ご指示・2026/11/14）');
@@ -4499,7 +4507,8 @@ console.log('\n■ 【仕掛けを起こす】は、まーく様だけ（ご質�
   }
   t(/msrow wake/.test(app), '　 【仕掛けを起こす】も、その中');
   /* 【みんなの記録】は、みなさんに出したまま（ご指示・2026/11/14） */
-  t(/<b>みんなの記録<\/b>/.test(app), '　【みんなの記録】は、みなさんに出すまま');
+  t(/<button data-t="mina"/.test(fs.readFileSync(path.join(W, 'index.html'), 'utf8')),
+    '　【みんな】は、みなさんに出すまま（上のメニュー）');
   /* 他に「仕掛けを起こす」を出している所が無いこと */
   t((app.match(/>仕掛けを起こす</g) || []).length +
     (app.match(/<b>仕掛けを起こす<\/b>/g) || []).length === 3,
@@ -5733,7 +5742,8 @@ console.log('\n■ みんなの記録を、この画面の中で描く（ご指�
   t(/mina:paneMina/.test(app), '★★★ページとして出せる');
   t(!/function minaOpen\(/.test(app) && !/<iframe class="minaf"/.test(app),
     '★★★別の紙を はめこむ形は、もう使っていない');
-  t(/data-t="mina"/.test(app), '　【もっと】から1回で開ける');
+  t(/<button data-t="mina"/.test(fs.readFileSync(path.join(W, 'index.html'), 'utf8')),
+    '　 上のメニューから1回で開ける');
   /* 3つの中身 */
   t(/const MINA_KINDS = \[/.test(app) && /k:'a', n:'立ち回り'/.test(app) &&
     /k:'b', n:'記録'/.test(app) && /k:'c', n:'付け待ち'/.test(app),
@@ -5924,6 +5934,26 @@ console.log('\n■ 読み込み中の絵は、見えている所のまん中（�
   /* ★読み込みが終わったら、必ず消えること（貼り付けたままにしない） */
   t(/\[hidden\]\{display:none!important\}/.test(c),
     '★★★読み込みが終わったら、必ず消える');
+}
+
+console.log('\n■ みんなの記録は、上のメニューから1回で開ける（ご指示・2026/12/03）');
+{
+  /* 「Googleスクリプトに載ってるデータを、webサイト上に表示して」
+     「別ページへ移動という形ではなく、TAXI 卍OTE に表示させる形に」
+     中身は台帳が自分で描いていたが、**開く道が どこにも出ていなかった**。
+     【もっと】の中の、下のほうに置いていたので、見つけていただけなかった。 */
+  t(/<button data-t="mina"[^>]*><b>みんな<\/b><\/button>/.test(idx),
+    '★★★上のメニューに【みんな】がある');
+  /* 同じものを2つ出さない（【もっと】からは外す） */
+  t(!/msrow" data-t="mina"/.test(app),
+    '★★★【もっと】の中には、もう置かない（同じものが2つになる）');
+  /* 絞り込みが、その画面に出ていること（Googleスクリプトの画面と同じ形） */
+  const pm = app.slice(app.indexOf('function paneMina()'),
+                       app.indexOf('function paneMina()') + 900);
+  t(/filterChips\(true\)/.test(pm),
+    '★★★乗り場・営業曜日・期間・だれの を、その画面で変えられる');
+  t(/gMenu\(MINA_KINDS, minaKind, 'data-mk'\)/.test(pm),
+    '　 立ち回り／記録／付け待ち の3つが出ている');
 }
 
 console.log('\n■ 顔は たまに・つかむと あわてる（ご指示・2026/12/03）');
