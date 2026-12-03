@@ -5938,6 +5938,34 @@ console.log('\n■ 読み込み中の絵は、見えている所のまん中（�
     '★★★読み込みが終わったら、必ず消える');
 }
 
+console.log('\n■ 窓が開いてから、顔がズームアップ（ご指示・2026/12/03）');
+{
+  /* 「たまに窓が開くアクションがあった後に、顔がズームアップで出る」
+     顔を いきなり出すと「ずっと出ている」ように見えます。 */
+  const c = css2();
+  t(/class="bnglass"/.test(app), '★★★窓ガラスがある（ふだんは閉まっている）');
+  t(/class="bnzoom"/.test(app), '★★★ズームの箱がある');
+  t(/@keyframes bnglass\{from\{transform:scaleY\(1\)\}to\{transform:scaleY\(0\)\}\}/.test(c),
+    '★★★ガラスは、下へ降りて開く');
+  t(/@keyframes bnzoom\{[\s\S]{0,120}transform:scale\(\.14\);opacity:0/.test(c),
+    '★★★顔は、小さいところから大きくなる');
+  /* ★開ききってから顔が出ること（おくれが無いと、同時に出てしまう） */
+  const m = c.match(/animation:bnzoom [\d.]+s ([\d.]+)s/);
+  t(!!m && Number(m[1]) >= .3, '★★★顔が出るのは、窓が開いたあと', m && m[1]);
+  t(/animation:bnzoom [\d.]+s [\d.]+s [^;]*backwards/.test(c),
+    '　 開くまでの間、顔は小さいまま（いきなり出ない）');
+  /* ★ふだんは閉まっていること（ガラスは、顔といっしょに消さない） */
+  t(/\.bncar \.bnglass\{transform-box:fill-box/.test(c) &&
+    !/\.bncar \.bnglass\{[^}]*display:none/.test(c),
+    '★★★ガラスは、ふだん閉まっている');
+  /* ★動きを切っておられる方の画面では、ガラスが顔にかぶらないこと */
+  t(/prefers-reduced-motion:reduce\)\{[\s\S]{0,400}\.bncar\.face \.bnglass[\s\S]{0,120}display:none/.test(c),
+    '★★★動きを切っている画面では、ガラスを その場で消す');
+  /* ★ドアのふちは、窓が閉まっていても出ている */
+  t(/窓が閉まっているときも出します/.test(app),
+    '　 ドアの上が欠けて見えない');
+}
+
 console.log('\n■ まーく様だけに出るものに ＊ を付ける（ご指示・2026/12/03）');
 {
   /* 「僕にしか見えないものは ＊か何かで、僕にしか表示してないと分かるように」 */

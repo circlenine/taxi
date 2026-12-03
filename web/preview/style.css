@@ -3837,6 +3837,34 @@ body.saycl .toc{bottom:calc(42px + env(safe-area-inset-bottom, 0px)) !important}
      順番が回ってきた車・押された車・つかまれた車だけ、窓から出ます。 */
 .bncar .bnface{display:none}
 .bncar.face .bnface,.bncar.grab .bnface,.bncar.held .bnface{display:block}
+
+/* ================================================================
+ *  ★窓が開いてから、顔がズームアップで出る（ご指示・2026/12/03）
+ *  「たまに窓が開くアクションがあった後に、顔がズームアップで
+ *    今くらいの大きさに表示させる」
+ *  ① ガラスが下へ降りる（0.42秒）
+ *  ② 開ききってから、顔が小さく現れて 大きくなる（0.34秒 おくれて）
+ *  ★縮むもとを「下のはし」にすると、ドアの中へ しまわれて見えます。
+ * ================================================================ */
+.bncar .bnglass{transform-box:fill-box;transform-origin:center bottom}
+.bncar.face .bnglass,.bncar.grab .bnglass,.bncar.held .bnglass{
+  animation:bnglass .42s ease-in forwards}
+@keyframes bnglass{from{transform:scaleY(1)}to{transform:scaleY(0)}}
+.bncar .bnzoom{transform-box:fill-box;transform-origin:center bottom}
+.bncar.face .bnzoom,.bncar.grab .bnzoom,.bncar.held .bnzoom{
+  animation:bnzoom .4s .34s cubic-bezier(.2,1.25,.35,1) backwards}
+@keyframes bnzoom{
+  from{transform:scale(.14);opacity:0}
+  55%{opacity:1}
+  to{transform:scale(1);opacity:1}}
+/* ★動きを切っておられる方の画面では、動かしません。
+     そのときは、ガラスを その場で消して 顔を出します
+     （動かさないと、ガラスが顔にかぶったままになります）。 */
+@media(prefers-reduced-motion:reduce){
+  .bncar.face .bnglass,.bncar.grab .bnglass,.bncar.held .bnglass{
+    animation:none;display:none}
+  .bncar.face .bnzoom,.bncar.grab .bnzoom,.bncar.held .bnzoom{animation:none}
+}
 .bntaunt{position:absolute;left:8px;right:8px;top:8px;z-index:4;
   display:flex;align-items:flex-end;gap:7px;cursor:pointer}
 .bntaunt .tf{flex:0 0 auto;display:flex;flex-direction:column;align-items:center}
