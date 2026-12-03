@@ -5936,6 +5936,29 @@ console.log('\n■ 読み込み中の絵は、見えている所のまん中（�
     '★★★読み込みが終わったら、必ず消える');
 }
 
+console.log('\n■ 赤い所の字が読めること（ご指摘・2026/12/03）');
+{
+  /* 「赤タブに黒文字は見づらいです」
+     明るい赤（#E0344A）に字を乗せると、黒でも白でも 4.3〜4.4倍しか差がなく、
+     暗い車内では読めません。字を乗せる赤は濃くして、白い字にそろえます。 */
+  const c = css2();
+  t(/--andonink:#A8111F;/.test(c), '★★★字を乗せる赤を、別に決めてある');
+  t((c.match(/--andonink:/g) || []).length >= 2,
+    '　 明るい画面・暗い画面の どちらにも入っている');
+  /* 黒い字を赤に乗せている所が、1つも残っていないこと */
+  t(!/background:var\(--andon\);[^}]*color:#14100A/.test(c),
+    '★★★赤に黒い字を乗せている所が、残っていない');
+  t(!/color:#14100A/.test(c), '　 その色そのものを、もう使っていない');
+  t(/\.gm\.on\{background:var\(--andonink\);[^}]*color:#FFFFFF\}/.test(c),
+    '★★★中のタブ（立ち回りなど）は、濃い赤に真っ白');
+  t(/nav#tabs\.topnav button\[aria-selected=true\]\{background:var\(--andonink\)/.test(c),
+    '★★★上のメニューの選んだタブも、濃い赤');
+  t(/button#fabMenu\.open\{background:var\(--andonink\)/.test(c),
+    '　【もっと】を開いている間も、同じ赤');
+  t(/\.copy\{letter-spacing:\.12em;color:#9BA3B4\}/.test(c),
+    '　 一番下の © も、読める濃さにした');
+}
+
 console.log('\n■ みんなの記録は、上のメニューから1回で開ける（ご指示・2026/12/03）');
 {
   /* 「Googleスクリプトに載ってるデータを、webサイト上に表示して」

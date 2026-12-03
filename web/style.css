@@ -17,6 +17,10 @@
      ・赤は、字に使うときだけ明るいほうを使う */
   --ink:#0A0A0B; --ink2:#151518; --ink3:#1F1F23; --line:#3E3E48;
   --andon:#C8232B;      /* 差し色（血の赤）。塗りに使う */
+  /* ★字を乗せる赤は、こちら（2026/12/03・ご指摘「赤タブに黒文字は見づらい」）。
+       明るい赤に字を乗せると、白でも黒でも読みにくくなります（4.3〜4.4倍）。
+       濃くすれば、白い字がはっきり出ます（7.6倍）。暗い車内で効きます。 */
+  --andonink:#A8111F;
   --kusha:#FF6A60;      /* 字に使う赤。暗い地でも読める明るさ */
   --meter:#FFFFFF;
   /* ★まーく様のご指示（2026/11/11）
@@ -489,7 +493,7 @@ nav{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin:18px 0 14px;
   background:var(--ink2);padding:5px;border-radius:11px;border:1px solid var(--ink3)}
 nav button{flex:0 1 auto;white-space:nowrap;background:none;border:0;color:var(--chipoff);
   padding:9px 11px;border-radius:6px;font-size:13px;font-weight:500;cursor:pointer}
-nav button[aria-selected=true]{background:var(--andon);color:#14100A;font-weight:700}
+nav button[aria-selected=true]{background:var(--andonink);color:#FFFFFF;font-weight:700}
 
 .card{background:var(--ink2);border:1px solid var(--ink3);border-radius:10px;padding:16px;margin-bottom:14px}
 .card h2{font-family:var(--disp);font-weight:400;font-size:16px;margin:0 0 9px;letter-spacing:.05em}
@@ -529,10 +533,10 @@ input::placeholder,textarea::placeholder{color:var(--chipoff);opacity:.42}
 .chip{background:#0C1422;border:1px solid var(--line);color:var(--chipoff);border-radius:20px;
   padding:4px 10px;font-size:11.5px;cursor:pointer}
 .chip:hover{border-color:var(--andon);color:var(--paper)}
-.chip.on{background:var(--andon);color:#14100A;border-color:var(--andon)}
+.chip.on{background:var(--andonink);color:#FFFFFF;border-color:var(--andonink)}
 .hint{font-family:var(--mono);font-size:12px;color:var(--meter);min-height:14px}
 .actions{display:flex;gap:9px;align-items:center;margin-top:14px;flex-wrap:wrap}
-.btn{background:var(--andon);color:#14100A;border:0;border-radius:7px;padding:11px 22px;
+.btn{background:var(--andonink);color:#FFFFFF;border:0;border-radius:7px;padding:11px 22px;
   font-size:14px;font-weight:700;cursor:pointer}
 .btn.ghost{background:none;color:var(--muted);border:1px solid var(--line);font-weight:500}
 .btn.danger{background:none;color:var(--kusha);border:1px solid var(--kusha);font-weight:500}
@@ -754,7 +758,7 @@ footer{color:var(--muted);font-size:11px;text-align:center;padding:26px 8px 0;li
   border:1px solid var(--line);margin:4px 0}
 .bandbar.big{height:30px;border-radius:10px;margin:10px 0 14px}
 .bandbar span{display:flex;align-items:center;justify-content:center;
-  font-family:var(--mono);font-size:11px;color:#14100A;font-weight:700;min-width:0;
+  font-family:var(--mono);font-size:11px;color:#FFFFFF;font-weight:700;min-width:0;
   /* ★中の字が帯より広くなり、3pxほど はみ出していました（2026/11/13）。
        字のほうを縮めて、帯の中に収めます。 */
   overflow:hidden;white-space:nowrap}
@@ -830,15 +834,15 @@ a.hotc{text-decoration:none;color:inherit}
 
 /* 選んでいるタブは、赤く塗る */
 nav{border-color:#2A2A30}
-nav button[aria-selected=true]{background:var(--andon);color:#F2EDE4}
+nav button[aria-selected=true]{background:var(--andonink);color:#FFFFFF}
 
 /* 押しボタン */
-.btn{background:var(--andon);color:#F2EDE4;letter-spacing:.06em}
+.btn{background:var(--andonink);color:#FFFFFF;letter-spacing:.06em}
 .btn.ghost{background:transparent;color:var(--paper);border:1px solid var(--line)}
-.chip.on{background:var(--andon);color:#F2EDE4;border-color:var(--andon)}
+.chip.on{background:var(--andonink);color:#FFFFFF;border-color:var(--andonink)}
 
 /* いちばん下の名前 */
-.copy{letter-spacing:.12em;color:#6E6E6C}
+.copy{letter-spacing:.12em;color:#9BA3B4}
 
 /* 行灯だけは、本物の色のまま残す（タクシーのものなので） */
 
@@ -1140,7 +1144,7 @@ header > h1, .login .head > h1{white-space:nowrap}
  *      プレビュー用ページの作成も作るようにしてください」
  *  ★本番と見分けがつかないと、事故のもとです。はっきり出します。
  * ---------------------------------------------------------- */
-.pvbar{background:var(--andon);color:#FFFFFF;font-size:13px;
+.pvbar{background:var(--andonink);color:#FFFFFF;font-size:13px;
   padding:9px 16px;text-align:center;letter-spacing:.03em}
 .pvbar a{color:#FFFFFF}
 
@@ -1258,7 +1262,7 @@ header > h1, .login .head > h1{white-space:nowrap}
 /* ★イベントの日付は、いちばん目立たせます（ご指示・2026/11/12） */
 .evday{font-family:var(--mono);font-size:1.22em;font-weight:700;
   color:var(--kusha);letter-spacing:.02em}
-.evkyo{display:inline-block;background:var(--andon);color:#FFFFFF;
+.evkyo{display:inline-block;background:var(--andonink);color:#FFFFFF;
   font-size:.74em;font-weight:700;border-radius:4px;padding:2px 6px;
   vertical-align:.18em;margin-right:5px}
 .evcnt{font-size:.82em;margin-left:5px;color:#FFFFFF}
@@ -1553,7 +1557,7 @@ h1.dn .xg.on{animation:xgleam 1.15s ease-in-out}
 .handbar span{white-space:nowrap;font-size:11.5px}
 .handbar .chip{padding:5px 11px;font-size:12px;white-space:nowrap}
 .handbar .fbtab{margin-left:auto}
-.handbar .fbtab[aria-selected=true]{background:var(--andon);color:#F2EDE4;border-color:var(--andon)}
+.handbar .fbtab[aria-selected=true]{background:var(--andonink);color:#FFFFFF;border-color:var(--andonink)}
 .handbar span{opacity:.85}
 
 /* メニュー（タブ）に、何が分かるかを添える */
@@ -1601,7 +1605,7 @@ header > .saymount .bubble{min-width:0;overflow:hidden;text-overflow:ellipsis;wh
      （ご指示・2026/11/13「きろく と 粛清 の高さ幅だけをもっと縮めて」）。
      漢字そのものの大きさは、ほかのボタンとそろえます。 */
 .fab.done{bottom:18px;height:56px;padding:0 20px;font-size:16px;line-height:1.15;
-  background:var(--andon);color:#F2EDE4;display:flex;align-items:center;justify-content:center}
+  background:var(--andonink);color:#FFFFFF;display:flex;align-items:center;justify-content:center}
 
 /* ★ふきだし（イベントの箱）が出ているあいだは、固定ボタンを隠します
      （ご指示・2026/11/12「ポップアップの時は表示しないでください」）。 */
@@ -1635,7 +1639,7 @@ body[data-hand="r"] .fabsheet{right:2px}
 body[data-hand="l"] .fabsheet{left:2px}
 .fsrow{display:block;width:100%;text-align:left;background:none;border:none;
   color:#FFFFFF;padding:9px 10px;border-radius:8px;cursor:pointer}
-.fsrow.on{background:var(--andon);color:#F2EDE4}
+.fsrow.on{background:var(--andonink);color:#FFFFFF}
 .fsrow b{display:block;font-size:14px;font-weight:700}
 .fsrow i{font-style:normal;font-size:11px;opacity:.8}
 
@@ -2029,7 +2033,7 @@ body[data-hand="l"] .hmain > #fabMenu{order:-1;margin-left:0;margin-right:0}
   /* ★1行に収めます。折り返すと、ます目の高さが そろわなくなります
        （ご指摘・2026/11/16）。長すぎるときは、おしりを「…」にします。 */
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
-.gm.on{background:var(--andon);border-color:var(--andon);color:#14100A}
+.gm.on{background:var(--andonink);border-color:var(--andonink);color:#FFFFFF}
 .gm.on i{opacity:.9}
 @media(max-width:360px){
   .gm b{font-size:12px}
@@ -2277,7 +2281,7 @@ a.chip{display:inline-flex}
 .wk em{font-style:normal;font-size:10px;font-weight:700;opacity:.75;margin-left:3px}
 /* 1番多いものは、ひとまわり大きく・濃く */
 .wk.top{font-size:17px;padding:3px 10px}
-.wkh.top{background:var(--andon);border-color:var(--andon);color:#14100A}
+.wkh.top{background:var(--andonink);border-color:var(--andonink);color:#FFFFFF}
 .wkh.top i,.wkh.top em{opacity:.85}
 /* 曜日は、表の見出しと同じ色分けにします */
 .wkd.d-wd {background:#20242E}
@@ -2847,7 +2851,8 @@ nav button:last-child:nth-child(9){grid-column:span 2}
   --ink2:#1B2534;       /* 欄の地 */
   --ink3:#2A3648;       /* 欄のふち */
   --line:#39485E;       /* 区切りの線 */
-  --andon:#E0344A;      /* 差し色（塗り） */
+  --andon:#E0344A;      /* 差し色（塗り）。行灯など、字を乗せない所 */
+  --andonink:#A8111F;   /* 字を乗せる赤（白い字が 7.6倍で読める） */
   --kusha:#FF7A86;      /* 字に使う赤 */
   --gold:#FFC53D;       /* しるしの金 */
   --mint:#5FD3A6;       /* よいことの色 */
@@ -2900,7 +2905,7 @@ nav#tabs.botnav button{display:flex;align-items:center;justify-content:center;
 /* そえ字は下の帯では出しません（帯が高くなり、ごちゃつくため） */
 nav#tabs.botnav button i{display:none}
 nav#tabs.botnav button b{font-weight:600;display:flex;align-items:center;gap:3px}
-nav#tabs.botnav button[aria-selected=true]{background:var(--andon);
+nav#tabs.botnav button[aria-selected=true]{background:var(--andonink);
   border-color:var(--andon);color:#FFFFFF;font-weight:700}
 nav#tabs.botnav button .dot{width:6px;height:6px;border-radius:50%;
   background:var(--gold);display:inline-block}
@@ -3287,12 +3292,12 @@ nav#tabs.topnav button{display:flex;align-items:center;justify-content:center;
   cursor:pointer;position:relative;white-space:nowrap}
 nav#tabs.topnav button b{font-weight:700;display:flex;align-items:center;gap:3px}
 nav#tabs.topnav button i{display:none}
-nav#tabs.topnav button[aria-selected=true]{background:var(--andon);
-  border-color:var(--andon);font-weight:800}
+nav#tabs.topnav button[aria-selected=true]{background:var(--andonink);
+  border-color:var(--andonink);color:#FFFFFF;font-weight:800}
 /* ★【もっと】は、開いている間ずっと赤いまま（ご指摘・2026/11/24
      「もっとの部分を押した時には赤いままにしてください」）。 */
-nav#tabs.topnav button#fabMenu.open{background:var(--andon);border-color:var(--andon);
-  font-weight:800}
+nav#tabs.topnav button#fabMenu.open{background:var(--andonink);
+  border-color:var(--andonink);color:#FFFFFF;font-weight:800}
 nav#tabs.topnav button .dot{width:6px;height:6px;border-radius:50%;background:var(--gold)}
 nav#tabs.topnav button#fabMenu.dotted:after{content:"";position:absolute;top:5px;right:7px;
   width:6px;height:6px;border-radius:50%;background:var(--gold)}
