@@ -138,5 +138,34 @@ console.log('■ LINEへ送る道は、必ずこの関所を通る');
   ok(f({}) === true, '　 日付の書いていないものは、これまでどおり入る');
 }
 
+/* ================================================================
+ *  ひとりでに直るしくじりは、LINEに出さない（2026/12/03・ご指摘）
+ *
+ *  Googleの側が混んでいるときのもの（同時呼び出しが多い・503 など）は、
+ *  次に動いたときには直っています。それを「🚨 うまくいかなかった…」と
+ *  出しても、まーく様には手の打ちようがありません。
+ *  控え（報告の紙）には残るので、黙って消すわけではありません。
+ * ================================================================ */
+{
+  const code = fs.readFileSync(path.join(__dirname, '..', '001-Code.gs'), 'utf8');
+  ok(/const ERR_QUIET = \[/.test(code), '★★★ひとりでに直るものの一覧がある');
+  ['同時呼び出しの数が多すぎます', 'Too many simultaneous invocations', '503']
+    .forEach(function (w) {
+      ok(code.indexOf("\"" + w + "\"") !== -1, '　 ' + w + ' が入っている');
+    });
+  const i = code.indexOf('function errTell_(');
+  const body = code.slice(i, code.indexOf('\nfunction ', i + 1));
+  ok(/if \(errQuiet_\(msg\)\) return;/.test(body),
+     '★★★知らせる前に、ひとりでに直るものかを見ている');
+  ok(body.indexOf('errQuiet_') < body.indexOf('lrPush_'),
+     '　 見るのは、送る前');
+  /* 混んでいたときは、1回だけ待ってやり直す */
+  ok(/function busyRetry_\(fn\)/.test(code), '★★★混んでいたら、1回だけやり直す');
+  ok(/Utilities\.sleep\(1500\)/.test(code), '　 少し待ってから やり直す');
+  const ex = fs.readFileSync(path.join(__dirname, '..', '002-Extras.gs'), 'utf8');
+  ok(/busyRetry_\(function \(\) \{ return applyMapLinks_\(sh\); \}\)/.test(ex),
+     '★★★マップのリンクも、混んでいたら やり直す');
+}
+
 console.log(fail ? ('\n☓ ' + fail + '件 こけました') : '\n全テスト通過');
 process.exit(fail ? 1 : 0);

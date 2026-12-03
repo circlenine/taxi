@@ -4779,31 +4779,32 @@ console.log('\n■ 版（バージョン）が200こで満杯になったとき'
   ctx.pu.length = 0;
 }
 
-console.log('\n■ 満杯になる手前で知らせる');
+console.log('\n■ 版の「番号」で、満杯だと言わない（2026/12/03・ご指摘）');
 {
   /*
-   * ★満杯になってから気づくと、その間ずっと
-   *   LINEの受け口だけが古いまま動きます。手前で言います
+   * ★実際に「⚠️ 版 385/200（満杯が近い）」と出して、まーく様を驚かせました。
+   *   版の **番号** は取り込むたびに増えるので、200 をこえます。
+   *   こえても満杯ではありません（いまも新しい版は作れています）。
+   *   当てにならない警告は、出さないほうがましです。
    */
   reset([['001-Code.gs', 'あたらしい']]);
-  project.version = 184;                       // 次に作られるのは185
+  project.version = 384;                       // 次に作られるのは385
   const ok = String(F('updRedeploy_')());
-  t(ok.indexOf('満杯が近い') !== -1, '★180をこえたら、警告を出す（' + ok + '）', ok);
+  t(ok.indexOf('満杯') === -1, '★★★番号が大きくても「満杯」と言わない（' + ok + '）', ok);
 
   ctx.pu.length = 0;
   F('updTellResult_')('じどう',
     'とりこみ　かんりょう。\n入れ替え：005-Updater\nバージョン：*U098\n' + ok);
   const w = String(ctx.pu[0].msgs[0].text);
-  t(w.indexOf('満杯が近い') !== -1, '★自動の知らせにも、1行だけ出す', w);
-  t(w.split('\n').length === 3, '  ふだんの2行＋警告の1行だけ（' + w.split('\n').length + '行）', w);
-
-  project.version = 120;
-  ctx.pu.length = 0;
-  F('updTellResult_')('じどう',
-    'とりこみ　かんりょう。\n入れ替え：005-Updater\nバージョン：*U098\n' +
-    String(F('updRedeploy_')()));
-  t(String(ctx.pu[0].msgs[0].text).split('\n').length === 2,
-    '★まだ余裕があるときは、余計な行を足さない');
+  t(w.indexOf('満杯') === -1, '★★★知らせにも、その1行を足さない', w);
+  t(w.split('\n').length === 2, '　 ふだんの2行だけ（' + w.split('\n').length + '行）', w);
+  /* 元の数（200）で比べる書き方が、どこにも残っていないこと */
+  const U = fs.readFileSync(path.join(__dirname, '..', '005-Updater.gs'), 'utf8');
+  t(!/versionNumber >= UPD_VER_WARN/.test(U),
+    '★★★番号で見分ける書き方が、残っていない');
+  /* 知らせに出す字（" " でくくった中）に、その文が無いこと。
+     注意書き（コメント）に理由として書くのは かまいません。 */
+  t(!/"[^"\n]*満杯が近い/.test(U), '　 知らせに出す字として、残っていない');
   ctx.pu.length = 0;
 }
 

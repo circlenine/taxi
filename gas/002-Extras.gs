@@ -1238,7 +1238,12 @@ function runMapLinksApply(_apply) {
     const sh = ss.getSheetByName(name);
     if (!sh) { body += name + " : （タブなし）\n"; return; }
     let n = 0;
-    try { n = applyMapLinks_(sh); } catch (e) { logErr_("mapLink:" + name, e); }
+    /* ★混み合って断られたら、1回だけ待ってやり直します（2026/12/03） */
+    try {
+      n = (typeof busyRetry_ === "function")
+        ? busyRetry_(function () { return applyMapLinks_(sh); })
+        : applyMapLinks_(sh);
+    } catch (e) { logErr_("mapLink:" + name, e); }
     total += n;
     body += name + " : " + n + "件\n";
   });

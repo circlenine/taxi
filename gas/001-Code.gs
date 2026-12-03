@@ -1,9 +1,9 @@
 /**
  * ================================================================
  *  僕はグールだ【記録用】 スプレッドシート  統合スクリプト
- *  ★★★  C094ver  （2026/12/03）  ★★★   ← もとは version 232
+ *  ★★★  C095ver  （2026/12/03）  ★★★   ← もとは version 232
  *
- *  [C094ver]
+ *  [C095ver]
  *  ・🚫 知らないグループへは、はじめから1文字も出さないようにした
  *    ★前は「送ってはいけないグループのIDを調べて控えに入れる」形で、
  *      そのIDが分かるまで守りが1枚しかなかった。
@@ -959,7 +959,7 @@ function なおす() {
 /* ============ 1. 基本設定 ============ */
 
 /** このファイルのバージョン（メニュー「ℹ️ バージョンを確認」に出る） */
-const CODE_VERSION = "C094ver";
+const CODE_VERSION = "C095ver";
 
 /* ================================================================
  *  記録用スプシを開く（くっついていても、離れていても）
@@ -4238,9 +4238,13 @@ function formatTab_(sheet) {
   // G列（乗り場）にGoogleマップのリンクを貼る。
   // 002-Extras.gs が入っていないときは、何もしないで通り過ぎる。
   // G列は上で setValues で書き戻しているので、ここで貼り直さないと消えてしまう。
+  /* ★混み合って断られたときは、1回だけ待ってやり直します（2026/12/03）。
+       「同時呼び出しが多すぎます」は、待てば通ることがほとんどです。 */
   try {
     if (cfg_("乗り場にマップリンクを付ける") !== "いいえ" &&
-        typeof applyMapLinks_ === "function") applyMapLinks_(sheet);
+        typeof applyMapLinks_ === "function") busyRetry_(function () {
+          applyMapLinks_(sheet);
+        });
   } catch (e) { logErr_("mapLink:" + sheet.getName(), e); }
 
   putNoticeRow_(sheet);
@@ -6977,7 +6981,38 @@ function menuFindBadDates() {
  * ================================================================ */
 const ERR_TELL_MAX_DAY = 3;
 
+/*
+ * ★★★ ひとりでに直るものは、知らせません（2026/12/03・ご指摘）。
+ *
+ *   Googleの側が一時的に混んでいるときに出るもの（同時呼び出しが多い・
+ *   一時的に使えない・503 など）は、**次に動いたときには直っています**。
+ *   それを「🚨 うまくいかなかったところがあります」と出すと、
+ *   まーく様には「何か壊れた」としか見えず、しかも手の打ちようがありません。
+ *   控え（console と 報告の紙）には残すので、黙って消すわけではありません。
+ */
+const ERR_QUIET = [
+  "同時呼び出しの数が多すぎます",
+  "Too many simultaneous invocations",
+  "一時的に利用できません",
+  "Service unavailable",
+  "サービスが利用できません",
+  "内部エラー",
+  "Internal error",
+  "しばらくしてからもう一度",
+  "try again later",
+  "503"
+];
+function errQuiet_(msg) {
+  const t = String(msg || "");
+  for (let i = 0; i < ERR_QUIET.length; i++) {
+    if (t.indexOf(ERR_QUIET[i]) !== -1) return true;
+  }
+  return false;
+}
+
 function errTell_(where, msg) {
+  // ★ひとりでに直るものは、ここで止める（控えには残っている）
+  try { if (errQuiet_(msg)) return; } catch (e) {}
   // 通知を切っているときは、何もしない
   try {
     if (typeof updTellOn_ === "function" && !updTellOn_()) return;
@@ -7021,6 +7056,24 @@ function errTell_(where, msg) {
             "※ ぜんぶ見るときは「❌」と送ってください。\n" +
             "※ いらないときは「💩🆖」で止められます。" }]);
   } catch (e) {}
+}
+
+/**
+ * 混み合って断られたときだけ、1回だけ待ってやり直します。
+ *
+ * ★ほかのしくじりでは、やり直しません（同じことを2度やると、
+ *   二重に書いてしまうものがあるためです）。
+ * ★待つのは1.5秒だけ。1回に6分しか動けない決まりがあるので、
+ *   ここで長く待つと、ほかの仕事が入らなくなります。
+ */
+function busyRetry_(fn) {
+  try { return fn(); }
+  catch (e) {
+    const msg = (e && e.message) ? e.message : String(e);
+    if (typeof errQuiet_ !== "function" || !errQuiet_(msg)) throw e;
+    try { Utilities.sleep(1500); } catch (e2) {}
+    return fn();            /* ここでもだめなら、呼んだ側が受け止めます */
+  }
 }
 
 function logErr_(where, err) {
