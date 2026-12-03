@@ -8113,39 +8113,69 @@ function dataWhat_(rs, hr, shown){
 }
 
 function midRankCard(rs, n){
-  const rk = midRank(rs);
+  /*
+   * ★エリアべつに分けます（ご指示・2026/12/03
+   *   「これはきちんと、エリア別(北、南、他)に分けてください」）。
+   *   北と南では、乗る人も、行き先も、金額もまるで違います。
+   *   ひとつに混ぜて並べると、自分が走るエリアの順位が読めません。
+   *
+   * ★分けてから数えます（分けたあとで並べるのではありません）。
+   *   「他」は、乗り場ではなく **「他」の欄の字**（関空・バラシ）で
+   *   決まるので、同じ乗り場でも エリアが変わることがあります。
+   *   先に分けておけば、そこも正しく分かれます。
+   */
+  const byBig = {};
+  rs.forEach(function (r){ const b = recBig(r); (byBig[b] = byBig[b] || []).push(r); });
+
+  const rowsOf = function (rk){
+    return rk.map(function (x, i){
+      /* 帯は、そのまま割合です（ミドルぶん＋ロングぶん）。
+         色は ほかの画面と同じ（同じ言葉が画面ごとに違う色だと、覚え直しになります）。 */
+      const mw = x.o.n ? (x.o.M / x.o.n * 100) : 0;
+      const lw = x.o.n ? (x.o.L / x.o.n * 100) : 0;
+      return '<a class="mrow" href="' + mapUrl(x.p) + '" target="_blank" rel="noopener">' +
+        /* ★乗り場の名前を、先に書きます。
+             地図へ行く行には、あとから 📍 が「はじめの中身」に入ります。
+             順番のます目が先だと「📍1」になって、22pxの中で折れていました。
+             ます目の場所は下の決まり（grid-template-areas）で決めているので、
+             書く順を入れ替えても、見た目の並びは変わりません。 */
+        '<span class="mp">' + esc(x.p) + '<i>' + esc(x.cat) + '</i></span>' +
+        '<span class="mi">' + (i + 1) + '</span>' +
+        '<span class="mv"><b>' + x.pct.toFixed(1) + '</b><i>パーセント</i></span>' +
+        '<span class="mbar">' +
+          '<span class="mbM" style="width:' + mw.toFixed(1) + '%;background:' + BANDS[1].c + '"></span>' +
+          '<span class="mbL" style="width:' + lw.toFixed(1) + '%;background:' + BANDS[2].c + '"></span>' +
+        '</span>' +
+        '<span class="mn">' + x.o.n + '件（ミドル ' + x.o.M + '・ロング ' + x.o.L + '）' +
+        '<i>平均 ' + yen(x.avg) + '</i></span></a>';
+    }).join('');
+  };
+
+  let body = '', shown = 0;
+  BIG_ORDER.forEach(function (bk){
+    const mine = byBig[bk];
+    if (!mine || !mine.length) return;        /* そのエリアの記録が1件も無ければ、出しません */
+    const rk = midRank(mine).slice(0, n || 10);
+    shown += rk.length;
+    body += '<h3 class="mbig">' + esc(bk) + '<i>' +
+      rk.length + 'か所</i></h3>';
+    body += rk.length
+      ? '<div class="mrank">' + rowsOf(rk) + '</div>'
+      /* ★黙って飛ばしません。「まだ足りないだけ」と分かるようにします。 */
+      : '<p class="note">3件以上たまった乗り場が、まだありません。</p>';
+  });
+
   const head = '<div class="card"><h2>乗り場ランキング（ミドル以上）</h2>' +
-    dataWhat_(rs, hourPick, rk.length);
+    dataWhat_(rs, hourPick, shown);
   const note = '<p class="note">ミドル以上＝¥5,000以上。' +
     '金額の入った記録だけで数えています。3件未満の乗り場は出しません。</p>' +
     '<p class="mleg"><span><i style="background:' + BANDS[1].c + '"></i>ミドル</span>' +
     '<span><i style="background:' + BANDS[2].c + '"></i>ロング</span></p>';
-  if (!rk.length) {
+  if (!body) {
     return head + note +
       '<p class="note">3件以上たまった乗り場が、まだありません。</p></div>';
   }
-  const rows = rk.slice(0, n || 12).map(function (x, i){
-    /* 帯は、そのまま割合です（ミドルぶん＋ロングぶん）。
-       色は ほかの画面と同じ（同じ言葉が画面ごとに違う色だと、覚え直しになります）。 */
-    const mw = x.o.n ? (x.o.M / x.o.n * 100) : 0;
-    const lw = x.o.n ? (x.o.L / x.o.n * 100) : 0;
-    return '<a class="mrow" href="' + mapUrl(x.p) + '" target="_blank" rel="noopener">' +
-      /* ★乗り場の名前を、先に書きます。
-           地図へ行く行には、あとから 📍 が「はじめの中身」に入ります。
-           順番のます目が先だと「📍1」になって、22pxの中で折れていました。
-           ます目の場所は下の決まり（grid-template-areas）で決めているので、
-           書く順を入れ替えても、見た目の並びは変わりません。 */
-      '<span class="mp">' + esc(x.p) + '<i>' + esc(x.cat) + '</i></span>' +
-      '<span class="mi">' + (i + 1) + '</span>' +
-      '<span class="mv"><b>' + x.pct.toFixed(1) + '</b><i>パーセント</i></span>' +
-      '<span class="mbar">' +
-        '<span class="mbM" style="width:' + mw.toFixed(1) + '%;background:' + BANDS[1].c + '"></span>' +
-        '<span class="mbL" style="width:' + lw.toFixed(1) + '%;background:' + BANDS[2].c + '"></span>' +
-      '</span>' +
-      '<span class="mn">' + x.o.n + '件（ミドル ' + x.o.M + '・ロング ' + x.o.L + '）' +
-      '<i>平均 ' + yen(x.avg) + '</i></span></a>';
-  }).join('');
-  return head + note + '<div class="mrank">' + rows + '</div></div>';
+  return head + note + body + '</div>';
 }
 
 function longRows(rank, n){

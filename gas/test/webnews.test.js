@@ -1320,7 +1320,22 @@ console.log('■ 乗り場と期間でしぼる（ご指示・2026/11/12）');
          「確実な根拠（曜日別、時間帯、データ数）はしっかり分かるようにして
            どういうデータなのか分かるようにしてください」 */
   t(/function dataWhat_\(rs, hr, shown\)\{/.test(app), '★★★根拠を出す係がある');
-  t(/dataWhat_\(rs, hourPick, rk\.length\)/.test(app), '　 ランキングの頭に出る');
+  t(/dataWhat_\(rs, hourPick, shown\)/.test(app), '　 ランキングの頭に出る');
+  /* ★エリアべつに分ける（ご指示・2026/12/03
+       「これはきちんと、エリア別(北、南、他)に分けてください」）。
+     北と南では、乗る人も 行き先も 金額も まるで違います。
+     ひとつに混ぜて並べると、自分が走るエリアの順位が読めません。 */
+  t(/const b = recBig\(r\); \(byBig\[b\]/.test(app),
+    '★★★エリア（北・南・他）で分けてから数える');
+  t(/BIG_ORDER\.forEach\(function \(bk\)\{/.test(app),
+    '★★★並びは 北 → 南 → 他（BIG_ORDER のとおり）');
+  t(/midRank\(mine\)/.test(app),
+    '★★★数えるのも、エリアごと（関空・バラシも正しく分かれる）');
+  t(/<h3 class="mbig">/.test(app), '　 エリアの見出しを出す');
+  {
+    const css0 = fs.readFileSync(path.join(W, 'style.css'), 'utf8');
+    t(/\.mbig\{/.test(css0), '　 エリアの見出しの決まりも入っている');
+  }
     t(/うち3件以上は ' \+ shown \+ 'か所/.test(app),
       '★★★並んでいる乗り場の数も、その場に書く');
   {
