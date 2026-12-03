@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=20261203-e81f36b8">
+<link rel="stylesheet" href="style.css?v=20261203-5cc7391d">
 </head>
 <body>
 <div id="boot" class="boot">
@@ -69,23 +69,26 @@
     <div class="actions"><button class="btn ghost" id="savePw">パスワードを変える</button><span class="msg" id="m2"></span></div>
   </div>
 
+  <!-- ★ここから下は まーく様だけ。＊を付けて、そうと分かるようにします
+       （ご指示・2026/12/03） -->
   <div id="adminOnly" hidden>
     <div class="card">
-      <h2>使っている人</h2>
+      <h2><span class="onlyme">＊</span>使っている人</h2>
+      <p class="note onlynote">＊の付いた欄は、まーく様だけに出ています。</p>
       <p class="note">記録の件数と売上は、その人が自分で入れたぶんだけを数えています。</p>
       <div id="members"></div>
     </div>
 
     <!-- ★乗務員の方からの「フィードバック」（ご指示・2026/11/11、名前は11/12に変更） -->
     <div class="card">
-      <h2>フィードバック</h2>
+      <h2><span class="onlyme">＊</span>フィードバック</h2>
       <p class="note">みなさんが【フィードバック】から送ったものが、新しい順に出ます。
         直し終わったら【済み】を押してください。押すと、下へ下がります。</p>
       <div id="fbList">読み込んでいます…</div>
     </div>
 
     <div class="card">
-      <h2>新しいドライバーを追加する</h2>
+      <h2><span class="onlyme">＊</span>新しいドライバーを追加する</h2>
       <p class="note">安全のため、この画面からはアカウントを作れません。Supabaseの管理画面で作ります（1分）。</p>
       <ol style="font-size:13px;line-height:2;color:var(--paper);margin:0;padding-left:1.3em">
         <li>Supabase → 左メニュー <b>Authentication</b> → <b>Users</b></li>
@@ -98,7 +101,7 @@
     </div>
 
     <div class="card">
-      <h2>全データの書き出し</h2>
+      <h2><span class="onlyme">＊</span>全データの書き出し</h2>
       <p class="note">全員ぶんの記録をCSVで。月末の集計や、万一のときの控えに。</p>
       <div class="actions"><button class="btn ghost" id="dump">全部CSVで書き出す</button><span class="msg" id="m3"></span></div>
     </div>
@@ -109,9 +112,9 @@
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="config.js?v=20261203-e81f36b8"></script>
-<script src="news.js?v=20261203-e81f36b8"></script>
-<script src="shared.js?v=20261203-e81f36b8"></script>
+<script src="config.js?v=20261203-5cc7391d"></script>
+<script src="news.js?v=20261203-5cc7391d"></script>
+<script src="shared.js?v=20261203-5cc7391d"></script>
 <script src="admin.js"></script>
 </body>
 </html>

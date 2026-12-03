@@ -2139,7 +2139,7 @@ console.log('■ みんなの記録への行き方（ご質問・2026/11/13）')
     '★★★別の紙へ行かせない（行き止まりにしない）');
   t(/\.mncard\{/.test(fs.readFileSync(path.join(W, 'style.css'), 'utf8')),
     '　 その見た目もある');
-  t(/<b>仕掛けを起こす<\/b>/.test(app), '　 「仕掛けを起こす」も、そのまま残っている');
+  t(/仕掛けを起こす<\/b>/.test(app), '　 「仕掛けを起こす」も、そのまま残っている');
 }
 
 console.log('■ 表は幅いっぱい、いらない案内は出さない（ご指示・2026/11/14）');
@@ -2709,7 +2709,7 @@ console.log('■ 記録の表と、色の決まり（ご指示・2026/11/12）')
        （同じものを2つ出さないため）。 */
   t(/<nav id="tabs" class="topnav">/.test(h3b), '★★★行き先は、上の帯にある');
   t(!/<nav id="htabs">/.test(h3b), '　 上の帯には、同じ一覧を置かない');
-  t(/getElementById\('acctBox'\)[\s\S]{0,900}sheet\.appendChild\(box\)/.test(app),
+  t(/getElementById\('acctBox'\)[\s\S]{0,1600}sheet\.appendChild\(box\)/.test(app),
     '★★★【もっと】の中に、アカウントのことを移してきている');
   t(/id="acctBox" hidden/.test(h3b), '　 アカウントの箱は、はじめは出さない');
   t(!/data-go="/.test(app), '★★★≡ からは、行き先の行を外した');
@@ -4510,8 +4510,10 @@ console.log('\n■ 【仕掛けを起こす】は、まーく様だけ（ご質�
   t(/<button data-t="mina"/.test(fs.readFileSync(path.join(W, 'index.html'), 'utf8')),
     '　【みんな】は、みなさんに出すまま（上のメニュー）');
   /* 他に「仕掛けを起こす」を出している所が無いこと */
-  t((app.match(/>仕掛けを起こす</g) || []).length +
-    (app.match(/<b>仕掛けを起こす<\/b>/g) || []).length === 3,
+  /* ★注意書き（コメント）の中の字は数えません（2026/12/03）。 */
+  const appNC = app.replace(/\/\*[\s\S]*?\*\//g, '');
+  t((appNC.match(/>仕掛けを起こす</g) || []).length +
+    (appNC.match(/＊<\/span>仕掛けを起こす<\/b>/g) || []).length === 3,
     '★★★出てくる所は3つだけ（どれも管理者だけ）',
     (app.match(/仕掛けを起こす/g) || []).length);
 }
@@ -5934,6 +5936,34 @@ console.log('\n■ 読み込み中の絵は、見えている所のまん中（�
   /* ★読み込みが終わったら、必ず消えること（貼り付けたままにしない） */
   t(/\[hidden\]\{display:none!important\}/.test(c),
     '★★★読み込みが終わったら、必ず消える');
+}
+
+console.log('\n■ まーく様だけに出るものに ＊ を付ける（ご指示・2026/12/03）');
+{
+  /* 「僕にしか見えないものは ＊か何かで、僕にしか表示してないと分かるように」 */
+  const c = css2();
+  t(/\.onlyme\{color:#FFD86E/.test(c), '★★★＊のしるしの見た目がある');
+  /* まーく様だけに出るもの、1つずつ */
+  t(/<h2>' \+ STAR/.test(app) || /class="onlyme"[^>]*>＊<\/span>仕組みの様子/.test(app) ||
+    /＊<\/span>仕組みの様子/.test(app) || /onlyme[^]{0,80}仕組みの様子/.test(app),
+    '★★★【仕組みの様子】に ＊ が付いている');
+  t(/onlyme[^]{0,90}仕掛けが止まっているかもしれません/.test(app),
+    '★★★止まっている赤い帯に ＊ が付いている');
+  t(/onlyme[^]{0,90}仕掛けを起こす<\/b>/.test(app),
+    '★★★【仕掛けを起こす】に ＊ が付いている');
+  t(/📱 ＊LINEに送る/.test(app), '★★★【LINEに送る】に ＊ が付いている');
+  t(/<span class="onlyme">＊<\/span>管理/.test(idx), '★★★【管理】に ＊ が付いている');
+  t(/<span class="onlyme">＊<\/span>仕組み<\/b>/.test(idx), '★★★【仕組み】に ＊ が付いている');
+  /* 何のしるしかを、1回だけ書いてある */
+  t(/＊は、まーく様だけに出ています/.test(app), '　 何のしるしかが書いてある');
+
+  /* ★★★ 隠してある行を、作り直してはいけない（2026/12/03・しくじり）。
+       【仕組み】は まーく様だけの行なのに、【もっと】を開いたときに
+       元から作り直す所で hidden を見ておらず、
+       **ほかの乗務員の方の画面にも出ていた**。 */
+  t(/\[\]\.map\.call\(src\.querySelectorAll\('\[data-t\]'\), function \(b\)\{\n\s*if \(b\.hidden\) return '';/
+      .test(app.replace(/\/\*[\s\S]*?\*\//g, '')),
+    '★★★隠してある行は、作り直さない（ほかの方に見えていた）');
 }
 
 console.log('\n■ 赤い所の字が読めること（ご指摘・2026/12/03）');

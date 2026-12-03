@@ -8430,7 +8430,14 @@ function gasStatCard(){
   /* ★読む字は、ここまで減らします（ご指摘・2026/11/24
        「不要なもの（その情報がなくても成り立つもの）はもっともっと取り除いて」）。
      表の見出しだけで分かるものに、説明は付けません。 */
-  return '<div class="card"><h2>仕組みの様子</h2>' +
+  /*
+   * ★★★ まーく様だけに出るものには、＊を付けます（ご指示・2026/12/03
+   *   「僕にしか見えないものは ＊か何かで、僕にしか表示してないと分かるように」）。
+   *   ほかの方の画面には、そもそも出ていません。
+   */
+  return '<div class="card"><h2><span class="onlyme" title="まーく様だけに出ています">＊</span>仕組みの様子</h2>' +
+    '<p class="note onlynote">＊は、まーく様だけに出ています。' +
+    'ほかの方の画面には出ません。</p>' +
     head +
     '<h3 class="syshd">見張り</h3>' + jobHTML +
     '<h3 class="syshd">数</h3>' + tbl +
@@ -8520,7 +8527,7 @@ function gasWakeBar(){
     /* ★読む字は、ここまで減らします（ご指示・2026/11/24）。
          くわしい話は【お知らせ】にあります。 */
     return '<div class="restbar">' +
-      '<b>イベントだけ お休み中（夕方5時すぎに戻ります）</b>' +
+      '<b><span class="onlyme" title="まーく様だけに出ています">＊</span>イベントだけ お休み中（夕方5時すぎに戻ります）</b>' +
       '<span>きょう ' + st.budMin + '分／90分。記録は ふだんどおり入ります。</span>' +
       '</div>';
   }
@@ -8545,7 +8552,7 @@ function gasWakeBar(){
   return '<div class="wakebar' + (wcl ? ' cl' : '') + '">' +
     '<button class="wfold" id="wFold" type="button" aria-label="たたむ・広げる">' +
     '<i class="fmark">▼</i></button>' +
-    '<b>仕掛けが止まっているかもしれません。</b>' +
+    '<b><span class="onlyme" title="まーく様だけに出ています">＊</span>仕掛けが止まっているかもしれません。</b>' +
     '<span>イベントの紙が ' + esc(String(evData.at)) + ' のままです' +
     '（' + gasStaleText(hrs) + '）。</span>' +
     '<a class="btn" href="' + esc(gasInfo.exec) + '" target="_blank" rel="noopener">' +
@@ -9777,7 +9784,15 @@ function fabWire(){
       if (src) {
         sheet.insertAdjacentHTML('beforeend',
           '<div class="msgrid">' +
+          /*
+           * ★★★ 隠してある行は、作り直さないこと（2026/12/03・しくじり）。
+           *   【仕組み】は まーく様だけに出す行なのに、ここで元から
+           *   作り直すときに hidden を見ていなかったため、
+           *   **ほかの乗務員の方の画面にも出ていました**。
+           *   元の側で隠していても、作り直す側で見ていなければ意味がありません。
+           */
           [].map.call(src.querySelectorAll('[data-t]'), function (b){
+            if (b.hidden) return '';
             const nm = (b.querySelector('b') || {}).textContent || '';
             const sb = (b.querySelector('i') || {}).textContent || '';
             const dt = b.querySelector('.dot');
@@ -9802,7 +9817,7 @@ function fabWire(){
              同じものを2つ出すと、どちらを押したのか分からなくなります。 */
         ((ME.profile && ME.profile.is_admin && gasInfo && gasInfo.exec)
           ? '<a class="msrow wake" href="' + esc(gasInfo.exec) + '" target="_blank" rel="noopener">' +
-            '<b>仕掛けを起こす</b><i>止まったときに押す</i></a>'
+            '<b><span class="onlyme" title="まーく様だけに出ています">＊</span>仕掛けを起こす</b><i>止まったときに押す</i></a>'
           : '') +
         (tocHidden()
           ? '<button class="msrow" id="tocBack" type="button">' +
@@ -11734,7 +11749,7 @@ function evLineBtn(which){
   const u = gasInfo.exec + (gasInfo.exec.indexOf('?') === -1 ? '?' : '&') +
             'line=1&d=' + encodeURIComponent(which);
   return '<a class="btn ghost evline" href="' + esc(u) + '" target="_blank" rel="noopener">' +
-         '📱 LINEに送る</a>';
+         '📱 ＊LINEに送る</a>';
 }
 
 function paneEv(){

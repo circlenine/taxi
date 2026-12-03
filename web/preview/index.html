@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=20261203-e81f36b8">
+<link rel="stylesheet" href="style.css?v=20261203-5cc7391d">
 </head>
 <body>
 <div class="pvbar">ここは<b>下見用</b>のページです。本番は
@@ -88,7 +88,7 @@
         <button class="chip" data-hand="l">左利き</button>
         <button class="chip" data-hand="r">右利き</button>
         <span class="whoR">
-          <a class="mini" id="toAdmin" href="/admin" hidden style="text-decoration:none">管理</a>
+          <a class="mini" id="toAdmin" href="/admin" hidden style="text-decoration:none" title="まーく様だけに出ています"><span class="onlyme">＊</span>管理</a>
           <button class="mini" id="out">ログアウト</button>
         </span>
       </div>
@@ -120,7 +120,8 @@
            （ご指示・2026/11/25「別ページに飛ばすのではなく、
              このTA卍I NOTE自体に載せてください」）。
          まーく様だけに出します（app.js が出し入れします）。 -->
-    <button data-t="sys" id="moSys" hidden><b>仕組み</b><i>動いている様子</i></button>
+    <!-- ★＊は「まーく様だけに出ている」しるしです（ご指示・2026/12/03） -->
+    <button data-t="sys" id="moSys" hidden><b><span class="onlyme">＊</span>仕組み</b><i>動いている様子</i></button>
   </nav>
   <!-- ★≡ の一覧にあったものも、ここに並べました（ご指示・2026/11/16
          「三メニューにある 記録～お知らせまでを ページ内にも載せてください」）。
@@ -167,9 +168,9 @@
      ★消してはいません。hidden を外せば、そのまま戻ります。 -->
 <button class="fab done" id="fabAdd" hidden data-off="1"><span class="lab"><span class="k">粛清<i>きろく</i></span>完了</span></button>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="config.js?v=20261203-e81f36b8"></script>
-<script src="news.js?v=20261203-e81f36b8"></script>
-<script src="shared.js?v=20261203-e81f36b8"></script>
-<script src="app.js?v=20261203-e81f36b8"></script>
+<script src="config.js?v=20261203-5cc7391d"></script>
+<script src="news.js?v=20261203-5cc7391d"></script>
+<script src="shared.js?v=20261203-5cc7391d"></script>
+<script src="app.js?v=20261203-5cc7391d"></script>
 </body>
 </html>
