@@ -1,9 +1,9 @@
 /**
  * ================================================================
  *  僕はグールだ【記録用】 スプレッドシート  統合スクリプト
- *  ★★★  C093ver  （2026/12/03）  ★★★   ← もとは version 232
+ *  ★★★  C094ver  （2026/12/03）  ★★★   ← もとは version 232
  *
- *  [C093ver]
+ *  [C094ver]
  *  ・🚫 知らないグループへは、はじめから1文字も出さないようにした
  *    ★前は「送ってはいけないグループのIDを調べて控えに入れる」形で、
  *      そのIDが分かるまで守りが1枚しかなかった。
@@ -959,7 +959,7 @@ function なおす() {
 /* ============ 1. 基本設定 ============ */
 
 /** このファイルのバージョン（メニュー「ℹ️ バージョンを確認」に出る） */
-const CODE_VERSION = "C093ver";
+const CODE_VERSION = "C094ver";
 
 /* ================================================================
  *  記録用スプシを開く（くっついていても、離れていても）
@@ -2063,7 +2063,10 @@ function doPost(e) {
       .setMimeType(ContentService.MimeType.JSON);
   }
 
-  const lock = LockService.getScriptLock();
+  /* ★札を取りにいくところ自体も、こぼさないようにします（2026/12/03）。
+       ここで落ちると、LINEから届いた記録が その場で消えます。 */
+  let lock = null;
+  try { lock = LockService.getScriptLock(); } catch (eL0) { lock = null; }
   /*
    * ★★★ 順番待ちが取れなくても、あきらめません（2026/12/02）。
    *
@@ -2079,7 +2082,7 @@ function doPost(e) {
    *   だから、取れなくても **書くほうを優先します**。
    */
   let gotLock = false;
-  try { lock.waitLock(20000); gotLock = true; }
+  try { if (lock) { lock.waitLock(20000); gotLock = true; } }
   catch (eLk) { try { logErr_("doPostLock", eLk); } catch (e0) {} }
   try {
     const body = body0 || JSON.parse(e.postData.contents);
@@ -4845,7 +4848,19 @@ function onOpen() {
  * 以前のダイアログ（showSyncDialog_）と違い、画面を止めない。
  * ※ toast にシークバーは入れられない仕様なので、推定時間の文字だけ出す。
  */
+/*
+ * ★★★ ひとりでに動く入口は、必ずここで受け止めます（2026/12/03）。
+ *   ここから外へ こぼすと、Googleが まーく様へ
+ *   「見張りがこけました」というメールを自動で送ります。
+ *   まーく様に「迷惑です」と言われているのは、このメールです。
+ *   中身は下の係に分け、こちらは受け止めるだけにしてあります。
+ */
 function onOpenCheck() {
+  try { return onOpenCheckBody_(); }
+  catch (e) { try { logErr_("onOpenCheck", e); } catch (e2) {} }
+}
+
+function onOpenCheckBody_() {
   const ss = mainSS_();
   let name = "";
   try {

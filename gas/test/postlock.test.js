@@ -26,10 +26,14 @@ const ok = (cond, msg, extra) => {
 console.log('■ 順番待ちが取れなくても、記録を落とさない');
 {
   /* doPost の中だけを取り出します */
-  const i = src.indexOf('const lock = LockService.getScriptLock();');
+  const i = src.indexOf('let lock = null;');
   const body = src.slice(i, i + 3000);
   ok(/let gotLock = false;/.test(body), '★★★取れたかどうかを、別に覚えている');
-  ok(/try \{ lock\.waitLock\(20000\); gotLock = true; \}\s*\n\s*catch \(eLk\)/.test(body),
+  /* ★札を取りにいくところ自体も、受け止めの中にあること（2026/12/03）。
+       ここで落ちても、記録が消えないようにするためです。 */
+  ok(/try \{ lock = LockService\.getScriptLock\(\); \} catch/.test(body),
+     '★★★札を取りにいくところも、受け止めている');
+  ok(/try \{ if \(lock\) \{ lock\.waitLock\(20000\); gotLock = true; \} \}\s*\n\s*catch \(eLk\)/.test(body),
      '★★★取れなくても、そこで止まらない');
   /* ★ここが肝。waitLock と「記録を書く所」が、同じ try の中にあってはいけない */
   const m = body.match(/catch \(eLk\)[^\n]*\n\s*try \{\n\s*const body = body0/);

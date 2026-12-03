@@ -2,7 +2,16 @@
  * ================================================================
  *  コードの自動更新（005-Updater.gs）
  *
- *  ★★★  U198ver  （2026/12/02）  ★★★
+ *  ★★★  U199ver  （2026/12/03）  ★★★
+ *
+ *   [U199ver]
+ *   ・📵 ひとりでに動く入口から、しくじりが外へ こぼれないようにした
+ *     ★こぼれると、Googleが まーく様へ「見張りがこけました」と
+ *       自動でメールを送る。「迷惑です」と言われているのは これ。
+ *     ★updRunFromLine_・updAlienPicJob_ が、受け止めの外から始まっていた。
+ *     ★時間を数える係（budRun_）の後始末も、こぼす形だった。
+ *       ここでこけると、入口の受け止めをすり抜ける。
+ *     ★入口16こを1つずつ確かめる検査を足した（gas/test/entry.test.js）。
  *
  *   [U198ver]
  *   ・🔎 「版が200で満杯」が本当かどうかを、確かめられるようにした
@@ -2127,7 +2136,7 @@
  * ================================================================
  */
 
-const UPD_VERSION = "U198ver";
+const UPD_VERSION = "U199ver";
 
 /** ドライブ上の置き場所（GitHubを使わないときの読み元） */
 const UPD_FOLDER  = "taxi-gas";
@@ -3869,7 +3878,19 @@ function updAlienPicLater_(a, to) {
 }
 
 /** 1回だけ動いて、星人の絵を送る見張り */
+/*
+ * ★★★ ひとりでに動く入口は、必ずここで受け止めます（2026/12/03）。
+ *   ここから外へ こぼすと、Googleが まーく様へ
+ *   「見張りがこけました」というメールを自動で送ります。
+ *   まーく様に「迷惑です」と言われているのは、このメールです。
+ *   中身は下の係に分け、こちらは受け止めるだけにしてあります。
+ */
 function updAlienPicJob_() {
+  try { return updAlienPicJob_Body_(); }
+  catch (e) { try { logErr_("updAlienPicJob_", e); } catch (e2) {} }
+}
+
+function updAlienPicJob_Body_() {
   const pr = updProps_();
   let job = null;
   try { job = JSON.parse(pr.getProperty("UPD_PIC") || "null"); } catch (e) { job = null; }
@@ -5834,7 +5855,19 @@ function updKataFire() {
 }
 
 /** LINEから頼まれた取り込みを、裏で1回だけ動かす */
+/*
+ * ★★★ ひとりでに動く入口は、必ずここで受け止めます（2026/12/03）。
+ *   ここから外へ こぼすと、Googleが まーく様へ
+ *   「見張りがこけました」というメールを自動で送ります。
+ *   まーく様に「迷惑です」と言われているのは、このメールです。
+ *   中身は下の係に分け、こちらは受け止めるだけにしてあります。
+ */
 function updRunFromLine_() {
+  try { return updRunFromLine_Body_(); }
+  catch (e) { try { logErr_("updRunFromLine_", e); } catch (e2) {} }
+}
+
+function updRunFromLine_Body_() {
   const pr = updProps_();
   const to = pr.getProperty("UPD_LINE_TO") || "";
   const kata = pr.getProperty("UPD_LINE_KATA") === "1";
@@ -11572,7 +11605,10 @@ function budRun_(name, fn) {
   const t0 = Date.now();
   try { return fn(); }
   finally {
-    budAdd_(name, Date.now() - t0);
+    /* ★数えるほうでこけても、外へ こぼしません（2026/12/03）。
+         ここで こぼすと、入口の try をすり抜けて
+         Googleのエラーメールが まーく様に届きます。 */
+    try { budAdd_(name, Date.now() - t0); } catch (e) {}
     try { budDetFlush_(); } catch (e) {}
   }
 }

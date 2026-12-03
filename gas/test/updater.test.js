@@ -7504,8 +7504,10 @@ console.log('■ きょう動いた時間を数えて、使いすぎる前に止
   const V = fs.readFileSync(path.join(__dirname, '..', '006-Venue.gs'), 'utf8');
 
   t(/function budRun_\(name, fn\) \{/.test(U), '★★★かかった時間を数える係がある');
-  t(/finally \{\n    budAdd_\(name, Date\.now\(\) - t0\);/.test(U),
-    '★★★しくじっても、時間だけは必ず足す（止まった理由を残すため）');
+  /* ★数えるほうでこけても、外へ こぼさないこと（2026/12/03）。
+       こぼすと、入口の受け止めをすり抜けて、まーく様にエラーメールが飛びます。 */
+  t(/finally \{[\s\S]{0,260}try \{ budAdd_\(name, Date\.now\(\) - t0\); \} catch/.test(U),
+    '★★★しくじっても、時間だけは必ず足す（外へ こぼさない）');
   t(/const BUD_STOP_MIN = 60;/.test(U) && /const BUD_MAX_MIN  = 90;/.test(U),
     '★★★60分を超えたら重い仕事をやめる（決まりは90分）');
   t(/function budHeavyOk_\(\) \{/.test(U), '　 残っているかを見分けられる');
@@ -7622,7 +7624,7 @@ console.log('■ きょう動いた時間を数えて、使いすぎる前に止
   }
 
   /* 内わけを書くのは、1回の動きにつき1度だけ（数えるほうが重くなっては困る） */
-  t(/finally \{\n    budAdd_\(name, Date\.now\(\) - t0\);\n    try \{ budDetFlush_\(\); \} catch \(e\) \{\}\n  \}/.test(U),
+  t(/try \{ budAdd_\(name, Date\.now\(\) - t0\); \} catch \(e\) \{\}\n    try \{ budDetFlush_\(\); \} catch \(e\) \{\}\n  \}/.test(U),
     '★★★内わけを書くのは、終わりに1度だけ');
   {
     const seg = U.slice(U.indexOf('function budStep_'), U.indexOf('function budDetFlush_'));
