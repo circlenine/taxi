@@ -8257,7 +8257,7 @@ function dataWhat_(rs, hr, shown){
   return o2 + '</ul>';
 }
 
-function midRankCard(rs, n){
+function midRankCard(rs, n, filt){
   /*
    * ★エリアべつに分けます（ご指示・2026/12/03
    *   「これはきちんと、エリア別(北、南、他)に分けてください」）。
@@ -8305,7 +8305,11 @@ function midRankCard(rs, n){
           '<span class="mbM" style="width:' + mw.toFixed(1) + '%;background:' + BANDS[1].c + '"></span>' +
           '<span class="mbL" style="width:' + lw.toFixed(1) + '%;background:' + BANDS[2].c + '"></span>' +
         '</span>' +
-        '<span class="mn">' + x.o.n + '件（ミドル ' + x.o.M + '・ロング ' + x.o.L + '）' +
+        /* ★ロング率も ここに入れました（ご指示・2026/12/04
+             「被ってる情報はひとつにまとめる」）。
+           前は「ロングが出やすい乗り場」という同じ並びの表が、
+           すぐ下にもう1枚ありました。 */
+        '<span class="mn">' + x.o.n + '件（ロング ' + bandPct(x.o, 'L') + 'パーセント）' +
         '<i>平均 ' + yen(x.avg) + '</i></span></a>';
     }).join('');
   };
@@ -8328,8 +8332,14 @@ function midRankCard(rs, n){
     /* ★見出しのすぐ下に、言葉の意味を書きます（いただいた表と同じ形）。
          これが無いと「ミドル以上」が何を指すのか、人によって変わります。 */
     '<p class="mdef">ミドル以上＝¥5,000以上（ミドル＋ロング）</p>' +
-    dataWhat_(rs, hourPick, shown);
-  const note = '<p class="note">金額の入った記録だけで数えています。3件未満の乗り場は出しません。' +
+    dataWhat_(rs, hourPick, shown) +
+    /* ★絞り込みは、この中に入れます（ご指示・2026/12/04
+         「1番初めにランキングが出るようにしてください」）。
+       前は、上に説明だけの欄が1枚あって、ランキングが2枚目でした。 */
+    (filt ? filterChips(true) : '');
+  /* ★短くしました（ご指示・2026/12/04「情報量がありすぎ」）。
+       「金額の入った記録だけ」は、すぐ上の根拠に書いてあります。 */
+  const note = '<p class="note">3件未満の乗り場は出していません。' +
     (few ? '※は' + MID_FEW_N + '件未満です。' : '') + '</p>' +
     '<p class="mleg"><span><i style="background:' + BANDS[1].c + '"></i>ミドル</span>' +
     '<span><i style="background:' + BANDS[2].c + '"></i>ロング</span>' +
@@ -8439,78 +8449,45 @@ const rMenu = (now) => '<div class="gmenu">' + R_KINDS.map(x =>
 function paneBest(){ return paneRatio(); }
 
 function paneRatio(){
+  /*
+   * ★必要最低限にしました（ご指示・2026/12/04
+   *   「情報量がありすぎなので、もっと必要最低限に
+   *     （被ってる情報はひとつにまとめる）してください」
+   *   「1番初めにランキングが出るようにしてください」）。
+   *
+   *   前は8枚ありました。同じ話が3通りの形で並んでいて、
+   *   どれを見ればよいのか分からなくなっていました。
+   *     ・乗り場の順位 … ランキング／ロングが出やすい乗り場／エリア別
+   *     ・時間と乗り場 … オススメ時間帯／時間帯ごとのおすすめ／時間帯別ランキング
+   *
+   *   いまは3枚です。
+   *     ① 乗り場ランキング（ミドル以上・ロング率も同じ行に）
+   *     ② ロングが出やすい時間帯（棒。押すと ①が その時間だけになります）
+   *     ③ 時間帯別 乗り場ランキング（その時間の上位3か所）
+   *
+   *   出さなくなった表の係（bestTimeCard・hourPlanCard・エリア別）は
+   *   **消していません**。戻したくなったら、呼ぶだけです。
+   */
   const R = visible();
-  /* ★「乗り場別 オススメ時間帯」を、ページの一番上に出します
-       （ご指示・2026/11/17「何時が良いかのやつは、
-         ページの1番上に移動してください」）。
-     走る前に一番に見たいのは「自分の乗り場を、何時に狙うか」だからです。 */
-  /* ★「乗り場別 オススメ時間帯」は、1ページ立てにして外へ出しました
-       （ご指示・2026/11/22）。上の【乗り場別】から1回で行けます。 */
-  /* ★【乗り場別】と1ページにまとめました（ご指示・2026/11/25
-       「ロング別と乗り場別はもう1ページにまとめてください」）。
-     えらぶ行（rMenu）は、行き先が1つになったので出しません。 */
-  const head = leadCard('ratio') +
-    '<div class="card"><h2>ロングが出やすい所と時間</h2>' +
-    /* ★「何とリンクしているのか分かりづらい」とのご指摘（2026/11/25）。
-         どこを押すと、どこが変わるのかを、番号で書きます。 */
-    '<div class="howto">' +
-      '<div class="hw"><em>①</em>乗り場をえらぶと、<b>その乗り場の良い時間</b>が出ます。</div>' +
-      '<div class="hw"><em>②</em>時間の棒を押すと、<b>③と④がその時間だけ</b>になります。</div>' +
-      '<div class="hw"><em>③</em>その時間に、<b>どの乗り場でロングが出たか</b>が並びます。</div>' +
-    '</div>' +
-    '<p class="note">ロング＝¥10,000以上。3件未満は出しません。</p>' +
-    filterChips(true) + '</div>' +
-    /* ①＝乗り場別 オススメ時間帯（1ページにまとめました） */
-    (bestTimeCard(visible().filter(hasDep), true) || '');
-  if (!R.length) return head + emptyCard('該当データがありません');
+  if (!R.length) return midRankCard([], null, true) + emptyCard('該当データがありません');
   const all = bandCount(R);
-  if (!all.n) return head + emptyCard('金額の入った記録が、まだありません。');
+  if (!all.n) return midRankCard([], null, true) +
+    emptyCard('金額の入った記録が、まだありません。');
 
   const D = R.filter(hasDep);
   /* えらんだ時間帯の記録が無くなっていたら、全時間に戻します */
   if (hourPick !== '' && !D.some(r => Math.floor(r.dep) === +hourPick)) hourPick = '';
   const pickRs = (hourPick === '') ? R : D.filter(r => Math.floor(r.dep) === +hourPick);
 
-  /* ★一番上は「何時は、どこ」（ご指示・2026/11/12）。
-       「どこを、何時に」ではなく、**時間帯順**に並べて、
-       いま走るべき乗り場が、すぐ目に入る形にします。 */
-  /* ★「乗り場別 オススメ時間帯」を一番上に（ご指示・2026/11/13、2026/11/17） */
-  /* ★「時間帯べつ 乗り場ランキング」を、このページの一番上に出します
-       （ご指示・2026/11/13「時間帯別のりばランキングを
-         そのページの1番上にしてください」）。
-       そのあとは、つながりの近い順に並べます。
-         ① 時間帯べつ 乗り場ランキング … いま、どこへ行くか
-         ② 乗り場別 オススメ時間帯     … その乗り場を、いつ狙うか
-         ③ 時間順の狙い目               … 夜ぜんたいの流れ
-         ④ ロングが出やすい乗り場／時間帯
-         ⑤ エリアごと／前の期間と比べる */
+  /* ①＝乗り場ランキング。ページの一番上に出します（ご指示・2026/12/04）。
+       絞り込みも、このカードの中にあります。 */
   let rankCard = '';
-  /* ★オススメ時間帯は、もう一番上に出してあります（上の topCard）。
-       ここでくり返すと、同じ表が2つ ならびます。 */
-  let out = hourPlanCard(D);
-
-  /* ★乗り場ランキング（ミドル以上）。ご指示・2026/12/03
-       「乗り場ランキングを出して、乗り場別に ミドル以上が出る確率を
-         パーセンテージで出して見やすくしてください」。
-     ロングだけだと、そこそこ良い乗り場が1つも見えませんでした。
-     時間帯べつのランキング（すぐ上）の次に置きます。
-     えらんだ時間帯があれば、その時間だけで数えます。 */
-  out += midRankCard(pickRs);
-
-  /* ① ロングが出やすい乗り場（えらんだ時間帯があれば、その時間だけ） */
-  out +=
-    '<div class="card"><h2>' +
-    (hourPick === '' ? '③ ロングが出やすい乗り場' : '③ ' + hourPick + '時台に ロングが出やすい乗り場') +
-    '</h2>' +
-    (hourPick === ''
-      ? '<p class="note">棒を押すと、その時間だけになります。</p>'
-      : '<div class="chips"><button class="chip warn rst" data-hr="">全時間に戻す</button></div>') +
-    (function (){
-      /* ★一言は、表の「上」に置きます。
-           ロング率の見出しの下に書くと、何の話か分かりません。 */
-      const rk2 = longRank(pickRs);
-      return longNote(rk2) + longHead + longRows(rk2, 8);
-    })() + '</div>';
+  let out = midRankCard(pickRs, null, true);
+  if (hourPick !== '') {
+    out += '<div class="card"><p class="note">いまは <b>' + hourPick +
+      '時台</b>の記録だけで並べています。</p>' +
+      '<div class="chips"><button class="chip warn rst" data-hr="">全時間に戻す</button></div></div>';
+  }
 
   /* ② ロングが出やすい時間帯（押すと、上の並びがその時間になります） */
   let hrs = [];
@@ -8567,7 +8544,7 @@ function paneRatio(){
       g += '</g>';
     });
     g += '</svg>';
-    out += '<div class="card"><h2>② ロングが出やすい時間帯</h2>' +
+    out += '<div class="card"><h2>ロングが出やすい時間帯</h2>' +
       '<p class="note">黄色い字は、<b>その時間に ロングが出た乗り場</b>です。' +
       '棒を押すと、下の並びが その時間だけになります。</p>' +
       (bestH ? '<p class="note">いまのところ、一番ロングが出ているのは <b>' + bestH.h +
@@ -8603,7 +8580,7 @@ function paneRatio(){
         '</div>';
     });
     if (hb) {
-      rankCard = '<div class="card"><h2>④ 時間帯別 乗り場ランキング</h2>' +
+      rankCard = '<div class="card"><h2>時間帯別 乗り場ランキング</h2>' +
         '<p class="note">その時間に、ロングが出やすかった上位3か所。' +
         '乗り場ごとでは件数が少ないので、<b>前後1時間をふくめて</b>数えています。押すと地図が開きます。</p>' +
         hb + '</div>';
@@ -8611,49 +8588,15 @@ function paneRatio(){
   }
 
   /* ★「ぜんぶの内訳」は、なくしました（ご指示・2026/11/13）
-       「ぜんぶの内訳は参考にならないのでいらないです。
-         作る際に、まず考えてください。
-         全て一緒くたにしたデータで何がわかるのですか？
-         もっと、参考になるデータ作りを必ず前提としてかんがえてくみたててください」
-       乗り場も時間も混ぜた1本の帯からは、どこへ行くかを決められません。
-       これから作るものも、「この数字を見て、何をするか」が
-       言えないものは出しません。 */
-
-  /* ⑥ エリアごと（北・南・他 → 中カテゴリー → 乗り場） */
-  let pbody = '';
-  BIG_CATS.forEach(function (bg){
-    const rows = R.filter(r => recBig(r) === bg.k);
-    if (!rows.length) return;
-    pbody += '<div class="bcat">' + esc(bg.k) + 'エリア</div>' +
-      bandRow(bg.k + ' 合計', bandCount(rows), bandAvg(rows));
-    bg.subs.forEach(function (sub){
-      const sr = rows.filter(r => recCat(r) === sub);
-      if (!sr.length) return;
-      const pls = sortPlaces([...new Set(sr.map(r => r.place).filter(Boolean))]
-        .map(p => ({ p: p, n: sr.filter(r => r.place === p).length })));
-      /* ★3件に届かない乗り場は、割合を出しません（ご指示・2026/11/13 の考え方）。
-           1件を「ロング100%」と書くと、それを見て走った人の売上が変わります。
-           名前と件数だけを、下に1行で出します。 */
-      const fat  = pls.filter(o => o.n >= HOT_MIN_N);
-      const thin = pls.filter(o => o.n <  HOT_MIN_N);
-      pbody += '<div class="bsubh">' + esc(sub) + '</div>' +
-        fat.map(o => bandRow(o.p, bandCount(sr.filter(r => r.place === o.p)),
-                             bandAvg(sr.filter(r => r.place === o.p)))).join('') +
-        (thin.length
-          ? '<div class="hbn">まだ3件に届かない所（件数）：' +
-            thin.map(o => esc(o.p) + ' ' + o.n).join('・') + '</div>'
-          : '');
-    });
-  });
-  if (pbody) {
-    out += '<div class="card"><h2>エリア別のロング割合</h2>' +
-      '' + pbody +
-      '<div class="legend">' + BANDS.map(bd => '<span><i style="background:' + bd.c + '"></i>' + bd.n + '</span>').join('') + '</div></div>';
-  }
-  /* ★「前の期間と比べる」は外しました（ご指示・2026/11/25
-       「前の期間と比べるもいらないので除外」）。
-     compareCard の中身は消していません（戻したくなったら呼ぶだけです）。 */
-  return head + rankCard + out;
+       「ぜんぶの内訳は参考にならないのでいらないです」
+       乗り場も時間も混ぜた1本の帯からは、どこへ行くかを決められません。 */
+  /* ★「エリア別のロング割合」も、出さなくしました（ご指示・2026/12/04）。
+       上のランキングが、もともとエリア別（北・南・他）に分かれていて、
+       ロング率も同じ行に出ているので、まるごと同じ話でした。
+       中身の係は消していません（戻したくなったら呼ぶだけです）。 */
+  /* ★「前の期間と比べる」も外してあります（ご指示・2026/11/25）。 */
+  /* ②（棒）→ ③（時間帯別）の順。①は、一番上にあります。 */
+  return out + rankCard;
 }
 
 /* ============================================================
