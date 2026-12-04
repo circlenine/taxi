@@ -3696,8 +3696,14 @@ body.saycl .toc{bottom:calc(42px + env(safe-area-inset-bottom, 0px)) !important}
 .howto .hw b{font-weight:800}
 
 /* ---------- 地図のピン（ご指示・2026/11/25） ---------- */
-/* 遠目の丸は「割合の円」。件数の字は入れません（押せば出ます） */
-.pindot.pie span{font-size:0}
+/* ★遠目の丸は「割合の円」。件数は、まん中に出します（2026/12/04）。
+     説明には「ピンの中の数字が件数です」と書いてあったのに、
+     数字を1つも出していませんでした。
+     色の上でも読めるよう、字のうしろに濃い丸を敷きます。 */
+.pindot.pie b{display:flex;align-items:center;justify-content:center;
+  min-width:19px;height:19px;padding:0 4px;border-radius:999px;
+  background:rgba(8,14,26,.86);color:#FFFFFF;font-size:12px;font-weight:800;
+  line-height:1;text-shadow:none;letter-spacing:0}
 /* 場所を決めるときの赤いピン（地図の印と見分けがつくように） */
 .pinpick span{display:block;width:18px;height:18px;margin:2px;border-radius:999px;
   background:var(--andon);border:3px solid #FFFFFF;

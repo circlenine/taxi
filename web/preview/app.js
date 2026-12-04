@@ -6004,8 +6004,7 @@ function paneMap(){
         <span><i style="background:${BANDS[1].c}"></i>${BANDS[1].n}（${BANDS[1].d}）</span>
         <span><i style="background:${BANDS[2].c}"></i>${BANDS[2].n}（${BANDS[2].d}）</span>
       </div>
-      <div class="pl1"><b>大きさ</b>＝件数（大きいほど、たくさん付けています）。
-        ピンの中の数字が件数です。</div>
+      <div class="pl1"><b>大きさと、中の数字</b>＝件数です。</div>
       ${spotOn ? '<div class="pl1"><b>白いひし形</b>＝有名な場所とホテル（記録ではありません）</div>' : ''}
     </div></div>`;
 
@@ -6261,13 +6260,17 @@ function mapBoot(){
                  全部ショートだと勘違いが起きやすいです」）。
              いまは、ショート・ミドル・ロングの**割合そのもの**を
              円に塗り分けます。遠目でも、ロングの多い所が 赤く見えます。
-             件数は 円の中には書きません（押せば出ます）。 */
+           ★件数も、円のまん中に出します（ご指摘・2026/12/04
+             「これだと、件数がパッと見、分からないじゃないですか」）。
+             説明には「ピンの中の数字が件数です」と書いてあったのに、
+             数字を1つも出していませんでした。
+             色の上でも読めるよう、字のうしろに濃い丸を敷きます。 */
           const o2 = bandCount(o.rows);
           const pie = bandPie_(o2);
           const ic = L.divIcon({ className: 'pindot pie', iconSize: [d, d],
             iconAnchor: [d / 2, d / 2],
             html: '<span style="width:' + d + 'px;height:' + d + 'px;background:' +
-                  pie + '"></span>' });
+                  pie + '"><b>' + o.rows.length + '</b></span>' });
           L.marker([o.lat, o.lon], { icon: ic, zIndexOffset: 200 })
             .bindPopup('<b>' + esc(o.key) + 'のあたり</b><br>' + o.rows.length + '件' +
               '<br>1本の平均 ' + (a.fare ? yen(a.fare) : '不明') +
