@@ -1,12 +1,12 @@
 {
- "at": "2026-12-04 00:08",
+ "at": "2026-12-04 15:38",
  "days": [
   {
    "d": "2026-12-04",
    "list": [
     {
-     "v": "大阪城ホール",
-     "t": "サントリー１万人の第九（搬入（初日））　📅 公演は 12/6［コンサート］",
+     "v": "京セラドーム大阪",
+     "t": "EXILE（搬入（初日））　📅 公演は 12/5 から2日間［コンサート］",
      "k": "hanyu",
      "s": "",
      "e": "",
@@ -16,29 +16,11 @@
      "a": "",
      "r": "",
      "u": "https://onetoone-jp.com/schedule.php",
-     "al": [
-      {
-       "l": "name",
-       "u": "",
-       "n": "サントリー１万人の第九"
-      },
-      {
-       "l": "公式サイト",
-       "u": "https://www.mbs.jp/daiku/"
-      },
-      {
-       "l": "X",
-       "u": "https://x.com/10000daiku"
-      },
-      {
-       "l": "Instagram",
-       "u": "https://www.instagram.com/10000daiku/"
-      }
-     ],
-     "au": "40代～70代が中心。男女比は4対6ほどで、特に女性の参加者が多い傾向です。",
-     "kn": "今年は佐渡裕さんが芸術監督就任25周年。1万人の合唱が響く本番に向け、練習の集大成を披露します。",
-     "av": "",
-     "cap": 16000
+     "al": [],
+     "au": "30代から50代の女性が中心。熱心なファンが多く、家族連れも見受けられる。",
+     "kn": "今回は「EXILE」単独としては久しぶりの大型ドームツアーです。ファン待望の楽曲披露も期待されています。",
+     "av": "メンバーの卒業や脱退、過去の不祥事に関する話題。",
+     "cap": 36000
     },
     {
      "v": "Zepp Osaka Bayside",
@@ -59,46 +41,6 @@
      "cap": 2882
     },
     {
-     "v": "グランキューブ大阪(大阪府立国際会議場）",
-     "t": "DIANA KRALL（公演日）［コンサート］",
-     "k": "barasi",
-     "s": "",
-     "e": "",
-     "g": false,
-     "sk": "",
-     "ek": "",
-     "a": "",
-     "r": "",
-     "u": "https://onetoone-jp.com/schedule.php",
-     "al": [
-      {
-       "l": "name",
-       "u": "",
-       "n": "DIANA KRALL"
-      },
-      {
-       "l": "公式サイト",
-       "u": "http://www.dianakrall.com"
-      },
-      {
-       "l": "X",
-       "u": "https://x.com/DianaKrall"
-      },
-      {
-       "l": "Instagram",
-       "u": "https://www.instagram.com/dianakrall/"
-      },
-      {
-       "l": "YouTube",
-       "u": "https://www.youtube.com/channel/UCmDuTCSihguNvttBVS_Yu0A"
-      }
-     ],
-     "au": "40代から70代のジャズファン。男女比は半々からやや男性多め。",
-     "kn": "約5年ぶりの来日公演。最新アルバムや定番曲の披露に加え、円熟味を増した即興演奏に注目が集まっています。",
-     "av": "",
-     "cap": 2754
-    },
-    {
      "v": "クールジャパンパーク大阪 WWホール",
      "t": "聖地X（搬入（初日））　📅 公演は 12/5 から3日間［舞台］",
      "k": "hanyu",
@@ -110,27 +52,9 @@
      "a": "",
      "r": "",
      "u": "https://onetoone-jp.com/schedule.php",
-     "al": [
-      {
-       "l": "name",
-       "u": "",
-       "n": "聖地X"
-      },
-      {
-       "l": "公式サイト",
-       "u": "https://seichi-x.com/"
-      },
-      {
-       "l": "X",
-       "u": "https://x.com/seichix_movie"
-      },
-      {
-       "l": "YouTube",
-       "u": "https://www.youtube.com/channel/UCn2SPgsIaeTHg2C3REDRdfQ"
-      }
-     ],
-     "au": "20代から40代が中心。女性比率がやや高い傾向。",
-     "kn": "劇団「ヨーロッパ企画」の上田誠が脚本・演出。映画化もされた人気作の待望の舞台化で、笑いとホラーの融合が話題。",
+     "al": [],
+     "au": "20代～40代が中心。女性比率が7割程度とやや高め。",
+     "kn": "劇団「ヨーロッパ企画」の上田誠が手掛けるホラー作品。奇妙な世界観とコメディが融合した人気作です。",
      "av": "",
      "cap": 0
     },
@@ -147,8 +71,8 @@
      "r": "",
      "u": "https://www.usj.co.jp/web/ja/jp",
      "al": [],
-     "au": "",
-     "kn": "",
+     "au": "10代から30代の若年層中心。女性がやや多めだが、カップルやグループでの来場も非常に多い。",
+     "kn": "現在開催中の期間限定イベントや、新作コラボフードの待ち時間、体験後の満足度などを聞くと話が弾みます。",
      "av": "",
      "cap": 0
     },
@@ -288,42 +212,6 @@
      "cap": 0
     },
     {
-     "v": "Zepp Namba (OSAKA)",
-     "t": "ハロプロ研修生（公演日）［コンサート］",
-     "k": "barasi",
-     "s": "",
-     "e": "",
-     "g": false,
-     "sk": "",
-     "ek": "",
-     "a": "",
-     "r": "",
-     "u": "https://onetoone-jp.com/schedule.php",
-     "al": [
-      {
-       "l": "name",
-       "u": "",
-       "n": "ハロプロ研修生"
-      },
-      {
-       "l": "公式サイト",
-       "u": "http://www.helloproject.com/helloprokenshusei/"
-      },
-      {
-       "l": "X",
-       "u": "https://x.com/kenshusei_uf"
-      },
-      {
-       "l": "YouTube",
-       "u": "https://www.youtube.com/channel/UCrFu9o-a6yWxsWP0AtDVycw"
-      }
-     ],
-     "au": "",
-     "kn": "",
-     "av": "",
-     "cap": 2200
-    },
-    {
      "v": "インテックス大阪",
      "t": "CUTIE STREET（搬入（初日））　📅 公演は 12/6［コンサート］",
      "k": "hanyu",
@@ -364,9 +252,9 @@
      "cap": 0
     },
     {
-     "v": "大阪城ホール",
-     "t": "サントリー１万人の第九（搬入（初日））　📅 公演は 12/6［コンサート］",
-     "k": "hanyu",
+     "v": "Zepp Namba (OSAKA)",
+     "t": "ハロプロ研修生（公演日）［コンサート］",
+     "k": "barasi",
      "s": "",
      "e": "",
      "g": false,
@@ -379,25 +267,25 @@
       {
        "l": "name",
        "u": "",
-       "n": "サントリー１万人の第九"
+       "n": "ハロプロ研修生"
       },
       {
        "l": "公式サイト",
-       "u": "https://www.mbs.jp/daiku/"
+       "u": "http://www.helloproject.com/helloprokenshusei/"
       },
       {
        "l": "X",
-       "u": "https://x.com/10000daiku"
+       "u": "https://x.com/kenshusei_uf"
       },
       {
-       "l": "Instagram",
-       "u": "https://www.instagram.com/10000daiku/"
+       "l": "YouTube",
+       "u": "https://www.youtube.com/channel/UCrFu9o-a6yWxsWP0AtDVycw"
       }
      ],
-     "au": "40代～70代が中心。男女比は4対6ほどで、特に女性の参加者が多い傾向です。",
-     "kn": "今年は佐渡裕さんが芸術監督就任25周年。1万人の合唱が響く本番に向け、練習の集大成を披露します。",
+     "au": "",
+     "kn": "",
      "av": "",
-     "cap": 16000
+     "cap": 2200
     },
     {
      "v": "フェスティバルホール",
@@ -430,8 +318,8 @@
      "r": "",
      "u": "https://www.usj.co.jp/web/ja/jp",
      "al": [],
-     "au": "",
-     "kn": "",
+     "au": "10代から30代の若年層中心。女性がやや多めだが、カップルやグループでの来場も非常に多い。",
+     "kn": "現在開催中の期間限定イベントや、新作コラボフードの待ち時間、体験後の満足度などを聞くと話が弾みます。",
      "av": "",
      "cap": 0
     },
