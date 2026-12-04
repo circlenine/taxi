@@ -735,10 +735,12 @@ console.log('■ ヘッダーの組み方（ご指示・2026/11/11）');
   /* ★2026/11/24 のご指示で、上の帯は 題と ≡ だけの低い1行になりました
        （「上部分のv1.0〜メニューまでは全て取り除き…Googleスクリプトと
          同様くらいの高さに」）。版は、ページの一番下へ移しました。 */
+  /* ★ふきだしは、車の絵の中へ移しました（ご指示・2026/12/04）。
+       index.html には もう置いていないので、並びから外します。 */
   const i1 = idx.indexOf('<h1'), i2 = idx.indexOf('class="topline"'),
-        i3 = idx.indexOf('id="saymount"'), i4 = idx.indexOf('class="footver"');
-  t(i1 !== -1 && i2 > i1 && i3 > i2 && i4 > i3,
-    '★★★並びは 題 → 一番上の一文 → ふきだし …… 版 の順', [i1, i2, i3, i4]);
+        i4 = idx.indexOf('class="footver"');
+  t(i1 !== -1 && i2 > i1 && i4 > i2,
+    '★★★並びは 題 → 一番上の一文 …… 版 の順', [i1, i2, i4]);
   t(idx.indexOf('class="copy"') < i4, '★★★版は、©のすぐ下にある');
   t(!/class="hver"/.test(idx), '★★★題のとなりに、版は出さない');
 
@@ -5594,16 +5596,60 @@ console.log('\n■ 上の帯は いつも出す・たためる（ご指示・202
     '　 たたんだままを覚える');
 }
 
-console.log('\n■ ふきだしは、画面の下に固定（ご指示・2026/11/25）');
+console.log('\n■ ふきだしは、車の絵の中（ご指示・2026/12/04）');
 {
   const ix = fs.readFileSync(path.join(W, 'index.html'), 'utf8');
-  t(/<div class="saybar" id="sayBar">/.test(ix), '★★★下に固定する入れものがある');
-  t(/\.saybar\{position:fixed/.test(css2()), '　 その見た目も入っている');
-  t(/id="sayFold"/.test(ix), '★★★たたむつまみがある');
-  t(/body\.saycl \.saybar \.saymount\{display:none\}/.test(css2()),
-    '　 たたむと、ふきだしが隠れる');
-  t(/body\.saycl \.saybar \.sayfold i\{transform:rotate\(180deg\)\}/.test(css2()),
-    '★★★たたんでも、つまみは残る');
+  /* ★下に固定していた ふきだしは、やめました
+       （「下の固定ふきだしはやめて、車のイラスト部分でふきだしをいれて」）。 */
+  t(!/<div class="saybar" id="sayBar">/.test(ix), '★★★下に固定する入れものは、もう無い');
+  t(/<div id="saymount" class="saymount bnsay"><\/div>/.test(app),
+    '★★★ふきだしの置き場は、絵の中（bnover の中）');
+  /* ★場所・時刻と重ならず、その右に出ること */
+  t(/<span class="bnwho">[\s\S]{0,400}?class="bnwhere"[\s\S]{0,400}?class="bnwhen"/.test(app),
+    '★★★場所と時刻は、1つのまとまりで左に置く');
+  t(/\.bnover\{[\s\S]{0,200}?grid-template-columns:auto minmax\(0,1fr\)/.test(css2()),
+    '★★★ふきだしと場所・時刻は、ます目を分けて重ねない');
+  t(/\.saymount\.bnsay\{[\s\S]{0,120}?justify-content:flex-end/.test(css2()),
+    '　 ふきだしは右へ寄せる');
+  /* ★時刻は秒まで。1秒ごとに書きかえる */
+  t(/function bnClockTxt_\(\)/.test(app) && /getSeconds\(\)/.test(app),
+    '★★★絵の中の時刻は、秒まで出す');
+  t(/const bc = document\.getElementById\('bnClock'\);/.test(app),
+    '★★★その秒を、1秒ごとに書きかえる');
+  /* ★絵を描き直しても、ふきだしが止まらないこと */
+  t(/function sayMount_\(\)/.test(sh2()) && /m !== _sayEl/.test(sh2()),
+    '★★★絵を描き直しても、いまの箱を見つけ直す（止まらない）');
+
+  /* ---- アンロックのお知らせは 黄色＋「アンロック解禁」（ご指示・2026/12/04） ---- */
+  t(/class="bubble'[\s\S]{0,120}?say\.news \? ' news' : ''/.test(sh2()),
+    '★★★アンロックのお知らせだけ、見た目を変える');
+  t(/'<b class="unl">アンロック解禁<\/b>'/.test(sh2()), '★★★「アンロック解禁」と書く');
+  t(/\.saymount \.bubble\.news \.t\{color:#FFD86E/.test(css2()), '★★★その字は黄色');
+
+  /* ---- アンロックの箱は、上から出て 画面をふさがない（同じご指示） ---- */
+  t(/box\.className = 'trotoast trowin';/.test(app),
+    '★★★まん中の箱ではなく、上から出るお知らせ');
+  t(!/box\.className = 'modal trowin';/.test(app), '　 前のまん中の箱は、残っていない');
+  t(/\.trotoast\{[\s\S]{0,200}?pointer-events:none/.test(css2()),
+    '★★★箱の外は指を通す（出ているあいだも画面を触れる）');
+  t(/★`modalon` は付けません/.test(app),
+    '★★★画面を止めるしるしを付けない');
+  t(/shut = setTimeout\(close, 8000\);/.test(app), '　 8秒で、ひとりでに引っこむ');
+  t(/const hd = document\.getElementById\('hdr'\);/.test(app),
+    '★★★上の帯の「下」に出す（帯に重ねると、題もメニューも読めない）');
+  t(/'<div class="modalbox trotop">'/.test(app),
+    '★★★名前は trotop（進み具合の棒 .trobar と ぶつかっていた）');
+  t(/<i class="trounlock">アンロック解禁<\/i>/.test(app), '　 札の字も「アンロック解禁」');
+
+  /* ---- 場所は、開いた所に合わせる（ご指摘・2026/12/04「今里なのに梅田」） ---- */
+  t(/\{ k:'kyobashi', n:'今里・東成'/.test(app), '★★★走る所を、細かく足した');
+  t(/const BN_FAR =/.test(app) && /\(d0 > BN_FAR\) \? \{ k: best\.k, n: '大阪の外'/.test(app),
+    '★★★遠すぎるときは、近くの地名を言い切らない');
+  t(/function bnWhere_\(area\)\{[\s\S]{0,260}?if \(!bnPos\) return/.test(app),
+    '★★★場所を読めていないのに、地名を出さない');
+  t(/function bnAskOnce_\(go\)\{/.test(app), '★★★まだ聞いていない機械では、1回だけ聞く');
+  t(/function bnPosFresh_\(\)/.test(app) && /BN_POS_FRESH/.test(app),
+    '★★★10分たったら、場所を読み直す（走っているため）');
   t(/body\.saycl\{padding-bottom:/.test(css2()),
     '　 たたんだぶん、ページの下の空きも詰める');
 }
@@ -6245,10 +6291,15 @@ console.log('\n■ 指で、車をつかんで動かせる（ご指摘・2026/12
     '　 立て直しより先に、見張る');
 
   /* 「アンロックしてねぇヤツ…」が、車をふさいでいた */
-  t(/\.bntaunt\{pointer-events:none\}/.test(c),
-    '★★★字そのものだけを押しどころにする（下の車に指が届く）');
-  t(/box\.style\.top = '6px';/.test(app),
-    '　 字は、空の上のほうに置く（車の上に置かない）');
+  /* ★ふきだしが右上へ来たので、この字は車の上に下りました（2026/12/04）。
+       字そのものを押しどころにすると、車に指が届かなくなります。
+       8秒で ひとりでに消えるので、押して閉じる必要はありません。 */
+  t(/\.bntaunt,\.bntaunt \.tb,\.bntaunt \.tf\{pointer-events:none\}/.test(c),
+    '★★★まるごと指を通す（下の車に指が届く）');
+  /* ★ふきだしが右上へ来たので、重ならない高さへ下げました（2026/12/04）。
+       ここもまだ空の上なので、車はふさぎません。 */
+  t(/box\.style\.top = '70px';/.test(app),
+    '　 字は、場所・時刻・ふきだしの下（車の上には置かない）');
 }
 
 console.log('\n■ ふきだしの顔と名前（ご指摘・2026/12/03）');

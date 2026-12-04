@@ -700,11 +700,23 @@ function bootFace(){
 }
 try { bootFace(); } catch (e) {}
 
+/*
+ * ★ふきだしの置き場は、絵の中へ移しました（ご指示・2026/12/04
+ *   「下の固定ふきだしはやめて、車のイラスト部分でふきだしをいれて」）。
+ *   絵は えらび直すたびに作り直されるので、**ひとつの箱を覚えこむと
+ *   作り直したとたんに止まります**。毎回、いまの箱を見つけ直します。
+ */
+let _sayEl = null;
+function sayMount_(){
+  try { return document.getElementById('saymount'); } catch (e) { return null; }
+}
 function sayRoll() {
   /* ★画面の無いところ（検査など）でも落ちないようにします */
   if (typeof document === 'undefined' || !document.getElementById) return;
-  const mount = document.getElementById('saymount');
-  if (!mount) return;
+  if (sayRoll.done) return;
+  sayRoll.done = true;
+  const mount0 = sayMount_();
+  sayWire_(mount0);
 
   /*
    * ★字の形（フォント）は、あとから届きます（2026/11/14）。
@@ -712,6 +724,12 @@ function sayRoll() {
    *   届いたあとの本当の幅と合わず、おしりが切れます。
    *   届いたら、覚えたものを捨てて、もう一度 測り直します。
    */
+  sayRollGo_();
+}
+
+/** 箱ごとに1回だけ、測り直しの受け付けを付けます */
+function sayWire_(mount){
+  if (!mount) return;
   if (!mount._fontWired) {
     mount._fontWired = true;
     try {
@@ -745,8 +763,12 @@ function sayRoll() {
       }
     } catch (e) {}
   }
+}
 
-  const put = function () {
+/** いまの箱に、顔とひとことを入れます */
+function sayPut_(mount) {
+    if (!mount) return;
+    sayWire_(mount);
     try {
       /* ★中の字は <span> に入れます。
            ふきだしの高さを2行ぶんに決め打ちするため、
@@ -774,7 +796,14 @@ function sayRoll() {
           '<b class="facen"></b>' +
         '</span>' +
         '<span class="hahafx" aria-hidden="true"><i></i></span>' +
-        '<div class="bubble' + (say.good ? ' good' : '') + '"><span class="t"></span></div>';
+        /*
+         * ★アンロックのお知らせは、黄色の字にして、
+         *   「アンロック解禁」の札を付けます（ご指示・2026/12/04）。
+         *   ふだんのひとことと まぎれて、気づけませんでした。
+         */
+        '<div class="bubble' + (say.good ? ' good' : '') + (say.news ? ' news' : '') + '">' +
+          (say.news ? '<b class="unl">アンロック解禁</b>' : '') +
+          '<span class="t"></span></div>';
       /* ★名前と ふわっと出る字は、字として入れます。
            組み立ての字に混ぜると、記号がそのまま出てしまいます。 */
       mount.querySelector('.facen').textContent = fc.n;
@@ -791,9 +820,16 @@ function sayRoll() {
       }
       sayFit(mount);
     } catch (e) {}
-  };
+}
 
-  put();
+function sayRollGo_(){
+  /* 絵が描き直されたら、新しい箱に すぐ入れ直します */
+  setInterval(function (){
+    const m = sayMount_();
+    if (m && m !== _sayEl) { _sayEl = m; sayPut_(m); }
+  }, 400);
+  const m0 = sayMount_();
+  if (m0) { _sayEl = m0; sayPut_(m0); }
 
   /*
    * ★すうっと消えて、すうっと出てきます（まーく様のご指示・2026/11/10）
@@ -803,13 +839,18 @@ function sayRoll() {
    *   入れ替えてから消すと、次の顔が一瞬 見えてしまいます。
    */
   setInterval(function () {
+    const m = sayMount_();
+    if (!m) return;
     try {
-      mount.classList.add('fade');            // 消える
+      m.classList.add('fade');                 // 消える
       setTimeout(function () {
-        put();                                 // 消えたあとで入れ替える
-        mount.classList.remove('fade');        // 出てくる
+        const m2 = sayMount_();
+        if (!m2) return;
+        _sayEl = m2;
+        sayPut_(m2);                           // 消えたあとで入れ替える
+        m2.classList.remove('fade');           // 出てくる
       }, SAY_FADE);
-    } catch (e) { put(); }
+    } catch (e) { sayPut_(sayMount_()); }
   }, SAY_WAIT);
 }
 

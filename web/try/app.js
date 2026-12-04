@@ -1977,40 +1977,60 @@ function troPopup(got){
   if (troPopOff()) return;
   const top = got[0] || {};
   const box = document.createElement('div');
-  box.className = 'modal trowin';
+  /*
+   * ★まん中に出して画面をふさぐのを、やめました（ご指示・2026/12/04
+   *   「真ん中にポップアップででるのではなく、雀魂のように 上めのポップアップで
+   *     操作中の画面の邪魔にならず、そのまま画面操作が行える状態に」）。
+   *   上から すべり出て、そのあいだも画面は 普通に触れます。
+   *   箱の外は指を通すので（pointer-events:none）、下の画面が押せます。
+   */
+  box.className = 'trotoast trowin';
+  /*
+   * ★細い帯にします（ご指示・2026/12/04「操作中の画面の邪魔にならず」）。
+   *   まん中の大きな箱のままだと、上に出しても絵を覆ってしまいます。
+   *   出すのは「しるし・名前・段」と、閉じる ✕ だけ。
+   *   くわしいことは【一覧を見る】で見られます。
+   */
   box.innerHTML =
-    '<div class="modalbox tromodal ' + esc(top.t || 'bronze') + '">' +
-      '<div class="troburst" aria-hidden="true"></div>' +
-      '<div class="trounlock">UNLOCKED</div>' +
-      '<div class="trobig2">' + troIcon(top) + '</div>' +
-      '<div class="trotitle"><b>' + esc(top.n || '') + '</b>' +
-        '<i>を アンロック！</i></div>' +
-      '<div class="trotier">' +
-        esc((TRO_TIERS[top.t] || {}).n || '') + '　' + esc(top.d || '') + '</div>' +
-      (got.length > 1
-        ? '<div class="tromore">' + got.slice(1, 5).map(function (x){
-            return '<span class="trochip ' + esc(x.t) + '">' + troIcon(x) + ' ' + esc(x.n) + '</span>';
-          }).join('') +
-          (got.length > 5 ? '<span class="trochip">ほか ' + (got.length - 5) + 'つ</span>' : '') +
-          '</div>'
-        : '') +
-      '<label class="trooff"><input type="checkbox" id="troOff">' +
-        '<span>次からは、この知らせを出さない</span></label>' +
-      '<div class="modalfoot">' +
-        '<button class="btn ghost" data-goto="tro">一覧を見る</button>' +
-        '<button class="btn" id="troClose">とじる</button>' +
-      '</div>' +
+    /* ★段の色は、しるしの丸にだけ付けます。
+         箱ぜんたいに付けると、金色の地が字の下まで広がって読めません。 */
+    '<div class="modalbox trotop">' +
+      '<span class="trobi ' + esc(top.t || 'bronze') + '">' + troIcon(top) + '</span>' +
+      '<span class="trobt">' +
+        '<i class="trounlock">アンロック解禁</i>' +
+        '<b>' + esc(top.n || '') + '</b>' +
+        '<em>' + esc((TRO_TIERS[top.t] || {}).n || '') + '　' + esc(top.d || '') +
+        (got.length > 1 ? '　ほか ' + (got.length - 1) + 'つ' : '') + '</em>' +
+      '</span>' +
+      '<button class="trobx" id="troClose" type="button" aria-label="とじる">✕</button>' +
+      '<button class="troba" data-goto="tro" type="button">一覧</button>' +
+      '<label class="troboff"><input type="checkbox" id="troOff">' +
+        '<span>次から出さない</span></label>' +
     '</div>';
   document.body.appendChild(box);
-  try { document.body.classList.add('modalon'); } catch (e) {}
+  /*
+   * ★上の帯の「下」に出します。帯に重ねると、題もメニューも読めません。
+   *   帯の高さは、たたんでいるかどうかで変わるので、出すときに測ります。
+   */
+  try {
+    const hd = document.getElementById('hdr');
+    const y = hd ? Math.max(0, Math.round(hd.getBoundingClientRect().bottom)) : 0;
+    box.style.top = (y + 8) + 'px';
+  } catch (e) {}
+  /* ★`modalon` は付けません。付けると、下の画面が動かせなくなります。 */
+  let shut = 0;
   const close = function (){
-    box.remove();
-    try { document.body.classList.remove('modalon'); } catch (e) {}
+    try { clearTimeout(shut); } catch (e) {}
+    box.classList.add('out');
+    setTimeout(function (){ try { box.remove(); } catch (e) {} }, 260);
   };
+  /* 出しっぱなしにしません。8秒で、ひとりでに引っこみます */
+  shut = setTimeout(close, 8000);
   const ck = box.querySelector('#troOff');
   if (ck) ck.onchange = function (){ troPopOffSet(!!ck.checked); };
   box.querySelector('#troClose').addEventListener('click', close);
-  box.addEventListener('click', function (e){ if (e.target === box) close(); });
+  /* 箱の中を触っているあいだは、引っこめません（読んでいる最中のため） */
+  box.addEventListener('pointerdown', function (){ try { clearTimeout(shut); } catch (e) {} });
   const go = box.querySelector('[data-goto]');
   if (go) go.onclick = function (){
     close(); grab(); tab = 'tro'; tabSave(); render();
@@ -2444,16 +2464,35 @@ const BN_POS_KEY = 'tn_bn_pos';
 const BN_OSAKA = { la: 34.7025, lo: 135.4959 };
 
 /* 街なみの型。一番近いものを使います */
+/*
+ * ★点が8つしか無く、どこで開いても一番近い所が遠すぎました
+ *   （ご指摘・2026/12/04「今里なのに、梅田と表示されてるのはおかしい」）。
+ *   走る所を細かく足して、開いた場所に近い名前が出るようにします。
+ * ★`k` は街なみの型です。新しい所も、近い街なみの型を使い回します
+ *   （型を増やすと絵を描き足すことになり、重くなるためです）。
+ */
 const BN_AREAS = [
-  { k:'umeda',    n:'梅田・北',  la:34.7025, lo:135.4959 },
-  { k:'shinchi',  n:'北新地',    la:34.6950, lo:135.4960 },
-  { k:'minami',   n:'ミナミ',    la:34.6657, lo:135.5012 },
-  { k:'tenno',    n:'天王寺',    la:34.6460, lo:135.5140 },
-  { k:'bay',      n:'ベイ・港',  la:34.6550, lo:135.4290 },
-  { k:'shinosaka',n:'新大阪',    la:34.7332, lo:135.5003 },
-  { k:'kyobashi', n:'京橋・大阪城', la:34.6966, lo:135.5340 },
-  { k:'kix',      n:'関空・南',  la:34.4320, lo:135.2304 }
+  { k:'umeda',    n:'梅田・北',    la:34.7025, lo:135.4959 },
+  { k:'umeda',    n:'十三',        la:34.7210, lo:135.4830 },
+  { k:'shinchi',  n:'北新地',      la:34.6950, lo:135.4960 },
+  { k:'shinchi',  n:'本町・淀屋橋',la:34.6840, lo:135.5010 },
+  { k:'minami',   n:'ミナミ',      la:34.6657, lo:135.5012 },
+  { k:'minami',   n:'日本橋・道頓堀', la:34.6660, lo:135.5060 },
+  { k:'tenno',    n:'天王寺・阿倍野', la:34.6460, lo:135.5140 },
+  { k:'kyobashi', n:'鶴橋・生野',  la:34.6657, lo:135.5316 },
+  { k:'kyobashi', n:'今里・東成',  la:34.6700, lo:135.5460 },
+  { k:'kyobashi', n:'京橋・大阪城',la:34.6966, lo:135.5340 },
+  { k:'shinosaka',n:'新大阪',      la:34.7332, lo:135.5003 },
+  { k:'bay',      n:'ベイ・港',    la:34.6550, lo:135.4290 },
+  { k:'bay',      n:'大正・大正区',la:34.6690, lo:135.4790 },
+  { k:'bay',      n:'住之江・南港',la:34.6190, lo:135.4430 },
+  { k:'kyobashi', n:'東大阪',      la:34.6790, lo:135.6010 },
+  { k:'tenno',    n:'堺',          la:34.5730, lo:135.4830 },
+  { k:'kix',      n:'関空・南',    la:34.4320, lo:135.2304 }
 ];
+/* 一番近い所まで、これより遠ければ「大阪の外」と書きます（約12km）。
+   どこで開いても近くの地名を言い切ると、嘘になるためです。 */
+const BN_FAR = 0.11 * 0.11;
 function bnArea(la, lo){
   let best = BN_AREAS[0], d0 = 1e9;
   BN_AREAS.forEach(function (a){
@@ -2461,7 +2500,8 @@ function bnArea(la, lo){
     const d = dx * dx + dy * dy;
     if (d < d0) { d0 = d; best = a; }
   });
-  return best;
+  /* 遠すぎるときは、近くの地名を言い切りません（嘘になります） */
+  return (d0 > BN_FAR) ? { k: best.k, n: '大阪の外', far: true } : best;
 }
 
 /* 空（開いた時刻で変わります）。s は「星を出すか」の濃さ */
@@ -3155,7 +3195,7 @@ function bnTaunt_(){
    *   ぜんぶ この字が受け取ってしまい、何も起きませんでした。
    *   開いた直後の8秒は、一番さわる時間です。
    */
-  box.style.top = '6px';
+  box.style.top = '70px';   /* 場所・時刻・ふきだしの下（2026/12/04） */
   const away = function (){ try { box.remove(); } catch (e) {} };
   box.addEventListener('click', away);
   setTimeout(away, 8000);
@@ -3811,6 +3851,29 @@ function bannerSvg(area, sky, wx){
  *  ★読めなければ null。絵だけ出して、天気の行は出しません。
  * ---------------------------------------------------------- */
 let bnWx = null, bnWxAt = 0, bnPos = null;
+/* 場所を、いつ読んだか。そのときの様子（読み中・読めた・読めない） */
+let bnPosAt = 0, bnPosState = 'none';
+/* 場所は10分で古いものとみなし、読み直します（走っているため） */
+const BN_POS_FRESH = 10 * 60000;
+const BN_ASK_KEY = 'tn_bn_asked';
+
+/** 絵の中に出す「いまいる所」。読めていなければ、地名を書きません */
+function bnWhere_(area){
+  if (!bnPos) return (bnPosState === 'asking') ? '確かめています…' : '場所は未設定';
+  return area.n;
+}
+/** 絵の中の時計（秒まで）。1秒ごとに書きかえます */
+function bnClockTxt_(){
+  const d = new Date(), z = function (n){ return ('0' + n).slice(-2); };
+  return z(d.getHours()) + ':' + z(d.getMinutes()) + ':' + z(d.getSeconds());
+}
+/** 「3分前」のような言い方（場所をいつ読んだか） */
+function bnAgo_(t){
+  const m = Math.floor((Date.now() - t) / 60000);
+  if (m <= 0) return 'いま';
+  if (m < 60) return m + '分前';
+  return Math.floor(m / 60) + '時間前';
+}
 function bnWxUrl(la, lo){
   return 'https://api.open-meteo.com/v1/forecast?latitude=' + la.toFixed(4) +
     '&longitude=' + lo.toFixed(4) +
@@ -4075,10 +4138,18 @@ function bannerCard(){
          字は絵（SVG）の中に書くと 横に伸びて読みにくいので、
          普通の字として 絵の上に重ねます。 */
     '<div class="bnbub" hidden></div>' +
+    /* ★場所と時刻は左、ふきだしは その右（ご指示・2026/12/04
+         「赤で囲ってる、場所と時間には被らず、その右側にふきだしを」）。
+       ★時刻は秒まで出し、1秒ごとに書きかえます（同じご指示）。 */
     '<div class="bnover">' +
-      '<span class="bnwhere">' + esc(area.n) + '</span>' +
-      '<span class="bnwhen">' + esc(sky.n) + '　' +
-        ('0' + now.getHours()).slice(-2) + ':' + ('0' + now.getMinutes()).slice(-2) + '</span>' +
+      '<span class="bnwho">' +
+        '<span class="bnwhere">' + esc(bnWhere_(area)) + '</span>' +
+        '<span class="bnwhen">' + esc(sky.n) + '　<i id="bnClock">' +
+          bnClockTxt_() + '</i></span>' +
+      '</span>' +
+      /* ★下に固定していた ふきだしを、ここへ移しました（同じご指示）。
+           中身を作る係は そのままなので、出るものは変わりません。 */
+      '<div id="saymount" class="saymount bnsay"></div>' +
     '</div>' +
     /* ★天気は、絵の中に最低限だけ（ご指示・2026/11/25
          「天気情報は、車のページと一緒にして 天気マークや、
@@ -4136,8 +4207,17 @@ function bannerCard(){
         '</button>';
     })() +
     '<div class="bnfoot">' +
-      (bnPos ? '<span class="bnnote">いまいる所に合わせています</span>'
-             : '<button class="mini" id="bnHere">いまいる所に合わせる</button>') +
+      /*
+       * ★いまいる所が分からないときに、**地名を言い切らない**
+       *   （ご指摘・2026/12/04「今里なのに、梅田と表示されてるのはおかしい」）。
+       *   場所を読めていないのに、一番上の area（梅田）を出していました。
+       */
+      (bnPos
+        ? '<span class="bnnote">いまいる所に合わせています' +
+          (bnPosAt ? '（' + bnAgo_(bnPosAt) + '）' : '') + '</span>'
+        : (bnPosState === 'asking'
+            ? '<span class="bnnote">いまいる所を確かめています…</span>'
+            : '<button class="mini" id="bnHere">いまいる所に合わせる</button>')) +
       /* ★押せることが分からないと、だれも気づけません（1行だけ） */
       '<span class="bnnote">車を押すと止まります。長押しでつかめます</span>' +
       /* ★雨雲レーダーへのボタンも、外しました（ご指示・2026/11/25） */
@@ -4149,31 +4229,75 @@ function bannerCard(){
 function bnPosLoad(){
   try {
     const raw = localStorage.getItem(BN_POS_KEY);
-    if (raw) { const o = JSON.parse(raw); if (o && isFinite(o.la)) bnPos = o; }
+    if (raw) {
+      const o = JSON.parse(raw);
+      if (o && isFinite(o.la)) {
+        bnPos = { la: o.la, lo: o.lo };
+        bnPosAt = +o.at || 0;
+        bnPosState = 'ok';
+      }
+    }
   } catch (e) {}
 }
 function bnPosSave(){
-  try { localStorage.setItem(BN_POS_KEY, JSON.stringify(bnPos)); } catch (e) {}
+  try { localStorage.setItem(BN_POS_KEY, JSON.stringify({ la: bnPos.la, lo: bnPos.lo, at: bnPosAt })); } catch (e) {}
 }
+/*
+ * ★開いた場所に、自動で合わせます（ご指示・2026/12/04
+ *   「きちんと、各自が開いた場所に連動した地点での情報に
+ *     自動で合わせるようにしてください」）。
+ *
+ *   これまでは「すでに許してくださっているときだけ黙って読む」形でした。
+ *   そのため、許す前は ずっと大阪のまん中（梅田）のままで、
+ *   今里で開いても「梅田」と出ていました。
+ * ★断られたときは、**地名を言い切りません**。
+ *   近くの名前を勝手に出すほうが、何も出さないより ずっと悪いためです。
+ * ★10分たったら読み直します（走っているあいだに場所が変わるため）。
+ */
 function bnAsk(force){
   try {
-    if (!navigator.geolocation) return;
+    if (!navigator.geolocation) { bnPosState = 'ng'; return; }
+    if (bnPosState === 'asking') return;
     const go = function (){
+      bnPosState = 'asking';
       navigator.geolocation.getCurrentPosition(function (p){
         bnPos = { la: p.coords.latitude, lo: p.coords.longitude };
+        bnPosAt = Date.now();
+        bnPosState = 'ok';
         bnPosSave();
         bnTick(true);
         if (tab === 'in') render();
-      }, function (){}, { enableHighAccuracy: false, timeout: 8000, maximumAge: 600000 });
+      }, function (){
+        bnPosState = 'ng';
+        if (tab === 'in') render();
+      }, { enableHighAccuracy: false, timeout: 8000, maximumAge: 300000 });
     };
     if (force) { go(); return; }
-    /* 聞かずに済むときだけ（すでに許してくださっている場合） */
+    /* すでに許してくださっていれば、黙って読みます */
     if (navigator.permissions && navigator.permissions.query) {
       navigator.permissions.query({ name: 'geolocation' }).then(function (st){
-        if (st && st.state === 'granted') go();
-      }).catch(function (){});
+        if (st && st.state === 'granted') { go(); return; }
+        if (st && st.state === 'denied') { bnPosState = 'ng'; return; }
+        bnAskOnce_(go);
+      }).catch(function (){ bnAskOnce_(go); });
+      return;
     }
+    bnAskOnce_(go);
   } catch (e) {}
+}
+/* まだ一度も聞いていない機械でだけ、1回だけ聞きます（毎回は聞きません） */
+function bnAskOnce_(go){
+  try {
+    if (localStorage.getItem(BN_ASK_KEY) === '1') return;
+    localStorage.setItem(BN_ASK_KEY, '1');
+  } catch (e) {}
+  go();
+}
+/* 古くなっていたら、読み直します（10分ごと） */
+function bnPosFresh_(){
+  if (bnPosState === 'asking') return;
+  if (bnPos && (Date.now() - bnPosAt) < BN_POS_FRESH) return;
+  bnAsk(false);
 }
 
 /* 天気を読み直します（15分に1回まで） */
@@ -10678,6 +10802,14 @@ function clockTick_(){
       '(' + CLK_W[d.getDay()] + ')</b><i>' +
       z(d.getHours()) + ':' + z(d.getMinutes()) + ':' + z(d.getSeconds()) + '</i>';
   } catch (e) {}
+  /* ★絵の中の時刻も、秒まで動かします（ご指示・2026/12/04）。
+       画面ぜんぶを描き直さず、字だけを書きかえます（軽いため）。 */
+  try {
+    const bc = document.getElementById('bnClock');
+    if (bc) bc.textContent = bnClockTxt_();
+  } catch (e) {}
+  /* 場所が古くなっていたら、ここで読み直します（10分ごと） */
+  try { if (typeof bnPosFresh_ === 'function') bnPosFresh_(); } catch (e) {}
 }
 
 function barWire_(){

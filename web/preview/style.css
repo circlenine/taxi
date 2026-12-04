@@ -947,6 +947,13 @@ nav button[aria-selected=true]{background:var(--andonink);color:#FFFFFF}
   border-left:1px solid var(--line);border-bottom:1px solid var(--line);
   transform:rotate(45deg)}
 .saymount .bubble:after{content:none}
+/* ★アンロックのお知らせは 黄色（ご指示・2026/12/04）。
+     ふだんのひとことと まぎれて、気づけませんでした。
+     字をぜんぶ真っ白にする決まりの、ただ1つの例外です。 */
+.saymount .bubble.news{border-color:#FFD86E}
+.saymount .bubble.news .t{color:#FFD86E;font-weight:700}
+.saymount .bubble.news .unl{display:block;font-size:9px;font-weight:800;
+  letter-spacing:.08em;color:#FFD86E;opacity:.95;margin-bottom:1px}
 /* ★すうっと消えて、すうっと出す（ご指示・2026/11/10）。
    動かさず、濃さだけを変えます。目が休まります。 */
 .saymount{transition:opacity .45s ease}
@@ -2776,9 +2783,29 @@ nav button:last-child:nth-child(9){grid-column:span 2}
      絵の中の長さ（viewBox）も同じだけ広げてあるので、
      車やビルが のびて見えることはありません。 */
 .bnsvg{display:block;width:100%;height:min(40vw,175px)}
-.bnover{position:absolute;left:10px;top:9px;display:flex;flex-direction:column;gap:2px}
+/* ★場所と時刻は左、ふきだしは その右（ご指示・2026/12/04）。
+     重ならないよう、ます目（grid）で場所を分けています。 */
+/* ★この帯そのものは、指を通します（2026/12/04）。
+     横いっぱいに広げたので、通さないと **下の車に指が届かなくなります**。
+     押せるのは、顔の絵だけです。 */
+.bnover{position:absolute;left:10px;right:10px;top:9px;z-index:4;pointer-events:none;
+  display:grid;grid-template-columns:auto minmax(0,1fr);align-items:start;gap:8px}
+.bnover .face{pointer-events:auto}
+.bnwho{display:flex;flex-direction:column;gap:2px;min-width:0}
+/* 絵の中の ふきだし。右へ寄せ、絵からはみ出さないように小さくします */
+.saymount.bnsay{justify-content:flex-end;gap:6px;min-width:0;pointer-events:none}
+.saymount.bnsay .facebox{width:30px;height:34px}
+.saymount.bnsay .face{width:30px;height:30px}
+.saymount.bnsay .facen{font-size:8px}
+.saymount.bnsay .bubble{padding:4px 8px;font-size:11.5px;max-width:100%}
+.saymount.bnsay .hahafx{display:none}
+@media(max-width:360px){
+  .saymount.bnsay .facebox,.saymount.bnsay .face{width:26px}
+  .saymount.bnsay .facebox{height:30px}
+  .saymount.bnsay .bubble{font-size:11px;padding:3px 7px}}
 .bnwhere{font-size:13px;font-weight:700;color:#FFFFFF;
   background:rgba(8,10,20,.58);border-radius:6px;padding:2px 8px}
+.bnwhen i{font-style:normal;font-family:var(--mono)}
 .bnwhen{font-size:10.5px;color:#FFFFFF;opacity:.92;
   background:rgba(8,10,20,.45);border-radius:6px;padding:1px 7px;align-self:flex-start}
 .bnwx{display:flex;align-items:center;gap:12px;flex-wrap:wrap;
@@ -2882,6 +2909,49 @@ nav button:last-child:nth-child(9){grid-column:span 2}
 
 /* 手に入れたときの箱 */
 .trowin .modalbox{max-width:min(92vw,380px)}
+/* ★まん中ではなく、上から出します（ご指示・2026/12/04）。
+     箱の外は指を通すので、出ているあいだも画面を 普通に触れます。 */
+.trotoast{position:fixed;left:0;right:0;z-index:2200;pointer-events:none;
+  top:calc(env(safe-area-inset-top,0px) + 96px);
+  display:flex;justify-content:center;padding:0 10px}
+.trotoast .modalbox{pointer-events:auto;width:100%;
+  box-shadow:0 10px 28px rgba(0,0,0,.55);animation:troDrop .3s ease-out both}
+.trotoast.out .modalbox{animation:troUp .25s ease-in both}
+/* 細い帯の中身。1行におさめます（絵を覆わないため）。
+   ★名前は trotop。進み具合の棒（.trobar）と ぶつかって、
+     金色の地が字の下まで広がっていました（2026/12/04）。 */
+.trotoast .modalbox{height:auto;max-height:none;overflow:visible}
+.trotop{display:grid;grid-template-columns:30px minmax(0,1fr) auto auto;
+  align-items:center;gap:7px;padding:6px 9px;border-radius:12px;
+  height:auto;min-height:0;overflow:visible;
+  background:var(--ink2);border:1px solid #FFD86E}
+.trotop .trobi{width:30px;height:30px;display:flex;align-items:center;
+  justify-content:center;font-size:18px;line-height:1;flex:0 0 auto;overflow:hidden;
+  border-radius:50%;background:rgba(255,216,110,.18);color:#FFD86E}
+/* ★しるしの絵は、ます目いっぱいに広がろうとします。
+     ここで止めないと、金色の地が となりの字の下まで伸びて読めません。 */
+.trotop .trobi > *{width:30px!important;height:30px!important;min-width:0!important;
+  max-width:30px!important;font-size:19px!important;border-radius:8px;
+  display:flex!important;align-items:center;justify-content:center;margin:0!important}
+.trotop .trobt{min-width:0;display:flex;flex-direction:column;gap:0}
+.trotop .trobt .trounlock{font-style:normal;font-size:9.5px;font-weight:800;
+  letter-spacing:.1em;color:#FFD86E}
+.trotop .trobt b{font-size:13.5px;color:var(--paper);
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.trotop .trobt em{font-style:normal;font-size:11px;color:var(--paper);opacity:.85;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.trotop .troba{background:var(--ink3);color:var(--paper);border:1px solid var(--line);
+  border-radius:999px;padding:5px 11px;font-size:12px;font-family:inherit}
+.trotop .trobx{background:none;border:0;color:var(--paper);font-size:16px;
+  padding:4px 6px;line-height:1;font-family:inherit}
+/* ★できるだけ低くします。出ているあいだ、絵の上をふさぐためです。 */
+.trotop .troboff{grid-column:2/-1;display:flex;align-items:center;gap:5px;
+  font-size:10.5px;color:var(--paper);opacity:.85;margin-top:-2px}
+.trotop .troboff input{width:14px;height:14px}
+@keyframes troDrop{from{transform:translateY(-120%);opacity:0}to{transform:translateY(0);opacity:1}}
+@keyframes troUp{from{transform:translateY(0);opacity:1}to{transform:translateY(-120%);opacity:0}}
+@media(prefers-reduced-motion:reduce){
+  .trotoast .modalbox,.trotoast.out .modalbox{animation:none}}
 .trohead{display:flex;align-items:center;gap:10px;margin-bottom:10px}
 .trohead b{font-size:17px;color:#FFFFFF}
 .trostar{font-size:26px;color:#E0B341;animation:trostar 1.2s ease-in-out infinite}
@@ -3891,8 +3961,11 @@ body.saycl .toc{bottom:calc(42px + env(safe-area-inset-bottom, 0px)) !important}
 /* 「○○アンロックしてねぇヤツ、いねぇよなぁ！？」（ご指示・2026/11/30） */
 /* ★字そのものだけを押せるようにします（2026/12/03）。
      箱ぜんたいが押しどころだったので、下の車に指が届きませんでした。 */
-.bntaunt{pointer-events:none}
-.bntaunt .tb,.bntaunt .tf{pointer-events:auto}
+/* ★まるごと指を通します（2026/12/04）。
+     ふきだしが右上へ来たので、この字は車の上に下りました。
+     字そのものを押しどころにすると、**車に指が届かなくなります**。
+     8秒で ひとりでに消えるので、押して閉じる必要はありません。 */
+.bntaunt,.bntaunt .tb,.bntaunt .tf{pointer-events:none}
 /* ★長押しで iPhone の「画像を保存」が出ないようにします。
      出ると、車をつかむどころではありません。 */
 .bncard .bnsvg{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;
@@ -3938,7 +4011,9 @@ body.saycl .toc{bottom:calc(42px + env(safe-area-inset-bottom, 0px)) !important}
     animation:none;display:none}
   .bncar.face .bnzoom,.bncar.grab .bnzoom,.bncar.held .bnzoom{animation:none}
 }
-.bntaunt{position:absolute;left:8px;right:8px;top:8px;z-index:4;
+/* ★ふきだしが右上に来たので、重ならない高さへ下げました（2026/12/04）。
+     ここもまだ空の上なので、車はふさぎません。 */
+.bntaunt{position:absolute;left:8px;right:8px;top:70px;z-index:3;
   display:flex;align-items:flex-end;gap:7px;cursor:pointer}
 .bntaunt .tf{flex:0 0 auto;display:flex;flex-direction:column;align-items:center}
 /* ★こちらも丸いふちを付けません（ご指示・2026/12/02） */

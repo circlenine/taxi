@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=20261203-b0778cd6">
+<link rel="stylesheet" href="style.css?v=20261204-9928fa67">
 </head>
 <body>
 <div class="pvbar">ここは<b>下見用</b>のページです。本番は
@@ -146,13 +146,10 @@
        そのまま残してあるので、戻したくなったら ここに書き戻すだけです。 -->
   <div id="panes"></div>
 
-  <!-- ★ふきだしは、画面の下に固定しました（ご指示・2026/11/25
-         「吹き出し部分は、下に固定で出して 折りたたみ機能もつけてください」）。
-       たたんでも つまみは残します。 -->
-  <div class="saybar" id="sayBar">
-    <button class="sayfold" id="sayFold" type="button" aria-label="ふきだしをたたむ"><i>▼</i></button>
-    <div id="saymount" class="saymount"></div>
-  </div>
+  <!-- ★下に固定していた ふきだしは、やめました（ご指示・2026/12/04
+         「下の固定ふきだしはやめて、車のイラスト部分でふきだしをいれて」）。
+       いまは【記録】の一番上の絵の中、場所と時刻の右に出ます。
+       中身を作る係（sayRoll）は そのままで、置き場だけを移しました。 -->
 
   <footer>
     <div class="copy">©ibakuzo!!!!!! Gevanni!!!!!! ~1night done~</div>
@@ -168,9 +165,9 @@
      ★消してはいません。hidden を外せば、そのまま戻ります。 -->
 <button class="fab done" id="fabAdd" hidden data-off="1"><span class="lab"><span class="k">粛清<i>きろく</i></span>完了</span></button>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="config.js?v=20261203-b0778cd6"></script>
-<script src="news.js?v=20261203-b0778cd6"></script>
-<script src="shared.js?v=20261203-b0778cd6"></script>
-<script src="app.js?v=20261203-b0778cd6"></script>
+<script src="config.js?v=20261204-9928fa67"></script>
+<script src="news.js?v=20261204-9928fa67"></script>
+<script src="shared.js?v=20261204-9928fa67"></script>
+<script src="app.js?v=20261204-9928fa67"></script>
 </body>
 </html>
