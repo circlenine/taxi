@@ -3817,6 +3817,15 @@ body.saycl .toc{bottom:calc(42px + env(safe-area-inset-bottom, 0px)) !important}
  *  ★地の色は、これまでどおり暗いまま（暗い車内でまぶしくしない）。
  * ================================================================ */
 .mnkpis{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}
+/* ★何の数字かを、ます目の下に小さく書きます（ご指摘・2026/12/04）。
+     数字だけでは「なんのデータか」が分かりませんでした。 */
+.mnkpi em{font-style:normal;display:block;margin-top:3px;
+  font-size:10px;line-height:1.3;color:var(--paper);opacity:.85}
+/* いつの・だれの・どの曜日・どの乗り場か。数字より先に読む行です */
+.mncond{margin:2px 0 8px;font-size:12.5px;color:var(--paper);
+  background:var(--ink3);border-radius:8px;padding:6px 9px;
+  word-break:break-all;line-height:1.45}
+@media(max-width:360px){.mnkpi em{font-size:9.5px}}
 .mnkpi{background:var(--ink2);border:1px solid var(--ink3);border-radius:12px;
   padding:8px 6px;text-align:center;min-width:0}
 .mnkpi i{display:block;font-style:normal;font-size:10.5px;color:#FFFFFF;opacity:.72}

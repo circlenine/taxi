@@ -9228,10 +9228,25 @@ const MINA_KINDS = [
 let minaKind = 'a';
 function minaKindSet(k){ if (MINA_KINDS.some(x => x.k === k)) minaKind = k; }
 
-/** 数のます目（件数・平均・ロング率） */
-function mnKpi_(l, v, sm){
+/** 数のます目（件数・平均・ロング率）。u＝単位、sub＝言葉の意味 */
+function mnKpi_(l, v, u, sub){
   return '<div class="mnkpi"><i>' + esc(l) + '</i><b>' + v +
-         (sm ? '<small>' + esc(sm) + '</small>' : '') + '</b></div>';
+         (u ? '<small>' + esc(u) + '</small>' : '') + '</b>' +
+         (sub ? '<em>' + esc(sub) + '</em>' : '') + '</div>';
+}
+
+/**
+ * 「いま、何を数えているか」を1行で。
+ *
+ * ★ご指摘・2026/12/04「この表示がよく分からないので、もっと分かりやすく
+ *   なんのデータなのか、端的にわかりやすく表示してください」
+ *   数字だけが3つ並んでいて、いつの・だれの・どこの記録なのかが
+ *   どこにも書いてありませんでした。
+ */
+function mnCond_(){
+  const day = (DAY_CHIPS.filter(function (d){ return d.k === onlyDay; })[0] || {}).n || 'すべての曜日';
+  const pl  = onlyPlace ? (splitSel(onlyPlace).place || onlyPlace) : 'すべての乗り場';
+  return [periodLabel(), onlyMine ? '自分だけ' : '全員', day, pl].join('／');
 }
 
 /**
@@ -9280,10 +9295,20 @@ function mnMove_(R){
   const sum = F.reduce((a, r) => a + (+r.fare || 0), 0);
   const longN = F.filter(r => fareBand(r.fare) === 'L').length;
   const H = [];
-  H.push('<div class="card mnkpis">' +
-    mnKpi_('件数', R.length, '件') +
-    mnKpi_('1本の平均金額', F.length ? yen(sum / F.length) : '—') +
-    mnKpi_('ロング率', F.length ? Math.round(longN / F.length * 100) : '—', 'パーセント') +
+  /* ★何のデータなのかを、数字の前に書きます（ご指摘・2026/12/04）。
+       数字だけでは、いつの・だれの・どこの記録か分かりませんでした。 */
+  H.push('<div class="card">' +
+    '<h2>この絞り込みの まとめ</h2>' +
+    '<p class="mncond">' + esc(mnCond_()) + '</p>' +
+    '<div class="mnkpis">' +
+      /* ★ます目の下の字は、短く1行で（折り返すと読みにくいため） */
+      mnKpi_('乗車の件数', R.length, '件', '不明もふくむ') +
+      mnKpi_('1本の平均金額', F.length ? yen(sum / F.length) : '—', '',
+             F.length + '件の平均') +
+      mnKpi_('ロング率', F.length ? Math.round(longN / F.length * 100) : '—', 'パーセント',
+             '¥10,000以上 ' + longN + '件') +
+    '</div>' +
+    '<p class="note">平均とロング率は、金額の入った記録だけです。</p>' +
     '</div>');
 
   const D = R.filter(r => hasDep(r) && hasFare(r));
