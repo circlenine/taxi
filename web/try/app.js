@@ -4217,7 +4217,14 @@ function bannerCard(){
           (bnPosAt ? '（' + bnAgo_(bnPosAt) + '）' : '') + '</span>'
         : (bnPosState === 'asking'
             ? '<span class="bnnote">いまいる所を確かめています…</span>'
-            : '<button class="mini" id="bnHere">いまいる所に合わせる</button>')) +
+            : '<button class="mini" id="bnHere">いまいる所に合わせる</button>' +
+              /* ★断られたまま黙ると「壊れている」と思わせます。
+                   iPhone の Safari は、いちど断ると二度と聞いてこないので、
+                   どこで戻せるかを、1行だけ添えます。 */
+              (bnPosState === 'ng'
+                ? '<span class="bnnote">読めませんでした。Safariの「ぁあ」→' +
+                  'Webサイトの設定→位置情報 で許可できます</span>'
+                : ''))) +
       /* ★押せることが分からないと、だれも気づけません（1行だけ） */
       '<span class="bnnote">車を押すと止まります。長押しでつかめます</span>' +
       /* ★雨雲レーダーへのボタンも、外しました（ご指示・2026/11/25） */
