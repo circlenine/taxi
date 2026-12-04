@@ -1233,6 +1233,8 @@ function render(){
   bodyWire_();
   /* 長押しで車をつかむ受け付け（1回だけ付けます・ご指示・2026/11/30） */
   try { carDragWire_(); } catch (e) {}
+  /* 動かないものに「横にスクロールできます」と書かないようにします */
+  try { snoteFit_(); } catch (e) {}
   /* 見ているあいだは、足あとを新しくしておきます（上の tabLoad の見分けに使います） */
   tabTouch();
   /* ★「集計」と「全記録」は、ご指示でなくしました（2026/11/12）。
@@ -6845,9 +6847,12 @@ function wxHoursHTML(){
         '<span class="' + (x.pop !== null && x.pop >= 50 ? 'rain' : '') + '">' + pop + '</span>' +
         '</div>';
     }).join('');
-    note = 'いまから先を、取れるだけ出しています。横にスクロールできます。';
+    note = 'いまから先を、取れるだけ出しています。';
   }
-  return tabs + '<div class="scroll fb"><div class="wxhs">' + cells + '</div></div>' +
+  /* ★ここも、横に流すのをやめて折り返します（ご指示・2026/12/04）。
+       動かないものに「横にスクロールできます」と書かないよう、
+       注意書きからも その一文を外しました。 */
+  return tabs + '<div class="wxhs">' + cells + '</div>' +
          '<p class="note">' + note + '</p>';
 }
 
@@ -7241,14 +7246,21 @@ function hotPlanReady_(plan){
   return (plan || []).filter(function (s){ return s && s.top; }).length >= 3;
 }
 
-/** 夜ぜんたいの、時間帯ごとの狙い目（横に流して見ます） */
+/*
+ * 夜ぜんたいの、時間帯ごとの狙い目
+ *
+ * ★横に流すのを、やめました（ご指示・2026/12/04
+ *   「横スクロールしなければいけない形にするのは極力やめてください」）。
+ *   走りながら片手で見るものなので、横に動かすと 端のほうが読まれません。
+ *   いまは、画面の幅に合わせて **折り返して** 並びます。
+ */
 function hotPlanCard(plan, early, nowH){
   if (!hotPlanReady_(plan)) return '';
   /* ★記録の足りない時間は、まるごと出しません（ご指示・2026/11/16）。
        「記録が足りない」ばかりが並ぶと、見るところが分からなくなります。 */
   const nh = (nowH == null) ? -1 : Math.floor(nowH);
   return '<div class="card"><h2>時間帯ごとの狙い目（夜ぜんたい）</h2>' +
-    '<div class="scroll fb"><div class="plan">' + plan.map(function (s){
+    '<div class="plan">' + plan.map(function (s){
       if (!s.top) return '';
       /* いまの時間だけ「いま」と出して、目で追えるようにします */
       const isNow = (s.hh === nh);
@@ -7256,7 +7268,7 @@ function hotPlanCard(plan, early, nowH){
       return '<a class="pl' + (isNow ? ' now' : '') + '" href="' + hotMap(s.top.p) +
         '" target="_blank" rel="noopener">' + head +
         '<b>' + esc(s.top.p) + '</b><span>平均 ' + yen(s.top.avg) + '・' + s.top.n + '件</span></a>';
-    }).join('') + '</div></div></div>';
+    }).join('') + '</div></div>';
 }
 
 /** 注意書き（短く。長い説明は読まれません） */
@@ -10707,6 +10719,26 @@ function htabsFill(){
  *  ★字の形は機種で変わるので、決め打ちにせず、そのつど測ります。
  *  ★字間は最後の字のうしろにも付くので、同じだけ右へ戻します。
  */
+/*
+ * ★「← 横にスクロールできます」は、**ほんとうに動くときだけ**出します
+ *   （ご指示・2026/12/04「横スクロールしなければいけない形にするのは
+ *     極力やめてください」／2026/11/24 の決まりも同じ）。
+ *   表は、記録の多さで幅が変わるので、組み立てるときには分かりません。
+ *   画面ができてから測って、収まっていれば その1行を消します。
+ */
+function snoteFit_(){
+  if (typeof document === 'undefined') return;
+  document.querySelectorAll('#wrap .snote').forEach(function (n){
+    try {
+      /* すぐ下の、横に動く入れものを探します */
+      let box = n.nextElementSibling;
+      if (box && !box.classList.contains('scroll')) box = box.querySelector('.scroll');
+      if (!box) return;
+      n.hidden = (box.scrollWidth <= box.clientWidth + 2);
+    } catch (e) {}
+  });
+}
+
 function logoFit_(){
   try {
     const a = document.querySelector('header h1 .l1');

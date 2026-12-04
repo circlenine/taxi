@@ -739,8 +739,12 @@ footer{color:var(--muted);font-size:11px;text-align:center;padding:26px 8px 0;li
 .hotc .hs{color:var(--muted);font-size:11px;line-height:1.6}
 .hotc .mini{align-self:flex-start;margin-top:5px;text-decoration:none}
 /* 翌4時までの予想は、横に流して見ます（ご指示・2026/11/12） */
-.plan{display:flex;gap:9px;padding:2px 0}
-.plan .pl{flex:0 0 auto;width:132px;background:#0C1422;border:1px solid var(--line);
+/* ★横に流さず、画面の幅に合わせて折り返します（ご指示・2026/12/04）。
+     細い機種でも2つ並び、広ければ3つ並びます。 */
+.plan{display:grid;grid-template-columns:repeat(auto-fill,minmax(138px,1fr));
+  gap:9px;padding:2px 0}
+@media(max-width:360px){.plan{grid-template-columns:repeat(auto-fill,minmax(120px,1fr))}}
+.plan .pl{background:#0C1422;border:1px solid var(--line);
   border-radius:9px;padding:10px 11px;text-decoration:none;color:inherit;display:block}
 .plan .pl small{display:block;color:var(--paper);font-size:11px;margin-bottom:3px}
 .plan .pl b{display:block;font-size:15px;line-height:1.35;word-break:break-all;color:var(--paper)}
@@ -865,8 +869,13 @@ footer{color:var(--muted);font-size:11px;text-align:center;padding:26px 8px 0;li
 .wxtip{font-size:13px;color:var(--paper);margin:0 0 10px}
 .actions.rdr{margin:0 0 12px}
 /* 1時間ごとの移り変わり */
-.wxhs{display:flex;gap:8px;padding:2px 0 4px}
-.wxh{flex:0 0 auto;width:66px;text-align:center;background:#0C1422;
+/* 1時間ごとの天気も、折り返します（横に動かさせない・2026/12/04） */
+.wxhs{display:grid;grid-template-columns:repeat(auto-fill,minmax(58px,1fr));
+  gap:8px;padding:2px 0 4px}
+@media(max-width:360px){.wxhs{grid-template-columns:repeat(auto-fill,minmax(52px,1fr))}}
+/* ★幅は決め打ちにしません（2026/12/04）。決め打ちにすると、
+     ます目より広くなって、はみ出します。 */
+.wxh{width:auto;min-width:0;text-align:center;background:#0C1422;
   border:1px solid var(--line);border-radius:10px;padding:8px 4px}
 .wxh.now{border-color:var(--andon);box-shadow:0 0 14px rgba(240,163,59,.18)}
 .wxh small{display:block;font-size:12px;color:var(--paper)}

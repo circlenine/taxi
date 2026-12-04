@@ -5650,6 +5650,20 @@ console.log('\n■ ふきだしは、車の絵の中（ご指示・2026/12/04）
   t(/function bnAskOnce_\(go\)\{/.test(app), '★★★まだ聞いていない機械では、1回だけ聞く');
   t(/function bnPosFresh_\(\)/.test(app) && /BN_POS_FRESH/.test(app),
     '★★★10分たったら、場所を読み直す（走っているため）');
+
+  /* ---- 横に動かさせない（ご指示・2026/12/04） ---- */
+  t(!/'<div class="scroll fb"><div class="plan">'/.test(app),
+    '★★★時間帯ごとの狙い目は、横に流さない');
+  t(/\.plan\{display:grid;grid-template-columns:repeat\(auto-fill,minmax\(138px,1fr\)\)/.test(css2()),
+    '　 画面の幅に合わせて折り返す');
+  t(!/'<div class="scroll fb"><div class="wxhs">'/.test(app),
+    '★★★1時間ごとの天気も、横に流さない');
+  t(/\.wxh\{width:auto;min-width:0/.test(css2()),
+    '★★★ます目の中身に、幅を決め打ちしない（決め打ちにすると はみ出す）');
+  t(!/いまから先を、取れるだけ出しています。横にスクロールできます。/.test(app),
+    '★★★動かないものに「横にスクロールできます」と書かない');
+  t(/function snoteFit_\(\)/.test(app) && /snoteFit_\(\);/.test(app),
+    '★★★表も、収まっていれば その1行を消す（測ってから決める）');
   t(/body\.saycl\{padding-bottom:/.test(css2()),
     '　 たたんだぶん、ページの下の空きも詰める');
 }

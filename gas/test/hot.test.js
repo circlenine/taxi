@@ -327,8 +327,12 @@ console.log('■ 細い画面でも横スクロールしない（まーく様に
   ok(/\.hot\{[^}]*grid-template-columns/.test(cssSrc), '3つ並べる形がある');
   ok(/@media\(max-width:640px\)\{\.hot\{grid-template-columns:1fr\}\}/.test(cssSrc),
      'スマホでは、1位〜3位は縦1列にする');
-  /* ★翌4時までの予想だけは、横に流して見ます（ご指示・2026/11/12） */
-  ok(/\.plan\{display:flex/.test(cssSrc), '翌4時までの予想は、横に流す形');
+  /* ★翌4時までの予想も、横に流すのをやめました（ご指示・2026/12/04
+       「横スクロールしなければいけない形にするのは極力やめてください」）。
+     走りながら片手で見るものなので、横に動かすと 端が読まれません。 */
+  ok(/\.plan\{display:grid;grid-template-columns:repeat\(auto-fill/.test(cssSrc),
+     '翌4時までの予想は、折り返して並べる（横に動かさない）');
+  ok(/\.wxhs\{display:grid/.test(cssSrc), '1時間ごとの天気も、折り返して並べる');
   ok(!/\.hotc\{[^}]*width:\d+px/.test(cssSrc), 'カードの幅をピクセルで決め打ちしない');
 }
 
