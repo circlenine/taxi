@@ -8877,11 +8877,12 @@ function paneRatio(){
        絞り込みも、このカードの中にあります。 */
   let rankCard = '';
   let out = midRankCard(pickRs, null, true);
-  if (hourPick !== '') {
-    out += '<div class="card"><p class="note">いまは <b>' + hourPick +
-      '時台</b>の記録だけで並べています。</p>' +
-      '<div class="chips"><button class="chip warn rst" data-hr="">全時間に戻す</button></div></div>';
-  }
+  /* ★「いまは〇時台だけ」は、欄を1つ増やさずに、下の棒の欄へ入れます
+       （ご指示・2026/12/07「本当にパーセントの部分は各情報必要なのですか？
+         もっと必要事項だけパッと見でわかるものだけで精査してください」）。 */
+  const hourNote = (hourPick === '') ? '' :
+    '<p class="note">いまは <b>' + hourPick + '時台</b>の記録だけで並べています。' +
+    '<button class="chip warn rst" data-hr="">全時間に戻す</button></p>';
 
   /* ② ロングが出やすい時間帯（押すと、上の並びがその時間になります） */
   let hrs = [];
@@ -8964,7 +8965,7 @@ function paneRatio(){
       g += '</g>';
     });
     g += '</svg>';
-    out += '<div class="card"><h2>ロングが出やすい時間帯</h2>' +
+    out += '<div class="card"><h2>ロングが出やすい時間帯</h2>' + hourNote +
       (bestH ? '<p class="note">一番は <b>' + bestH.h + '時台</b>（ロング ' +
         bandPct(bestH.o, 'L') + '%・平均 ' + yen(bestH.avg) + '・' + bestH.o.n + '件）です。' +
         '棒の下は乗り場（黄色＝ロングが出た所）。押すとその時間だけになります。</p>' : '') +
@@ -8977,8 +8978,11 @@ function paneRatio(){
            ほとんどが空になってしまいました。
            だから **前後1時間をふくめて** 数えます。
            何時から何時までの記録かは、必ず画面に書きます。 */
+    /* ★出さないので、組み立てもしません（むだな処理をしない・2026/11/30）。
+         戻したくなったら、ここを true にするだけです。 */
+    const HOUR_RANK_ON = false;
     let hb = '';
-    hrs.forEach(function (h){
+    if (HOUR_RANK_ON) hrs.forEach(function (h){
       const t = D.filter(r => Math.floor(r.dep) === h);
       const o = bandCount(t);
       if (!o.n) return;
@@ -8998,12 +9002,16 @@ function paneRatio(){
         '<div class="hbn">' + (h - 1) + '〜' + (h + 1) + '時の記録から</div>' + longRows(rk, 3) +
         '</div>';
     });
-    if (hb) {
-      rankCard = '<div class="card"><h2>時間帯別 乗り場ランキング</h2>' +
-        '<p class="note">その時間に、ロングが出やすかった上位3か所。' +
-        '乗り場ごとでは件数が少ないので、<b>前後1時間をふくめて</b>数えています。押すと地図が開きます。</p>' +
-        hb + '</div>';
-    }
+    /*
+     * ★「時間帯別 乗り場ランキング」は、出さなくしました
+     *   （ご指示・2026/12/07「もっと必要事項だけパッと見でわかるものだけで
+     *     精査してください」）。
+     *   上の棒を押せば、一番上のランキングが その時間だけになります。
+     *   つまり、**同じ話を 全部の時間ぶん 先に並べていた**ものでした。
+     * ★中身の係（hb の組み立て）は、消していません。
+     *   戻したくなったら、下の1行を書き戻すだけです。
+     */
+    if (hb) { rankCard = ''; }
   }
 
   /* ★「ぜんぶの内訳」は、なくしました（ご指示・2026/11/13）
