@@ -5735,6 +5735,40 @@ console.log('\n■ ふきだしは、車の絵の中（ご指示・2026/12/04）
   t(/\.bnover > \.saymount\.bnsay\{justify-self:end/.test(css2()),
     '　 ふきだしは、必ず右のます目に入る');
   t(/id="bnHere2"/.test(app), '★★★場所の札を押すと、読み直せる');
+
+  /* ================================================================
+   *  先輩からいただいたデータ（ご指示・2026/12/07）
+   *  ★一番 大事なのは「記録に混ぜないこと」です。
+   *    まとめた数字で、ロングの決まりも違います。
+   * ================================================================ */
+  t(/const SENPAI = \[/.test(app) && /function paneSenpai\(\)/.test(app),
+    '★★★先輩のデータを、台帳に出している');
+  t(/senpai:paneSenpai/.test(app) &&
+    /data-t="senpai"/.test(fs.readFileSync(path.join(W, 'index.html'), 'utf8')),
+    '　【メニュー】から開ける');
+  t(/SENPAI\.length/.test(app) && (app.match(/\{ p:'新地/g) || []).length >= 1,
+    '　 いただいた表を、そのまま持っている');
+  t((app.match(/\{ p:'[^']+', w:/g) || []).length === 27,
+    '★★★27か所ぜんぶ（1行も落としていない）',
+    (app.match(/\{ p:'[^']+', w:/g) || []).length);
+  /* ★★★ 記録に混ぜない（混ぜると、売上も平均も狂います） */
+  t(!/records\.push\(SENPAI/.test(app) && !/SENPAI\.forEach\(.{0,40}records/.test(app),
+    '★★★乗車記録には、1件も混ぜない');
+  /* ★ロングの決まりが違うことを、画面に必ず書く */
+  {
+    /* 画面（paneSenpai）そのものに書いてあることを見ます。
+       説明の箱にだけ書いて、画面に書き忘れると 気づけないためです。 */
+    const sp = app.slice(app.indexOf('function paneSenpai()'),
+                         app.indexOf('function paneTok()'));
+    t(/ロングの決まりが違います/.test(sp), '★★★ロングの決まりが違うと、画面に書く');
+    t(/向きの違う乗り場（東向き／西向き）は、別の乗り場/.test(sp),
+      '　 向きの違いも、画面に書く');
+  }
+  t(/取り分5,000円以上（仮）/.test(app), '　 先輩の決まりも、そのまま書く');
+  t(/向きの違う乗り場（東向き／西向き）は、別の乗り場/.test(app),
+    '★★★向きが違えば別の乗り場、と書く（似た名前の取り違えを防ぐ）');
+  t(/senpai: \['これは、まーく様が先輩からいただいたデータです/.test(app),
+    '★★★計算方法の箱にも、同じことを書く');
   t(/\.saymount\.bnsay\{[\s\S]{0,120}?justify-content:flex-end/.test(css2()),
     '　 ふきだしは右へ寄せる');
   /* ★時刻は秒まで。1秒ごとに書きかえる */
