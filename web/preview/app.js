@@ -3451,8 +3451,15 @@ function bnTaunt_(){
    *   開いた直後の8秒は、一番さわる時間です。
    */
   /* ★決め打ちをやめ、**帯の下はしを測って**置きます（2026/12/07）。
-       帯の高さは、場所の名前の長さや画面の幅で変わるためです。 */
-  box.style.top = bnTopSafe_(card) + 'px';
+       帯の高さは、場所の名前の長さや画面の幅で変わるためです。
+     ★天気の字にも かぶせません。入る高さが無ければ、出しません。 */
+  {
+    const y = bnTopSafe_(card);
+    const h = box.offsetHeight || 24;
+    const art = bnArtBottom_(card);
+    if (art && (y + h > art)) { try { box.remove(); } catch (e) {} return; }
+    box.style.top = y + 'px';
+  }
   const away = function (){ try { box.remove(); } catch (e) {} };
   box.addEventListener('click', away);
   setTimeout(away, 8000);
@@ -4529,17 +4536,19 @@ function bannerCard(){
          走っている車の数は、この人数と同じです。 */
     (function (){
       const w = crewToday();
+      /* ★【設定】は、見出しの**右はし**に置きます（ご指示・2026/12/07
+             「設定ボタンは、下ではなく、右側に移せないのですか？」）。
+           下に置くと、そのぶん1行ぶん 高さを食っていました。
+         ★字を【設定】にしたのは 2026/12/07 のご指示です。
+           押せば、これまでどおり 出勤と休みを入れ替えられます。 */
       let o = '<div class="bncrew">' +
-        '<b>' + (w.length ? ('きょうの出勤 ' + w.length + '人') : 'きょうは 出番なし') + '</b>';
+        '<div class="bncrewh">' +
+          '<b>' + (w.length ? ('きょうの出勤 ' + w.length + '人') : 'きょうは 出番なし') + '</b>' +
+          '<button class="bncrewb" id="crewEdit" type="button">' +
+            (shiftOpen ? '閉じる' : '設定') + '</button>' +
+        '</div>';
       if (w.length) o += '<span>' + esc(w.join('・')) + '</span>';
       o += '<i>決まった勤務表から出しています。実際はお休みの場合があります</i>';
-      /* ★その場で直せるボタン（ご指示・2026/11/30）。
-           出番表は写真から読んだものなので、ずれることがあります。 */
-      /* ★字を【設定】にしました（ご指示・2026/12/07
-           「私は出勤じゃないボタンが幅を取りすぎてるので 設定 に変えて」）。
-         押せば、これまでどおり 出勤と休みを入れ替えられます。 */
-      o += '<button class="bncrewb" id="crewEdit" type="button">' +
-           (shiftOpen ? '閉じる' : '設定') + '</button>';
       if (shiftOpen) {
         o += '<div class="bncrewe">' +
           '<p>名前を押すと、出勤と休みが入れ替わります。</p>' +
@@ -4574,9 +4583,12 @@ function bannerCard(){
        */
       /* ★ざっくりしすぎた場所も「合わせています」と書きません（2026/12/06）。
              そのときは、もう一度 読み直せるボタンを出します。 */
+      /* ★読めているときは、何も書きません（ご指示・2026/12/07
+             「ひとつひとつの高さ幅を少なくして」）。
+           場所の札そのものに名前が出ていて、🔄 で読み直せるので、
+           「合わせています」の1行は、同じことを2度 言っていました。 */
       (bnPos && !bnPosRough_()
-        ? '<span class="bnnote">いまいる所に合わせています' +
-          (bnPosAt ? '（' + bnAgo_(bnPosAt) + '）' : '') + '</span>'
+        ? ''
         : (bnPosState === 'asking'
             ? '<span class="bnnote">いまいる所を確かめています…</span>'
             : '<button class="mini" id="bnHere">いまいる所に合わせる</button>' +
@@ -4584,8 +4596,7 @@ function bannerCard(){
                    iPhone の Safari は、いちど断ると二度と聞いてこないので、
                    どこで戻せるかを、1行だけ添えます。 */
               (bnPosState === 'ng'
-                ? '<span class="bnnote">読めませんでした。Safariの「ぁあ」→' +
-                  'Webサイトの設定→位置情報 で許可できます</span>'
+                ? '<span class="bnnote">Safariの「ぁあ」→サイトの設定→位置情報 で許可できます</span>'
                 : ''))) +
       /* ★押せることが分からないと、だれも気づけません（1行だけ） */
       '<span class="bnnote">※車はタップ長押しで摘めます</span>' +
