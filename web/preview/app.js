@@ -3048,7 +3048,11 @@ function carYell_(el){
     if (!card) return;
     const r = el.getBoundingClientRect(), cr = card.getBoundingClientRect();
     const cx = r.left - cr.left + r.width / 2;
-    const cy = r.top - cr.top + r.height / 2;
+    /* ★上の帯（場所・時刻・ふきだし）と 天気の字には、かぶせません
+         （ご指摘・2026/12/07）。飛ぶ先も、その間に収めます。 */
+    const top = bnTopSafe_(card, true) + 10;
+    const bot = Math.max(top + 20, bnArtBottom_(card) - 10);
+    const cy = Math.max(top, Math.min(r.top - cr.top + r.height / 2, bot));
     const n = 5 + Math.floor(Math.random() * 3);
     for (let i = 0; i < n; i++) {
       const sp = document.createElement('span');
@@ -3057,10 +3061,13 @@ function carYell_(el){
       /* 向きは でたらめ。まん中から外へ、放射状に飛ばします */
       const th = Math.random() * Math.PI * 2;
       const d  = 46 + Math.random() * 54;
+      const dy0 = Math.sin(th) * d;
+      /* 飛ぶ先も、上の帯と天気の間に収めます */
+      const dy = Math.max(top - cy, Math.min(dy0, bot - cy));
       sp.style.left = cx + 'px';
       sp.style.top  = cy + 'px';
       sp.style.setProperty('--dx', Math.round(Math.cos(th) * d) + 'px');
-      sp.style.setProperty('--dy', Math.round(Math.sin(th) * d) + 'px');
+      sp.style.setProperty('--dy', Math.round(dy) + 'px');
       sp.style.animationDelay = (i * 60) + 'ms';
       card.appendChild(sp);
       setTimeout(function (){ try { sp.remove(); } catch (e) {} }, 1400 + i * 60);
@@ -3198,6 +3205,52 @@ const BN_OMG = [
 ];
 
 /** その車の上に、ふきだしを1つ出します（顔も あわせて出します） */
+/**
+ * 絵の中で「ここから下なら、重ならない」という高さを返します。
+ *  ★一番上の帯（場所・時刻・ふきだし）の下はしです。
+ *  ★帯が無い画面では、6px を返します。
+ */
+function bnTopSafe_(card, alsoTaunt){
+  try {
+    const c = card.getBoundingClientRect();
+    let y = 6;
+    const ov = card.querySelector('.bnover');
+    if (ov) {
+      const o = ov.getBoundingClientRect();
+      if (o.height > 0) y = Math.max(y, Math.round(o.bottom - c.top) + 6);
+    }
+    /* 「○○アンロックしてねぇヤツ」が出ている間は、その下にします */
+    if (alsoTaunt) {
+      const tt = card.querySelector('.bntaunt');
+      if (tt && tt.offsetParent !== null) {
+        const t = tt.getBoundingClientRect();
+        if (t.height > 0) y = Math.max(y, Math.round(t.bottom - c.top) + 6);
+      }
+    }
+    return y;
+  } catch (e) { return 6; }
+}
+/**
+ * ここから下へは出さない、という高さ。
+ *  ★天気の行（気温・雨）の **上はし**です。ここを越えると、
+ *    天気の字と重なります（実際に重なっていました・2026/12/07）。
+ *  ★天気の行が無ければ、絵（SVG）の下はしを使います。
+ */
+function bnArtBottom_(card){
+  try {
+    const c = card.getBoundingClientRect();
+    const wx = card.querySelector('.bnwx');
+    if (wx) {
+      const r = wx.getBoundingClientRect();
+      if (r.height > 0) return Math.round(r.top - c.top) - 4;
+    }
+    const sv = card.querySelector('.bnsvg');
+    if (!sv) return 0;
+    const r2 = sv.getBoundingClientRect();
+    return Math.round(r2.bottom - c.top);
+  } catch (e) { return 0; }
+}
+
 function carBub_(el, line){
   try {
     const card = el.closest ? el.closest('.bncard') : null;
@@ -3222,7 +3275,33 @@ function carBub_(el, line){
     let x = (r.left - c.left) + (r.width / 2) - (w / 2);
     x = Math.max(6, Math.min(c.width - w - 6, x));
     bub.style.left = Math.round(x) + 'px';
-    bub.style.top = Math.max(4, Math.round(r.top - c.top - bub.offsetHeight - 6)) + 'px';
+    /*
+     * ★★★ 一番上の帯（場所・時刻・ふきだし）には、ぜったいに重ねません
+     *   （ご指摘・2026/12/07「車のイラスト部分、まだ色んな文字が
+     *     被る状態が発生してます」）。
+     *   前は「車のまうえ、ただし4pxまで」としていたので、
+     *   車が高い所にいると、場所の札やふきだしの上に乗っていました。
+     * ★上に場所が無ければ、**車の下**に出します（重ねるくらいなら下）。
+     */
+    const safe = bnTopSafe_(card, true);
+    const h    = bub.offsetHeight || 28;
+    const art  = bnArtBottom_(card);
+    const low  = art ? (art - h - 4) : (c.height - h - 4);   /* これより下へは出しません */
+    const above = Math.round(r.top - c.top - h - 6);
+    const below = Math.round(r.bottom - c.top + 6);
+    /* ①車の上に置けるなら、そこ ②だめなら車の下 ③どちらも入らなければ、帯のすぐ下
+         （車の上に重なっても、**字どうしは重ねません**） */
+    /*
+     * ★入る場所が無いときは、**出しません**（ご指摘・2026/12/07）。
+     *   「○○アンロックしてねぇヤツ」が出ている8秒のあいだは、
+     *   絵の中に ひとこと ぶんの高さが残りません。
+     *   むりに出すと、天気の字の上に乗ってしまいます。
+     *   顔は窓から出るので、だまっているわけではありません。
+     */
+    if (low < safe) { bub.hidden = true; return; }
+    let y = (above >= safe) ? above : ((below <= low) ? below : safe);
+    y = Math.max(safe, Math.min(y, low));
+    bub.style.top = y + 'px';
   } catch (e) {}
 }
 
@@ -3371,7 +3450,9 @@ function bnTaunt_(){
    *   ぜんぶ この字が受け取ってしまい、何も起きませんでした。
    *   開いた直後の8秒は、一番さわる時間です。
    */
-  box.style.top = '70px';   /* 場所・時刻・ふきだしの下（2026/12/04） */
+  /* ★決め打ちをやめ、**帯の下はしを測って**置きます（2026/12/07）。
+       帯の高さは、場所の名前の長さや画面の幅で変わるためです。 */
+  box.style.top = bnTopSafe_(card) + 'px';
   const away = function (){ try { box.remove(); } catch (e) {} };
   box.addEventListener('click', away);
   setTimeout(away, 8000);
