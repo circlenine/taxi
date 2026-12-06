@@ -1011,6 +1011,9 @@ function bodyWire_(){
     }
     /* 乗り場ランキングの【表の見方】（ご指示・2026/12/03） */
     if (q('[data-mhelp]')) { midHelpPop_(); return; }
+    /* 【計算方法】（ご指示・2026/12/06） */
+    const hw = q('[data-how]');
+    if (hw) { howPop_(hw.dataset.how); return; }
     /* 【説明】は、いま開いているページの話を出します */
     if (q('[data-lead]')) { leadPopup(tab); return; }
     /* 設定の「はじめての案内を もう一度」 */
@@ -1214,6 +1217,14 @@ function render(){
   /* ★【乗り場別】は【％】の中の見方なので、押しどころは【％】を光らせます */
   const litTab = (tab === 'best') ? 'ratio' : tab;
   document.querySelectorAll('[data-t]').forEach(b => b.setAttribute('aria-selected', b.dataset.t === litTab));
+  /* ★いま開いているページの名前を、【メニュー】の中に出します
+       （ご指示・2026/12/06で、行き先の7つを外したため）。
+     これが無いと、どのページを見ているのかが どこにも出ません。 */
+  try {
+    const np = document.getElementById('nowPg');
+    const src = document.querySelector('#more [data-t="' + litTab + '"] b');
+    if (np) np.textContent = src ? src.textContent : '';
+  } catch (e) {}
   htabsFill();
   try { hdrDupe_(); } catch (e) {}
   /* 区切りのよいアンロックを、ふきだしに出します（ご指示・2026/11/25） */
@@ -1558,7 +1569,9 @@ function leadPopup(k){
   const body = leadBody_(k);
   let nm = '';
   try {
-    const tb = document.querySelector('#tabs [data-t="' + k + '"] b');
+    /* ★ページの名前は #more から取ります（2026/12/06）。
+         上の帯から行き先を外したので、そこには もう名前がありません。 */
+    const tb = document.querySelector('#more [data-t="' + k + '"] b');
     if (tb) nm = (tb.textContent || '').trim();
   } catch (e) {}
   if (!body) { calcPopup('このページ', ['まだ説明がありません。']); return; }
@@ -1974,6 +1987,39 @@ function troPopOffSet(on){
   try { localStorage.setItem(TRO_POP_KEY, on ? '1' : '0'); } catch (e) {}
 }
 
+/* ================================================================
+ *  計算方法（ご指示・2026/12/06
+ *    「しっかりと計算方法を明記すること（誰が見ても突っ込まれないように）」）
+ *
+ *  ★書いた式は、**実際に動いている中身と1つずつ突き合わせて**います。
+ *    合っていない式を出すのは、嘘を配るのと同じです。
+ *  ★画面を直したら、ここも直します。どちらか片方だけを直しません。
+ * ================================================================ */
+const HOW_TXT = {
+  best: ['数えるもと … えらんだ乗り場の記録のうち、乗せた時刻の入っているものです。',
+    '時間帯 … 乗せた時刻の「時台」です。0〜6時は その夜の続きとして、24〜30時と書きます。',
+    'その1時間だけでは3件に届かないので、前後1時間をふくめて数えています（25時台＝24・25・26時台）。',
+    '3件未満の時間帯は出しません。1件は、たまたまの1本だからです。',
+    'ロング率 ＝ ロング（¥10,000以上）の本数 ÷ 金額の入った本数 × 100',
+    '平均 ＝ 金額のたし算 ÷ 金額の入った本数',
+    '件数 ＝ 金額の入った本数です。',
+    '金額が「不明」の記録は、平均にもロング率にも数えていません。0円として数えると、どちらも低く出て嘘になります。',
+    'おすすめの時間帯 … ロング率の高い順です。同じときは、1本の平均金額が高いほうを選びます。'],
+  map: ['ピンの中の数字 … その乗り場の件数です（金額が「不明」の記録もふくみます）。',
+    'ピンの大きさ … 件数が多いほど大きくなります。',
+    'ピンの色 … その乗り場で一番多い金額帯です（金額の入った記録だけで決めています）。',
+    'ショート＝¥4,999以下／ミドル＝¥5,000〜9,999／ロング＝¥10,000以上',
+    '同じ数で並んだときは、高いほうの帯を色にします。',
+    'ピンは、乗り場のあるあたりを指しています。1件ごとの正確な場所ではありません。',
+    '地図を近づけると、1件ずつのピンに変わります。']
+};
+const HOW_TTL = { best: '乗り場別 オススメ時間帯', map: '地図のピン' };
+function howPop_(k){
+  const L = HOW_TXT[k];
+  if (!L) return;
+  calcPopup(HOW_TTL[k] || 'この画面', L, '　の計算方法');
+}
+
 function troPopup(got){
   /* 切っておられるときは、箱を出しません（しるしは付いたままです） */
   if (troPopOff()) return;
@@ -2363,11 +2409,15 @@ const TUT_STEPS = [
   { t:'ratio',h:'ここが【パーセント】',
     b:'ロング（¥10,000以上）が出やすい所と時間や。\n①②③の番号どおりに押したら、つながって分かる。' },
   { t:'map',  h:'ここが【地図】',
-    b:'乗り場に丸が出る。丸の色は金額の割合や。\n赤が多い所ほど、ロングが出てる。' },
-  { t:'in',   h:'あとは【もっと】',
-    b:'イベント・トロフィー・日報・設定は【もっと】の中。\n上のメニューは、どこを見てても ずっと出てる。' },
-  { t:'in',   h:'ふきだしは、下に出てる',
-    b:'画面の下のふきだしは、▼で たためる。\n上の帯も、▲で たためるで。' },
+    b:'乗り場にピンが立つ。とがった先が その場所や。\nピンの中の塗りは金額の割合、数字は件数。\n赤が多い所ほど、ロングが出てる。' },
+  /* ★上の帯から行き先を外したので、ここも直しました（2026/12/06）。
+       合っていないと、はじめての方が「書いてある所が無い」と迷います。 */
+  { t:'in',   h:'行き先は【メニュー】から',
+    b:'上の【メニュー】を押したら、行き先が ぜんぶ出る。\nいま開いてるページの名前も、そこに出てるで。' },
+  /* ★下に貼り付けていた ふきだしは、やめました（ご指示・2026/12/04）。
+       いまは【記録】の一番上の絵の中、時刻の右に出ます。 */
+  { t:'in',   h:'ふきだしは、絵の中',
+    b:'絵の右上のふきだしは、押したら足せる。\n上の帯は、▲で たためるで。' },
   { t:'in',   h:'ほな、いこか',
     b:'困ったら、上の【?】を押したらええ。\nその画面の数え方まで、ちゃんと書いたる。へへ･･･。' }
 ];
@@ -3216,6 +3266,8 @@ function bnTaunt_(){
  * ================================================================ */
 const BN_HAPS = ['boom', 'rocket', 'ufo', 'meteor', 'money', 'kaiju'];
 let bnHapT_ = 0;
+/* 1回めの いきなり起きることを、もう出したか（開いて数秒後に1回だけ） */
+let bnHapDone_ = false;
 function bnHapStop_(){
   try { clearTimeout(bnHapT_); } catch (e) {}
   bnHapT_ = 0;
@@ -3233,15 +3285,25 @@ function bnHapStart_(){
     if (window.matchMedia &&
         window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   } catch (e) {}
-  const next = function (){
+  /*
+   * ★1回めは、開いて数秒後に出します（ご指示・2026/12/06
+   *   「車のランダムイベントのタイミングが少し遅いので、
+   *     開いて数秒後には何かランダムイベントを起こしてください」）。
+   *   25〜55秒のままだと、開いてすぐ閉じた方には一度も出ませんでした。
+   *   2回めからは、これまでどおり 25〜55秒おきです。
+   */
+  const next = function (first){
+    const ms = first ? (2600 + Math.floor(Math.random() * 2400))
+                     : (25000 + Math.floor(Math.random() * 30000));
     bnHapT_ = setTimeout(function (){
+      bnHapDone_ = true;
       /* ★3回に1回くらいは、寸劇のほうを出します（ご指示・2026/11/30）。
            同じ爆発ばかりだと、すぐ飽きるためです。 */
       try { if (Math.random() < 0.34) bnSkit_(); else bnHapGo_(); } catch (e) {}
-      next();
-    }, 25000 + Math.floor(Math.random() * 30000));
+      next(false);
+    }, ms);
   };
-  next();
+  next(!bnHapDone_);
 }
 /** 1つ起こします（絵の中に足して、数秒で外します） */
 function bnHapGo_(k){
@@ -3854,15 +3916,33 @@ function bannerSvg(area, sky, wx){
  * ---------------------------------------------------------- */
 let bnWx = null, bnWxAt = 0, bnPos = null;
 /* 場所を、いつ読んだか。そのときの様子（読み中・読めた・読めない） */
-let bnPosAt = 0, bnPosState = 'none';
+let bnPosAt = 0, bnPosState = 'none', bnPosAcc = 0;
 /* 場所は10分で古いものとみなし、読み直します（走っているため） */
 const BN_POS_FRESH = 10 * 60000;
+/* ★1時間より古い場所は、**いまの場所として出しません**（ご指摘・2026/12/06
+     「現在について、私が今見てるのは今里なのに、どうして梅田になってるのですか？」）。
+   前に読んだ場所を、どれだけ古くても「いまここ」として出していたので、
+   梅田で開いた日の場所が、今里で開いた日にも そのまま出ていました。 */
+const BN_POS_OLD = 60 * 60000;
+/* ★ざっくりしすぎた場所も、地名にしません。
+     インターネットの出口から当てた場所は、数十kmずれて
+     **たいてい街のまん中（梅田）**に出ます。これを「いまここ」と
+     書くと、今里にいるのに梅田と出ます。3kmより粗ければ書きません。 */
+const BN_ACC_MAX = 3000;
 const BN_ASK_KEY = 'tn_bn_asked';
 
 /** 絵の中に出す「いまいる所」。読めていなければ、地名を書きません */
 function bnWhere_(area){
-  if (!bnPos) return (bnPosState === 'asking') ? '確かめています…' : '場所は未設定';
+  if (!bnPos || bnPosRough_()) {
+    return (bnPosState === 'asking') ? '確かめています…' : '場所は未設定';
+  }
   return area.n;
+}
+/** 場所が ざっくりしすぎているか（粗い・古い）。粗ければ地名を書きません */
+function bnPosRough_(){
+  if (bnPosAcc && bnPosAcc > BN_ACC_MAX) return true;
+  if (bnPosAt && (Date.now() - bnPosAt) > BN_POS_OLD) return true;
+  return false;
 }
 /** 絵の中の時計（秒まで）。1秒ごとに書きかえます */
 function bnClockTxt_(){
@@ -4214,7 +4294,9 @@ function bannerCard(){
        *   （ご指摘・2026/12/04「今里なのに、梅田と表示されてるのはおかしい」）。
        *   場所を読めていないのに、一番上の area（梅田）を出していました。
        */
-      (bnPos
+      /* ★ざっくりしすぎた場所も「合わせています」と書きません（2026/12/06）。
+             そのときは、もう一度 読み直せるボタンを出します。 */
+      (bnPos && !bnPosRough_()
         ? '<span class="bnnote">いまいる所に合わせています' +
           (bnPosAt ? '（' + bnAgo_(bnPosAt) + '）' : '') + '</span>'
         : (bnPosState === 'asking'
@@ -4240,16 +4322,19 @@ function bnPosLoad(){
     const raw = localStorage.getItem(BN_POS_KEY);
     if (raw) {
       const o = JSON.parse(raw);
-      if (o && isFinite(o.la)) {
+      /* ★古い場所は、いまの場所として出しません（2026/12/06）。
+             天気は大阪で変わらないので、位置だけは残します。 */
+      if (o && isFinite(o.la) && (Date.now() - (+o.at || 0)) < BN_POS_OLD) {
         bnPos = { la: o.la, lo: o.lo };
         bnPosAt = +o.at || 0;
+        bnPosAcc = +o.acc || 0;
         bnPosState = 'ok';
       }
     }
   } catch (e) {}
 }
 function bnPosSave(){
-  try { localStorage.setItem(BN_POS_KEY, JSON.stringify({ la: bnPos.la, lo: bnPos.lo, at: bnPosAt })); } catch (e) {}
+  try { localStorage.setItem(BN_POS_KEY, JSON.stringify({ la: bnPos.la, lo: bnPos.lo, at: bnPosAt, acc: bnPosAcc })); } catch (e) {}
 }
 /*
  * ★開いた場所に、自動で合わせます（ご指示・2026/12/04
@@ -4272,6 +4357,7 @@ function bnAsk(force){
       navigator.geolocation.getCurrentPosition(function (p){
         bnPos = { la: p.coords.latitude, lo: p.coords.longitude };
         bnPosAt = Date.now();
+        bnPosAcc = +p.coords.accuracy || 0;
         bnPosState = 'ok';
         bnPosSave();
         bnTick(true);
@@ -4279,7 +4365,11 @@ function bnAsk(force){
       }, function (){
         bnPosState = 'ng';
         if (tab === 'in') render();
-      }, { enableHighAccuracy: false, timeout: 8000, maximumAge: 300000 });
+      /* ★ちゃんと読みます（2026/12/06）。
+             粗い読み方だと、インターネットの出口から当てた場所
+             （梅田あたり）が返ってきて、今里にいるのに梅田と出ます。
+             前に読んだものを使いまわすのも、1分までにします。 */
+      }, { enableHighAccuracy: true, timeout: 9000, maximumAge: 60000 });
     };
     if (force) { go(); return; }
     /* すでに許してくださっていれば、黙って読みます */
@@ -4294,18 +4384,22 @@ function bnAsk(force){
     bnAskOnce_(go);
   } catch (e) {}
 }
-/* まだ一度も聞いていない機械でだけ、1回だけ聞きます（毎回は聞きません） */
+/* ★聞くのは「1回の開きにつき1回」まで（2026/12/06）。
+     前は「その機械で1回だけ」でした。はじめに出た問いを
+     うっかり閉じてしまうと、**二度と聞かないまま**になり、
+     場所がずっと読めませんでした。
+     それでも、1回の開きで何度も問わないことは変わりません。 */
 function bnAskOnce_(go){
   try {
-    if (localStorage.getItem(BN_ASK_KEY) === '1') return;
-    localStorage.setItem(BN_ASK_KEY, '1');
+    if (sessionStorage.getItem(BN_ASK_KEY) === '1') return;
+    sessionStorage.setItem(BN_ASK_KEY, '1');
   } catch (e) {}
   go();
 }
 /* 古くなっていたら、読み直します（10分ごと） */
 function bnPosFresh_(){
   if (bnPosState === 'asking') return;
-  if (bnPos && (Date.now() - bnPosAt) < BN_POS_FRESH) return;
+  if (bnPos && !bnPosRough_() && (Date.now() - bnPosAt) < BN_POS_FRESH) return;
   bnAsk(false);
 }
 
@@ -4930,11 +5024,12 @@ const filterChips = (full) => `<div class="filt${filtOpen ? '' : ' shut'}">
     </select></div>
   <div class="frow"><label>期間</label>${periodSel()}</div>
   ${prangeBox()}` : ''}
-  <!-- ★いま何で絞っているかを、すぐ下に出します。
-       絞ったまま忘れると、数字を読み違えます。 -->
-  ${filtOn() ? `<div class="fnow">いま：${esc(filtNowText())}</div>
-  <div class="frow one">
-    <button class="chip warn rst" id="fClear">絞り込みを解除</button></div>` : ''}
+  <!-- ★ここには「いま：〜」と【絞り込みを解除】を もう一度 出していました。
+         どちらも見出しの行に 同じものが出ているので、やめました
+         （ご指示・2026/12/06「被ってる情報はひとつにまとめる」
+           「いろんなボタンが多すぎてごちゃごちゃし過ぎ」）。
+       ★いま何で絞っているかは、見出しの行に出ます（たたんでも見えます）。
+         【絞り込みを解除】も、そこに1つだけ置いてあります。 -->
   </div>
 </div>`;
 
@@ -5935,6 +6030,23 @@ function toast_(msg){
   } catch (e) {}
 }
 
+/**
+ * その乗り場で「一番多い金額帯」の色（ご指示・2026/12/06
+ *   「地図に関してはもっと、ピンを指すような形で、
+ *     もっと分類して見分けがつく形にしてください」）。
+ * ★ピンのふちに使います。遠目でも、ロングの多い所が見分けられます。
+ * ★同じ数で並んだときは、**高いほうの帯**にします。
+ * ★金額が1件も入っていなければ、灰色です（0円として数えません）。
+ */
+function bandDom_(o){
+  let best = null;
+  BANDS.forEach(function (bd){
+    const n = o[bd.k] || 0;
+    if (!n) return;
+    if (!best || n >= best.n) best = { n: n, c: bd.c, k: bd.k };
+  });
+  return best ? best.c : '#8A8F98';
+}
 function bandPie_(o){
   const ps = BANDS.map(function (bd){ return { c: bd.c, p: bandPct(o, bd.k) }; })
     .filter(function (x){ return x.p > 0; });
@@ -5998,13 +6110,18 @@ function paneMap(){
              どこに丸されてるかすぐに見分けできませんし
              色の違いの説明もしっかり記載してください」） -->
     <div class="pinleg">
-      <div class="pl1"><b>色</b>＝その乗り場の、1本の平均</div>
+      <!-- ★ここは「1本の平均」と書いていましたが、いま塗っているのは
+             **金額帯の割合**です。画面に書いたことと、出ているものを
+             食い違わせないよう、書き直しました（2026/12/06）。 -->
+      <div class="pl1"><b>ピンの中の塗り</b>＝金額帯の割合（内わけ そのまま）</div>
+      <div class="pl1"><b>ピンのふちの色</b>＝一番多い金額帯</div>
       <div class="legend">
         <span><i style="background:${BANDS[0].c}"></i>${BANDS[0].n}（${BANDS[0].d}）</span>
         <span><i style="background:${BANDS[1].c}"></i>${BANDS[1].n}（${BANDS[1].d}）</span>
         <span><i style="background:${BANDS[2].c}"></i>${BANDS[2].n}（${BANDS[2].d}）</span>
       </div>
-      <div class="pl1"><b>大きさと、中の数字</b>＝件数です。</div>
+      <div class="pl1"><b>大きさと、中の数字</b>＝件数です。
+        <button class="howbtn" type="button" data-how="map">計算方法</button></div>
       ${spotOn ? '<div class="pl1"><b>白いひし形</b>＝有名な場所とホテル（記録ではありません）</div>' : ''}
     </div></div>`;
 
@@ -6267,10 +6384,21 @@ function mapBoot(){
              色の上でも読めるよう、字のうしろに濃い丸を敷きます。 */
           const o2 = bandCount(o.rows);
           const pie = bandPie_(o2);
-          const ic = L.divIcon({ className: 'pindot pie', iconSize: [d, d],
-            iconAnchor: [d / 2, d / 2],
-            html: '<span style="width:' + d + 'px;height:' + d + 'px;background:' +
-                  pie + '"><b>' + o.rows.length + '</b></span>' });
+          /* ★ピンの形にします（ご指示・2026/12/06
+                 「もっと、ピンを指すような形で、もっと分類して
+                   見分けがつく形にしてください」）。
+             前は ただの丸だったので、地図のどこを指しているのかが
+             あいまいでした。いまは下のとがった先が、その場所を指します。
+             ・丸の塗り … 金額帯の割合（内わけ そのまま）
+             ・ふちの色 … 一番多い金額帯（遠目の見分け）
+             ・中の数字 … 件数 */
+          const dom = bandDom_(o2);
+          const ic = L.divIcon({ className: 'pinpin', iconSize: [d, d + 11],
+            iconAnchor: [d / 2, d + 11],
+            html: '<span class="ph" style="width:' + d + 'px;height:' + d +
+                  'px;background:' + pie + ';border-color:' + dom + '">' +
+                  '<b>' + o.rows.length + '</b></span>' +
+                  '<i class="pt" style="border-top-color:' + dom + '"></i>' });
           L.marker([o.lat, o.lon], { icon: ic, zIndexOffset: 200 })
             .bindPopup('<b>' + esc(o.key) + 'のあたり</b><br>' + o.rows.length + '件' +
               '<br>1本の平均 ' + (a.fare ? yen(a.fare) : '不明') +
@@ -8123,7 +8251,9 @@ function bestTimeCard(D, noFilt){
       '<div class="empty">' + msg + '</div></div>';
   }
 
-  /* 一番よい時間（ロング率が高い順。同じならロングの平均金額が高いほう） */
+  /* 一番よい時間（ロング率が高い順。同じなら、1本の平均金額が高いほう）
+       ★【計算方法】の箱（HOW_TXT.best）にも、同じことを書いています。
+         どちらか片方だけを直すと、画面が嘘になります。 */
   const top = rows.slice().sort((a2, b2) => b2.L - a2.L || b2.avg - a2.avg)[0];
   const body = rows.map(function (x){
     const on = (x === top);
@@ -8141,10 +8271,24 @@ function bestTimeCard(D, noFilt){
          平日と金土では、同じ乗り場でも狙う時間が違うためです。
          はじめは たたんであるので、表がすぐ見えます。 */
     fch +
-    '<p class="note"><b>' + esc(pick) + ' は、' + top.h + '時台</b>が一番よさそうです' +
-    '（ロング ' + top.L + '%・平均 ' + yen(top.avg) + '・' + top.o.n + '件）。</p>' +
+    /*
+     * ★おすすめの乗り場を、一番大きく出します（ご指摘・2026/12/06
+     *   「これだと、どこの乗り場が良いのか、パッと見で分かりません
+     *     おすすめの乗り場名がしっかり目立つ形にしてください」）。
+     *   前は、ほかの注意書きと同じ小さな字で1行に混ぜていたので、
+     *   肝心の乗り場名が埋もれていました。
+     */
+    '<div class="bestbig">' +
+      '<span class="bbl">おすすめの乗り場</span>' +
+      '<b class="bbp">' + esc(pick) + '</b>' +
+      '<span class="bbt">' + top.h + '時台</span>' +
+      '<span class="bbm">ロング ' + top.L + 'パーセント／平均 ' + yen(top.avg) +
+        '／' + top.o.n + '件</span>' +
+    '</div>' +
     '<div class="btlist">' + body + '</div>' +
-    '<p class="note">時刻の順。前後1時間をふくめて数え、3件未満は出しません。</p>' +
+    '<p class="note">時刻の順。数字はロング率（パーセント）。' +
+      '前後1時間をふくめて数え、3件未満は出しません。' +
+      '<button class="howbtn" type="button" data-how="best">計算方法</button></p>' +
     '<div class="legend">' + BANDS.map(bd => '<span><i style="background:' + bd.c + '"></i>' + bd.n + '</span>').join('') + '</div></div>';
 }
 
@@ -10149,7 +10293,10 @@ function fabWire(){
             const sb = (b.querySelector('i') || {}).textContent || '';
             const dt = b.querySelector('.dot');
             const nd = (dt && !dt.hidden) ? '<span class="dot"></span>' : '';
-            return '<button class="msrow" data-t="' + esc(b.dataset.t) + '">' +
+            /* いま開いているページに、色を付けます（2026/12/06） */
+            const litT = (tab === 'best') ? 'ratio' : tab;
+            return '<button class="msrow" data-t="' + esc(b.dataset.t) + '"' +
+              (b.dataset.t === litT ? ' aria-selected="true"' : '') + '>' +
               '<b>' + nd + esc(nm) + '</b><i>' + esc(sb) + '</i></button>';
           }).join('') + '</div>');
       }
@@ -11227,9 +11374,8 @@ function wire(){
   /* ★「絞り込みを解除」は、ぜんぶ元に戻します（乗り場だけでは、
        曜日や期間が残ったままになり、数字を読み違えます）。 */
   if (kcl) kcl.onclick = function () { grab(); filtClear(); render(); };
-  const fc = document.getElementById('fClear');
-  if (fc) fc.onclick = function () { grab(); filtClear(); render(); };
-  /* ★たたんだままでも押せる「絞り込みを解除」 */
+  /* ★「絞り込みを解除」は、見出しの行の1つだけです（2026/12/06）。
+       中にもう1つ置いていましたが、同じものなのでやめました。 */
   const fc2 = document.getElementById('fClear2');
   if (fc2) fc2.onclick = function () { grab(); filtClear(); render(); };
   /* ★絞り込みを 開く・たたむ（2026/11/22）。
