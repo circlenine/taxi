@@ -1219,6 +1219,9 @@ function render(){
   if (tab === 'mina') { tab = 'in'; try { tabSave(); } catch (e) {} }
   const litTab = (tab === 'best') ? 'ratio' : tab;
   document.querySelectorAll('[data-t]').forEach(b => b.setAttribute('aria-selected', b.dataset.t === litTab));
+  /* ★顔と、顔から出る字を、上の帯に出します（ご指示・2026/12/07）。
+       10秒ごとに、ふわっと入れ替わります（hFaceTick_）。 */
+  try { hFaceStart_(); } catch (e) {}
   /* ★自分の段（Lv）を、上の帯に出します（ご指示・2026/12/07）。
        押すと【トロフィー】へ飛びます（data-goto は bodyWire_ が受けます）。 */
   try {
@@ -4370,6 +4373,46 @@ function bannerCard(){
   '</div>';
 }
 
+/* ================================================================
+ *  上の帯の顔と、顔から出る字（ご指示・2026/12/07）
+ *
+ *  ★4人のうち1人を、でたらめに出します。10秒ごとに入れ替わります。
+ *  ★字は、各自が決めた「顔から出る字」です（faces で変えられます）。
+ *  ★動きを切っておられる方の画面では、入れ替えません（1人のまま）。
+ *  ★時計と同じで、**1つの時計だけ**を動かします（画面を作り直しても
+ *    立て直しません）。立て直すと、どんどん速くなります。
+ * ================================================================ */
+let hFaceT_ = 0;
+function hFaceStart_(){
+  const el = document.getElementById('hFace');
+  if (!el) return;
+  hFaceSet_();
+  if (hFaceT_) return;
+  try {
+    if (window.matchMedia &&
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  } catch (e) {}
+  hFaceT_ = setInterval(hFaceSet_, 10000);
+}
+function hFaceSet_(){
+  const el = document.getElementById('hFace');
+  if (!el) return;
+  try {
+    const f = FACES[Math.floor(Math.random() * FACES.length)];
+    const img = el.querySelector('img'), tx = el.querySelector('i');
+    if (!img || !tx) return;
+    el.classList.remove('on');
+    /* いちど消してから出すと、ふわっと入れ替わって見えます */
+    setTimeout(function (){
+      img.src = sayFaceSrc(f.k, true);
+      img.alt = f.n;
+      tx.textContent = String(f.fx || '');
+      el.hidden = false;
+      el.classList.add('on');
+    }, 180);
+  } catch (e) {}
+}
+
 /* 場所（すでに許してくださっているときだけ、黙って読みます） */
 function bnPosLoad(){
   try {
@@ -5049,7 +5092,7 @@ function filtOpenSet(v){
 const filterChips = (full) => `<div class="filt${filtOpen ? '' : ' shut'}">
   <div class="fhrow">
     <button class="fhead" id="fHead" type="button">
-      <b>絞り込み</b><i>${esc(filtOn() ? filtNowText() : 'すべての記録')}</i>
+      <b>≡ 絞り込み</b><i>${esc(filtOn() ? filtNowText() : 'すべての記録')}</i>
       <span class="fmark">▼</span></button>
     ${filtOn() ? '<button class="chip warn rst" id="fClear2">絞り込みを解除</button>' : ''}
   </div>
@@ -8719,14 +8762,22 @@ function paneRatio(){
   let hrs = [];
   if (D.length) {
     const hs = D.map(r => Math.floor(r.dep));
-    for (let h = Math.min(...hs); h <= Math.max(...hs); h++) hrs.push(h);
+    /* ★記録が1件も無い時間は、棒を出しません（ご指示・2026/12/07
+         「横スクロールしなければいけない形にするのは極力やめて」）。
+       空の棒を並べるほど 横に長くなり、読む値打ちもありません。 */
+    for (let h = Math.min(...hs); h <= Math.max(...hs); h++) {
+      if (hs.indexOf(h) !== -1) hrs.push(h);
+    }
     const hrow = hrs.map(function (h){
       const t = D.filter(r => Math.floor(r.dep) === h);
       return { h: h, o: bandCount(t), avg: bandAvg(t) };
     }).filter(x => x.o.n >= HOT_MIN_N);
     const bestH = hrow.slice().sort((a, b) => bandPct(b.o, 'L') - bandPct(a.o, 'L'))[0];
 
-    const cw = 54, L = 10, T = 22, BH = 210;
+    /* ★横に動かさずに、1画面へ収めます（ご指示・2026/12/04）。
+         幅を決める係は、ほかのグラフと同じ gCellW_ です。 */
+    const cwInfo = gCellW_(hrs.length, 12, 22, 22, 42, 54);
+    const cw = cwInfo.cw, L = 10, T = 22, BH = 210;
     const W = L + hrs.length * cw + 12, H = T + BH + 62;
     let g = '<svg viewBox="0 0 ' + W + ' ' + H + '" width="' + W + '" height="' + H + '">';
     hrs.forEach(function (h, i){
@@ -8737,7 +8788,9 @@ function paneRatio(){
       g += '<g class="hbar' + (on ? ' on' : '') + '" data-hr="' + h + '" style="cursor:pointer">';
       g += '<rect x="' + (x + 2) + '" y="' + (T - 6) + '" width="' + (cw - 4) + '" height="' + (BH + 56) +
            '" rx="8" fill="' + (on ? 'rgba(240,163,59,.16)' : 'transparent') + '"/>';
-      g += '<text class="axis" x="' + (x + cw/2) + '" y="' + (T + BH + 20) + '" text-anchor="middle">' + h + '時</text>';
+      /* 細いときは「時」を省きます（字が切れるより、数字が読めるほうが大事） */
+      g += '<text class="axis" x="' + (x + cw/2) + '" y="' + (T + BH + 20) +
+           '" text-anchor="middle">' + h + (cw >= 34 ? '時' : '') + '</text>';
       g += '<text class="glab" x="' + (x + cw/2) + '" y="' + (T + BH + 34) + '" text-anchor="middle">' + o.n + '件</text>';
       /* ★その時間に、具体的にどこでロングが出たのかを 1つ書きます
            （ご指摘・2026/11/25「ロングが出やすい時間帯の棒グラフは、
@@ -8745,12 +8798,28 @@ function paneRatio(){
          前後1時間をふくめて数えます（1時間だけでは3件に届かないため）。
          3件に届く乗り場が無ければ、何も書きません（1件は たまたまの1本）。 */
       {
+        /* ★★★ どの棒にも、乗り場の名前を書きます（ご指摘・2026/12/07
+               「これ、なんの乗り場なのか、まるでわかりません」）。
+             前は「ロングが出た乗り場」だけだったので、
+             ロングの無い時間は 名前が1つも出ず、何の棒か分かりませんでした。
+           ・ロングが出ていれば その乗り場（黄色）
+           ・出ていなければ、その時間に一番 多い乗り場（白）
+           前後1時間をふくめて数えます（1時間だけでは3件に届かないため）。 */
         const wide = D.filter(function (r){ return Math.abs(Math.floor(r.dep) - h) <= 1; });
         const rk = longRank(wide);
+        let pname = '', pcol = '#FFD36E';
         if (rk.length) {
-          const nm = fitLabel(String(rk[0].p || ''), cw - 4);
+          pname = String(rk[0].p || '');
+        } else {
+          const cnt = {};
+          wide.forEach(function (r){ if (r.place) cnt[r.place] = (cnt[r.place] || 0) + 1; });
+          const top = Object.keys(cnt).sort(function (a2, b2){ return cnt[b2] - cnt[a2]; })[0];
+          if (top) { pname = top; pcol = '#FFFFFF'; }
+        }
+        if (pname) {
+          const nm = fitLabel(pname, cw - 2);
           g += '<text class="glab" x="' + (x + cw/2) + '" y="' + (T + BH + 48) +
-               '" text-anchor="middle" fill="#FFD36E" style="font-size:' +
+               '" text-anchor="middle" fill="' + pcol + '" style="font-size:' +
                Math.min(9.5, nm.fs) + 'px">' + esc(nm.lines[0]) +
                (nm.lines.length > 1 ? '…' : '') + '</text>';
         }
@@ -8773,7 +8842,7 @@ function paneRatio(){
     out += '<div class="card"><h2>ロングが出やすい時間帯</h2>' +
       (bestH ? '<p class="note">一番は <b>' + bestH.h + '時台</b>（ロング ' +
         bandPct(bestH.o, 'L') + '%・平均 ' + yen(bestH.avg) + '・' + bestH.o.n + '件）です。' +
-        '黄色はロングが出た乗り場、棒を押すとその時間だけになります。</p>' : '') +
+        '棒の下は乗り場（黄色＝ロングが出た所）。押すとその時間だけになります。</p>' : '') +
         '<div class="snote">← 横にスクロールできます（横画面推奨）</div>' +
       '<div class="scroll fb">' + g + '</div>' +
       '<div class="legend">' + BANDS.map(bd => '<span><i style="background:' + bd.c + '"></i>' + bd.n + '</span>').join('') + '</div></div>';

@@ -3484,6 +3484,17 @@ nav#tabs.topnav button[aria-selected=true]{background:var(--andonink);
 nav#tabs.topnav button#fabMenu.open{background:var(--andonink);
   border-color:var(--andonink);color:#FFFFFF;font-weight:800}
 nav#tabs.topnav button .dot{width:6px;height:6px;border-radius:50%;background:var(--gold)}
+/* ★上の帯の顔と、顔から出る字（ご指示・2026/12/07）。
+     10秒ごとに、ふわっと入れ替わります。細い機種では 字だけ消します
+     （顔が消えると、だれの言葉か分からなくなるため）。 */
+.hface{flex:none;display:flex;align-items:center;gap:5px;min-width:0;margin-right:6px;
+  opacity:0;transition:opacity .35s ease}
+.hface.on{opacity:1}
+.hface img{width:26px;height:26px;object-fit:contain;flex:none}
+.hface i{font-style:normal;font-size:10.5px;color:#FFFFFF;opacity:.95;
+  max-width:92px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media (max-width:390px){.hface i{display:none}}
+@media (prefers-reduced-motion:reduce){.hface{transition:none}}
 /* ★自分の段（Lv）。上の帯の右の空きに置きます（ご指示・2026/12/07）。
      押すと【トロフィー】へ飛びます。走りながらでも押せる大きさにします。 */
 .lvchip{flex:none;background:linear-gradient(180deg,rgba(255,197,61,.22),rgba(255,197,61,.08));
@@ -3762,6 +3773,15 @@ body.saycl .toc{bottom:calc(42px + env(safe-area-inset-bottom, 0px)) !important}
   min-width:19px;height:19px;padding:0 4px;border-radius:999px;
   background:rgba(8,14,26,.86);color:#FFFFFF;font-size:12px;font-weight:800;
   line-height:1;text-shadow:none;letter-spacing:0}
+/* ★列の多い表も、できるだけ横に動かさずに収めます
+     （ご指示・2026/12/07「表の横幅が、外枠よりはみ出るのをやめて」）。
+   字と余白を詰め、**数字以外の欄は折り返す**ようにします。
+   それでも入らないほど列が多いときだけ、横に動きます。 */
+@media (max-width:430px){
+  .scroll table{width:100%}
+  .scroll th,.scroll td{padding:6px 5px;font-size:12px}
+  .scroll td:not(.n),.scroll th:not(.n){white-space:normal;overflow-wrap:anywhere}
+}
 /* ★まとめたピンは「ピンの形」にします（ご指示・2026/12/06
      「もっと、ピンを指すような形で、もっと分類して
        見分けがつく形にしてください」）。
