@@ -1,48 +1,169 @@
 {
- "at": "2026-12-04 15:38",
+ "at": "2026-12-07 00:08",
  "days": [
   {
-   "d": "2026-12-04",
+   "d": "2026-12-07",
    "list": [
     {
-     "v": "京セラドーム大阪",
-     "t": "EXILE（搬入（初日））　📅 公演は 12/5 から2日間［コンサート］",
-     "k": "hanyu",
-     "s": "",
-     "e": "",
-     "g": false,
-     "sk": "",
-     "ek": "",
-     "a": "",
-     "r": "",
-     "u": "https://onetoone-jp.com/schedule.php",
-     "al": [],
-     "au": "30代から50代の女性が中心。熱心なファンが多く、家族連れも見受けられる。",
-     "kn": "今回は「EXILE」単独としては久しぶりの大型ドームツアーです。ファン待望の楽曲披露も期待されています。",
-     "av": "メンバーの卒業や脱退、過去の不祥事に関する話題。",
-     "cap": 36000
-    },
-    {
-     "v": "Zepp Osaka Bayside",
-     "t": "エヴァネッセンス待望のヘッドラインツアーが決定！",
+     "v": "大阪城ホール",
+     "t": "大和地所スペシャル 超プロ野球ULTRA",
      "k": "event",
-     "s": "19:00",
-     "e": "21:30",
+     "s": "18:00",
+     "e": "21:00",
      "g": true,
      "sk": "開演",
      "ek": "",
      "a": "",
      "r": "",
-     "u": "https://www.zepp.co.jp/hall/osakabayside/schedule/",
+     "u": "https://www.osaka-johall.com/event/",
      "al": [],
-     "au": "",
-     "kn": "",
-     "av": "",
-     "cap": 2882
+     "au": "20代から40代が中心。男女比は男性6割、女性4割程度。",
+     "kn": "セ・パ両リーグのスター選手が集結し、球団の垣根を越えた競技やトークで素顔が見られるのが見どころです。",
+     "av": "選手の故障や移籍、去就に関するセンシティブな話題。",
+     "cap": 16000
     },
     {
-     "v": "クールジャパンパーク大阪 WWホール",
-     "t": "聖地X（搬入（初日））　📅 公演は 12/5 から3日間［舞台］",
+     "v": "京セラドーム大阪",
+     "t": "藤井風（搬入（初日））　📅 公演は 12/10 から4日間［コンサート］",
+     "k": "hanyu",
+     "s": "",
+     "e": "",
+     "g": false,
+     "sk": "",
+     "ek": "",
+     "a": "",
+     "r": "",
+     "u": "https://onetoone-jp.com/schedule.php",
+     "al": [
+      {
+       "l": "name",
+       "u": "",
+       "n": "藤井風"
+      },
+      {
+       "l": "公式サイト",
+       "u": "https://fujiikaze.com/"
+      },
+      {
+       "l": "X",
+       "u": "https://x.com/FujiiKaze"
+      },
+      {
+       "l": "Instagram",
+       "u": "https://www.instagram.com/fujiikaze/"
+      },
+      {
+       "l": "YouTube",
+       "u": "https://www.youtube.com/channel/UCNIy6zQyP7SuLEIaiwymfUA"
+      }
+     ],
+     "au": "20代～40代の女性が中心。熱心なファンが多く、幅広い年齢層から支持されている。",
+     "kn": "今回のツアーは「Best of Fujii Kaze」というタイトルで、初のベスト盤を携えた内容です。",
+     "av": "",
+     "cap": 36000
+    },
+    {
+     "v": "フェスティバルホール",
+     "t": "トータス松本 ライブ2026 Good Times",
+     "k": "event",
+     "s": "18:30",
+     "e": "21:00",
+     "g": true,
+     "sk": "開演",
+     "ek": "",
+     "a": "",
+     "r": "",
+     "u": "https://www.festivalhall.jp/events/list/2026/12/",
+     "al": [
+      {
+       "l": "name",
+       "u": "",
+       "n": "トータス松本"
+      },
+      {
+       "l": "公式サイト",
+       "u": "http://www.tortoisematsumoto.com/"
+      },
+      {
+       "l": "Instagram",
+       "u": "https://www.instagram.com/tortoise_matsumoto_official/"
+      },
+      {
+       "l": "YouTube",
+       "u": "https://www.youtube.com/channel/UCJdXNM9y6jSp_3ubD4oH2Ww"
+      }
+     ],
+     "au": "40代〜50代が中心。男女比は半々で、ウルフルズ時代からの長年のファンが非常に多い。",
+     "kn": "今回はソロ活動の集大成的な内容です。地元兵庫への愛着や、最近のラジオ番組での軽快なトークが好評です。",
+     "av": "",
+     "cap": 2700
+    },
+    {
+     "v": "ユニバーサル・スタジオ・ジャパン",
+     "t": "営業時間",
+     "k": "event",
+     "s": "09:00",
+     "e": "20:30",
+     "g": false,
+     "sk": "開園",
+     "ek": "閉園",
+     "a": "20:15 に着ける（終演 20:30 の15分前）",
+     "r": "",
+     "u": "https://www.usj.co.jp/web/ja/jp",
+     "al": [],
+     "au": "10代から30代の若年層中心。女性がやや多めだが、カップルやグループでの来場も非常に多い。",
+     "kn": "現在開催中の期間限定イベントや、新作コラボフードの待ち時間、体験後の満足度などを聞くと話が弾みます。",
+     "av": "",
+     "cap": 0
+    }
+   ]
+  },
+  {
+   "d": "2026-12-08",
+   "list": [
+    {
+     "v": "京セラドーム大阪",
+     "t": "藤井風（搬入（初日））　📅 公演は 12/10 から4日間［コンサート］",
+     "k": "hanyu",
+     "s": "",
+     "e": "",
+     "g": false,
+     "sk": "",
+     "ek": "",
+     "a": "",
+     "r": "",
+     "u": "https://onetoone-jp.com/schedule.php",
+     "al": [
+      {
+       "l": "name",
+       "u": "",
+       "n": "藤井風"
+      },
+      {
+       "l": "公式サイト",
+       "u": "https://fujiikaze.com/"
+      },
+      {
+       "l": "X",
+       "u": "https://x.com/FujiiKaze"
+      },
+      {
+       "l": "Instagram",
+       "u": "https://www.instagram.com/fujiikaze/"
+      },
+      {
+       "l": "YouTube",
+       "u": "https://www.youtube.com/channel/UCNIy6zQyP7SuLEIaiwymfUA"
+      }
+     ],
+     "au": "20代～40代の女性が中心。熱心なファンが多く、幅広い年齢層から支持されている。",
+     "kn": "今回のツアーは「Best of Fujii Kaze」というタイトルで、初のベスト盤を携えた内容です。",
+     "av": "",
+     "cap": 36000
+    },
+    {
+     "v": "SkyシアターMBS",
+     "t": "ミュージカル『RENT』（搬入（初日））　📅 公演は 12/11 から4日間［舞台］",
      "k": "hanyu",
      "s": "",
      "e": "",
@@ -53,8 +174,8 @@
      "r": "",
      "u": "https://onetoone-jp.com/schedule.php",
      "al": [],
-     "au": "20代～40代が中心。女性比率が7割程度とやや高め。",
-     "kn": "劇団「ヨーロッパ企画」の上田誠が手掛けるホラー作品。奇妙な世界観とコメディが融合した人気作です。",
+     "au": "20代から40代が中心。女性比率が7割から8割と非常に高い。",
+     "kn": "今回の日本版キャストは総入れ替えに近い大規模な刷新で、ファンの間でも非常に期待が高まっています。",
      "av": "",
      "cap": 0
     },
@@ -63,11 +184,11 @@
      "t": "営業時間",
      "k": "event",
      "s": "09:00",
-     "e": "19:00",
+     "e": "20:30",
      "g": false,
      "sk": "開園",
      "ek": "閉園",
-     "a": "18:45 に着ける（終演 19:00 の15分前）",
+     "a": "20:15 に着ける（終演 20:30 の15分前）",
      "r": "",
      "u": "https://www.usj.co.jp/web/ja/jp",
      "al": [],
@@ -78,7 +199,7 @@
     },
     {
      "v": "フェスティバルホール",
-     "t": "Supported by Rakuten Card",
+     "t": "松任谷由実 THE WORMHOLE TOUR 2025-26",
      "k": "event",
      "s": "18:30",
      "e": "21:00",
@@ -89,310 +210,17 @@
      "r": "📅 2日中の初日",
      "u": "https://www.festivalhall.jp/events/list/2026/12/",
      "al": [],
-     "au": "",
-     "kn": "",
+     "au": "40代から60代が中心。男女比は4対6で女性ファンがやや多め。",
+     "kn": "今回のツアーは50年を超えるキャリアの集大成的な演出が話題で、ユーミン自身が「宇宙」をテーマに掲げた壮大な構成が注目され",
      "av": "",
      "cap": 2700
     },
     {
-     "v": "Zepp Namba",
-     "t": "Zepp de Rolling DOSA 〜すべからく愛々",
-     "k": "event",
-     "s": "19:00",
-     "e": "21:00",
-     "g": true,
-     "sk": "開演",
-     "ek": "",
-     "a": "",
-     "r": "",
-     "u": "https://www.zepp.co.jp/hall/namba/schedule/",
-     "al": [],
-     "au": "",
-     "kn": "",
-     "av": "",
-     "cap": 2200
-    },
-    {
      "v": "BIGCAT",
-     "t": "PEDRO TOUR 2026-2027 「This is PEDRO TOUR」",
+     "t": "全国ふぁぼツアー2026",
      "k": "event",
-     "s": "19:00",
-     "e": "21:30",
-     "g": true,
-     "sk": "開演",
-     "ek": "",
-     "a": "",
-     "r": "",
-     "u": "http://bigcat-live.com/schedule/",
-     "al": [],
-     "au": "20代から30代が中心。男女比は半々からやや女性が多い印象です。",
-     "kn": "元BiSHのアユニ・Dがフロントマンを務めるバンド。楽器演奏も本人たちで行うスタイルが人気です。",
-     "av": "",
-     "cap": 700
-    },
-    {
-     "v": "GORILLA HALL OSAKA",
-     "t": "未来古代楽団 『吟雄譚・少女よ猩（ましら）の竜を狩れ』",
-     "k": "event",
-     "s": "19:00",
+     "s": "18:30",
      "e": "21:00",
-     "g": true,
-     "sk": "開演",
-     "ek": "",
-     "a": "",
-     "r": "",
-     "u": "https://gorillahall.jp/",
-     "al": [],
-     "au": "",
-     "kn": "",
-     "av": "",
-     "cap": 0
-    },
-    {
-     "v": "オリックス劇場",
-     "t": "“SHINIER” What a Wonderful World Concerts",
-     "k": "event",
-     "s": "19:00",
-     "e": "21:30",
-     "g": true,
-     "sk": "開演",
-     "ek": "",
-     "a": "",
-     "r": "",
-     "u": "https://www.orixtheater.jp/update/event/2026/202612event.json",
-     "al": [],
-     "au": "30代から50代の女性が中心。落ち着いた雰囲気のファン層が多い印象です。",
-     "kn": "今回のコンサートでは、普段の活動とは異なる特別なコラボレーションや楽曲のアレンジが注目されています。",
-     "av": "",
-     "cap": 2400
-    }
-   ]
-  },
-  {
-   "d": "2026-12-05",
-   "list": [
-    {
-     "v": "京セラドーム",
-     "t": "EXILE 25th ANNIVERSARY BEST LIVE ～LDH PERFECT YEAR 2026",
-     "k": "event",
-     "s": "16:00",
-     "e": "18:30",
-     "g": true,
-     "sk": "開演",
-     "ek": "",
-     "a": "",
-     "r": "📅 2日中の初日",
-     "u": "https://www.kyoceradome-osaka.jp/schedule/",
-     "al": [
-      {
-       "l": "name",
-       "u": "",
-       "n": "EXILE"
-      },
-      {
-       "l": "公式サイト",
-       "u": "https://exile.jp/"
-      },
-      {
-       "l": "X",
-       "u": "https://x.com/EXILE_Staff"
-      },
-      {
-       "l": "Instagram",
-       "u": "https://www.instagram.com/exilelive_acc/"
-      },
-      {
-       "l": "YouTube",
-       "u": "https://www.youtube.com/channel/UCudu4xOYBU2iJFilnEIbRJw"
-      }
-     ],
-     "au": "",
-     "kn": "",
-     "av": "",
-     "cap": 0
-    },
-    {
-     "v": "インテックス大阪",
-     "t": "CUTIE STREET（搬入（初日））　📅 公演は 12/6［コンサート］",
-     "k": "hanyu",
-     "s": "",
-     "e": "",
-     "g": false,
-     "sk": "",
-     "ek": "",
-     "a": "",
-     "r": "",
-     "u": "https://onetoone-jp.com/schedule.php",
-     "al": [
-      {
-       "l": "name",
-       "u": "",
-       "n": "CUTIE STREET"
-      },
-      {
-       "l": "公式サイト",
-       "u": "https://asobisystem.com/talent/cutiestreet/"
-      },
-      {
-       "l": "X",
-       "u": "https://x.com/CUTIE_STREET_"
-      },
-      {
-       "l": "Instagram",
-       "u": "https://www.instagram.com/cutie_street_/"
-      },
-      {
-       "l": "YouTube",
-       "u": "https://www.youtube.com/channel/UCEz-AFAg3EUKsxraad1puQA"
-      }
-     ],
-     "au": "",
-     "kn": "",
-     "av": "",
-     "cap": 0
-    },
-    {
-     "v": "Zepp Namba (OSAKA)",
-     "t": "ハロプロ研修生（公演日）［コンサート］",
-     "k": "barasi",
-     "s": "",
-     "e": "",
-     "g": false,
-     "sk": "",
-     "ek": "",
-     "a": "",
-     "r": "",
-     "u": "https://onetoone-jp.com/schedule.php",
-     "al": [
-      {
-       "l": "name",
-       "u": "",
-       "n": "ハロプロ研修生"
-      },
-      {
-       "l": "公式サイト",
-       "u": "http://www.helloproject.com/helloprokenshusei/"
-      },
-      {
-       "l": "X",
-       "u": "https://x.com/kenshusei_uf"
-      },
-      {
-       "l": "YouTube",
-       "u": "https://www.youtube.com/channel/UCrFu9o-a6yWxsWP0AtDVycw"
-      }
-     ],
-     "au": "",
-     "kn": "",
-     "av": "",
-     "cap": 2200
-    },
-    {
-     "v": "フェスティバルホール",
-     "t": "Supported by Rakuten Card",
-     "k": "event",
-     "s": "18:00",
-     "e": "20:30",
-     "g": true,
-     "sk": "開演",
-     "ek": "",
-     "a": "",
-     "r": "📅 2日中の最終日",
-     "u": "https://www.festivalhall.jp/events/list/2026/12/",
-     "al": [],
-     "au": "",
-     "kn": "",
-     "av": "",
-     "cap": 2700
-    },
-    {
-     "v": "ユニバーサル・スタジオ・ジャパン",
-     "t": "営業時間",
-     "k": "event",
-     "s": "09:00",
-     "e": "22:00",
-     "g": false,
-     "sk": "開園",
-     "ek": "閉園",
-     "a": "21:45 に着ける（終演 22:00 の15分前）",
-     "r": "",
-     "u": "https://www.usj.co.jp/web/ja/jp",
-     "al": [],
-     "au": "10代から30代の若年層中心。女性がやや多めだが、カップルやグループでの来場も非常に多い。",
-     "kn": "現在開催中の期間限定イベントや、新作コラボフードの待ち時間、体験後の満足度などを聞くと話が弾みます。",
-     "av": "",
-     "cap": 0
-    },
-    {
-     "v": "Zepp Namba",
-     "t": "Hello! Project 研修生発表会 2026 12月 ～光星",
-     "k": "event",
-     "s": "15:30",
-     "e": "17:30",
-     "g": true,
-     "sk": "開演",
-     "ek": "",
-     "a": "",
-     "r": "",
-     "u": "https://www.zepp.co.jp/hall/namba/schedule/",
-     "al": [],
-     "au": "",
-     "kn": "",
-     "av": "",
-     "cap": 2200
-    },
-    {
-     "v": "Zepp Namba",
-     "t": "ロージークロニクル ライブツアー2026BOOKMARK－FROST & FLAME",
-     "k": "event",
-     "s": "18:15",
-     "e": "20:45",
-     "g": true,
-     "sk": "開演",
-     "ek": "",
-     "a": "",
-     "r": "",
-     "u": "https://www.zepp.co.jp/hall/namba/schedule/",
-     "al": [
-      {
-       "l": "name",
-       "u": "",
-       "n": "ロージークロニクル"
-      },
-      {
-       "l": "Instagram",
-       "u": "https://www.instagram.com/rosy_chronicle_official/"
-      }
-     ],
-     "au": "",
-     "kn": "",
-     "av": "",
-     "cap": 2200
-    },
-    {
-     "v": "Zepp Osaka Bayside",
-     "t": "あほの坂田。、志麻",
-     "k": "event",
-     "s": "16:30",
-     "e": "18:30",
-     "g": true,
-     "sk": "開演",
-     "ek": "",
-     "a": "",
-     "r": "",
-     "u": "https://www.zepp.co.jp/hall/osakabayside/schedule/",
-     "al": [],
-     "au": "",
-     "kn": "",
-     "av": "",
-     "cap": 2882
-    },
-    {
-     "v": "BIGCAT",
-     "t": "the engy LIVE TOUR 2026 vol.2 HIGH HOPES",
-     "k": "event",
-     "s": "18:00",
-     "e": "20:30",
      "g": true,
      "sk": "開演",
      "ek": "",
@@ -404,42 +232,6 @@
      "kn": "",
      "av": "",
      "cap": 700
-    },
-    {
-     "v": "GORILLA HALL OSAKA",
-     "t": "DEZERT DEZERT 15th ANNIVERSARY LIVE HOUSE TOUR 2026",
-     "k": "event",
-     "s": "17:00",
-     "e": "19:30",
-     "g": true,
-     "sk": "開演",
-     "ek": "",
-     "a": "",
-     "r": "📅 2日中の初日",
-     "u": "https://gorillahall.jp/",
-     "al": [],
-     "au": "",
-     "kn": "",
-     "av": "",
-     "cap": 0
-    },
-    {
-     "v": "フェニーチェ堺",
-     "t": "渡辺貞夫75周年 SADAO WATANABE with Strings “NOW’S THE TIME”",
-     "k": "event",
-     "s": "16:00",
-     "e": "18:30",
-     "g": true,
-     "sk": "開演",
-     "ek": "",
-     "a": "",
-     "r": "",
-     "u": "https://www.fenice-sacay.jp/",
-     "al": [],
-     "au": "",
-     "kn": "",
-     "av": "",
-     "cap": 0
     }
    ]
   }
