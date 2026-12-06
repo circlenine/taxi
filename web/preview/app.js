@@ -8631,7 +8631,11 @@ function bestTimeCard(D, noFilt){
     list.map(p => '<option value="' + esc(p) + '"' + (p === pick ? ' selected' : '') + '>' +
       esc(p) + '（' + cnt[p] + '件）</option>').join('') + '</select>' +
     '<div class="ktfind"><input class="ja" id="bestFind" data-pick="bestSug"' +
-    ' placeholder="乗り場をさがす（例：梅田）">' +
+    /* ★字数を切り詰めます（ご指摘・2026/12/06）。
+         「乗り場をさがす（例：梅田）」では、細い機種で
+         「乗り場をさが」までしか出ず、言葉が途中で切れていました。
+         すぐ左のプルダウンが乗り場なので、「さがす」だけで通じます。 */
+    ' placeholder="さがす">' +
     '<div class="fsug" id="bestSug"></div></div>';
 
   if (!rows.length) {
