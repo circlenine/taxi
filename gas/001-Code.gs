@@ -2725,7 +2725,7 @@ function handleOpuchaImage_(ev, sentAt) {
 
   // read は「そのスクショから読み取れた乗車記録の件数」。
   // 1枚に2件以上写っていることがあるので、何件中の何件が不備かを返信に書くために持つ。
-  const r = { idx: idx, read: 0, ok: 0, ng: [], mid: mid };
+  const r = { idx: idx, read: 0, ok: 0, ng: [], mid: mid, uid: uid };
   try {
     const list = opuchaFromImage_(mid);
     r.read = list.length;
@@ -3214,7 +3214,8 @@ function opuchaSend_(replyToken, who, arr, total) {
     return;
   }
   const mids = arr.map(function (x) { return x.mid; });
-  const msg = opuchaAskMsg_(text, mids);
+  const uid = (arr[0] && arr[0].uid) || "";
+  const msg = opuchaAskMsg_(text, mids, uid);
   if (msg) { if (lineReplyMsgs_(replyToken, [msg])) return; }
   lineReply_(replyToken, text);
 }
@@ -3298,11 +3299,14 @@ function opuchaReplyText_(who, arr, total) {
  *  ★取り消した中身は、しくじりの控えに残します（黙って消しません）。
  * ================================================================ */
 /** 【いいえ】の付いた知らせを返す（取り消せる合図を、ボタンに持たせます） */
-function opuchaAskMsg_(text, mids) {
+function opuchaAskMsg_(text, mids, uid) {
   const ids = (mids || []).filter(Boolean);
   /* 合図は短くないと入りません（LINEの決まりで300字まで）。
-     入りきらない枚数ぶんは、ボタンを付けずに知らせだけ出します。 */
-  let data = "op=ng&m=" + ids.join(",");
+     入りきらない枚数ぶんは、ボタンを付けずに知らせだけ出します。
+     ★だれが送った写真かも、いっしょに持たせます。
+       グループでは だれでもボタンを押せてしまうので、
+       **送った本人と まーく様だけ**が取り消せるようにするためです。 */
+  let data = "op=ng&m=" + ids.join(",") + (uid ? "&u=" + uid : "");
   if (!ids.length || data.length > 250) return null;
   return {
     type: "flex",
@@ -3328,6 +3332,19 @@ function opHandlePostback_(ev) {
     const m = /(?:^|&)m=([^&]*)/.exec(data);
     const mids = m ? decodeURIComponent(m[1]).split(",").filter(Boolean) : [];
     if (!mids.length) { lineReply_(reply, "取り消すものが分かりませんでした。"); return true; }
+    /*
+     * ★★★ 取り消せるのは、**その写真を送った本人と まーく様だけ**です。
+     *   グループのボタンは だれでも押せます。だれでも押せるままだと、
+     *   ほかの乗務員の方の売上を、別の人が消せてしまいます。
+     *   記録を消せるのは本人と まーく様だけ、という決まりと同じです。
+     */
+    const u = /(?:^|&)u=([^&]*)/.exec(data);
+    const owner = u ? decodeURIComponent(u[1]) : "";
+    const presser = (ev.source && ev.source.userId) || "";
+    if (owner && presser !== owner && SENDER_MAP[presser] !== "ﾏｰｸ") {
+      lineReply_(reply, "この写真を送った方と まーく様だけが、取り消せます。");
+      return true;
+    }
     let n = 0, left = 0, miss = false;
     mids.forEach(function (mid) {
       const r = opuchaUndo_(mid);

@@ -237,11 +237,12 @@ ok(F('opuchaReplyText_')('ダイスケ', [{ idx: 1, read: 3, ok: 0, ng: ['すで
 
 /* ★【いいえ（取り込み不要）】のボタン（同じご指示
      「取り込みがいらない場合用に いいえボタンも設置してください」） */
-const nb = F('opuchaAskMsg_')('📷 2件、取り込みました。', ['MID9']);
+const nb = F('opuchaAskMsg_')('📷 2件、取り込みました。', ['MID9'], 'U1');
 ok(!!nb && nb.type === 'flex', '取り込めたときは、ボタン付きの知らせを作る');
 has(JSON.stringify(nb), 'いいえ（取り込み不要）', '【いいえ】の札が付いている');
 has(JSON.stringify(nb), 'op=ng&m=MID9', 'どの写真のぶんかが、合図に入っている');
-ok(F('opuchaAskMsg_')('x', []) === null, '写真の合図が無いときは、ボタンを付けない');
+has(JSON.stringify(nb), 'u=U1', 'だれが送った写真かも、合図に入っている');
+ok(F('opuchaAskMsg_')('x', [], 'U1') === null, '写真の合図が無いときは、ボタンを付けない');
 
 console.log('\n■ 連投（imageSet）は全部そろってから1回だけ返す');
 sent.length = 0;
@@ -970,6 +971,28 @@ console.log('\n■ 【いいえ】は、その写真のぶんだけ取り消す'
   ok(TABS['北4'].length === 0, '記録が消えている');
   ok(F('opHandlePostback_')({ postback: { data: 'rp=ok&s=x' }, replyToken: 'rt' }) === false,
      'ほかのボタンの合図には、いっさい触らない');
+
+  /* ★★★ 取り消せるのは、送った本人と まーく様だけ。
+       グループのボタンは だれでも押せるので、ここを守らないと
+       ほかの乗務員の方の売上を、別の人が消せてしまいます。 */
+  resetSheets({ '北4': [mk('21:00', 3000, 'MID9-0')] });
+  sent.length = 0;
+  F('opHandlePostback_')({ postback: { data: 'op=ng&m=MID9&u=Uowner' },
+                           source: { userId: 'Uhoka' }, replyToken: 'rt' });
+  ok(TABS['北4'].length === 1, 'よその人が押しても、1行も消えない');
+  has(sent[0] || '', '送った方と まーく様だけ', '　だれが取り消せるかを伝える');
+
+  sent.length = 0;
+  F('opHandlePostback_')({ postback: { data: 'op=ng&m=MID9&u=Uowner' },
+                           source: { userId: 'Uowner' }, replyToken: 'rt' });
+  ok(TABS['北4'].length === 0, '送った本人なら取り消せる');
+
+  resetSheets({ '北4': [mk('21:00', 3000, 'MID9-0')] });
+  sent.length = 0;
+  F('opHandlePostback_')({ postback: { data: 'op=ng&m=MID9&u=Uowner' },
+                           source: { userId: 'Uec8443d00bcec9f0463fd47775a41909' },
+                           replyToken: 'rt' });
+  ok(TABS['北4'].length === 0, 'まーく様なら、だれの写真でも取り消せる');
   ok(F('opHandlePostback_')({ message: { text: 'あ' } }) === false, 'ボタン以外でも落ちない');
 }
 
