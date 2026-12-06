@@ -2,8 +2,14 @@
  * ================================================================
  *  コードの自動更新（005-Updater.gs）
  *
- *  ★★★  U200ver  （2026/12/03）  ★★★
+ *  ★★★  U201ver  （2026/12/06）  ★★★
  *
+ *   [U201ver]
+ *   ・🗑 取り込みが要らなかったぶんを、台帳からも取り消せるようにした
+ *     ★スプシだけ消すと、台帳に残って売上が食い違う。
+ *     ★消すのは1行だけ（先に id を1つ聞いてから、その id を消す）。
+ *   ・🔇 「くそっ!!!!やられた!!!!」という返事をやめた（ご指示・2026/12/06）
+
  *   [U200ver]
  *   ・✅ 「版 385/200（満杯が近い）」という まちがった知らせをやめた
  *     ★版の **番号** を 200 と比べていた。番号は取り込むたびに増えるので、
@@ -2143,7 +2149,7 @@
  * ================================================================
  */
 
-const UPD_VERSION = "U200ver";
+const UPD_VERSION = "U201ver";
 
 /** ドライブ上の置き場所（GitHubを使わないときの読み元） */
 const UPD_FOLDER  = "taxi-gas";
@@ -5980,7 +5986,7 @@ function updHandleYes_(ev) {
     ScriptApp.newTrigger("updRunFromLine_").timeBased().after(1000).create();
   } catch (e) {
     if (typeof lineReply_ === "function") {
-      lineReply_(reply, "🔍 くそっ!!!!やられた!!!!　取り込みを始められません：" + (e && e.message ? e.message : e));
+      lineReply_(reply, "🔍 取り込みを始められません：" + (e && e.message ? e.message : e));
     }
     return true;
   }
@@ -12581,6 +12587,60 @@ function sbGet_(path) {
     if (res.getResponseCode() !== 200) return null;
     return JSON.parse(res.getContentText());
   } catch (e) { return null; }
+}
+
+/* ============================================================
+ *  📷 取り込みが要らなかったぶんを、台帳からも取り消す
+ *     （ご指示・2026/12/06「取り込みがいらない場合用に
+ *       いいえボタンも設置してください」）
+ *
+ *  ★スプシだけ消すと、台帳に残ったままになり、売上が食い違います。
+ *    だから両方から取り消します。
+ *  ★消すのは **1行だけ**。先に id を1つ聞いてから、その id を消します。
+ *    「条件に当てはまる行をまとめて消す」形にはしません
+ *    （同じ営業日・時刻・金額の記録が2本あっても、1本しか消えません）。
+ *  ★返す値（嘘を書かないために、3つに分けます）
+ *      1 … 台帳から消した
+ *      0 … 台帳には、そもそも入っていなかった（直す所が無い）
+ *     -1 … 入っているのに消せなかった（これだけは、まーく様に伝えます）
+ *  ★鍵が入っていなければ 0 を返します（ほかは止めません）。
+ * ============================================================ */
+function sbRideDel_(k) {
+  try {
+    if (!k) return 0;
+    const conf = sbWakeConf_();
+    if (!conf) return 0;
+    const tok = sbToken_();
+    if (!tok) return 0;
+    const day = updDayText_(k.day);
+    if (!day) return 0;
+    const dep = sbDep_(k.time), fare = sbNum_(k.money);
+    const q = "rides?select=id&work_date=eq." + encodeURIComponent(day) +
+              (dep  == null ? "&dep=is.null"  : "&dep=eq."  + dep) +
+              (fare == null ? "&fare=is.null" : "&fare=eq." + fare) + "&limit=1";
+    const got = sbGet_(q);
+    if (!got || !got.length || !got[0].id) return 0;   /* まだ台帳に入っていない */
+    const res = UrlFetchApp.fetch(conf.url + "/rest/v1/rides?id=eq." +
+        encodeURIComponent(got[0].id), {
+      method: "delete",
+      headers: { "apikey": conf.key, "Authorization": "Bearer " + tok,
+                 "Prefer": "return=minimal" },
+      muteHttpExceptions: true
+    });
+    const code = res.getResponseCode();
+    const ok = (code >= 200 && code < 300);
+    /* 入ったとき／断られたときを、控えに1行だけ残します（黙らないため）。
+       人の名前・鍵・住所は書きません。 */
+    try {
+      if (typeof updErrandLog_ === "function") {
+        updErrandLog_(ok
+          ? ("🗑 台帳から取り消しました：" + day + " " +
+             (dep == null ? "時刻なし" : dep + "時"))
+          : ("🗑 台帳から取り消せませんでした（" + code + "）：" + day));
+      }
+    } catch (e) {}
+    return ok ? 1 : -1;
+  } catch (e) { return 0; }
 }
 
 /* ============================================================

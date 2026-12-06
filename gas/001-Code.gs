@@ -1,8 +1,24 @@
 /**
  * ================================================================
  *  僕はグールだ【記録用】 スプレッドシート  統合スクリプト
- *  ★★★  C096ver  （2026/12/03）  ★★★   ← もとは version 232
+ *  ★★★  C097ver  （2026/12/06）  ★★★   ← もとは version 232
  *
+ *  [C097ver]
+ *  ・📷 スクショの取り込みで、**取り込めたときだけ**知らせるようにした
+ *    ★前は、1件も入らなかったときにも、読めなかった理由を
+ *      ずらずら返していた。取り込めていないのに知らせが届くので、
+ *      走っている最中には ただの邪魔になっていた。
+ *    ★黙るかわりに、読めなかった理由は しくじりの控えに残す。
+ *      取り込みそこねたぶんは、1分おきの見張りが あとで取り込み直す。
+ *    ★入らなかったぶんが混ざっているときは、同じ知らせの中に書く。
+ *      ここを省くと、落ちた記録に だれも気づけない。
+ *  ・🗑 【いいえ（取り込み不要）】のボタンを付けた
+ *    ★押すと、その写真から入った行だけを取り消す。
+ *      記録用スプシと台帳（TAXI NOTE）の両方から取り消す。
+ *      片方だけ消すと、売上が食い違ったままになるため。
+ *    ★ほかの記録には いっさい触らない（写真の合図で見分ける）。
+ *  ・🔇 「くそっ!!!!やられた!!!!」という返事をやめた（ご指示）
+
  *  [C096ver]
  *  ・📅 LINEの一番下の行に書いた日付を、営業日として使うようにした
  *    ★前は、送った時刻だけで営業日を決めていた。あとから前の日の
@@ -427,7 +443,8 @@
  *
  *  [C040ver]
  *   ・LINEの返事を、叫ぶ系のデスノートネタにそろえた
- *     計★画★通★り／くそっ!!!!やられた!!!!／わ…私は仰せの通りに…／
+ *     計★画★通★り／わ…私は仰せの通りに…／
+ *     ★「くそっ!!!!やられた!!!!」は、やめました（ご指示・2026/12/06）。
  *     貴方が神か…／わけがわからない…／死神の目をもってしても／
  *     人間って…面白ォオー!!!!（1回に10件以上そろったとき）
  *     ★命令口調にはしない。うまくいかなかったときの叫びは、
@@ -971,7 +988,7 @@ function なおす() {
 /* ============ 1. 基本設定 ============ */
 
 /** このファイルのバージョン（メニュー「ℹ️ バージョンを確認」に出る） */
-const CODE_VERSION = "C096ver";
+const CODE_VERSION = "C097ver";
 
 /* ================================================================
  *  記録用スプシを開く（くっついていても、離れていても）
@@ -2269,7 +2286,9 @@ function handleEvent_(ev) {
   }
   // --- ボタン（お知らせの受け取り方）を押したとき ---
   if (ev.type === "postback") {
-    // レポートの確認用【はい】【いいえ】が先（イベントのボタンとは別の合図）
+    // 写真の取り込みの【いいえ】が先（合図が op= で始まるので、ぶつかりません）
+    if (typeof opHandlePostback_ === "function" && opHandlePostback_(ev)) return;
+    // レポートの確認用【はい】【いいえ】（イベントのボタンとは別の合図）
     if (typeof rpHandlePostback_ === "function" && rpHandlePostback_(ev)) return;
     if (typeof vnHandlePostback_ === "function") vnHandlePostback_(ev);
     return;
@@ -2706,7 +2725,7 @@ function handleOpuchaImage_(ev, sentAt) {
 
   // read は「そのスクショから読み取れた乗車記録の件数」。
   // 1枚に2件以上写っていることがあるので、何件中の何件が不備かを返信に書くために持つ。
-  const r = { idx: idx, read: 0, ok: 0, ng: [] };
+  const r = { idx: idx, read: 0, ok: 0, ng: [], mid: mid };
   try {
     const list = opuchaFromImage_(mid);
     r.read = list.length;
@@ -3044,7 +3063,7 @@ function handleDateNote_(ev, note) {
 
   let n = 0;
   try { n = fixOpuchaDate_(mid, note.bizDate); }
-  catch (e) { logErr_("fixOpuchaDate", e); lineReply_(reply, "❌ くそっ!!!!やられた!!!!\n" + e.message); return; }
+  catch (e) { logErr_("fixOpuchaDate", e); lineReply_(reply, "❌ 営業曜日を直せませんでした。\n" + e.message); return; }
 
   if (!n) {
     lineReply_(reply, "📅 だ…ダメだ…直す行が見当たらない…（未取込か、消えた行かもしれません）");
@@ -3146,7 +3165,7 @@ function opuchaSenderName_(ev) {
  */
 function opuchaReplyBurst_(replyToken, who, r, set, total) {
   if (!set || total <= 1) {
-    lineReply_(replyToken, opuchaReplyText_(who, [r], 1));
+    opuchaSend_(replyToken, who, [r], 1);
     return;
   }
 
@@ -3169,7 +3188,35 @@ function opuchaReplyBurst_(replyToken, who, r, set, total) {
 
   if (!done) return;                    // まだ途中。最後の1枚の返信でまとめて出す
   acc.sort(function (a, b) { return a.idx - b.idx; });
-  lineReply_(replyToken, opuchaReplyText_(who, acc, total));
+  opuchaSend_(replyToken, who, acc, total);
+}
+
+/**
+ * 取り込みの知らせを出す。
+ *  ★取り込めたものが1件も無いときは、**1文字も出しません**
+ *    （ご指示・2026/12/06「取り込みが完了したものに限り、
+ *      メッセージ通知をして」）。
+ *    そのかわり、読めなかった理由は しくじりの控えに残します。
+ *    黙って落とすことには なりません。
+ *  ★取り込めたときは【いいえ（取り込み不要）】を付けます。
+ */
+function opuchaSend_(replyToken, who, arr, total) {
+  const text = opuchaReplyText_(who, arr, total);
+  if (!text) {
+    /* 読めたのに1件も入らなかったときだけ、控えに残します
+       （雑談の写真は read===0 なので、ここには来ません）。 */
+    try {
+      let read = 0, ng = [];
+      arr.forEach(function (x) { read += (x.read || 0); ng = ng.concat(x.ng || []); });
+      if (read > 0) logErr_("opuchaNone",
+        new Error("取り込み0件：" + ng.slice(0, 3).join(" / ")));
+    } catch (e) {}
+    return;
+  }
+  const mids = arr.map(function (x) { return x.mid; });
+  const msg = opuchaAskMsg_(text, mids);
+  if (msg) { if (lineReplyMsgs_(replyToken, [msg])) return; }
+  lineReply_(replyToken, text);
 }
 
 /**
@@ -3194,42 +3241,153 @@ function opuchaReplyText_(who, arr, total) {
   // 1件も写っていない ＝ 雑談の写真。何も言わない
   if (read === 0) return "";
 
+  /*
+   * ★★★ 取り込みが終わったものだけ、知らせます（ご指示・2026/12/06
+   *   「取り込みが完了したものに限り、メッセージ通知をして」）。
+   *
+   *   前は「1件も入らなかったとき」にも、読めなかった理由を
+   *   ずらずら書いて返していました。取り込めていないのに知らせが届くので、
+   *   走っている最中には ただの邪魔になります。
+   * ★黙るかわりに、**しくじりの控えには必ず残します**（下の呼び出し側）。
+   *   取り込みそこねたぶんは、1分おきの見張りが あとで取り込み直します。
+   *   だから「黙る」＝「落ちたままになる」ではありません。
+   */
+  if (ok === 0) return "";
+
   const notes = [];
   arr.forEach(function (x) {
     if (x.note) notes.push(x.note);
     if (x.suspect) notes.push("⚠️ 要確認が" + x.suspect + "件あります（K列を見てください）");
   });
 
-  if (!bad.length) {
-    const head = (total <= 1)
-      ? "📷 " + sama + ok + "件、取り込みました。計★画★通★り"
-      : "📷 " + sama + "スクショ" + total + "枚（合計" + ok + "件）" +
-        "／ジェバンニが一晩でやってくれました" +
-        (ok >= 10 ? "\n人間って…面白ォオー!!!!" : "");
-    return [head].concat(uniq_(notes)).join("\n");
+  const head = (total <= 1)
+    ? "📷 " + sama + ok + "件、取り込みました。計★画★通★り"
+    : "📷 " + sama + "スクショ" + total + "枚（合計" + ok + "件）" +
+      "／ジェバンニが一晩でやってくれました" +
+      (ok >= 10 ? "\n人間って…面白ォオー!!!!" : "");
+  const lines = [head];
+
+  /*
+   * ★入らなかったぶんは、**消さずに書きます**。
+   *   ここを省くと、落ちた記録に だれも気づけません。
+   *   ただし長くしません（何枚目の何が入らなかったか、だけ）。
+   */
+  if (bad.length) {
+    let ngN = 0;
+    bad.forEach(function (x) { ngN += x.ng.length; });
+    lines.push("※ " + ngN + "件は入りませんでした。");
+    bad.forEach(function (x) {
+      const h = (total > 1 || x.idx > 1) ? "【" + x.idx + "枚目】" : "　";
+      x.ng.slice(0, 4).forEach(function (m) { lines.push(h + "・" + m); });
+      if (x.ng.length > 4) lines.push(h + "・ほか" + (x.ng.length - 4) + "件");
+    });
   }
-
-  const lines = [];
-  lines.push("📷 " + (sama ? sama + "データ…" : "いただいたデータ…") + "くそっ!!!!やられた!!!!");
-  lines.push("死神の目と契約しない限り、解決方法がわかりません。");
-  lines.push("");
-
-  bad.forEach(function (x) {
-    // imageSet が付かない送り方でも、2枚目以降なら「〇枚目」と書く
-    const head = (total > 1 || x.idx > 1) ? "【" + x.idx + "枚目】" : "【このスクショ】";
-    // 1枚に2件以上写っていたときは、何件中の何件がダメだったのかを添える
-    lines.push(head + (x.read > 1
-      ? " 読み取れた" + x.read + "件のうち" + x.ng.length + "件が不備です"
-      : ""));
-    x.ng.slice(0, 8).forEach(function (m) { lines.push("　・" + m); });
-    if (x.ng.length > 8) lines.push("　・ほか" + (x.ng.length - 8) + "件");
-    lines.push("");
-  });
-
-  if (ok > 0) lines.push("※ ほか" + ok + "件は取り込みました。");
   uniq_(notes).forEach(function (m) { lines.push(m); });
-  lines.push("時刻・金額・乗り場さえ写っていれば、次は僕の勝ちだ。");
   return lines.join("\n");
+}
+
+/* ================================================================
+ *  📷 取り込みが要らなかったときの【いいえ】（ご指示・2026/12/06
+ *    「取り込みがいらない場合用に いいえボタンも設置してください」）
+ *
+ *  ★押すと、**そのスクショから入った行だけ**を取り消します。
+ *    どれを取り消すかは、行に入っている画像の合図（J列）で分かるので、
+ *    ほかの記録には いっさい触りません。
+ *  ★記録用スプシと台帳（TAXI NOTE）の**両方**から取り消します。
+ *    片方だけ消すと、売上が食い違ったままになります。
+ *  ★取り消した中身は、しくじりの控えに残します（黙って消しません）。
+ * ================================================================ */
+/** 【いいえ】の付いた知らせを返す（取り消せる合図を、ボタンに持たせます） */
+function opuchaAskMsg_(text, mids) {
+  const ids = (mids || []).filter(Boolean);
+  /* 合図は短くないと入りません（LINEの決まりで300字まで）。
+     入りきらない枚数ぶんは、ボタンを付けずに知らせだけ出します。 */
+  let data = "op=ng&m=" + ids.join(",");
+  if (!ids.length || data.length > 250) return null;
+  return {
+    type: "flex",
+    altText: String(text).split("\n")[0],
+    contents: { type: "bubble", size: "giga", body: {
+      type: "box", layout: "vertical", spacing: "md", contents: [
+        { type: "text", text: String(text), wrap: true, size: "sm", color: "#111111" },
+        { type: "button", style: "secondary", height: "sm",
+          action: { type: "postback", label: "いいえ（取り込み不要）",
+                    data: data, displayText: "いいえ（取り込み不要）" } },
+        { type: "text", size: "xxs", color: "#777777", wrap: true,
+          text: "この写真から入った分だけを取り消します。ほかの記録はそのままです。" }
+      ]}}
+  };
+}
+
+/** 【いいえ】が押されたとき。取り消して、結果を返します */
+function opHandlePostback_(ev) {
+  try {
+    const data = (ev && ev.postback && ev.postback.data) || "";
+    if (data.indexOf("op=ng") !== 0) return false;
+    const reply = ev.replyToken || "";
+    const m = /(?:^|&)m=([^&]*)/.exec(data);
+    const mids = m ? decodeURIComponent(m[1]).split(",").filter(Boolean) : [];
+    if (!mids.length) { lineReply_(reply, "取り消すものが分かりませんでした。"); return true; }
+    let n = 0, left = 0, miss = false;
+    mids.forEach(function (mid) {
+      const r = opuchaUndo_(mid);
+      n += r.n; left += r.left;
+      if (r.miss) miss = true;
+    });
+    const t = [];
+    if (n) t.push("🗑 " + n + "件を取り消しました。");
+    else   t.push("取り消す記録は、もうありませんでした。");
+    /*
+     * ★嘘を書きません。台帳に残ったぶんだけを伝えます。
+     *   「まだ台帳に入っていなかった」ぶんは、直す所が無いので書きません
+     *   （書くと、何かが残っているように読めてしまいます）。
+     */
+    if (left) t.push("※ 台帳のほうに " + left + "件 残りました。" +
+      "台帳の【記録】から消せます。");
+    if (miss) t.push("※ 先に取り消していたか、行が見つかりませんでした。");
+    lineReply_(reply, t.join("\n"));
+    return true;
+  } catch (e) {
+    try { logErr_("opuchaUndo", e); } catch (e2) {}
+    try { lineReply_((ev && ev.replyToken) || "", "取り消せませんでした。" +
+      ((e && e.message) ? "\n" + e.message : "")); } catch (e3) {}
+    return true;
+  }
+}
+
+/** そのスクショから入った行を、スプシと台帳から取り消す */
+function opuchaUndo_(mid) {
+  const out = { n: 0, sb: 0, left: 0, miss: false };
+  if (!mid) return out;
+  const ss = mainSS_();
+  const keys = [];
+  ALL_TABS.forEach(function (name) {
+    const sh = ss.getSheetByName(name);
+    if (!sh) return;
+    const last = sh.getLastRow();
+    if (last < START_ROW) return;
+    const vals = sh.getRange(START_ROW, 1, last - START_ROW + 1, C_MARK).getValues();
+    for (let i = vals.length - 1; i >= 0; i--) {
+      const v = String(vals[i][C_LINK - 1]).trim();
+      if (v !== mid && v.indexOf(mid + "-") !== 0) continue;
+      /* 先に「何を消すか」を控えてから消します（台帳のほうも消すため） */
+      keys.push({ day: vals[i][C_DATE - 1], time: vals[i][C_TIME - 1],
+                  money: vals[i][C_MONEY - 1] });
+      sh.deleteRow(START_ROW + i);
+      out.n++;
+    }
+  });
+  if (!out.n) { out.miss = true; return out; }
+  try { logErr_("opuchaUndo", new Error("取り消し " + out.n + "件（スクショ1枚ぶん）")); } catch (e) {}
+  keys.forEach(function (k) {
+    try {
+      if (typeof sbRideDel_ !== "function") return;
+      const v = sbRideDel_(k);
+      if (v === 1) out.sb++;            /* 台帳からも消せた */
+      else if (v === -1) out.left++;    /* 入っているのに消せなかった */
+    } catch (e) { out.left++; }
+  });
+  return out;
 }
 
 /** LINEに返信する。返信できなくても処理は止めない */

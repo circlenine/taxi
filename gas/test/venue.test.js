@@ -671,7 +671,11 @@ console.log('\n■ 合図を出したのに読めなかったときは、黙ら�
   ctx.vnHandleNote_({ message: { text: '↓帝国' }, source: { userId: 'U5' }, replyToken: 'r' }, new Date());
   ctx.lastReply = '';
   ctx.vnHandleImage_({ message: { id: 'm11' }, source: { userId: 'U5' }, replyToken: 'r' }, new Date());
-  has(ctx.lastReply, 'くそっ!!!!やられた!!!!', '自分で合図を出したぶんは、読めなくても伝える');
+  /* ★叫ぶ言葉は、やめました（ご指示・2026/12/06）。
+       ただし「自分で合図を出したぶん」は、読めなくても必ず伝えます
+       （まーく様が待っておられるので、黙ると気づけません）。 */
+  has(ctx.lastReply, '予定が読めません', '自分で合図を出したぶんは、読めなくても伝える');
+  eq(ctx.lastReply.indexOf('くそっ') === -1, true, '  叫ぶ言葉は、もう出さない');
   has(ctx.lastReply, '帝国ホテル', '  どのホテルのことかも分かる');
   // ★ただ「読めません」では、なぜ読めないのかが分からない。
   //   いちばん多いのは「資料の種類が違う」で、これは言葉ひとつで直せる。
