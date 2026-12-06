@@ -1688,8 +1688,10 @@ console.log('■ 名前と、画面のちがい（ご指示・2026/11/12）');
       /* ★2026/12/06：上のメニューから外すのは【いま】だけです
            （ご指示「いまは、上部メニューから除外」）。
          いちど「上のメニューを ぜんぶやめる」と読み違えました。 */
+      /* ★2026/12/07：【みんな】のページは やめました（ご指示）。
+           日べつの記録は【記録】へ、立ち回りは【グラフ】へ移しています。 */
       const n6 = (navH.match(/data-t="/g) || []).length;
-      t(n6 === 5, '★★★上の帯は5つ（記録・グラフ・パーセント・地図・みんな）＋メニュー', n6);
+      t(n6 === 4, '★★★上の帯は4つ（記録・グラフ・パーセント・地図）＋メニュー', n6);
       t(navH.indexOf('data-t="hot"') === -1, '★★★【いま】は、上の帯に出さない');
       t(/<button id="fabMenu" type="button"><b>メニュー<\/b><em id="nowPg"><\/em><\/button>/
         .test(navH), '　 【メニュー】も、その行にある');
@@ -1714,8 +1716,8 @@ console.log('■ 名前と、画面のちがい（ご指示・2026/11/12）');
     /* ★「いま」＝いま どこへ行くとよいか。ドライバーが一番 知りたいものを
          2番目に置きます（ご指摘・2026/11/24「タクシードライバーであれば
          知りたい要素について、どう操作したら良いのか全く分かりません」）。 */
-    t(ord.join(',') === 'in,g,ratio,map,mina',
-      '★★★並びは 記録→グラフ→パーセント→地図→みんな（＋メニュー）', ord.join(','));
+    t(ord.join(',') === 'in,g,ratio,map',
+      '★★★並びは 記録→グラフ→パーセント→地図（＋メニュー）', ord.join(','));
     /* ★【天気】は、押しどころの行から外しました（ご指示・2026/11/23
          「天気ページは一旦やめて 記録ページの1番上に…」）。
        雨雲レーダーだけは、一番上の絵と ≡ から いつでも開けます。 */
@@ -2212,7 +2214,7 @@ console.log('■ 見返しやすさの3つ（ご指示・2026/11/12「全部や�
   const heat = app.slice(app.indexOf('function gChart(kind, R)'), app.indexOf('function paneMap()'));
   t(/BIG_CATS\.forEach/.test(heat), '★★★並びは 大カテゴリー → 中カテゴリーの順');
   t((app.match(/<div class="card">\$\{sub\} \+ gChart/g) || []).length === 0
-    && /return head \+ '<div class="card">' \+ sub \+ gChart\(kind, R\) \+ '<\/div>';/.test(app),
+    && /'<div class="card">' \+ sub \+ gChart\(kind, R\) \+ '<\/div>'/.test(app),
     '★★★出す表は、1枚だけ');
   t(/const BIG_CATS = \[/.test(app), '★★★大カテゴリーは 北・南・他');
   ['北','南','他'].forEach(function (k) {
@@ -2306,12 +2308,14 @@ console.log('■ みんなの記録への行き方（ご質問・2026/11/13）')
   /* ★2026/12/03：上のメニューから1回で開けます。
        それまでは【もっと】の中の下のほうにあり、見つけていただけませんでした。 */
   const idxH = fs.readFileSync(path.join(W, 'index.html'), 'utf8');
-  t(/<button data-t="mina"[^>]*><b>みんな<\/b><\/button>/.test(idxH),
-    '★★★上のメニューから「みんな」へ1回で行ける');
+  t(!/data-t="mina"/.test(idxH), '★★★【みんな】のページは、もう無い（2026/12/07）');
   /* ★2026/11/30：別の紙を はめこむのではなく、この画面が自分で描きます。
        はめこむ形は Google のログインが要るので、白いままになりました。 */
-  t(/function paneMina\(\)/.test(app) && /mina:paneMina/.test(app),
-    '★★★この画面の中で描く');
+  /* ★2026/12/07：【みんな】のページは やめ、中身を2つに分けて移しました。 */
+  t(/mnRides_\(R\)/.test(app) && /mnMove_\(visible\(\)\)/.test(app),
+    '★★★日べつの記録は【記録】へ、立ち回りは【グラフ】へ移した');
+  t(!/data-t="mina"/.test(fs.readFileSync(path.join(W, 'index.html'), 'utf8')),
+    '★★★【みんな】は、上のメニューから外した');
   t(/立ち回り/.test(app) && /付け待ち/.test(app),
     '　 中の3つ（立ち回り・記録・付け待ち）がある');
   t(!/function minaOpen\(/.test(app),
@@ -2379,8 +2383,8 @@ console.log('■ 【仕掛けを起こす】は、まーく様だけ（ご質問
     '★★★【もっと】の【仕掛けを起こす】も、まーく様だけ');
   /* ★2026/12/03：【みんな】は上のメニューへ移しました（みなさんに出したまま）。
        【仕掛けを起こす】だけが まーく様だけ、という形は変わりません。 */
-  t(/<button data-t="mina"/.test(fs.readFileSync(path.join(W, 'index.html'), 'utf8')),
-    '　 「みんな」は、みなさんに出したまま（上のメニュー）');
+  t(!/data-t="mina"/.test(fs.readFileSync(path.join(W, 'index.html'), 'utf8')),
+    '　 【みんな】のページは、もう無い（2026/12/07）');
 }
 
 console.log('■ ふきだしに、自由に足せる（ご指示・2026/11/14）');
@@ -4716,8 +4720,8 @@ console.log('\n■ 【仕掛けを起こす】は、まーく様だけ（ご質�
   }
   t(/msrow wake/.test(app), '　 【仕掛けを起こす】も、その中');
   /* 【みんなの記録】は、みなさんに出したまま（ご指示・2026/11/14） */
-  t(/<button data-t="mina"/.test(fs.readFileSync(path.join(W, 'index.html'), 'utf8')),
-    '　【みんな】は、みなさんに出すまま（上のメニュー）');
+  t(!/data-t="mina"/.test(fs.readFileSync(path.join(W, 'index.html'), 'utf8')),
+    '　【みんな】のページは、もう無い（2026/12/07）');
   /* 他に「仕掛けを起こす」を出している所が無いこと */
   /* ★注意書き（コメント）の中の字は数えません（2026/12/03）。 */
   const appNC = app.replace(/\/\*[\s\S]*?\*\//g, '');
@@ -5613,10 +5617,13 @@ console.log('\n■ 走る車のグレード（ご指示・2026/11/25）');
   t(/function troGot_\(\)\{/.test(app) && /x\.on; \}\)\.length;/.test(app),
     '★★★そろえたしるしの数から決める（作り物の数を使わない）');
   t(/carSvg_\(g, GND - 12/.test(app), '★★★絵も、そのグレードで描き分ける');
-  t(/<span class="bncarn"><i>いまの車<\/i>/.test(app), '★★★いまの車の名前を出す');
-  t(/つぎは ' \+ esc\(nx\.n\)/.test(app), '　 つぎの車と、あと何つかも出す');
-  /* 一番上まで行ったときに、行き止まりにしない */
-  t(/一番上の車です/.test(app), '　 一番上のときは、そう書く');
+  /* ★「いまの車」の札は、やめました（ご指示・2026/12/07）。
+       段（Lv）は 上の帯に出て、押すと【トロフィー】へ行けます。 */
+  t(/id="lvChip"/.test(fs.readFileSync(path.join(W, 'index.html'), 'utf8')) &&
+    /'Lv\.' \+ troLv\(g\)\.lv/.test(app),
+    '★★★段（Lv）を、上の帯に出す');
+  t(/data-goto="tro"/.test(fs.readFileSync(path.join(W, 'index.html'), 'utf8')),
+    '　 押すと【トロフィー】へ行ける');
   /* 黒い車が、道と同じ暗さで消えないこと */
   {
     const seg = app.slice(app.indexOf('const CAR_GRADES'), app.indexOf('function carGrade'));
@@ -6041,7 +6048,7 @@ console.log('\n■ 走っている車を、押してつかめる（ご指示・2
   }
 
   /* 押せることが分からないと、だれも気づけない */
-  t(/車を押すと止まります。長押しでつかめます/.test(app),
+  t(/※車はタップ長押しで摘めます/.test(app),
     '　 押せることを、1行だけ書いてある');
 }
 
@@ -6050,12 +6057,15 @@ console.log('\n■ みんなの記録を、この画面の中で描く（ご指�
   /* 「Googleスクリプトとしてではなく webページ上に、同じように
       出すことはできないのですか？ UI的にはGoogleスクリプトに
       似せた形がとても使いやすく、見やすいです」 */
-  t(/function paneMina\(\)/.test(app), '★★★この画面が、自分で描く');
-  t(/mina:paneMina/.test(app), '★★★ページとして出せる');
+  /* ★2026/12/07：ページは やめ、中身を【記録】と【グラフ】へ移しました。
+       描く係（mnRides_・mnMove_）は、そのまま使っています。 */
+  t(/function mnRides_\(/.test(app) && /function mnMove_\(/.test(app),
+    '★★★描く係は、そのまま使っている');
+  t(/mina: \(\) => ''/.test(app), '★★★古い行き先で来ても、こけない');
   t(!/function minaOpen\(/.test(app) && !/<iframe class="minaf"/.test(app),
     '★★★別の紙を はめこむ形は、もう使っていない');
-  t(/<button data-t="mina"/.test(fs.readFileSync(path.join(W, 'index.html'), 'utf8')),
-    '　 上のメニューから1回で開ける');
+  t(!/data-t="mina"/.test(fs.readFileSync(path.join(W, 'index.html'), 'utf8')),
+    '　 ページは やめ、中身は【記録】と【グラフ】にある（2026/12/07）');
   /* 3つの中身 */
   t(/const MINA_KINDS = \[/.test(app) && /k:'a', n:'立ち回り'/.test(app) &&
     /k:'b', n:'記録'/.test(app) && /k:'c', n:'付け待ち'/.test(app),
@@ -6333,8 +6343,8 @@ console.log('\n■ みんなの記録は、上のメニューから1回で開け
      「別ページへ移動という形ではなく、TAXI 卍OTE に表示させる形に」
      中身は台帳が自分で描いていたが、**開く道が どこにも出ていなかった**。
      【もっと】の中の、下のほうに置いていたので、見つけていただけなかった。 */
-  t(/<button data-t="mina"[^>]*><b>みんな<\/b><\/button>/.test(idx),
-    '★★★上のメニューに【みんな】がある');
+  t(!/data-t="mina"/.test(idx),
+    '★★★【みんな】のページは、やめた（ご指示・2026/12/07）');
   /* 同じものを2つ出さない（【もっと】からは外す） */
   t(!/msrow" data-t="mina"/.test(app),
     '★★★【もっと】の中には、もう置かない（同じものが2つになる）');

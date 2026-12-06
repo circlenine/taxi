@@ -1215,8 +1215,20 @@ function render(){
    *   （中身は shared.js の andonRoll）
    */
   /* ★【乗り場別】は【％】の中の見方なので、押しどころは【％】を光らせます */
+  /* ★【みんな】は やめたので、古い行き先で来たら【記録】に送ります */
+  if (tab === 'mina') { tab = 'in'; try { tabSave(); } catch (e) {} }
   const litTab = (tab === 'best') ? 'ratio' : tab;
   document.querySelectorAll('[data-t]').forEach(b => b.setAttribute('aria-selected', b.dataset.t === litTab));
+  /* ★自分の段（Lv）を、上の帯に出します（ご指示・2026/12/07）。
+       押すと【トロフィー】へ飛びます（data-goto は bodyWire_ が受けます）。 */
+  try {
+    const lc = document.getElementById('lvChip');
+    if (lc) {
+      const g = troGot_();
+      lc.textContent = 'Lv.' + troLv(g).lv;
+      lc.hidden = false;
+    }
+  } catch (e) {}
   /* ★いま開いているページの名前を、【メニュー】の中に出します
        （ご指示・2026/12/06で、行き先の7つを外したため）。
      これが無いと、どのページを見ているのかが どこにも出ません。 */
@@ -1265,7 +1277,12 @@ function render(){
   const PANES = { in: () => '', hot:paneHot,
     g:paneG, heat:paneG, tl:paneG, sc:paneG, map:paneMap,
     ratio:paneRatio, best:paneBest, tok:paneTok, rep:paneRep, nippo:paneNippo,
-    bara:paneBara, kix:paneKix, tro:paneTro, mina:paneMina,
+    bara:paneBara, kix:paneKix, tro:paneTro,
+    /* ★【みんな】のページは、やめました（ご指示・2026/12/07
+         「みんなというページは消してください」）。
+       中身は【記録】（日べつの記録）と【グラフ】（立ち回り）へ移しています。
+       古い行き先で開かれても困らないよう、【記録】へ送ります。 */
+    mina: () => '',
     /* ★お知らせが一番上（ご指示・2026/11/25）。ふきだしの欄は そのあとへ */
     news: () => paneNews() + paneSays(), ev:paneEv, fb:paneFb, set:paneSet,
     sys: () => (ME.profile.is_admin ? gasStatCard() : '') };
@@ -1314,7 +1331,11 @@ function render(){
               （ご指示・2026/11/24）。
             「過去の記録」を外したので（ご指示・2026/11/25）、
             絞り込みは この欄のものを使います。 */
-         (bestTimeCard(visible().filter(hasDep)) || ''))
+         (bestTimeCard(visible().filter(hasDep)) || '') +
+         /* ★日べつの記録は、この【記録】の画面へ移しました
+              （ご指示・2026/12/07「これは、記録のページに移動させてください」）。
+            【みんな】のページは、やめました。 */
+         (function (){ const R = visible(); return R.length ? mnRides_(R) : ''; })())
       : '');
   /* 記録の表は「過去の記録」の中へ（欄を2つに分けません） */
   const ktb = $('#ktTbl');
@@ -3991,6 +4012,25 @@ async function bnLoadWx(la, lo){
         rainWhen = String(times[i]).slice(11, 13) + '時';
       }
     }
+    /*
+     * ★雨は「何時〜何時まで」で出します（ご指示・2026/12/07
+     *   「いま雨とかではなく 何時～何時まで雨予定 という感じで」）。
+     *   これから12時間を見て、**雨の見込みが50パーセント以上つづく所**を
+     *   1かたまりとして取ります。走る前に「いつ降るか」が分かるように。
+     * ★見込みが足りなければ 何も出しません（あて推量は出しません）。
+     */
+    let rainFrom = '', rainTo = '', rainMax = null;
+    for (let i = i0 + 1; i <= i0 + 12 && i < times.length; i++) {
+      const p = Number((H.precipitation_probability || [])[i]);
+      if (!isFinite(p)) continue;
+      if (p >= 50) {
+        if (!rainFrom) rainFrom = String(times[i]).slice(11, 13);
+        rainTo = String(times[i]).slice(11, 13);
+        if (rainMax == null || p > rainMax) rainMax = p;
+      } else if (rainFrom) {
+        break;                       /* ひとかたまり目が終わったら、そこまで */
+      }
+    }
     /* 前の日の同じ時刻の気温（24時間前の行） */
     let yTemp = null;
     if (i0 - 24 >= 0) {
@@ -4005,6 +4045,9 @@ async function bnLoadWx(la, lo){
       rainNow: Number(cur.precipitation) > 0,
       rain3: rain3,
       rainWhen: rainWhen,
+      rainFrom: rainFrom,
+      rainTo: rainTo,
+      rainMax: rainMax,
       yTemp: yTemp,
       dTemp: (isFinite(temp) && yTemp != null) ? (temp - yTemp) : null,
       max: Number((j.daily && j.daily.temperature_2m_max || [])[1]),
@@ -4034,10 +4077,22 @@ function bnIcon_(){
  */
 function bnRainLine_(wx){
   if (!wx) return '';
+  /*
+   * ★「何時〜何時まで」で出します（ご指示・2026/12/07）。
+   *   「いま雨」だけでは、いつ止むのか・いつ降り出すのかが分かりません。
+   * ★終わりの時刻は「その時間の終わり」なので、1つ進めて書きます
+   *   （20時台まで降るなら「20時〜21時」）。
+   */
+  if (wx.rainFrom) {
+    const to = (Number(wx.rainTo) + 1) % 24;
+    const span = Number(wx.rainFrom) + '時〜' + to + '時';
+    return wx.rainNow ? ('いま雨　' + span + ' の予定') : (span + ' 雨の予定');
+  }
   if (wx.rainNow) return 'いま雨';
-  if (wx.rain3 != null && wx.rain3 >= 50) return (wx.rainWhen ? wx.rainWhen + 'ごろ 雨' : '3時間以内に 雨');
-  if (wx.rain3 != null && wx.rain3 >= 30) return (wx.rainWhen ? wx.rainWhen + 'ごろ ひと雨かも' : 'ひと雨かも');
-  if (wx.rain3 != null) return '3時間は 降りません';
+  if (wx.rain3 != null && wx.rain3 >= 30) {
+    return (wx.rainWhen ? wx.rainWhen + 'ごろ ひと雨かも' : 'ひと雨かも');
+  }
+  if (wx.rain3 != null) return '12時間は 降りません';
   return '';
 }
 
@@ -4256,8 +4311,11 @@ function bannerCard(){
       o += '<i>決まった勤務表から出しています。実際はお休みの場合があります</i>';
       /* ★その場で直せるボタン（ご指示・2026/11/30）。
            出番表は写真から読んだものなので、ずれることがあります。 */
+      /* ★字を【設定】にしました（ご指示・2026/12/07
+           「私は出勤じゃないボタンが幅を取りすぎてるので 設定 に変えて」）。
+         押せば、これまでどおり 出勤と休みを入れ替えられます。 */
       o += '<button class="bncrewb" id="crewEdit" type="button">' +
-           (shiftOpen ? '閉じる' : '私は出勤じゃない') + '</button>';
+           (shiftOpen ? '閉じる' : '設定') + '</button>';
       if (shiftOpen) {
         o += '<div class="bncrewe">' +
           '<p>名前を押すと、出勤と休みが入れ替わります。</p>' +
@@ -4281,16 +4339,9 @@ function bannerCard(){
     /* ★「きょうの出来事：○○」の字は、出しません（ご指示・2026/11/30）。
          絵の中に出ているので、名前を書く必要がありませんでした。
          絵のほうは、これまでどおり出ます。 */
-    (function (){
-      const got = troGot_();
-      const g = carGrade(got), nx = carNext(got);
-      return '<button class="bncar2" data-goto="tro" type="button">' +
-        '<span class="bncarn"><i>いまの車</i><b>' + esc(g.n) + '</b></span>' +
-        (nx ? '<span class="bncarx">つぎは ' + esc(nx.n) +
-              '（あと ' + (nx.need - got) + 'つ）</span>'
-            : '<span class="bncarx">一番上の車です</span>') +
-        '</button>';
-    })() +
+    /* ★「いまの車」の札は、やめました（ご指示・2026/12/07「いまの車とかはいらないです」）。
+         段（Lv）は、上の帯に出ています。押せば【トロフィー】へ行けます。
+       ★車そのものは、これまでどおり しるしの数で変わります（carGrade）。 */
     '<div class="bnfoot">' +
       /*
        * ★いまいる所が分からないときに、**地名を言い切らない**
@@ -4313,7 +4364,7 @@ function bannerCard(){
                   'Webサイトの設定→位置情報 で許可できます</span>'
                 : ''))) +
       /* ★押せることが分からないと、だれも気づけません（1行だけ） */
-      '<span class="bnnote">車を押すと止まります。長押しでつかめます</span>' +
+      '<span class="bnnote">※車はタップ長押しで摘めます</span>' +
       /* ★雨雲レーダーへのボタンも、外しました（ご指示・2026/11/25） */
     '</div>' +
   '</div>';
@@ -5654,7 +5705,10 @@ function paneG(){
   const title = scPicks.length ? scPicks.join('／') : (onlyCat || onlyBig || '乗り場：すべて');
   const sub = `<p class="note">${esc(title)}　${R.length}件・乗り場 ${
     new Set(R.map(r => r.place).filter(Boolean)).size}か所。</p>`;
-  return head + '<div class="card">' + sub + gChart(kind, R) + '</div>';
+  /* ★「立ち回り」は、この【グラフ】の画面へ移しました
+       （ご指示・2026/12/07「立ち回りは グラフのところに移動させて」）。 */
+  return head + '<div class="card">' + sub + gChart(kind, R) + '</div>' +
+    mnMove_(visible());
 }
 
 /** えらんだ形で、1枚だけ描きます */

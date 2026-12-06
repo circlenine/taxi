@@ -3484,6 +3484,15 @@ nav#tabs.topnav button[aria-selected=true]{background:var(--andonink);
 nav#tabs.topnav button#fabMenu.open{background:var(--andonink);
   border-color:var(--andonink);color:#FFFFFF;font-weight:800}
 nav#tabs.topnav button .dot{width:6px;height:6px;border-radius:50%;background:var(--gold)}
+/* ★自分の段（Lv）。上の帯の右の空きに置きます（ご指示・2026/12/07）。
+     押すと【トロフィー】へ飛びます。走りながらでも押せる大きさにします。 */
+.lvchip{flex:none;background:linear-gradient(180deg,rgba(255,197,61,.22),rgba(255,197,61,.08));
+  border:1px solid var(--gold);color:var(--gold);border-radius:999px;
+  padding:3px 10px;font-size:13px;font-weight:800;line-height:1.2;
+  letter-spacing:.02em;cursor:pointer;white-space:nowrap;margin-right:6px}
+.lvchip:active{transform:scale(.94)}
+@media (prefers-reduced-motion:reduce){.lvchip:active{transform:none}}
+@media (max-width:360px){.lvchip{padding:3px 7px;font-size:12px;margin-right:4px}}
 /* ★上のメニューから外したのは【いま】だけです（ご指示・2026/12/06）。
      【メニュー】は、ほかの札と同じ大きさにそろえます。 */
 nav#tabs.topnav button#fabMenu b:before{content:"\2630";font-weight:400;margin-right:3px}
@@ -3703,7 +3712,13 @@ body.saycl .toc{bottom:calc(42px + env(safe-area-inset-bottom, 0px)) !important}
   margin:9px 0 0;color:#FFFFFF}
 .bnwx .bnic{font-size:22px;line-height:1}
 .bnwx .bnbig{font-size:26px;font-weight:800;letter-spacing:.01em}
-.bnwx .bnrain{font-size:13px;opacity:.9}
+/* ★雨は、一番 目立たせます（ご指示・2026/12/07
+     「何時～何時まで雨予定 という感じで もっと目立つように載せて」）。
+   走る前に、いつ降るかが一目で分かるようにします。 */
+.bnwx .bnrain{font-size:13.5px;font-weight:800;opacity:1;color:#BFE0FF;
+  background:rgba(107,168,255,.18);border:1px solid rgba(107,168,255,.5);
+  border-radius:999px;padding:2px 9px;white-space:nowrap}
+.bnwx .bnrain:empty{display:none}
 
 @media (prefers-reduced-motion:reduce){
   .bnev-cat,.bnev-dog,.bnev-bike,.bnev-bus,.bnev-police,.bnev-bird,
