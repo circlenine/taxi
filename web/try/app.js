@@ -1011,6 +1011,8 @@ function bodyWire_(){
     }
     /* 乗り場ランキングの【表の見方】（ご指示・2026/12/03） */
     if (q('[data-mhelp]')) { midHelpPop_(); return; }
+    /* 【詳しく見る】（雨・ご指示・2026/12/07） */
+    if (q('[data-rain]')) { rainPop_(); return; }
     /* 【計算方法】（ご指示・2026/12/06） */
     const hw = q('[data-how]');
     if (hw) { howPop_(hw.dataset.how); return; }
@@ -2053,6 +2055,46 @@ const HOW_TXT = {
 };
 const HOW_TTL = { best: '乗り場別 オススメ時間帯', map: '地図のピン',
   senpai: '先輩のデータ' };
+/**
+ * 1時間ごとの雨を、押したら出します（ご指示・2026/12/07）。
+ *  ★出どころは Open-Meteo（無料・鍵なし・課金の設定なし）。
+ *    一番上の絵で すでに読んだものを使うので、**外へ聞きにいきません**。
+ *  ★読めていなければ、黙らずに そう書きます。
+ *  ★「かも」で濁しません。何時に 何パーセントか、そのまま並べます。
+ */
+function rainPop_(){
+  const wx = bnWx;
+  if (!wx || !wx.rainHours || !wx.rainHours.length) {
+    calcPopup('雨の予報', ['いまは 雨の予報を読めていません。',
+      '少し待ってから、もう一度 お試しください。'], '');
+    return;
+  }
+  const rows = wx.rainHours.map(function (x){
+    const w = Math.max(2, Math.round(x.p));
+    const col = (x.p >= 50) ? '#6BA8FF' : (x.p >= 30 ? '#7FC4F2' : '#44597F');
+    return '<div class="rnrow"><b>' + Number(x.h) + '時</b>' +
+      '<span class="rnbar"><i style="width:' + w + '%;background:' + col + '"></i></span>' +
+      '<em>' + Math.round(x.p) + 'パーセント</em>' +
+      '<u>' + ((x.mm != null && x.mm > 0) ? (x.mm.toFixed(1) + 'mm') : '—') + '</u></div>';
+  }).join('');
+  const box = document.createElement('div');
+  box.className = 'modal';
+  box.innerHTML = '<div class="modalbox"><h2>これから12時間の雨</h2>' +
+    '<div class="modalbody"><p class="note">' + esc(bnRainLine_(wx)) + '</p>' +
+    '<div class="rnlist">' + rows + '</div>' +
+    '<p class="note">数字は、その時間に雨が降る見込みです。' +
+    'mm は、降る量の見込みです（気象の予報・Open-Meteo）。</p></div>' +
+    '<div class="modalfoot"><button class="btn" id="rnX">閉じる</button></div></div>';
+  document.body.appendChild(box);
+  try { document.body.classList.add('modalon'); } catch (e) {}
+  const close = function (){
+    box.remove();
+    try { document.body.classList.remove('modalon'); } catch (e) {}
+  };
+  box.querySelector('#rnX').onclick = close;
+  box.addEventListener('click', function (e){ if (e.target === box) close(); });
+}
+
 function howPop_(k){
   const L = HOW_TXT[k];
   if (!L) return;
@@ -4078,15 +4120,32 @@ async function bnLoadWx(la, lo){
      * ★見込みが足りなければ 何も出しません（あて推量は出しません）。
      */
     let rainFrom = '', rainTo = '', rainMax = null;
+    /* 弱い見込み（30〜49パーセント）の かたまりも、別に取ります。
+       「ひと雨かも」のような あいまいな言い方をやめ、
+       **何時から何時までか**を必ず書くためです（ご指示・2026/12/07）。 */
+    let weakFrom = '', weakTo = '', weakMax = null;
+    /* 【詳しく見る】で出す、1時間ごとの見込み（12時間ぶん） */
+    const rainHours = [];
     for (let i = i0 + 1; i <= i0 + 12 && i < times.length; i++) {
       const p = Number((H.precipitation_probability || [])[i]);
+      const mm = Number((H.precipitation || [])[i]);
+      const hh = String(times[i]).slice(11, 13);
+      if (isFinite(p)) rainHours.push({ h: hh, p: p, mm: isFinite(mm) ? mm : null });
       if (!isFinite(p)) continue;
       if (p >= 50) {
-        if (!rainFrom) rainFrom = String(times[i]).slice(11, 13);
-        rainTo = String(times[i]).slice(11, 13);
+        if (!rainFrom) rainFrom = hh;
+        rainTo = hh;
         if (rainMax == null || p > rainMax) rainMax = p;
       } else if (rainFrom) {
         break;                       /* ひとかたまり目が終わったら、そこまで */
+      }
+      if (p >= 30) {
+        if (!weakFrom) weakFrom = hh;
+        weakTo = hh;
+        if (weakMax == null || p > weakMax) weakMax = p;
+      } else if (weakFrom && !rainFrom) {
+        /* 弱いほうも、ひとかたまり目で切ります */
+        if (weakTo) weakMax = weakMax;
       }
     }
     /* 前の日の同じ時刻の気温（24時間前の行） */
@@ -4106,6 +4165,10 @@ async function bnLoadWx(la, lo){
       rainFrom: rainFrom,
       rainTo: rainTo,
       rainMax: rainMax,
+      weakFrom: weakFrom,
+      weakTo: weakTo,
+      weakMax: weakMax,
+      rainHours: rainHours,
       yTemp: yTemp,
       dTemp: (isFinite(temp) && yTemp != null) ? (temp - yTemp) : null,
       max: Number((j.daily && j.daily.temperature_2m_max || [])[1]),
@@ -4141,15 +4204,26 @@ function bnRainLine_(wx){
    * ★終わりの時刻は「その時間の終わり」なので、1つ進めて書きます
    *   （20時台まで降るなら「20時〜21時」）。
    */
+  /* ★終わりは「その時間の終わり」なので、1つ進めて書きます。
+       24をこえても そのまま（夜の続きは24〜30時と書く決まりに合わせます）。 */
+  const span = function (a, b){ return Number(a) + '時〜' + (Number(b) + 1) + '時'; };
   if (wx.rainFrom) {
-    const to = (Number(wx.rainTo) + 1) % 24;
-    const span = Number(wx.rainFrom) + '時〜' + to + '時';
-    return wx.rainNow ? ('いま雨　' + span + ' の予定') : (span + ' 雨の予定');
+    const t = span(wx.rainFrom, wx.rainTo);
+    return wx.rainNow ? ('いま雨　' + t + ' 雨の予定') : (t + ' 雨の予定');
+  }
+  /*
+   * ★「ひと雨かも」という言い方は、やめました（ご指示・2026/12/07
+   *   「ひと雨かも、って適当な言い回しは絶対やめてください
+   *     具体的に何時〜何時まで雨予定なのかをしっかり記載してください」）。
+   *   見込みが弱いときも、**何時から何時まで**を書き、
+   *   そのかわり **見込みの割合**を添えます（言い切らないため）。
+   */
+  if (wx.weakFrom) {
+    const t = span(wx.weakFrom, wx.weakTo);
+    const pc = (wx.weakMax != null) ? ('（見込み ' + wx.weakMax + 'パーセント）') : '';
+    return wx.rainNow ? ('いま雨　' + t + ' 雨の予報' + pc) : (t + ' 雨の予報' + pc);
   }
   if (wx.rainNow) return 'いま雨';
-  if (wx.rain3 != null && wx.rain3 >= 30) {
-    return (wx.rainWhen ? wx.rainWhen + 'ごろ ひと雨かも' : 'ひと雨かも');
-  }
   if (wx.rain3 != null) return '12時間は 降りません';
   return '';
 }
@@ -4159,9 +4233,12 @@ function bnAdvice(wx){
   const a = [];
   /* ★短くします（ご指示・2026/11/24）。走りながら読むものなので、
        1行で読み切れる長さに収めます。 */
+  /* ★ここも「ひと雨かも」をやめ、**何時から何時まで**を書きます
+       （ご指示・2026/12/07）。上の雨の札と、同じ言い方にそろえます。 */
+  const sp = function (f2, t2){ return Number(f2) + '時〜' + (Number(t2) + 1) + '時'; };
   if (wx.rainNow) a.push('雨。傘を積んで');
-  else if (wx.rain3 != null && wx.rain3 >= 50) a.push(wx.rainWhen + 'ごろ 雨。傘を積んで');
-  else if (wx.rain3 != null && wx.rain3 >= 30) a.push(wx.rainWhen + 'ごろ ひと雨かも');
+  else if (wx.rainFrom) a.push(sp(wx.rainFrom, wx.rainTo) + ' 雨。傘を積んで');
+  else if (wx.weakFrom) a.push(sp(wx.weakFrom, wx.weakTo) + ' 雨の予報');
   if (wx.dTemp != null) {
     if (wx.dTemp <= -4) a.push('前日比 −' + Math.abs(Math.round(wx.dTemp)) + '℃。防寒を');
     else if (wx.dTemp >= 4) a.push('前日比 ＋' + Math.round(wx.dTemp) + '℃。薄着で');
@@ -4362,6 +4439,10 @@ function bannerCard(){
       '<span class="bnic">' + bnIcon_() + '</span>' +
       '<span class="bnbig">' + t(wx && wx.temp, '℃') + '</span>' +
       '<span class="bnrain">' + esc(bnRainLine_(wx)) + '</span>' +
+      /* ★1時間ごとの雨を、押したら出します（ご指示・2026/12/07
+           「詳しく見るボタンも追加して、詳しい雨情報を見れるように」）。 */
+      ((wx && wx.rainHours && wx.rainHours.length)
+        ? '<button class="howbtn" type="button" data-rain="1">詳しく見る</button>' : '') +
     '</div>' +
     /* ★きょうの出勤（ご指示・2026/11/24）。
          走っている車の数は、この人数と同じです。 */
