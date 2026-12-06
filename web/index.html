@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=20261206-ac486de9">
+<link rel="stylesheet" href="style.css?v=20261206-5d794293">
 </head>
 <body>
 <div id="boot" class="boot">
@@ -58,17 +58,17 @@
       <span class="hgap"></span>
       <button class="hbtn" data-lead="1" type="button" aria-label="この画面の説明">?</button>
     </div>
-    <!-- ★上のメニュー（行き先の7つ）は、いったん外しました
-           （ご指示・2026/12/06「いろんなボタンが多すぎてごちゃごちゃし過ぎ…
-             上部メニューも いまは除外してください」）。
-         ★消してはいません。行き先は ぜんぶ #more に移したので、
-           【メニュー】を押せば、いままでと同じものが全画面で出ます。
-         いま開いているページの名前は、このボタンの中に出します
-           （どこにいるのか分からなくならないように）。 -->
+    <!-- ★上のメニューから外すのは【いま】だけです（ご指示・2026/12/06
+           「いまは、上部メニューから除外」）。
+         【いま】は【メニュー】の中から開けます。消してはいません。 -->
     <nav id="tabs" class="topnav">
+      <button data-t="in" aria-selected="true"><b>記録</b></button>
+      <button data-t="g" aria-selected="false"><b>グラフ</b></button>
+      <button data-t="ratio" aria-selected="false"><b>パーセント</b></button>
+      <button data-t="map" aria-selected="false"><b>地図</b></button>
+      <button data-t="mina" aria-selected="false"><b>みんな</b></button>
       <button id="fabMenu" type="button"><b>メニュー</b><em id="nowPg"></em></button>
-    </nav>
-    <!-- ★上の帯は いつも出したまま（ご指示・2026/11/25
+    </nav>    <!-- ★上の帯は いつも出したまま（ご指示・2026/11/25
            「ロゴ、時間、？の部分も含めて、固定で出せるようにしてください、
              折りたたみ機能も出してください」）。
          下へ進んでも消えません。たたみたいときは、この つまみで。
@@ -103,14 +103,8 @@
   <!-- ★【もっと】の中身（ご指示・2026/11/24）。
          イベントは ここへ移しました。天気のページは やめました。 -->
   <nav id="more" hidden>
-    <!-- ★行き先は、ぜんぶ ここに並べます（ご指示・2026/12/06）。
-           【メニュー】の全画面は、この並びから作られます。 -->
-    <button data-t="in"><b>記録</b><i>入れる・見る</i></button>
+    <!-- ★【いま】は、上のメニューから外したぶん、ここに置きます -->
     <button data-t="hot"><b>いま</b><i>いま どこへ</i></button>
-    <button data-t="g"><b>グラフ</b><i>線・棒・表</i></button>
-    <button data-t="ratio"><b>パーセント</b><i>乗り場の順位</i></button>
-    <button data-t="map"><b>地図</b><i>ピンで見る</i></button>
-    <button data-t="mina"><b>みんな</b><i>全員の記録</i></button>
     <button data-t="ev"><b><span class="dot" id="evDot" hidden></span>イベント</b><i>今日・明日</i></button>
     <button data-t="tok"><b>特定</b><i>GO・Uber・バラシ</i></button>
     <button data-t="tro"><b><span class="dot" id="troDot" hidden></span>トロフィー</b><i>集めるもの</i></button>
@@ -167,9 +161,9 @@
      ★消してはいません。hidden を外せば、そのまま戻ります。 -->
 <button class="fab done" id="fabAdd" hidden data-off="1"><span class="lab"><span class="k">粛清<i>きろく</i></span>完了</span></button>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="config.js?v=20261206-ac486de9"></script>
-<script src="news.js?v=20261206-ac486de9"></script>
-<script src="shared.js?v=20261206-ac486de9"></script>
-<script src="app.js?v=20261206-ac486de9"></script>
+<script src="config.js?v=20261206-5d794293"></script>
+<script src="news.js?v=20261206-5d794293"></script>
+<script src="shared.js?v=20261206-5d794293"></script>
+<script src="app.js?v=20261206-5d794293"></script>
 </body>
 </html>

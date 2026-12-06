@@ -1222,8 +1222,11 @@ function render(){
      これが無いと、どのページを見ているのかが どこにも出ません。 */
   try {
     const np = document.getElementById('nowPg');
+    /* ★上のメニューに出ているページは、そこが光るので書きません。
+         【いま】のように外したページのときだけ、名前を出します。 */
+    const inTop = document.querySelector('#tabs [data-t="' + litTab + '"]');
     const src = document.querySelector('#more [data-t="' + litTab + '"] b');
-    if (np) np.textContent = src ? src.textContent : '';
+    if (np) np.textContent = (!inTop && src) ? src.textContent : '';
   } catch (e) {}
   htabsFill();
   try { hdrDupe_(); } catch (e) {}
@@ -1571,7 +1574,7 @@ function leadPopup(k){
   try {
     /* ★ページの名前は #more から取ります（2026/12/06）。
          上の帯から行き先を外したので、そこには もう名前がありません。 */
-    const tb = document.querySelector('#more [data-t="' + k + '"] b');
+    const tb = document.querySelector('#tabs [data-t="' + k + '"] b, #more [data-t="' + k + '"] b');
     if (tb) nm = (tb.textContent || '').trim();
   } catch (e) {}
   if (!body) { calcPopup('このページ', ['まだ説明がありません。']); return; }
@@ -6071,7 +6074,7 @@ function paneMap(){
   const missNames = Object.keys(G.miss);
 
   const head = leadCard('map') + `<div class="card"><h2>乗り場の地図（ピン）</h2>
-    <p class="note">えらんだ時間帯と金額に当てはまる記録を、乗り場のあたりにピンで出します。</p>
+
     <!-- ★「すべて」が2つ並んでいて、どちらの「すべて」か分かりませんでした
            （ご指摘・2026/11/16「なぜ、すべてのタブが2つあるのですか？」）。
          時間帯のぶんと金額のぶんなので、それぞれに名前を付けます。 -->
@@ -6100,10 +6103,10 @@ function paneMap(){
   const sum = `<div class="card"><h2>${mapHour === '' ? 'すべての時間帯' : mapHour + '時台'}　${
     mfn === 'すべて' ? '金額すべて' : mfn}</h2>
     <p class="note">${R.length}件・ピンの立つ乗り場 ${G.hit.length}か所。
-      ピンは、乗り場のあるあたりを指しています。1件ごとの正確な場所ではありません。</p>
+      ピンは、乗り場のあるあたりです。</p>
     ${(function(){ const t = myTopPlace_(R); return t
-      ? '<p class="note">この中で、あなたが一番 付けているのは <b>' + esc(t.p) +
-        '</b>（' + t.n + '件）です。</p>' : ''; })()}
+      ? '<p class="note">あなたの一番：<b>' + esc(t.p) +
+        '</b>（' + t.n + '件）</p>' : ''; })()}
     <div id="pinMap" class="radarmap pinmap">読み込んでいます…</div>
     <!-- ★色と大きさの見方を、はっきり書きます（ご指示・2026/11/16
            「もっとポイントを分かりやすくしてください、全体の色合いが似ていて、
@@ -6125,17 +6128,21 @@ function paneMap(){
       ${spotOn ? '<div class="pl1"><b>白いひし形</b>＝有名な場所とホテル（記録ではありません）</div>' : ''}
     </div></div>`;
 
-  /* ★ピンの立つ上位を、文字でも出します（地図が読めない機種のため） */
-  const top = G.hit.slice().sort(function (a, b){ return b.rows.length - a.rows.length; }).slice(0, 10);
-  const list = top.length ? `<div class="card"><h2>ピンの立つ乗り場（件数の多い順）</h2>
-    <div class="scroll"><table><thead><tr><th>あたり</th><th class="n">件</th>
-    <th class="n">1本の平均</th><th>乗り場</th></tr></thead><tbody>${
+  /* ★ピンの立つ乗り場を、文字でも出します（地図が読めない機種のため）。
+       ★ここから **ピンの場所を直せます**（ご指示・2026/12/06
+         「マップもめちゃくちゃなので web上で、マップ位置が
+           設定できるようにしてください」）。
+         前は「地図に出せていない乗り場」からしか決められず、
+         すでにピンが立っている所は、ずれていても直せませんでした。 */
+  const top = G.hit.slice().sort(function (a, b){ return b.rows.length - a.rows.length; });
+  const list = top.length ? `<div class="card"><h2>ピンの乗り場（押すと場所を直せます）</h2>
+    <div class="misslist">${
       top.map(function (o){
         const a = agg(o.rows);
-        return '<tr><td>' + esc(o.key) + '</td><td class="n">' + o.rows.length + '</td>' +
-          '<td class="n">' + (a.fare ? yen(a.fare) : UNK) + '</td><td>' +
-          esc(Object.keys(o.pls).slice(0, 4).join('／')) + '</td></tr>';
-      }).join('')}</tbody></table></div></div>` : '';
+        return '<div class="missrow"><b>' + esc(o.key) + '</b>' +
+          '<i>' + o.rows.length + '件・平均 ' + (a.fare ? yen(a.fare) : UNK) + '</i>' +
+          '<button class="mini set" data-pinset="' + esc(o.key) + '">場所を直す</button></div>';
+      }).join('')}</div></div>` : '';
 
   /* 場所の分からない乗り場は、黙って落とさずに名前を出します */
   const missCard = missNames.length ? `<div class="card"><h2>地図に出せていない乗り場</h2>
@@ -6481,8 +6488,15 @@ function dayKind(dateStr){
   return '平日';
 }
 
-/** 夜の見当を出しはじめる時刻（17:00に出庫して、着くのが17:20〜17:40） */
-const HOT_FROM = 18;
+/*
+ * 夜の見当を出しはじめる時刻。
+ * ★17時にしました（ご指示・2026/12/06
+ *   「6時をすぎた時点(AM06:30)で もうその後はしばらく営業終了になるので
+ *     同じ日付の17:00からの、おすすめの時間帯に切り替わるように」）。
+ *   17:00に出庫して、着くのが17:20〜17:40。朝6時をすぎたら、
+ *   その日の17時からの見当に切り替わります（営業日も その日になります）。
+ */
+const HOT_FROM = 17;
 
 /**
  * いまが、どの夜の何時か。
@@ -7297,8 +7311,8 @@ function paneHot(now){
   const clock = '<div class="card"><h2>' + esc(fmtD(c.date)) + ' ' + esc(c.clock) +
     '<span class="nowk">' + esc(c.kind) + 'の夜</span></h2>' +
     '<p class="note">いまの時刻に合わせた、いま行くとよい所です。' +
-    (c.early ? '（まだ乗務前なので ' + HOT_FROM + '時台の見当）' : '') +
-    '記録からの傾向で、いまの人数ではありません。</p>' +
+    (c.early ? '（乗務前なので ' + HOT_FROM + '時台から）' : '') +
+    '記録からの傾向です。</p>' +
     filterChips();
 
   /*
@@ -8244,7 +8258,7 @@ function bestTimeCard(D, noFilt){
     const msg = ok.length
       ? esc(pick) + ' は、3件以上そろった時間帯が、まだありません。'
       : (filtOn()
-          ? 'この絞り込みでは、どの乗り場も3件そろいません。上の【絞り込みを解除】で、元に戻ります。'
+          ? '3件そろう乗り場がありません。【絞り込みを解除】で戻せます。'
           : esc(pick) + ' は、3件以上そろった時間帯が、まだありません。');
     return '<div class="card"><h2>乗り場別 オススメ時間帯</h2>' +
       '<div class="bsel">' + sel + '</div>' + fch + go +
@@ -8397,10 +8411,11 @@ function dataWhat_(rs, hr, shown){
   if (onlyPlace) o2 += li('乗り場', splitSel(onlyPlace).place || onlyPlace);
   if (onlyBig || onlyCat) o2 += li('エリア', [onlyBig, onlyCat].filter(Boolean).join('／'));
   /* ★「乗り場 17か所」とだけ書くと、並んでいるのが5行のときに
-       どこへ消えたのか分かりません。3件以上の数も、その場に書きます。 */
-  o2 += li('数えた記録', o.n + '件（乗り場 ' + Object.keys(pl).length + 'か所' +
-    (shown == null ? '' : '／うち3件以上は ' + shown + 'か所') + '）' +
-    (unk > 0 ? '／金額が不明の ' + unk + '件は数えていません' : ''));
+       どこへ消えたのか分かりません。3件以上の数も、その場に書きます。
+     ★字は、できるだけ短くします（ご指示・2026/12/06
+       「必要最低限に文字数を極限まで減らして」）。中身は落としません。 */
+  o2 += li('数えた記録', o.n + '件（乗り場' + Object.keys(pl).length +
+    (shown == null ? '' : '・3件以上' + shown) + (unk > 0 ? '・不明' + unk + '除く' : '') + '）');
   return o2 + '</ul>';
 }
 
@@ -8437,13 +8452,20 @@ function midRankCard(rs, n, filt){
       const heat = 'background:rgba(240,163,59,' + (0.05 + x.pct / 100 * 0.33).toFixed(3) + ')';
       /* ★件数が少ない行の ※。1本 増えるだけで割合が大きく動きます。 */
       const few = x.o.n < MID_FEW_N;
-      return '<a class="mrow" href="' + mapUrl(x.p) + '" target="_blank" rel="noopener">' +
+      /* ★行ぜんぶを地図のリンクにしていました（ご指摘・2026/12/06
+             「タップするとマップに自動移動するなら、もっと分かるように
+               記載がないと 勝手に誤タップで意味がわかりません」）。
+           どこを押しても 地図のアプリへ飛んでしまい、戻るしかありません。
+           いまは行を押しても何も起きません。**📍地図 の札だけ**が開きます。 */
+      return '<div class="mrow">' +
         /* ★乗り場の名前を、先に書きます。
              地図へ行く行には、あとから 📍 が「はじめの中身」に入ります。
              順番のます目が先だと「📍1」になって、22pxの中で折れていました。
              ます目の場所は下の決まり（grid-template-areas）で決めているので、
              書く順を入れ替えても、見た目の並びは変わりません。 */
-        '<span class="mp">' + esc(x.p) + '<i>' + esc(x.cat) + '</i></span>' +
+        '<span class="mp">' + esc(x.p) +
+          '<a class="pgo" href="' + mapUrl(x.p) + '" target="_blank" rel="noopener">📍地図</a>' +
+          '<i>' + esc(x.cat) + '</i></span>' +
         '<span class="mi">' + (i + 1) + '</span>' +
         '<span class="mv" style="' + heat + '"><b>' + x.pct.toFixed(1) +
           (few ? '<span class="mks">※</span>' : '') + '</b>' +
@@ -8457,7 +8479,7 @@ function midRankCard(rs, n, filt){
            前は「ロングが出やすい乗り場」という同じ並びの表が、
            すぐ下にもう1枚ありました。 */
         '<span class="mn">' + x.o.n + '件（ロング ' + bandPct(x.o, 'L') + 'パーセント）' +
-        '<i>平均 ' + yen(x.avg) + '</i></span></a>';
+        '<i>平均 ' + yen(x.avg) + '</i></span></div>';
     }).join('');
   };
 
@@ -8547,11 +8569,14 @@ function longRows(rank, n){
     ? rank.slice().sort(function (a, b){ return b.avg - a.avg || b.o.n - a.o.n; })
     : rank;
   return rows.slice(0, n || 8).map(function (x, i){
-    return '<a class="lrow" href="' + mapUrl(x.p) + '" target="_blank" rel="noopener">' +
+    /* ★ここも、行ぜんぶを地図のリンクにしません（同じご指摘） */
+    return '<div class="lrow">' +
       '<span class="li">' + (i + 1) + '</span>' +
-      '<span class="lp">' + esc(x.p) + '<i>' + esc(x.cat) + '</i></span>' +
+      '<span class="lp">' + esc(x.p) +
+        '<a class="pgo" href="' + mapUrl(x.p) + '" target="_blank" rel="noopener">📍地図</a>' +
+        '<i>' + esc(x.cat) + '</i></span>' +
       '<span class="lv' + (noL ? ' nov' : '') + '">' + (noL ? '—' : x.L + '%') + '</span>' +
-      '<span class="ln">平均 ' + yen(x.avg) + '<i>' + x.o.n + '件</i></span></a>';
+      '<span class="ln">平均 ' + yen(x.avg) + '<i>' + x.o.n + '件</i></span></div>';
   }).join('');
 }
 const longHead = '<div class="lhead"><span class="li"></span><span class="lp">乗り場</span>' +
@@ -8692,10 +8717,9 @@ function paneRatio(){
     });
     g += '</svg>';
     out += '<div class="card"><h2>ロングが出やすい時間帯</h2>' +
-      '<p class="note">黄色い字は、<b>その時間に ロングが出た乗り場</b>です。' +
-      '棒を押すと、下の並びが その時間だけになります。</p>' +
-      (bestH ? '<p class="note">いまのところ、一番ロングが出ているのは <b>' + bestH.h +
-        '時台</b>（ロング ' + bandPct(bestH.o, 'L') + '%・平均 ' + yen(bestH.avg) + '・' + bestH.o.n + '件）です。</p>' : '') +
+      (bestH ? '<p class="note">一番は <b>' + bestH.h + '時台</b>（ロング ' +
+        bandPct(bestH.o, 'L') + '%・平均 ' + yen(bestH.avg) + '・' + bestH.o.n + '件）です。' +
+        '黄色はロングが出た乗り場、棒を押すとその時間だけになります。</p>' : '') +
         '<div class="snote">← 横にスクロールできます（横画面推奨）</div>' +
       '<div class="scroll fb">' + g + '</div>' +
       '<div class="legend">' + BANDS.map(bd => '<span><i style="background:' + bd.c + '"></i>' + bd.n + '</span>').join('') + '</div></div>';
@@ -9333,13 +9357,13 @@ function paneTok(){
   const head = leadCard('tok') + '<div class="card"><h2>種類別（GO・Uber・バラシ・関空・チケット・再現）</h2>' +
     gMenu(TOK_KINDS, tokKind, 'data-tk') + '</div>';
   if (k === 'kix')    return head + whenPane('関空', '関空', 'ホテル',
-    'どのホテルから、何時台に呼ばれているかを並べます。', null, true);
+    'どのホテルから、何時台に呼ばれているかです。', null, true);
   if (k === 'ticket') return head + whenPane('', 'チケット', '乗り場',
-    'チケットの乗車が、どこで・何時台に多いかを並べます。', isTicket, true);
+    'チケットが、どこで・何時台に多いかです。', isTicket, true);
   if (k === 'uber')   return head + whenPane('', 'Uber', '乗り場',
-    'Uberの乗車が、どこで・何時台に多いかを並べます。', isUber, true);
+    'Uberが、どこで・何時台に多いかです。', isUber, true);
   if (k === 'go')     return head + whenPane('', 'GO', '乗り場',
-    'GOの乗車が、どこで・何時台に多いかを並べます。', isGo, true);
+    'GOが、どこで・何時台に多いかです。', isGo, true);
   if (k === 'rep')    return head + repBody();
   return head + whenPane('ﾊﾞﾗｼ', 'バラシ', '会場',
     '公演のあと、お客が出てくる時間です。会場ごとに、何時台に呼ばれているかを並べます。', null, true);
@@ -9414,8 +9438,8 @@ function mnBar_(title, sub, items, orange){
     '<span class="mnbadge">最高：' + esc(best.k) + '<br><i>' + yen(best.v) + '</i></span></div>' +
     '<div class="mnbars">' + bars + '</div>' +
     '<div class="mnx">' + items.map(i => '<span>' + esc(i.k) + '</span>').join('') + '</div>' +
-    '<p class="note">棒の高さは1本の平均金額（千円）です。' +
-    items.reduce((a, b) => a + b.n, 0) + '件分で数えています。</p></div>';
+    '<p class="note">棒＝1本の平均金額（千円）・' +
+    items.reduce((a, b) => a + b.n, 0) + '件です。</p></div>';
 }
 
 /** 営業日の見出し（11/30(月) の形） */
@@ -9533,7 +9557,7 @@ function mnWait_(R){
       const g = W.filter(r => Math.floor(r.dep) === x);
       return { k: mnSlotName_(x), n: g.length,
                v: g.length ? g.reduce((a, r) => a + (+r.wait_min || 0), 0) / g.length : 0 };
-    }), true).replace(/棒の高さは1本の平均金額（千円）です。/, '棒の高さは1回あたりの待ち時間です。')
+    }), true).replace(/棒＝1本の平均金額（千円）・/, '棒＝1回あたりの待ち時間・')
        .replace(/最高：/, '一番 長い：'));
   }
   return H.join('');

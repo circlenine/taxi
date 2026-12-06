@@ -780,6 +780,14 @@ footer{color:var(--muted);font-size:11px;text-align:center;padding:26px 8px 0;li
   padding:7px 2px;border-bottom:1px solid var(--ink3)}
 .lhead{font-size:11px;color:var(--paper);opacity:.8;border-bottom:1px solid var(--line)}
 .lrow{text-decoration:none;color:var(--paper)}
+/* ★「📍地図」の札だけが、地図を開きます（ご指摘・2026/12/06
+     「タップするとマップに自動移動するなら、もっと分かるように
+       記載がないと 勝手に誤タップで意味がわかりません」）。
+   前は行ぜんぶがリンクで、どこを押しても地図のアプリへ飛んでいました。 */
+.pgo{display:inline-block;margin-left:6px;padding:1px 6px;border-radius:5px;
+  border:1px solid var(--line);color:#FFFFFF;text-decoration:none;
+  font-size:10.5px;font-weight:700;white-space:nowrap;vertical-align:2px}
+.pgo:hover{border-color:var(--sky)}
 .lrow .li{font-family:var(--mono);font-size:13px;color:var(--kusha);font-weight:700}
 .lrow .lp{font-size:13.5px;word-break:break-all;line-height:1.35}
 .lrow .lp i{font-style:normal;display:block;font-size:10.5px;opacity:.75}
@@ -3476,13 +3484,9 @@ nav#tabs.topnav button[aria-selected=true]{background:var(--andonink);
 nav#tabs.topnav button#fabMenu.open{background:var(--andonink);
   border-color:var(--andonink);color:#FFFFFF;font-weight:800}
 nav#tabs.topnav button .dot{width:6px;height:6px;border-radius:50%;background:var(--gold)}
-/* ★行き先の7つを外したので、【メニュー】だけが残ります
-     （ご指示・2026/12/06「上部メニューも いまは除外してください」）。
-   1つだけなので、横いっぱいの大きな押しどころにします。
-   機械が苦手な方にも、どこを押せばよいか すぐ分かるようにするためです。 */
-nav#tabs.topnav button#fabMenu{min-height:44px;gap:9px;font-size:14px;
-  background:rgba(255,255,255,.1);border-color:var(--ink3)}
-nav#tabs.topnav button#fabMenu b:before{content:"\2630";font-weight:400;margin-right:5px}
+/* ★上のメニューから外したのは【いま】だけです（ご指示・2026/12/06）。
+     【メニュー】は、ほかの札と同じ大きさにそろえます。 */
+nav#tabs.topnav button#fabMenu b:before{content:"\2630";font-weight:400;margin-right:3px}
 /* いま開いているページの名前（どこにいるのか分からなくならないように） */
 nav#tabs.topnav button#fabMenu em{font-style:normal;font-size:12.5px;font-weight:700;
   color:var(--gold);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
