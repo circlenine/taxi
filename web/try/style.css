@@ -2830,8 +2830,19 @@ nav button:last-child:nth-child(9){grid-column:span 2}
 /* ★この帯そのものは、指を通します（2026/12/04）。
      横いっぱいに広げたので、通さないと **下の車に指が届かなくなります**。
      押せるのは、顔の絵だけです。 */
+/* ★場所・時刻と ふきだしを、ぜったいに重ねません（ご指摘・2026/12/07
+     「ふきだしが、梅田・北の地点と被ってるじゃないですか」）。
+   左のます目に とれる幅の上限を決め、ふきだしは必ず その右に置きます。
+   どちらも、はみ出すときは その中で縮みます。 */
 .bnover{position:absolute;left:10px;right:10px;top:9px;z-index:4;pointer-events:none;
-  display:grid;grid-template-columns:auto minmax(0,1fr);align-items:start;gap:8px}
+  display:grid;grid-template-columns:minmax(0,auto) minmax(0,1fr);
+  align-items:start;gap:8px}
+.bnover > .bnwho{max-width:54%}
+.bnover > .saymount.bnsay{justify-self:end;max-width:100%}
+/* 場所の札は、押すと読み直します（指を通す帯の中なので、ここだけ受けます） */
+button.bnwhere{pointer-events:auto;border:0;cursor:pointer;display:inline-flex;
+  align-items:center;gap:4px;max-width:100%}
+button.bnwhere i{font-style:normal;font-size:10px;opacity:.85}
 .bnover .face{pointer-events:auto}
 .bnwho{display:flex;flex-direction:column;gap:2px;min-width:0}
 /* 絵の中の ふきだし。右へ寄せ、絵からはみ出さないように小さくします */
@@ -2846,7 +2857,8 @@ nav button:last-child:nth-child(9){grid-column:span 2}
   .saymount.bnsay .facebox{height:30px}
   .saymount.bnsay .bubble{font-size:11px;padding:3px 7px}}
 .bnwhere{font-size:13px;font-weight:700;color:#FFFFFF;
-  background:rgba(8,10,20,.58);border-radius:6px;padding:2px 8px}
+  background:rgba(8,10,20,.58);border-radius:6px;padding:2px 8px;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .bnwhen i{font-style:normal;font-family:var(--mono)}
 .bnwhen{font-size:10.5px;color:#FFFFFF;opacity:.92;
   background:rgba(8,10,20,.45);border-radius:6px;padding:1px 7px;align-self:flex-start}
@@ -3800,6 +3812,26 @@ body.saycl .toc{bottom:calc(42px + env(safe-area-inset-bottom, 0px)) !important}
   border-left:7px solid transparent;border-right:7px solid transparent;
   border-top:13px solid #FFFFFF;
   filter:drop-shadow(0 2px 2px rgba(0,0,0,.55))}
+/* ★つかんだ車から飛ぶ叫び声（ご指示・2026/12/07）。
+     絵の箱の中だけに出ます。指は通します（下の車をさわれるように）。 */
+.bnyell{position:absolute;z-index:6;pointer-events:none;white-space:nowrap;
+  font-size:11px;font-weight:800;color:#FFE08A;text-shadow:0 1px 2px #000,0 0 6px rgba(0,0,0,.8);
+  transform:translate(-50%,-50%);opacity:0;animation:bnYell 1.1s ease-out forwards}
+@keyframes bnYell{
+  0%{opacity:0;transform:translate(-50%,-50%) scale(.6)}
+  18%{opacity:1;transform:translate(calc(-50% + var(--dx)*.3),calc(-50% + var(--dy)*.3)) scale(1.1)}
+  100%{opacity:0;transform:translate(calc(-50% + var(--dx)),calc(-50% + var(--dy))) scale(.95)}
+}
+@media (prefers-reduced-motion:reduce){.bnyell{display:none;animation:none}}
+/* ★場所をさがす欄（ご指示・2026/12/07）。地図のすぐ上に置きます。 */
+.psfind{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;margin:8px 0 6px}
+.psfind input{min-width:0}
+.psfind .mini{white-space:nowrap;padding:8px 12px}
+.psfind .psmsg{grid-column:1 / -1;font-size:12px;color:#FFFFFF;opacity:.95;min-height:1px}
+.psfind .fsug{grid-column:1 / -1;display:flex;flex-direction:column;gap:4px}
+.psfind .fsg{text-align:left;background:#0C1422;border:1px solid var(--line);
+  color:#FFFFFF;border-radius:6px;padding:7px 9px;font-size:12.5px;cursor:pointer}
+.psfind .fsg:hover{border-color:var(--sky)}
 /* 場所を決めるときの赤いピン（地図の印と見分けがつくように） */
 .pinpick span{display:block;width:18px;height:18px;margin:2px;border-radius:999px;
   background:var(--andon);border:3px solid #FFFFFF;

@@ -5296,6 +5296,25 @@ console.log('\n■ ピンの場所を、自分で決める（ご指示・2026/11
   const sql = fs.readFileSync(path.join(W, 'supabase', 'pending.sql'), 'utf8');
 
   t(/function pinSetOpen\(name\)\{/.test(app), '★★★地図を押して、場所を決められる');
+  /* ★地名でさがして、近くへ移動できます（ご指示・2026/12/07
+       「Googleマップかなにかみたく、検索して近くに移動できるように」）。
+     読み先は OpenStreetMap の検索（無料・鍵なし・課金の設定なし）。 */
+  t(/function psFindWire_\(box\)\{/.test(app) && /nominatim\.openstreetmap\.org/.test(app),
+    '★★★地名でさがして、地図を動かせる');
+  /* ★つかんだ車から、叫び声が四方八方へ飛びます（ご指示・2026/12/07） */
+  t(/function carYell_\(el\)\{/.test(app) && /carYell_\(el\);/.test(app),
+    '★★★つかむと、叫び声が四方八方へ飛ぶ');
+  t(/\.bnyell\{[\s\S]{0,200}?pointer-events:none/.test(css),
+    '　 指は通す（下の車をさわれる）');
+  t(/@media \(prefers-reduced-motion:reduce\)\{\.bnyell\{display:none/.test(css),
+    '　 動きを切っておられる画面では、飛ばさない');
+  t(/typeof funOff === 'function' && funOff\(\)/.test(app),
+    '　【設定】で おふざけを切っていれば、出さない');
+  t(/Date\.now\(\) - psFindAt_ < 2000/.test(app),
+    '　 押しすぎを止める（窓口に迷惑をかけない）');
+  t(/いまは さがせません。地図を動かして決めてください/.test(app),
+    '　 さがせないときも、黙らずに そう書く');
+  t(/\.psfind\{/.test(css), '　 その見た目も入っている');
   t(/db\.from\('places'\)\.upsert\(/.test(app), '　 決めた場所を、台帳に入れる');
   t(/let placeFix = \{\};/.test(app) && /async function loadPlaces\(\)\{/.test(app),
     '★★★決めた場所を読み込む');
@@ -5707,8 +5726,15 @@ console.log('\n■ ふきだしは、車の絵の中（ご指示・2026/12/04）
   /* ★場所・時刻と重ならず、その右に出ること */
   t(/<span class="bnwho">[\s\S]{0,400}?class="bnwhere"[\s\S]{0,400}?class="bnwhen"/.test(app),
     '★★★場所と時刻は、1つのまとまりで左に置く');
-  t(/\.bnover\{[\s\S]{0,200}?grid-template-columns:auto minmax\(0,1fr\)/.test(css2()),
+  t(/\.bnover\{[\s\S]{0,260}?grid-template-columns:minmax\(0,auto\) minmax\(0,1fr\)/.test(css2()),
     '★★★ふきだしと場所・時刻は、ます目を分けて重ねない');
+  /* ★2026/12/07：左の幅に上限を決め、ふきだしは必ず その右に置きます
+       （ご指摘「ふきだしが、梅田・北の地点と被ってるじゃないですか」）。 */
+  t(/\.bnover > \.bnwho\{max-width:54%\}/.test(css2()),
+    '　 場所・時刻が広がりすぎない');
+  t(/\.bnover > \.saymount\.bnsay\{justify-self:end/.test(css2()),
+    '　 ふきだしは、必ず右のます目に入る');
+  t(/id="bnHere2"/.test(app), '★★★場所の札を押すと、読み直せる');
   t(/\.saymount\.bnsay\{[\s\S]{0,120}?justify-content:flex-end/.test(css2()),
     '　 ふきだしは右へ寄せる');
   /* ★時刻は秒まで。1秒ごとに書きかえる */

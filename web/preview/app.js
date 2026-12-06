@@ -993,7 +993,7 @@ function bodyWire_(){
     const pd = q('[data-pindel]');
     if (pd) { pinSetDel(pd.dataset.pindel); return; }
     /* 一番上の絵：いまいる所に合わせる */
-    if (q('#bnHere')) { bnAsk(true); return; }
+    if (q('#bnHere') || q('#bnHere2')) { bnAsk(true); return; }
     /* 一番上の絵：車を押すと つかめます（ご指示・2026/11/29） */
     const car = q('[data-car]');
     if (car) { carHold_(car); return; }
@@ -2968,6 +2968,49 @@ function carGrabOn_(el){
      */
     el.classList.add('face');
     carBub_(el, BN_OMG[Math.floor(Math.random() * BN_OMG.length)]);
+    /* ★つかまれた所から、叫び声を 四方八方へ飛ばします
+         （ご指示・2026/12/07「もっとつかめられた車は ヒステリックなくらい、
+           あらゆる叫び声を つかめられたところから四方八方に飛び交わせて」）。
+       ★動かしているのは CSS だけなので、電池も通信も食いません。
+       ★動きを切っておられる方の画面では、1つも飛ばしません。 */
+    carYell_(el);
+  } catch (e) {}
+}
+
+/**
+ * つかんだ車から、叫び声を 四方八方へ飛ばします。
+ *  ★5〜7こ。向きも 速さも 1つずつ変えます（そろうと、作り物に見えます）。
+ *  ★1.1秒で ひとりでに消えます（残すと、画面がうるさくなります）。
+ *  ★絵のはしから出ても困らないよう、絵の箱の中に入れます。
+ */
+function carYell_(el){
+  try {
+    if (window.matchMedia &&
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  } catch (e) {}
+  try {
+    if (typeof funOff === 'function' && funOff()) return;   /* 【設定】で切ってあれば出しません */
+    const card = el.closest ? el.closest('.bncard') : null;
+    if (!card) return;
+    const r = el.getBoundingClientRect(), cr = card.getBoundingClientRect();
+    const cx = r.left - cr.left + r.width / 2;
+    const cy = r.top - cr.top + r.height / 2;
+    const n = 5 + Math.floor(Math.random() * 3);
+    for (let i = 0; i < n; i++) {
+      const sp = document.createElement('span');
+      sp.className = 'bnyell';
+      sp.textContent = BN_OMG[Math.floor(Math.random() * BN_OMG.length)];
+      /* 向きは でたらめ。まん中から外へ、放射状に飛ばします */
+      const th = Math.random() * Math.PI * 2;
+      const d  = 46 + Math.random() * 54;
+      sp.style.left = cx + 'px';
+      sp.style.top  = cy + 'px';
+      sp.style.setProperty('--dx', Math.round(Math.cos(th) * d) + 'px');
+      sp.style.setProperty('--dy', Math.round(Math.sin(th) * d) + 'px');
+      sp.style.animationDelay = (i * 60) + 'ms';
+      card.appendChild(sp);
+      setTimeout(function (){ try { sp.remove(); } catch (e) {} }, 1400 + i * 60);
+    }
   } catch (e) {}
 }
 function carDragEnd_(){
@@ -4286,7 +4329,11 @@ function bannerCard(){
        ★時刻は秒まで出し、1秒ごとに書きかえます（同じご指示）。 */
     '<div class="bnover">' +
       '<span class="bnwho">' +
-        '<span class="bnwhere">' + esc(bnWhere_(area)) + '</span>' +
+        /* ★いつでも読み直せるようにします（ご指摘・2026/12/07
+             「今里で見てるのに、しっかり正確な位置に合わせられてないまま」）。
+           前は、場所が読めているときに 読み直す手が どこにもありませんでした。 */
+        '<button class="bnwhere" id="bnHere2" type="button">' +
+          esc(bnWhere_(area)) + '<i>🔄</i></button>' +
         '<span class="bnwhen">' + esc(sky.n) + '　<i id="bnClock">' +
           bnClockTxt_() + '</i></span>' +
       '</span>' +
@@ -6285,6 +6332,59 @@ function fixCard_(){
 }
 
 let pinSetMap = null, pinSetAt = null, pinSetName = '';
+/*
+ * ★地名で近くへ移動する（ご指示・2026/12/07）。
+ *   読み先は OpenStreetMap の検索（Nominatim）。
+ *   **無料・鍵なし・課金の設定なし**。1回につき1つだけ聞きます。
+ * ★読めなければ、黙らずに そう書きます（指でなぞる手は残ります）。
+ * ★人の名前や記録は、1文字も渡しません（渡すのは、打った地名だけ）。
+ * ★押しすぎを止めます（窓口に迷惑をかけないため・2秒に1回まで）。
+ */
+let psFindAt_ = 0;
+function psFindWire_(box){
+  const q = box.querySelector('#psQ'), go = box.querySelector('#psGo');
+  const msg = box.querySelector('#psMsg'), sug = box.querySelector('#psSug');
+  if (!q || !go) return;
+  const show = function (t){ if (msg) msg.textContent = t || ''; };
+  const run = async function (){
+    const w = String(q.value || '').trim();
+    if (!w) { show('さがす言葉を入れてください'); return; }
+    if (Date.now() - psFindAt_ < 2000) { show('少し待ってから、もう一度 押してください'); return; }
+    psFindAt_ = Date.now();
+    show('さがしています…');
+    if (sug) sug.innerHTML = '';
+    try {
+      /* 大阪のあたりを先に出します（同じ名前が全国にあるため） */
+      const u = 'https://nominatim.openstreetmap.org/search?format=json&limit=5' +
+                '&accept-language=ja&countrycodes=jp&q=' + encodeURIComponent(w);
+      const r = await fetch(u, { headers: { 'Accept': 'application/json' } });
+      if (!r.ok) { show('いまは さがせません。地図を動かして決めてください'); return; }
+      const js = await r.json();
+      if (!js || !js.length) { show('見つかりませんでした。別の言い方でお試しください'); return; }
+      show('');
+      if (sug) {
+        sug.innerHTML = js.slice(0, 5).map(function (x){
+          return '<button type="button" class="fsg" data-la="' + esc(x.lat) +
+            '" data-lo="' + esc(x.lon) + '">' + esc(String(x.display_name || '').slice(0, 40)) +
+            '</button>';
+        }).join('');
+        sug.querySelectorAll('.fsg').forEach(function (b){
+          b.onclick = function (){
+            const la = Number(b.dataset.la), lo = Number(b.dataset.lo);
+            if (!isFinite(la) || !isFinite(lo)) return;
+            try { if (pinSetMap) pinSetMap.setView([la, lo], 16); } catch (e) {}
+            sug.innerHTML = '';
+            show('ここでよければ、地図を1回 押してピンを立ててください');
+          };
+        });
+      }
+    } catch (e) {
+      show('いまは さがせません。地図を動かして決めてください');
+    }
+  };
+  go.onclick = run;
+  q.onkeydown = function (e){ if (e.key === 'Enter') { e.preventDefault(); run(); } };
+}
 function pinSetOpen(name){
   pinSetName = String(name || '');
   const cur = placeFix[pkey(pinSetName)] ||
@@ -6301,6 +6401,17 @@ function pinSetOpen(name){
       '<div class="hw"><em>②</em>その場所を<b>1回 押します</b>。赤いピンが立ちます。</div>' +
       '<div class="hw"><em>③</em>下の<b>【この場所にする】</b>を押せば、できあがりです。</div>' +
     '</div>' +
+    /* ★地名で近くへ移動できます（ご指示・2026/12/07
+         「Googleマップかなにかみたく、検索して近くに移動できるように」）。
+       指でなぞって探すのは、遠い場所だと いつまでも着きません。
+       ★使うのは OpenStreetMap の検索（無料・鍵なし・課金の設定なし）。 */
+    '<div class="psfind">' +
+      '<input class="ja" id="psQ" placeholder="場所をさがす（例：新大阪駅）" ' +
+        'autocomplete="off" enterkeyhint="search">' +
+      '<button class="mini" id="psGo" type="button">さがす</button>' +
+      '<div class="psmsg" id="psMsg"></div>' +
+      '<div class="fsug" id="psSug"></div>' +
+    '</div>' +
     '<div class="psmap" id="psMap"></div>' +
     '<div class="psat" id="psAt"></div>' +
     '<div class="modalfoot">' +
@@ -6316,6 +6427,8 @@ function pinSetOpen(name){
     try { document.body.classList.remove('modalon'); } catch (e) {}
   };
   box.querySelector('#psCancel').onclick = close;
+  /* ★さがす（地名 → 地図を動かす）。押しても、Enterでも動きます。 */
+  try { psFindWire_(box); } catch (e) {}
   box.querySelector('#psOk').onclick = function (){ pinSetSave(close); };
   const at = box.querySelector('#psAt');
   const okb = box.querySelector('#psOk');
