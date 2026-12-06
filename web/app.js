@@ -5312,14 +5312,15 @@ const filtNowText = () => [
   (DAY_CHIPS.filter(d => d.k === onlyDay)[0] || {}).n || '',
   periodLabel()].filter(Boolean).join('／');
 
-const FILT_OPEN_KEY = 'tsukemachi.filtopen';
-let filtOpen = (function (){
-  try { return localStorage.getItem(FILT_OPEN_KEY) === '1'; } catch (e) { return false; }
-})();
-function filtOpenSet(v){
-  filtOpen = !!v;
-  try { localStorage.setItem(FILT_OPEN_KEY, filtOpen ? '1' : '0'); } catch (e) {}
-}
+/* ★絞り込みは、開いたときは 必ず たたんだ状態から始めます
+     （ご指示・2026/12/06「三か何か適切な方法にして折りたたんで、
+       必要情報だけがまとめて限定して見れる形に」）。
+   ★前は「開いたまま」を機械に覚えさせていたので、いちど開くと
+     次に開いたときも5つのプルダウンが並んだままでした。
+     覚えさせるのをやめたので、どの機械でも たたんだ状態で出ます。
+     開いている間（そのまま触っている間）は、開いたままです。 */
+let filtOpen = false;
+function filtOpenSet(v){ filtOpen = !!v; }
 
 const filterChips = (full) => `<div class="filt${filtOpen ? '' : ' shut'}">
   <div class="fhrow">

@@ -1167,6 +1167,12 @@ console.log('■ 乗り場と期間でしぼる（ご指示・2026/11/12）');
   t(/<b>≡ 絞り込み<\/b><i>\$\{esc\(filtOn\(\) \? filtNowText\(\) : 'すべての記録'\)\}<\/i>/
     .test(app), '★★★何で絞っているかを、見出しの行に出す');
   t(/const filtNowText = \(\) =>/.test(app), '　 その中身を作る係がある');
+  /* ★開いたときは、必ず たたんだ状態から始めます（ご指示・2026/12/06）。
+       前は「開いたまま」を機械に覚えさせていたので、いちど開くと
+       次に開いたときも5つのプルダウンが並んだままでした。 */
+  t(/let filtOpen = false;/.test(app), '★★★絞り込みは、はじめは たたんである');
+  t(!/localStorage\.(get|set)Item\(FILT_OPEN/.test(app),
+    '　 「開いたまま」を機械に覚えさせない');
 
   /* ---- 覚えておく ---- */
   t(/localStorage\.setItem\(FILT_KEY/.test(app), '　 絞った形を、その端末に覚える');
@@ -5002,8 +5008,10 @@ console.log('■ 絞り込みを たたむ（2026/11/22）');
   const css = fs.readFileSync(path.join(W, 'style.css'), 'utf8');
   t(/const filterChips = \(full\) => `<div class="filt\$\{filtOpen \? '' : ' shut'\}">/.test(app),
     '★★★はじめは たたんでおく');
-  t(/const FILT_OPEN_KEY = 'tsukemachi\.filtopen'/.test(app),
-    '　 開いたか たたんだかは、その端末が覚える');
+  /* ★「開いたまま」は覚えさせません（ご指示・2026/12/06）。
+       覚えさせていたので、いちど開くと、次に開いたときも
+       5つのプルダウンが並んだままでした。 */
+  t(/let filtOpen = false;/.test(app), '　 開いたときは、いつも たたんである');
   t(/\.filt\.shut \.fbody\{display:none\}/.test(css), '　 たたんだら、中身は出さない');
   t(/<button class="fhead"/.test(app) && /id="fHead"/.test(app), '★★★押すと開く');
   t(/filtOn\(\) \? filtNowText\(\) : 'すべての記録'/.test(app),
