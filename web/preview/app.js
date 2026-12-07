@@ -1013,6 +1013,8 @@ function bodyWire_(){
     if (q('[data-mhelp]')) { midHelpPop_(); return; }
     /* 【詳しく見る】（雨・ご指示・2026/12/07） */
     if (q('[data-rain]')) { rainPop_(); return; }
+    /* かざりのトロフィー（ご指示・2026/12/07） */
+    if (q('[data-deco]')) { troDecoPop_(); return; }
     /* 【計算方法】（ご指示・2026/12/06） */
     const hw = q('[data-how]');
     if (hw) { howPop_(hw.dataset.how); return; }
@@ -2249,11 +2251,159 @@ function troGroup(g){
 }
 
 /** しるしの絵（段ごとに形を変えます） */
+/*
+ * ★しるしの形を、1つずつ変えます（ご指示・2026/12/07
+ *   「各トロフィーのデザインは全て違う形にして、
+ *     難しいトロフィーほど かっこいいレアなデザインにしてください」）。
+ *   前は段ごとに4種類しかなく、どれを取っても同じ形でした。
+ * ★段が上がるほど、込み入った形にしてあります。
+ * ★形は TRO_LIST の並びで決まるので、取る前と後で変わりません。
+ */
+const TRO_SYM = {
+  bronze : ['◆', '▲', '●', '■', '✚', '❖', '⬟', '⬢', '◗', '◐', '⬣', '◇'],
+  silver : ['☆', '✧', '❄', '✵', '✜', '❂', '✱', '◍'],
+  gold   : ['★', '✯', '✺', '❁', '✴', '✹', '✸'],
+  rainbow: ['♛', '♕', '⯍', '✥', '❉']
+};
+/** その段の中で、何番目のしるしか（TRO_LIST の並びで決めます） */
+function troSymIdx_(k, t){
+  let i = 0;
+  for (let j = 0; j < TRO_LIST.length; j++) {
+    if (TRO_LIST[j].t !== t) continue;
+    if (TRO_LIST[j].k === k) return i;
+    i++;
+  }
+  return 0;
+}
+/* ================================================================
+ *  かざりのトロフィー（ご指示・2026/12/07）
+ *
+ *  まーく様のご指示：「トロフィーはこの辺りに、3つ配置できるのは
+ *  どうでしょうか／組み合わせによって、何かがランダムで起こる形にして
+ *  楽しさを増して欲しいです」
+ *
+ *  ★置けるのは、**取ったしるしだけ**です（取っていないものは選べません）。
+ *  ★どれを置いたかは、その機械の中だけに残ります（台帳に棚を作りません）。
+ *  ★3つそろうと、押したときに「何か」が起きます。
+ *    起きるものは、組み合わせで変わります。
+ * ================================================================ */
+const TRO_DECO_KEY = 'tn_tro_deco';
+function troDecoGet(){
+  try {
+    const a = JSON.parse(localStorage.getItem(TRO_DECO_KEY) || '[]');
+    return Array.isArray(a) ? a.slice(0, 3) : [];
+  } catch (e) { return []; }
+}
+function troDecoSet(a){
+  try { localStorage.setItem(TRO_DECO_KEY, JSON.stringify((a || []).slice(0, 3))); }
+  catch (e) {}
+}
+/** かざりの3つ（取っていないものは、落とします） */
+function troDecoNow_(){
+  const by = {};
+  try { troAll().forEach(function (x){ if (x.on) by[x.k] = x; }); } catch (e) {}
+  return troDecoGet().filter(function (k){ return by[k]; })
+    .map(function (k){ return by[k]; });
+}
+function troDecoHtml_(){
+  const on = troDecoNow_();
+  let o = '';
+  for (let i = 0; i < 3; i++) {
+    const x = on[i];
+    o += x ? '<i class="trod ' + esc(x.t) + '" title="' + esc(x.n) + '">' +
+               troIcon(x) + '</i>'
+           : '<i class="trod none">＋</i>';
+  }
+  return o;
+}
+/*
+ * かざりを えらぶ箱。取ったしるしだけが並びます。
+ *  ★3つ そろっていれば、その場で「何か」が起きます。
+ *    起きるものは、組み合わせで変わります（同じ3つなら、同じ仲間が出ます）。
+ *  ★おふざけを切っておられる画面・動きを切っておられる画面では、
+ *    えらぶことはできますが、何も起こしません。
+ */
+function troDecoPop_(){
+  let got = [];
+  try { got = troAll().filter(function (x){ return x.on; }); } catch (e) {}
+  const sel = troDecoGet();
+  const box = document.createElement('div');
+  box.className = 'modal';
+  const draw = function (){
+    const now = troDecoGet();
+    box.innerHTML = '<div class="modalbox">' +
+      '<h2>かざりのトロフィー</h2>' +
+      '<p class="note">取ったしるしを、3つまで 絵の中に置けます。' +
+      '3つ そろうと、押したときに 何かが起きます。</p>' +
+      '<div class="decopick">' + (got.length
+        ? got.map(function (x){
+            const on = now.indexOf(x.k) !== -1;
+            return '<button class="decob ' + esc(x.t) + (on ? ' on' : '') +
+              '" type="button" data-dk="' + esc(x.k) + '">' +
+              '<i>' + troIcon(x) + '</i><b>' + esc(x.n) + '</b></button>';
+          }).join('')
+        : '<p class="note">まだ1つも取っていません。記録を入れると増えます。</p>') +
+      '</div>' +
+      '<div class="modalfoot">' +
+        '<button class="btn ghost" id="decoClr">ぜんぶ外す</button>' +
+        '<button class="btn" id="decoOk">閉じる</button>' +
+      '</div></div>';
+    box.querySelectorAll('[data-dk]').forEach(function (b){
+      b.onclick = function (){
+        const k = b.dataset.dk;
+        let a = troDecoGet();
+        if (a.indexOf(k) !== -1) a = a.filter(function (x){ return x !== k; });
+        else if (a.length < 3) a.push(k);
+        else { a = a.slice(1); a.push(k); }      /* 3つを超えたら、古いものから外します */
+        troDecoSet(a); draw();
+      };
+    });
+    box.querySelector('#decoClr').onclick = function (){ troDecoSet([]); draw(); };
+    box.querySelector('#decoOk').onclick = function (){ close(); };
+  };
+  const close = function (){
+    try { box.remove(); } catch (e) {}
+    try { document.body.classList.remove('modalon'); } catch (e) {}
+    try { render(); } catch (e) {}
+    setTimeout(troComboFire_, 260);
+  };
+  document.body.appendChild(box);
+  try { document.body.classList.add('modalon'); } catch (e) {}
+  draw();
+  box.addEventListener('click', function (e){ if (e.target === box) close(); });
+}
+/*
+ * 3つの組み合わせで、起きるものが変わります。
+ *  ★作り物の「あたり」ではありません。ただの遊びです。
+ *  ★動きを切っておられる画面・おふざけを切ってある画面では、何も起こしません。
+ */
+function troComboFire_(){
+  const on = troDecoNow_();
+  if (on.length < 3) return;
+  try {
+    if (window.matchMedia &&
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  } catch (e) {}
+  try { if (typeof funOff === 'function' && funOff()) return; } catch (e) {}
+  /* 組み合わせから数を作ります（同じ3つなら、同じ仲間が出ます） */
+  let h = 0;
+  on.map(function (x){ return x.k; }).sort().join('|').split('').forEach(function (c){
+    h = (h * 31 + c.charCodeAt(0)) % 99991;
+  });
+  const gold = on.filter(function (x){
+    return x.t === 'gold' || x.t === 'rainbow'; }).length;
+  try {
+    /* 金・レインボーが多いほど、大きいものが出ます */
+    if (gold >= 2)      bnFever_();
+    else if (gold === 1) bnSkit_(SKIT_KINDS[h % SKIT_KINDS.length]);
+    else                 bnHapGo_(BN_HAPS[h % BN_HAPS.length]);
+  } catch (e) {}
+}
+
 function troIcon(x){
-  if (x.t === 'rainbow') return '♛';
-  if (x.t === 'gold')    return '★';
-  if (x.t === 'silver')  return '☆';
-  return '◆';
+  const pool = TRO_SYM[x.t] || TRO_SYM.bronze;
+  if (!x.k) return pool[0];
+  return pool[troSymIdx_(x.k, x.t) % pool.length];
 }
 
 /** まとめの称号（取った数で変わります。人と人は並べません） */
@@ -4583,6 +4733,11 @@ function bannerCard(){
            「詳しく見るボタンも追加して、詳しい雨情報を見れるように」）。 */
       ((wx && wx.rainHours && wx.rainHours.length)
         ? '<button class="howbtn" type="button" data-rain="1">詳しく見る</button>' : '') +
+      /* ★かざりのトロフィー（ご指示・2026/12/07
+           「トロフィーはこの辺りに、3つ配置できるのはどうでしょうか」）。
+         右の空いている所に3つ。押すと、えらび直せます。 */
+      '<button class="troslot" type="button" data-deco="1" ' +
+        'aria-label="かざりのトロフィー">' + troDecoHtml_() + '</button>' +
     '</div>' +
     /* ★きょうの出勤（ご指示・2026/11/24）。
          走っている車の数は、この人数と同じです。 */
@@ -9578,7 +9733,29 @@ function gasWakeBar(){
    *   押すと見慣れない画面が開いて、不安にさせます。
    */
   if (!(ME.profile && ME.profile.is_admin)) return '';
-  if (!gasStale() || !gasInfo || !gasInfo.exec) return '';
+  /*
+   * ★止まっているかどうかを、**どのページでも** 一目で分かるようにします
+   *   （ご指示・2026/12/07「具体的に止まってるかどうか、こちらで判断できないので
+   *     止まってる時は しっかり、どのページにも 止まってるお知らせを
+   *     僕だけに分かるように載せてください」）。
+   *   前は「止まっていそうなとき」だけ赤い帯を出し、ふだんは1行も
+   *   出していませんでした。それだと「出ていない＝動いている」のか
+   *   「出ていない＝見ていない」のかが、見分けられません。
+   *   いまは、動いているときも 細い1行を出します（緑の1行だけ）。
+   */
+  if (!gasStale()) {
+    const at = (evData && evData.at) ? String(evData.at) : '';
+    return '<div class="okbar"><b><span class="onlyme" ' +
+      'title="まーく様だけに出ています">＊</span>仕組みは 動いています</b>' +
+      (at ? '<span>イベントの紙 ' + esc(at) + '</span>' : '') + '</div>';
+  }
+  if (!gasInfo || !gasInfo.exec) {
+    /* 住所が読めないときも、黙りません（止まっているのに何も出ないのが一番こわい） */
+    return '<div class="wakebar"><b><span class="onlyme" ' +
+      'title="まーく様だけに出ています">＊</span>仕掛けが止まっているかもしれません。</b>' +
+      '<span>起こす受け口の住所が、まだ読めていません。' +
+      '記録用スプシを開くと、なおすボタンが出ます。</span></div>';
+  }
   /*
    * ★「きょうのぶんの持ち時間を使い切って、わざと休んでいる」ときは、
    *   赤い帯を出しません（2026/11/23）。

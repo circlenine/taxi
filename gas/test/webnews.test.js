@@ -5928,6 +5928,34 @@ console.log('\n■ ふきだしは、車の絵の中（ご指示・2026/12/04）
     '★★★名前は trotop（進み具合の棒 .trobar と ぶつかっていた）');
   t(/<i class="trounlock">アンロック解禁<\/i>/.test(app), '　 札の字も「アンロック解禁」');
 
+  /* ---- しるしの形は1つずつ違う／かざり3つ（ご指示・2026/12/07） ---- */
+  t(/const TRO_SYM = \{/.test(app) && /function troSymIdx_\(k, t\)/.test(app),
+    '★★★しるしの形は、1つずつ違う');
+  t(/rainbow: \['♛'/.test(app), '　 難しい段ほど、込み入った形');
+  t(/class="troslot"/.test(app) && /data-deco="1"/.test(app),
+    '★★★かざりのトロフィーを、絵の中に3つ置ける');
+  t(/if \(q\('\[data-deco\]'\)\) \{ troDecoPop_\(\); return; \}/.test(app),
+    '　 押しどころは bodyWire_ で受ける');
+  t(/JSON\.stringify\(\(a \|\| \[\]\)\.slice\(0, 3\)\)/.test(app),
+    '　 置けるのは3つまで');
+  t(/function troDecoNow_\(\)/.test(app) && /return x\.on; \}\)/.test(app),
+    '★★★置けるのは、取ったしるしだけ');
+  t(/function troComboFire_\(\)/.test(app) && /if \(on\.length < 3\) return;/.test(app),
+    '★★★3つ そろうと、組み合わせで 何かが起きる');
+  t(/function troComboFire_\(\)[\s\S]{0,700}?prefers-reduced-motion: reduce/.test(app),
+    '　 動きを切っておられる画面では、起こさない');
+  t(/function troComboFire_\(\)[\s\S]{0,800}?funOff\(\)\) return;/.test(app),
+    '　 おふざけを切ってあれば、起こさない');
+  t(/\.troslot\{/.test(css2()) && /\.decopick\{/.test(css2()), '　 見た目も入っている');
+
+  /* ---- 止まっているかどうかを、どのページでも出す（ご指示・2026/12/07） ---- */
+  t(/仕組みは 動いています/.test(app) && /\.okbar\{/.test(css2()),
+    '★★★動いているときも、細い1行で知らせる（まーく様だけ）');
+  t(/if \(!\(ME\.profile && ME\.profile\.is_admin\)\) return '';/.test(app),
+    '　 ほかの方の画面には出さない');
+  t(/起こす受け口の住所が、まだ読めていません。/.test(app),
+    '　 住所が読めないときも、黙らない');
+
   /* ---- 画面を直したら、シロタクの案内も直す（ご指示・2026/11/25） ---- */
   t(!/画面の下のふきだし/.test(app),
     '★★★下に貼り付けていた ふきだしの案内は、残っていない（2026/12/04にやめた）');

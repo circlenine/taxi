@@ -3046,6 +3046,17 @@ button.bnwhere i{font-style:normal;font-size:10px;opacity:.85}
 .restbar span{color:#FFFFFF;font-size:12px;line-height:1.7}
 .restbar .note{opacity:.8}
 
+/* ★動いているときの1行（まーく様だけ・2026/12/07）。
+     「出ていない＝動いている」のか「見ていない」のかが
+     見分けられなかったので、動いているときも 細く1行 出します。
+     赤い帯と取りちがえないよう、緑のふちにして 高さも低くします。 */
+.okbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;
+  background:rgba(111,216,168,.10);border:1px solid rgba(111,216,168,.45);
+  border-radius:999px;padding:4px 11px;margin:0 0 10px}
+.okbar b{color:#FFFFFF;font-size:12px;font-weight:700;white-space:nowrap}
+.okbar span{color:#FFFFFF;font-size:11px;opacity:.9;min-width:0;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
 /* ============================================================
  *  ここから下は、見た目を1から作り直した層（ご指示・2026/11/24）
  *
@@ -3771,6 +3782,41 @@ body.saycl .toc{bottom:calc(42px + env(safe-area-inset-bottom, 0px)) !important}
   background:rgba(107,168,255,.18);border:1px solid rgba(107,168,255,.5);
   border-radius:999px;padding:2px 9px;white-space:nowrap}
 .bnwx .bnrain:empty{display:none}
+
+/* ================================================================
+ *  かざりのトロフィー（ご指示・2026/12/07）
+ *    「トロフィーはこの辺りに、3つ配置できるのはどうでしょうか
+ *      組み合わせによって、何かがランダムで起こる形にして」
+ *  ★天気の行の、右の空いている所に3つ。押すと えらび直せます。
+ * ================================================================ */
+.troslot{margin-left:auto;display:flex;align-items:center;gap:4px;
+  background:none;border:0;padding:2px 0;cursor:pointer}
+.troslot .trod{display:inline-flex;align-items:center;justify-content:center;
+  width:23px;height:23px;border-radius:7px;font-style:normal;font-size:13px;
+  line-height:1;color:#121A28;background:#AFBACB;border:1px solid rgba(255,255,255,.35)}
+.troslot .trod.bronze{background:#C98A5B}
+.troslot .trod.silver{background:#AFBACB}
+.troslot .trod.gold{background:#E0B341}
+.troslot .trod.rainbow{background:#E23B30;color:#FFFFFF}
+.troslot .trod.none{background:transparent;color:#FFFFFF;opacity:.5;
+  border:1px dashed var(--line)}
+.troslot:active{transform:scale(.94)}
+/* えらぶ箱 */
+.decopick{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));
+  gap:7px;margin:8px 0 4px;max-height:46vh;overflow-y:auto}
+.decob{display:flex;align-items:center;gap:7px;min-width:0;text-align:left;
+  background:rgba(255,255,255,.05);border:1px solid var(--line);border-radius:10px;
+  padding:7px 9px;color:#FFFFFF;cursor:pointer}
+.decob i{flex:0 0 auto;width:22px;height:22px;border-radius:6px;font-style:normal;
+  display:inline-flex;align-items:center;justify-content:center;font-size:13px;
+  color:#121A28;background:#AFBACB}
+.decob.bronze i{background:#C98A5B}
+.decob.gold i{background:#E0B341}
+.decob.rainbow i{background:#E23B30;color:#FFFFFF}
+.decob b{font-size:11.5px;font-weight:700;min-width:0;overflow:hidden;
+  text-overflow:ellipsis;white-space:nowrap}
+.decob.on{border-color:#E0B341;background:rgba(224,179,65,.16)}
+@media (prefers-reduced-motion:reduce){.troslot:active{transform:none}}
 
 /* ★ふきだしは、いちどに1つだけ（ご指示・2026/12/07
      「そもそも、ふきだしの同時出しはやめてください」）。
