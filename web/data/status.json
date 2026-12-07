@@ -1,8 +1,8 @@
 {
- "at": "2026-12-07 23:52",
- "ver": "U202ver / V135ver",
+ "at": "2026-12-08 00:20",
+ "ver": "U202ver / V136ver",
  "sync": {
-  "at": "12-07 23:38",
+  "at": "12-08 00:08",
   "n": 0
  },
  "trig": 8,
@@ -44,10 +44,10 @@
   }
  ],
  "web": true,
- "beat": "12-07 23:51",
- "beatMin": 1,
+ "beat": "12-08 00:11",
+ "beatMin": 9,
  "stop": false,
- "budMin": 5,
+ "budMin": 11,
  "budMax": 90,
  "budStop": 60,
  "verNo": 388,
