@@ -3806,6 +3806,8 @@ body.bgphoto header#hdr{background-image:var(--bgImg);background-size:cover;
 body.bgphoto header#hdr .hmain,
 body.bgphoto header#hdr nav#tabs.topnav{background:rgba(10,14,28,.62)}
 .bgpick{display:flex;flex-wrap:wrap;gap:6px}
+/* ★しるしの ひとこと（ご指示・2026/12/07）。条件の下に、小さく置きます */
+.trofun{margin:6px 0 0;font-size:12px;line-height:1.7;color:#FFFFFF;opacity:.92}
 @media (prefers-reduced-motion:reduce){body.bgon::before{transition:none}}
 
 .troslot{margin-left:auto;display:flex;align-items:center;gap:4px;
