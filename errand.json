@@ -1,5 +1,5 @@
 {
-  "id": "20261130-sql-shifts",
-  "do": ["web-sql"],
+  "id": "20261208-ledger-export",
+  "do": ["ledger-export"],
   "go": true
 }
