@@ -1407,6 +1407,11 @@ header > h1, .login .head > h1{white-space:nowrap}
 /* ★欄の少ない表は、横に動かさずに ぜんぶ入れます
      （ご指摘・2026/12/07「表の枠が、外枠よりはみ出すな」）。
    354px の下限を外し、長い乗り場名は折り返させます。 */
+/* ★先輩からいただいたデータの参考行（2026/12/07）。
+     数え方が違うので、その場に必ず そう書きます。 */
+.mn .spref{display:block;font-style:normal;font-size:10.5px;color:#FFD67A;
+  margin-top:2px;overflow-wrap:anywhere}
+.mn .spref b{font-weight:700;color:#FFFFFF;opacity:.85}
 .scroll.tbl.fit{overflow-x:hidden}
 .scroll.tbl.fit table{min-width:0}
 .scroll.tbl.fit td,.scroll.tbl.fit th{white-space:normal;overflow-wrap:anywhere}

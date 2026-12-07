@@ -1350,16 +1350,16 @@ console.log('■ 乗り場と期間でしぼる（ご指示・2026/11/12）');
   t(/let out = midRankCard\(pickRs, null, true\);/.test(app),
     '★★★ページの一番上が、乗り場ランキング');
   t(/<h2>乗り場ランキング（ミドル以上）<\/h2>/.test(app), '　 題が分かる言葉');
-  t(/\(o\.M \+ o\.L\) \/ o\.n/.test(app),
-    '★★★ミドル以上＝ミドル＋ロング（ロングだけで数えない）');
+  t(/\(\(o\.M \|\| 0\) \+ \(o\.L \|\| 0\) \+ \(o\.LL \|\| 0\)\) \/ o\.n/.test(app),
+    '★★★ミドル以上＝ミドル＋ロング＋超ロング（ロングだけで数えない）');
   t(/function midRank\(rs\)\{[\s\S]{0,400}?bandCount\(m\[p\]\)/.test(app),
     '★★★金額の入った記録だけで数える（「不明」は数えない）');
   t(/function midRank\(rs\)\{[\s\S]{0,700}?x\.o\.n >= HOT_MIN_N/.test(app),
     '★★★3件未満の乗り場は出さない');
   t(/<i>パーセント<\/i>/.test(app), '★★★「％」ではなく「パーセント」と書く');
-  t(/mbM" style="width:' \+ mw\.toFixed\(1\) \+ '%;background:' \+ BANDS\[1\]\.c/.test(app),
+  t(/mbM" style="width:' \+ mw\.toFixed\(1\) \+ '%;background:' \+ bandCol_\('M'\)/.test(app),
     '★★★色は、ほかの画面と同じ（BANDS）');
-  t(/mbL" style="width:' \+ lw\.toFixed\(1\) \+ '%;background:' \+ BANDS\[2\]\.c/.test(app),
+  t(/mbL" style="width:' \+ lw\.toFixed\(1\) \+ '%;background:' \+ bandCol_\('L'\)/.test(app),
     '　 ロングの色も同じ');
   t(/3件以上たまった乗り場が、まだありません。/.test(app), '　 空のときも、黙らない');
   /* ---- 「どういうデータなのか」の根拠（ご指示・2026/12/03）
@@ -1380,12 +1380,12 @@ console.log('■ 乗り場と期間でしぼる（ご指示・2026/11/12）');
   t(/<h3 class="mbig">/.test(app), '　 エリアの見出しを出す');
   /* ★いただいた「乗り場別のロング率」の表に合わせた所（ご指示・2026/12/03
        「こういう書き方例をしっかり参考にして取り入れてください」）。 */
-  t(/<em>' \+ \(x\.o\.M \+ x\.o\.L\) \+ '\/' \+ x\.o\.n \+ '<\/em>/.test(app),
+  t(/<em>' \+ \(\(x\.o\.M \|\| 0\) \+ \(x\.o\.L \|\| 0\) \+ \(x\.o\.LL \|\| 0\)\)/.test(app),
     '★★★割合の下に「何件中 何件か」を出す');
   /* ★ロング率も、同じ行に入れました（ご指示・2026/12/04
        「被ってる情報はひとつにまとめる」）。すぐ下に同じ並びの表が
        もう1枚ありましたが、まるごと同じ話でした。 */
-  t(/'件（ロング ' \+ bandPct\(x\.o, 'L'\) \+ 'パーセント）'/.test(app),
+  t(/'件（ロング ' \+ bandPctL\(x\.o\) \+ 'パーセント）'/.test(app),
     '★★★ロング率も、同じ行に出す');
   t(/const MID_FEW_N = 10;/.test(app) && /const few = x\.o\.n < MID_FEW_N;/.test(app) &&
     /few \? '<span class="mks">※<\/span>' : ''/.test(app),
@@ -1710,7 +1710,9 @@ console.log('■ 名前と、画面のちがい（ご指示・2026/11/12）');
       t(/<button id="fabMenu" type="button"><b>メニュー<\/b><em id="nowPg"><\/em><\/button>/
         .test(navH), '　 【メニュー】も、その行にある');
       const mo = h3.slice(h3.indexOf('<nav id="more"'), h3.indexOf('</nav>', h3.indexOf('<nav id="more"')));
-      ['hot','ev','tok','tro','nippo','news','fb','set'].forEach(function (k){
+      /* ★【いま】と【先輩データ】は、ページとしては出しません
+           （ご指示・2026/12/07）。 */
+      ['ev','tok','tro','nippo','news','fb','set'].forEach(function (k){
         t(mo.indexOf('data-t="' + k + '"') !== -1, '　 ' + k + ' は【メニュー】の中');
       });
       t(/const inTop = document\.querySelector\('#tabs \[data-t=/.test(app),
@@ -1735,8 +1737,9 @@ console.log('■ 名前と、画面のちがい（ご指示・2026/11/12）');
     /* ★【天気】は、押しどころの行から外しました（ご指示・2026/11/23
          「天気ページは一旦やめて 記録ページの1番上に…」）。
        雨雲レーダーだけは、一番上の絵と ≡ から いつでも開けます。 */
-    t(/data-t="hot"[^>]*><b>いま<\/b>/.test(h3),
-      '★★★「いま どこへ行くか」は、【メニュー】の中にある');
+    /* ★【いま】は、ページとしては出しません（ご指示・2026/12/07
+         「いま、と、先輩データは ページとしてはいりません」）。 */
+    t(!/data-t="hot"/.test(h3), '★★★【いま】は、ページとして出さない');
     /* ★「ます目からはみ出さない」が目的です。字数は目安で、
          実際にはみ出していないことは、画面を測って確かめています。 */
     t(subs.every(x => x.length <= 11), '★★★そえる字は11文字まで（ます目からはみ出さない）',
@@ -3076,9 +3079,17 @@ console.log('■ 記録の表と、色の決まり（ご指示・2026/11/12）')
               わかりやすく工夫して再見直しできませんか？」） */
   /* ★色は、パーセントの画面と同じ BANDS にそろえました（2026/11/13）。
        同じ「ロング」が画面ごとに別の色だと、見るたびに覚え直すことになります。 */
-  t(/BANDS\[2\]\.c,'ロング'/.test(app) && /BANDS\[1\]\.c,'ミドル'/.test(app)
-    && /BANDS\[0\]\.c,'ショート'/.test(app),
-    '★★★帯の色は、金額の3段階で塗り分ける（どの画面でも同じ色）');
+  /* ★金額は5段階になりました（ご指示・2026/12/07）。
+       色と名前は bandOf 1か所で決めるので、画面ごとに食い違いません。 */
+  t(/\[bandColor\(r\.fare\), bandName\(r\.fare\)\]/.test(app),
+    '★★★帯の色は、1か所（bandOf）で決める（どの画面でも同じ色）');
+  t(/k:'W',  n:'ワンメーター'/.test(app) && /k:'LL', n:'超ロング'/.test(app),
+    '★★★5段階（ワンメーター〜超ロング）になっている');
+  t(/c:'#9AA3AE'/.test(app) && /c:'#FFFFFF'/.test(app) && /c:'#6BA8FF'/.test(app)
+    && /c:'#F0A33B'/.test(app) && /c:'#FF8ACB'/.test(app),
+    '　 色は グレー・白・青・オレンジ・ピンク');
+  t(/function isLong\(v\)\{ return !isUnk\(v\) && \(\+v\) >= FARE_LONG_MIN; \}/.test(app),
+    '★★★ロング率は、これまでどおり ¥10,000以上（超ロングもふくむ）');
   t(!/#FF6A60|#F2C14E|#6FB7FF/.test(app), '　 画面ごとに違う色が、残っていない');
   t(/class="trow"/.test(app) && /\.trow\{/.test(css),
     '★★★1日ごとに、下じきを敷いて行を区切る');
@@ -4262,9 +4273,8 @@ console.log('\n■ グラフを１ページに、地図にピン（ご指示・2
   t(/data-how="map"/.test(app), '★★★地図の計算方法も、押したら出せる');
   t(/<b>大きさと、中の数字<\/b>＝件数です。/.test(app),
     '★★★大きさと数字の意味も、画面に書く（1行にまとめた）');
-  t(/BANDS\[0\]\.n \}（\$\{ ?BANDS\[0\]\.d/.test(app.replace(/\s+/g,' ')) ||
-    /\$\{BANDS\[0\]\.n\}（\$\{BANDS\[0\]\.d\}）/.test(app),
-    '　 ショート・ミドル・ロングと、金額の幅を並べる');
+  t(/BANDS\.map\(b => `<span><i style="background:\$\{b\.c\}"><\/i>\$\{b\.n\}（\$\{b\.d\}）<\/span>`\)/.test(app),
+    '　 5段階の名前と、金額の幅を並べる');
   /* ★有名な場所とホテルのピン（ご指示・2026/11/15） */
   t(/const SPOT_GEO = \[/.test(app), '★★★有名な場所とホテルの一覧がある');
   t(/id="spotBtn"/.test(app), '★★★出す・出さないを、その場で切り替えられる');
@@ -5609,7 +5619,10 @@ console.log('\n■ トロフィー（ご指示・2026/11/23）');
     /'<span><i>そろった<\/i><b>' \+ got\.length/.test(app),
     '★★★残りの数を出す');
   t(/もう少しで届くもの/.test(app), '★★★もう少しで届くものを、先に出す');
-  t(/function troPopup\(got\)\{/.test(app), '★★★手に入れたら、その場で知らせる');
+  t(/function troPopup\(got, demo\)\{/.test(app), '★★★手に入れたら、その場で知らせる');
+  /* ★案内では、実際に見本を出します（ご指示・2026/12/07） */
+  t(/if \(!demo && troPopOff\(\)\) return;/.test(app), '　 案内の見本は、切っていても出す');
+  t(/troPopup\(\[\{ k:'demo'/.test(app), '　 トロフィーの案内で、見本が出る');
   t(/troSeenSave\(now\);/.test(app), '★★★一度 知らせたものは、二度と出さない');
   t(/\.trogrid\{display:grid;grid-template-columns:repeat\(3/.test(css),
     '　 ます目で並べる（ゲームらしく）');
@@ -5840,9 +5853,13 @@ console.log('\n■ ふきだしは、車の絵の中（ご指示・2026/12/04）
    * ================================================================ */
   t(/const SENPAI = \[/.test(app) && /function paneSenpai\(\)/.test(app),
     '★★★先輩のデータを、台帳に出している');
-  t(/senpai:paneSenpai/.test(app) &&
-    /data-t="senpai"/.test(fs.readFileSync(path.join(W, 'index.html'), 'utf8')),
-    '　【メニュー】から開ける');
+  /* ★ページとしては出しません（ご指示・2026/12/07）。
+       【パーセント】の乗り場ランキングに、参考として出します。 */
+  t(!/data-t="senpai"/.test(fs.readFileSync(path.join(W, 'index.html'), 'utf8')),
+    '★★★先輩データは、ページとして出さない');
+  t(/function senpaiNote_\(p\)/.test(app) && /x\.p === q/.test(app),
+    '★★★名前が ぴたりと同じ乗り場だけに出す（似た名前を結びつけない）');
+  t(/（数え方が違います）/.test(app), '　 数え方が違うことを、その場に書く');
   t(/SENPAI\.length/.test(app) && (app.match(/\{ p:'新地/g) || []).length >= 1,
     '　 いただいた表を、そのまま持っている');
   t((app.match(/\{ p:'[^']+', w:/g) || []).length === 27,
@@ -5911,9 +5928,13 @@ console.log('\n■ ふきだしは、車の絵の中（ご指示・2026/12/04）
   /* ---- 画面を直したら、シロタクの案内も直す（ご指示・2026/11/25） ---- */
   t(!/画面の下のふきだし/.test(app),
     '★★★下に貼り付けていた ふきだしの案内は、残っていない（2026/12/04にやめた）');
-  t(/h:'ふきだしは、絵の中'/.test(app), '　 いまの場所（絵の中）で案内している');
-  t(/h:'行き先は【メニュー】から'/.test(app),
-    '★★★上のメニューを外したので、案内も【メニュー】に直した');
+  /* ★案内から外したもの（ご指示・2026/12/07
+       「これらは、チュートリアルに不要なのでいりません」）。 */
+  t(!/h:'ふきだしは、絵の中'/.test(app) && !/h:'行き先は【メニュー】から'/.test(app) &&
+    !/h:'ここが【いま】'/.test(app),
+    '★★★いらない案内は、残っていない');
+  t(/h:'記録すると、しるしが増える'/.test(app),
+    '★★★トロフィーの案内がある（見本も出る）');
   t(!/上のメニューは、どこを見てても ずっと出てる/.test(app),
     '　 もう合っていない案内は、残っていない');
   t(/乗り場にピンが立つ。とがった先が その場所や。/.test(app),
@@ -6120,8 +6141,7 @@ console.log('\n■ シロタクの案内は、いまの画面に合っている�
     t(seg.indexOf(w) === -1, '　 もう無いものを案内しない：' + w);
   });
   /* いま出ているものは、案内にある */
-  ['乗り場別 オススメ時間帯', '色の見方', 'ふきだし', 'パーセント',
-   '押したら つかまえられる'].forEach(function (w){
+  ['色の見方', 'パーセント', 'しるし'].forEach(function (w){
     t(seg.indexOf(w) !== -1, '★★★いま出ているものを案内する：' + w);
   });
   /* 行き先は、ぜんぶ ほんとうにある画面であること */
@@ -6241,7 +6261,7 @@ console.log('\n■ みんなの記録を、この画面の中で描く（ご指�
   /* 数え方を、ほかの画面とそろえる */
   t(/const F = R\.filter\(hasFare\);/.test(app.slice(app.indexOf('function mnMove_'))),
     '★★★合計と平均は、金額の入った記録だけ');
-  t(/fareBand\(r\.fare\) === 'L'/.test(app.slice(app.indexOf('function mnMove_'))),
+  t(/isLong\(r\.fare\)/.test(app.slice(app.indexOf('function mnMove_'))),
     '　 ロングの見分けは、ほかの画面と同じ');
   t(/0〜6時は、その夜の続き/.test(app.slice(app.indexOf('function mnSlots_'),
     app.indexOf('function mnSlots_') + 200)) ||
@@ -6339,7 +6359,7 @@ console.log('\n■ 車は その人のもの・つかめる・ぶっ飛んだ要
     '★★★大当たりも、車の絵の中だけに出す');
   t(/const card = document\.querySelector\('\.bncard'\);\n  if \(!card\) return;[\s\S]{0,900}card\.appendChild\(box\);/.test(app),
     '★★★絵の箱の中に出す（絵の無い画面では出さない）');
-  t(/fareBand\(r\.fare\) === 'L' && r\.place/.test(app),
+  t(/isLong\(r\.fare\) && r\.place/.test(app),
     '★★★乗り場は、本当にロングが出た所から選ぶ');
   /* ★押すたびに 中身が変わります（ご指摘・2026/12/07
        「全て同じものしか出てきてませんが？」）。

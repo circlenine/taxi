@@ -1511,22 +1511,22 @@ const LEADS = {
   map:{ w: ['えらんだ時間帯・金額の記録が、どのあたりに多いか',
             '1本 乗せたあと、次をどこで拾えているか'],
         m: '自分たちの記録と、無料の地図（OpenStreetMap）',
-        c: '丸の大きさは件数、色は 金額の3段階の割合',
+        c: '丸の大きさは件数、色は 金額5段階の割合',
         n: 'ピンは、乗り場のあるあたりです',
         f: ['丸の大きさ ＝ 件数の平方根に合わせています（件数が多いほど大きい）',
-            '丸の色 ＝ ショート・ミドル・ロングの割合を、そのまま円に塗り分けています',
+            '丸の色 ＝ 金額の5段階（ワンメーター・ショート・ミドル・ロング・超ロング）の割合を、そのまま円に塗り分けています',
             '割合 ＝ その段の本数 ÷ 金額の入った本数（「不明」は数えません）',
             '近づけると、1件ずつのピンに変わります'] },
   ratio:{ w: ['ロング（¥10,000以上）が出やすい乗り場と時間帯',
-              'ショート・ミドル・ロングの割合'],
+              '金額5段階の割合'],
         m: '金額の入った記録だけ',
         c: 'その乗り場の記録のうち、何パーセントか',
         n: '3件に届かない乗り場は出しません',
-        f: ['ショート ＝ ¥4,999以下／ミドル ＝ ¥5,000〜9,999／ロング ＝ ¥10,000以上',
-            'ロング率 ＝ ロングの本数 ÷ 金額の入った本数 × 100',
+        f: ['ワンメーター ＝ ¥999以下／ショート ＝ ¥1,000〜4,999／ミドル ＝ ¥5,000〜9,999／ロング ＝ ¥10,000〜19,999／超ロング ＝ ¥20,000以上',
+            'ロング率 ＝ ¥10,000以上の本数（ロング＋超ロング） ÷ 金額の入った本数 × 100',
             '1本の平均金額 ＝ 金額のたし算 ÷ 金額の入った本数',
             '時間帯べつの並びは、前後1時間をふくめて数えています',
-            '※金額が「不明」の記録は、どの段にも入れません（0円として数えると、ショートが増えて嘘になります）'] },
+            '※金額が「不明」の記録は、どの段にも入れません（0円として数えると、ワンメーターが増えて嘘になります）'] },
   /* ★「乗り場別、何時がアツいか」を1ページ立てにしました
        （ご指示・2026/11/22「この3つを一先ず主軸にしたサイトにしたい」）。 */
   best:{ w: ['えらんだ乗り場は、何時に着けるのがよいか',
@@ -2048,7 +2048,7 @@ const HOW_TXT = {
   map: ['ピンの中の数字 … その乗り場の件数です（金額が「不明」の記録もふくみます）。',
     'ピンの大きさ … 件数が多いほど大きくなります。',
     'ピンの色 … その乗り場で一番多い金額帯です（金額の入った記録だけで決めています）。',
-    'ショート＝¥4,999以下／ミドル＝¥5,000〜9,999／ロング＝¥10,000以上',
+    'ワンメーター ＝ ¥999以下／ショート ＝ ¥1,000〜4,999／ミドル ＝ ¥5,000〜9,999／ロング ＝ ¥10,000〜19,999／超ロング ＝ ¥20,000以上',
     '同じ数で並んだときは、高いほうの帯を色にします。',
     'ピンは、乗り場のあるあたりを指しています。1件ごとの正確な場所ではありません。',
     '地図を近づけると、1件ずつのピンに変わります。']
@@ -2101,9 +2101,10 @@ function howPop_(k){
   calcPopup(HOW_TTL[k] || 'この画面', L, '　の計算方法');
 }
 
-function troPopup(got){
-  /* 切っておられるときは、箱を出しません（しるしは付いたままです） */
-  if (troPopOff()) return;
+function troPopup(got, demo){
+  /* 切っておられるときは、箱を出しません（しるしは付いたままです）。
+     ただし、案内の見本（demo）は そのまま出します。 */
+  if (!demo && troPopOff()) return;
   const top = got[0] || {};
   const box = document.createElement('div');
   /*
@@ -2227,7 +2228,7 @@ const TRO_GINFO = {
   '本数':   '入れた記録の本数です。1本 入れるたびに進みます。1日の本数も見ます。',
   '売上':   '金額の合計です。1日・1か月・通算、それに1本の平均で見ます。',
   'ロング': '¥10,000以上の記録です。本数・1本の最高額・1日に出た本数で見ます。',
-  'ミドル': '¥5,000〜9,999 と ¥4,999以下 の本数です。',
+  'ミドル': '¥5,000〜9,999 と ¥4,999以下 の本数です（ワンメーターもふくみます）。',
   '乗り場': '付けた乗り場の数と、同じ乗り場に通った本数、エリアの広さです。',
   '時間':   '何時台に付けたかです。夜どおしは18時台〜27時台のすべてです。',
   '曜日':   '平日・金・土・日祝の4つで数えます。',
@@ -2477,28 +2478,18 @@ const TUT_STEPS = [
     b:'いま開いてるのが【記録】。\n乗り場・時刻・金額を入れて保存する所や。\n書きかけは、閉じても残るから安心せぇ。' },
   { t:'in',   h:'一番上は、きょうの空と出番',
     b:'天気マークと気温、それに「いつ雨か」。\n走ってる車の数が、そのまま きょうの出勤の人数や。\n絵の中には、日替わりで なんか出てくるで。' },
-  { t:'in',   h:'車は、押したら つかまえられる',
-    b:'走ってる車を押したら、その場で止まる。\n運転席から顔を出して、ひとこと言うで。\nもう一回 押したら、また走り出す。' },
-  { t:'in',   h:'車は、しるしを集めると上がる',
-    b:'トロフィーを集めると、走る車が変わる。\n軽タクシーから、いつか 金のリムジンまでな。' },
-  { t:'in',   h:'入れたら、すぐ下を見てみ',
-    b:'【乗り場別 オススメ時間帯】が出てる。\n「この乗り場は何時がアツいか」が、そのまま分かる。' },
-  { t:'hot',  h:'ここが【いま】',
-    b:'いまの時刻で「どこへ行くとよいか」を出す。\n迷ったら、まずここ見たらええ。' },
   { t:'g',    h:'ここが【グラフ】',
     b:'何時に いくらになってるかを、絵で見る所。\n点の色は人ごとや。下に「色の見方」も出てる。' },
   { t:'ratio',h:'ここが【パーセント】',
     b:'ロング（¥10,000以上）が出やすい所と時間や。\n①②③の番号どおりに押したら、つながって分かる。' },
   { t:'map',  h:'ここが【地図】',
     b:'乗り場にピンが立つ。とがった先が その場所や。\nピンの中の塗りは金額の割合、数字は件数。\n赤が多い所ほど、ロングが出てる。' },
-  /* ★上の帯から行き先を外したので、ここも直しました（2026/12/06）。
-       合っていないと、はじめての方が「書いてある所が無い」と迷います。 */
-  { t:'in',   h:'行き先は【メニュー】から',
-    b:'上の【メニュー】を押したら、行き先が ぜんぶ出る。\nいま開いてるページの名前も、そこに出てるで。' },
-  /* ★下に貼り付けていた ふきだしは、やめました（ご指示・2026/12/04）。
-       いまは【記録】の一番上の絵の中、時刻の右に出ます。 */
-  { t:'in',   h:'ふきだしは、絵の中',
-    b:'絵の右上のふきだしは、押したら足せる。\n上の帯は、▲で たためるで。' },
+  /* ★トロフィーは、実際に出して見せます（ご指示・2026/12/07
+       「実際にトロフィーアンロックのデモも出してください」
+       「トロフィーの説明はもっと 記録が楽しくなるような言い回しで」）。
+     この1枚に来たときだけ、見本のお知らせが上から すべり出ます。 */
+  { t:'tro',  h:'記録すると、しるしが増える',
+    b:'1本 入れるたびに、しるしが増えていく。\nほら、こんなふうに出るんや。\n集まるほど、走る車も上がっていくで。', demo:1 },
   { t:'in',   h:'ほな、いこか',
     b:'困ったら、上の【?】を押したらええ。\nその画面の数え方まで、ちゃんと書いたる。へへ･･･。' }
 ];
@@ -2556,6 +2547,17 @@ function tutOpen(force){
             (i === TUT_STEPS.length - 1 ? 'はじめる' : 'つぎへ') + '</button>' +
         '</div>' +
       '</div>';
+    /* ★トロフィーの1枚では、見本のお知らせを 実際に出します
+         （ご指示・2026/12/07「実際にトロフィーアンロックのデモも出して」）。
+       見本なので、しるしは1つも付きません。 */
+    if (st.demo) {
+      setTimeout(function (){
+        try {
+          troPopup([{ k:'demo', n:'はじめの1本', t:'bronze',
+                      d:'乗車を1本 入れた', i:'🚕' }], true);
+        } catch (e) {}
+      }, 420);
+    }
     box.querySelector('#tutSkip').onclick = close;
     const pv = box.querySelector('#tutPrev');
     if (pv) pv.onclick = function (){ i--; draw(); };
@@ -3646,7 +3648,7 @@ function bnUranai_(){
   let pl = [];
   try {
     const R = records.filter(function (r){
-      return hasFare(r) && fareBand(r.fare) === 'L' && r.place;
+      return hasFare(r) && isLong(r.fare) && r.place;
     });
     pl = [...new Set(R.map(function (r){ return r.place; }))];
     if (!pl.length) pl = [...new Set(records.map(function (r){ return r.place; }).filter(Boolean))];
@@ -6485,9 +6487,7 @@ function paneMap(){
       <div class="pl1"><b>ピンの中の塗り</b>＝金額帯の割合（内わけ そのまま）</div>
       <div class="pl1"><b>ピンのふちの色</b>＝一番多い金額帯</div>
       <div class="legend">
-        <span><i style="background:${BANDS[0].c}"></i>${BANDS[0].n}（${BANDS[0].d}）</span>
-        <span><i style="background:${BANDS[1].c}"></i>${BANDS[1].n}（${BANDS[1].d}）</span>
-        <span><i style="background:${BANDS[2].c}"></i>${BANDS[2].n}（${BANDS[2].d}）</span>
+        ${BANDS.map(b => `<span><i style="background:${b.c}"></i>${b.n}（${b.d}）</span>`).join('')}
       </div>
       <div class="pl1"><b>大きさと、中の数字</b>＝件数です。
         <button class="howbtn" type="button" data-how="map">計算方法</button></div>
@@ -6783,7 +6783,7 @@ function mapBoot(){
         const one = m.getZoom() >= PIN_ZOOM;
         G.hit.forEach(function (o){
           const a = agg(o.rows);
-          const col = a.fare >= 10000 ? BANDS[2].c : (a.fare >= 5000 ? BANDS[1].c : BANDS[0].c);
+          const col = bandColor(a.fare);
           if (one) {
             o.rows.forEach(function (r, i){
               /* 1周を8本ずつにして、外へ外へと重ならないように散らします */
@@ -6795,7 +6795,7 @@ function mapBoot(){
               /* ★金額が「不明」の記録は、ショートの色にしません。
                    0円として数えると、短い乗車が増えて嘘になります。 */
               const c1 = isUnk(r.fare) ? '#8A8F98'
-                : (r.fare >= 10000 ? BANDS[2].c : (r.fare >= 5000 ? BANDS[1].c : BANDS[0].c));
+                : bandColor(r.fare);
               const ic1 = L.divIcon({ className: 'pinone', iconSize: [18, 24], iconAnchor: [9, 24],
                 html: '<span style="background:' + c1 + '"></span>' });
               L.marker([la, lo], { icon: ic1, zIndexOffset: 300 })
@@ -8027,7 +8027,7 @@ function tlChart(R){
   const x1 = Math.max(29, Math.ceil(Math.max(...R.map(r => r.dep + r.ride/60))));
   /* ★「パッと見、よく分からない」とのご指摘（2026/11/13）。
        次の4つを変えました。
-       ① 帯の色を、金額の3段階（ショート・ミドル・ロング）で塗り分け。
+       ① 帯の色を、金額の5段階（ワンメーター〜超ロング）で塗り分け。
           前は明るさの濃淡だけで、見分けがつきませんでした。
        ② 1日ごとに、薄い帯の下じきを敷いて、行の区切りを見えるように。
        ③ 乗り場の名前を、帯の中に入れる（入る広さがあるときだけ）。
@@ -8051,13 +8051,14 @@ function tlChart(R){
   /* ★19時より前の記録が、日付の字に重なっていました（2026/11/12）。
        左の端より外には、はみ出させません。 */
   const sx = v => Math.max(L, Math.min(W - Rp, L + (v-x0)/(x1-x0)*(W-L-Rp)));
-  /* ★金額の3段階。記録用スプレッドシート・「割合」の画面と同じ分け方です。 */
+  /* ★金額の5段階。どの画面でも bandOf で同じ色にそろえます。 */
   /* ★色は、パーセントの画面と同じにそろえます（ご指摘・2026/11/13
        「パッと見、よく分からない」）。同じ「ロング」が画面ごとに
        別の色だと、見るたびに覚え直すことになります。 */
-  const band = r => !hasFare(r) ? ['#5A6273','不明']
-    : r.fare >= 10000 ? [BANDS[2].c,'ロング']
-    : r.fare >= 5000  ? [BANDS[1].c,'ミドル'] : [BANDS[0].c,'ショート'];
+  /* ★色と名前は bandOf 1か所で決めます（ご指示・2026/12/07で5段階に）。
+       ここで別に書くと、1か所 直し忘れて 画面ごとに色が違ってきます。 */
+  const band = r => !hasFare(r) ? ['#5A6273', '不明']
+    : [bandColor(r.fare), bandName(r.fare)];
   let s = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">`;
   /* ② 行の下じき（1日ぶん）。これがあると、どこからどこまでが同じ日か分かります */
   ds.forEach((d,i) => { s += `<rect class="trow" x="${L}" y="${TOPH + i*rowH + 3}"
@@ -8138,7 +8139,7 @@ function tlChart(R){
     const top = (n === dmx && n > 0);
     s += `<g data-tip="${h}時台&#10;この時間に動いていた ${n}本（${ds.length}夜ぶん）">
       <rect x="${xa+1}" y="${dy0 + dh - hh2}" width="${bw2}" height="${hh2}" rx="2"
-        fill="${top ? BANDS[2].c : '#8FA3C4'}" opacity="${top ? 1 : .75}"/>
+        fill="${top ? bandCol_('L') : '#8FA3C4'}" opacity="${top ? 1 : .75}"/>
       ${n ? `<text class="axis" x="${xa + bw2/2 + 1}" y="${dy0 + dh + 11}"
         text-anchor="middle" style="font-size:8.5px;opacity:.9">${n}</text>` : ''}
     </g>`;
@@ -8466,22 +8467,56 @@ function compareCard(){
  *  ★金額が「不明」の記録は、この割合から外します。
  *    0円として数えると、ショートが増えて嘘になります。
  * ============================================================= */
+/*
+ * ★金額の分け方は、この5つに そろえます（ご指示・2026/12/07）。
+ *     ワンメーター … ¥999 以下      … グレー
+ *     ショート     … ¥1,000〜4,999  … 普通の字（真っ白）
+ *     ミドル       … ¥5,000〜9,999  … 青
+ *     ロング       … ¥10,000〜19,999 … オレンジ
+ *     超ロング     … ¥20,000 以上   … ピンク
+ *   どのページでも、この色のまま出します。画面ごとに色が変わると、
+ *   見るたびに覚え直すことになります。
+ * ★「ロング率」は、これまでどおり **¥10,000 以上**です
+ *   （ロング＋超ロング）。分け方を増やしても、数え方は変えません。
+ */
+const FARE_ONE_MAX   = 999;     // これ以下がワンメーター
 const FARE_SHORT_MAX = 4999;    // これ以下がショート
 const FARE_LONG_MIN  = 10000;   // これ以上がロング
+const FARE_XL_MIN    = 20000;   // これ以上が超ロング
 const BANDS = [
-  { k:'S', n:'ショート', d:'¥4,999 以下',      c:'#7FA9F0' },
-  { k:'M', n:'ミドル',   d:'¥5,000〜9,999',    c:'#F0A33B' },
-  { k:'L', n:'ロング',   d:'¥10,000 以上',     c:'#6FD8A8' }
+  { k:'W',  n:'ワンメーター', d:'¥999 以下',        c:'#9AA3AE' },
+  { k:'S',  n:'ショート',     d:'¥1,000〜4,999',    c:'#FFFFFF' },
+  { k:'M',  n:'ミドル',       d:'¥5,000〜9,999',    c:'#6BA8FF' },
+  { k:'L',  n:'ロング',       d:'¥10,000〜19,999',  c:'#F0A33B' },
+  { k:'LL', n:'超ロング',     d:'¥20,000 以上',     c:'#FF8ACB' }
 ];
 function fareBand(v){
   if (isUnk(v)) return '';
   const n = +v;
+  if (n >= FARE_XL_MIN)    return 'LL';
   if (n >= FARE_LONG_MIN)  return 'L';
   if (n >  FARE_SHORT_MAX) return 'M';
-  return 'S';
+  if (n >  FARE_ONE_MAX)   return 'S';
+  return 'W';
+}
+/** ロングかどうか（¥10,000 以上。超ロングも ふくみます） */
+function isLong(v){ return !isUnk(v) && (+v) >= FARE_LONG_MIN; }
+/** 金額から、その段（名前と色）を返します。どの画面でも ここを通します */
+function bandOf(v){
+  const k = fareBand(v);
+  return BANDS.filter(function (b){ return b.k === k; })[0] || null;
+}
+/** 金額の色（「不明」は灰色） */
+function bandColor(v){ const b = bandOf(v); return b ? b.c : '#5A6273'; }
+/** 金額の段の名前（「不明」は 不明） */
+function bandName(v){ const b = bandOf(v); return b ? b.n : '不明'; }
+/** 段のしるし（'W'/'S'/'M'/'L'/'LL'）から、色を引きます */
+function bandCol_(k){
+  const b = BANDS.filter(function (x){ return x.k === k; })[0];
+  return b ? b.c : '#8A8F98';
 }
 function bandCount(rs){
-  const o = { S:0, M:0, L:0, n:0, unk:0 };
+  const o = { W:0, S:0, M:0, L:0, LL:0, n:0, unk:0 };
   rs.forEach(function (r){
     const b = fareBand(r.fare);
     if (!b) { o.unk++; return; }
@@ -8490,6 +8525,9 @@ function bandCount(rs){
   return o;
 }
 const bandPct = (o, k) => o.n ? Math.round(o[k] / o.n * 1000) / 10 : 0;
+/** ロング率（¥10,000 以上。ロング＋超ロング） */
+const bandPctL = (o) => o && o.n
+  ? Math.round(((o.L || 0) + (o.LL || 0)) / o.n * 1000) / 10 : 0;
 
 /** 1本の帯（ショート／ミドル／ロングを、割合どおりに積みます） */
 /*
@@ -8580,7 +8618,7 @@ function longRank(rs){
   rs.forEach(function (r){ const p = r.place; if (p) (m[p] = m[p] || []).push(r); });
   return Object.keys(m).map(function (p){
     const o = bandCount(m[p]);
-    return { p: p, o: o, L: bandPct(o, 'L'), avg: bandAvg(m[p]), cat: recCat(m[p][0]) };
+    return { p: p, o: o, L: bandPctL(o), avg: bandAvg(m[p]), cat: recCat(m[p][0]) };
   }).filter(x => x.o.n >= HOT_MIN_N)
     .sort((a, b) => b.L - a.L || b.avg - a.avg || b.o.n - a.o.n);
 }
@@ -8658,7 +8696,7 @@ function bestTimeCard(D, noFilt){
   const rows = hs.map(function (h){
     const t = rs.filter(r => Math.abs(Math.floor(r.dep) - h) <= 1);
     const o = bandCount(t);
-    return { h: h, o: o, L: bandPct(o, 'L'), avg: bandAvg(t), n: t.length };
+    return { h: h, o: o, L: bandPctL(o), avg: bandAvg(t), n: t.length };
   }).filter(x => x.o.n >= HOT_MIN_N);
 
   /* ★プルダウンのほかに、字でも探せるようにします（ご指示・2026/11/13
@@ -8768,7 +8806,7 @@ function hourPlanCard(D){
       /* ★「いま／次／そのあと」の札は、出しません（ご指示・2026/11/12）。
            時刻だけで分かります。いまの枠は、赤い枠で見分けます。 */
       '<div class="b3h"><b>' + bk.a + '〜' + bk.b + '時</b>' +
-      '<span>' + (o.n ? ('ロング ' + bandPct(o, 'L') + '%・' + o.n + '件・平均 ' + yen(bandAvg(t))) : '記録なし') + '</span>' +
+      '<span>' + (o.n ? ('ロング ' + bandPctL(o) + '%・' + o.n + '件・平均 ' + yen(bandAvg(t))) : '記録なし') + '</span>' +
       '</div>' +
       longRows(rk, 3) +
       '</div>';
@@ -8810,7 +8848,9 @@ function midRank(rs){
   return Object.keys(m).map(function (p){
     const o = bandCount(m[p]);
     return { p: p, o: o,
-             pct: o.n ? Math.round((o.M + o.L) / o.n * 1000) / 10 : 0,
+             /* ★ミドル以上 ＝ ¥5,000以上（ミドル＋ロング＋超ロング）。
+                    5段階になっても、数え方は変えません。 */
+             pct: o.n ? Math.round(((o.M || 0) + (o.L || 0) + (o.LL || 0)) / o.n * 1000) / 10 : 0,
              avg: bandAvg(m[p]), cat: recCat(m[p][0]) };
   }).filter(function (x){ return x.o.n >= HOT_MIN_N; })
     .sort(function (a, b){ return b.pct - a.pct || b.o.n - a.o.n || b.avg - a.avg; });
@@ -8853,6 +8893,30 @@ function dataWhat_(rs, hr, shown){
   o2 += li('数えた記録', o.n + '件（乗り場' + Object.keys(pl).length +
     (shown == null ? '' : '・3件以上' + shown) + (unk > 0 ? '・不明' + unk + '除く' : '') + '）');
   return o2 + '</ul>';
+}
+
+/*
+ * 先輩からいただいたデータを、同じ乗り場の行に 参考として出します
+ * （ご指示・2026/12/07「データは過去データとしての記録として、
+ *   データ分析用に組み込んでください」）。
+ *
+ * ★**名前が ぴたりと同じときだけ**出します。
+ *   新地1・2・4・5・7・17・21番、東向き／西向きのように、
+ *   似ていても 別の乗り場なので、あいまいに結びつけません。
+ * ★**数え方が違います**（先輩＝取り分5,000円以上（仮）・迎車と高速を除く／
+ *   この台帳＝10,000円以上）。だから、その場に必ず そう書きます。
+ * ★記録そのものには、1件も混ぜません。
+ */
+function senpaiOf_(p){
+  const q = String(p || '');
+  if (!q) return null;
+  return SENPAI.filter(function (x){ return x.p === q; })[0] || null;
+}
+function senpaiNote_(p){
+  const x = senpaiOf_(p);
+  if (!x) return '';
+  return '<i class="spref">先輩データ ロング ' + x.L + 'パーセント' +
+         '<b>（数え方が違います）</b></i>';
 }
 
 function midRankCard(rs, n, filt){
@@ -8905,17 +8969,18 @@ function midRankCard(rs, n, filt){
         '<span class="mi">' + (i + 1) + '</span>' +
         '<span class="mv" style="' + heat + '"><b>' + x.pct.toFixed(1) +
           (few ? '<span class="mks">※</span>' : '') + '</b>' +
-          '<i>パーセント</i><em>' + (x.o.M + x.o.L) + '/' + x.o.n + '</em></span>' +
+          '<i>パーセント</i><em>' + ((x.o.M || 0) + (x.o.L || 0) + (x.o.LL || 0)) +
+            '/' + x.o.n + '</em></span>' +
         '<span class="mbar">' +
-          '<span class="mbM" style="width:' + mw.toFixed(1) + '%;background:' + BANDS[1].c + '"></span>' +
-          '<span class="mbL" style="width:' + lw.toFixed(1) + '%;background:' + BANDS[2].c + '"></span>' +
+          '<span class="mbM" style="width:' + mw.toFixed(1) + '%;background:' + bandCol_('M') + '"></span>' +
+          '<span class="mbL" style="width:' + lw.toFixed(1) + '%;background:' + bandCol_('L') + '"></span>' +
         '</span>' +
         /* ★ロング率も ここに入れました（ご指示・2026/12/04
              「被ってる情報はひとつにまとめる」）。
            前は「ロングが出やすい乗り場」という同じ並びの表が、
            すぐ下にもう1枚ありました。 */
-        '<span class="mn">' + x.o.n + '件（ロング ' + bandPct(x.o, 'L') + 'パーセント）' +
-        '<i>平均 ' + yen(x.avg) + '</i></span></div>';
+        '<span class="mn">' + x.o.n + '件（ロング ' + bandPctL(x.o) + 'パーセント）' +
+        '<i>平均 ' + yen(x.avg) + '</i>' + senpaiNote_(x.p) + '</span></div>';
     }).join('');
   };
 
@@ -8946,8 +9011,8 @@ function midRankCard(rs, n, filt){
        「金額の入った記録だけ」は、すぐ上の根拠に書いてあります。 */
   const note = '<p class="note">3件未満の乗り場は出していません。' +
     (few ? '※は' + MID_FEW_N + '件未満です。' : '') + '</p>' +
-    '<p class="mleg"><span><i style="background:' + BANDS[1].c + '"></i>ミドル</span>' +
-    '<span><i style="background:' + BANDS[2].c + '"></i>ロング</span>' +
+    '<p class="mleg"><span><i style="background:' + bandCol_('M') + '"></i>ミドル</span>' +
+    '<span><i style="background:' + bandCol_('L') + '"></i>ロング</span>' +
     '<button class="mhelp" type="button" data-mhelp="1">表の見方</button></p>';
   if (!body) {
     return head + note +
@@ -8974,7 +9039,8 @@ function midHelpPop_(){
   const hi = all.slice().sort(function (a, b){ return b.pct - a.pct; })[0];
   const lo = all.slice().sort(function (a, b){ return a.pct - b.pct; })[0];
   const line = function (x){
-    return x ? x.p + '（' + x.o.n + '件中 ' + (x.o.M + x.o.L) + '件）' : '';
+    return x ? x.p + '（' + x.o.n + '件中 ' +
+      ((x.o.M || 0) + (x.o.L || 0) + (x.o.LL || 0)) + '件）' : '';
   };
   const L = [
     'ミドル以上＝¥5,000以上。ミドル（¥5,000〜9,999）とロング（¥10,000以上）を合わせた数です。',
@@ -9112,7 +9178,7 @@ function paneRatio(){
       const t = D.filter(r => Math.floor(r.dep) === h);
       return { h: h, o: bandCount(t), avg: bandAvg(t) };
     }).filter(x => x.o.n >= HOT_MIN_N);
-    const bestH = hrow.slice().sort((a, b) => bandPct(b.o, 'L') - bandPct(a.o, 'L'))[0];
+    const bestH = hrow.slice().sort((a, b) => bandPctL(b.o) - bandPctL(a.o))[0];
 
     /* ★横に動かさずに、1画面へ収めます（ご指示・2026/12/04）。
          幅を決める係は、ほかのグラフと同じ gCellW_ です。 */
@@ -9181,7 +9247,7 @@ function paneRatio(){
     g += '</svg>';
     out += '<div class="card"><h2>ロングが出やすい時間帯</h2>' + hourNote +
       (bestH ? '<p class="note">一番は <b>' + bestH.h + '時台</b>（ロング ' +
-        bandPct(bestH.o, 'L') + '%・平均 ' + yen(bestH.avg) + '・' + bestH.o.n + '件）です。' +
+        bandPctL(bestH.o) + '%・平均 ' + yen(bestH.avg) + '・' + bestH.o.n + '件）です。' +
         '棒の下は乗り場（黄色＝ロングが出た所）。押すとその時間だけになります。</p>' : '') +
         '<div class="snote">← 横にスクロールできます（横画面推奨）</div>' +
       '<div class="scroll fb">' + g + '</div>' +
@@ -9212,7 +9278,7 @@ function paneRatio(){
       if (!rk.length) return;
       hb += '<div class="hblk' + (hourPick !== '' && +hourPick === h ? ' on' : '') + '">' +
         '<div class="hbh"><b>' + h + '時台</b>' +
-        '<span>ロング ' + bandPct(o, 'L') + '%・' + o.n + '件・平均 ' + yen(bandAvg(t)) + '</span></div>' +
+        '<span>ロング ' + bandPctL(o) + '%・' + o.n + '件・平均 ' + yen(bandAvg(t)) + '</span></div>' +
         '<div class="hbn">' + (h - 1) + '〜' + (h + 1) + '時の記録から</div>' + longRows(rk, 3) +
         '</div>';
     });
@@ -9888,7 +9954,7 @@ function paneSenpai(){
         (few ? '<span class="mks">※</span>' : '') + '</b>' +
         '<i>パーセント</i><em>' + x.a + '/' + x.b + '</em></span>' +
       '<span class="mbar"><span class="mbL" style="width:' + x.L + '%;background:' +
-        BANDS[2].c + '"></span></span>' +
+        bandCol_('L') + '"></span></span>' +
       '<span class="mn">待ち始め1回当たり ' + x.per + 'パーセント</span></div>';
   }).join('');
   return '<div class="card"><h2>先輩のデータ（乗り場別のロング率）</h2>' +
@@ -10036,7 +10102,7 @@ function mnMove_(R){
                v: g.length ? g.reduce((a, r) => a + (+r.fare || 0), 0) / g.length : 0 };
     }), true));
 
-  H.push(mnPlace_(R, 'ロングが出た乗り場', r => fareBand(r.fare) === 'L'));
+  H.push(mnPlace_(R, 'ロングが出た乗り場', r => isLong(r.fare)));
   return H.join('');
 }
 
@@ -11118,8 +11184,9 @@ const CALC_HELP = {
      '一番よい時間 … ロング率の高い順、同じならロングの平均が高いほう。',
      CALC_MIN, CALC_UNK],
   'ロングが出やすい所と時間':
-    ['ショート … ¥4,999以下　ミドル … ¥5,000〜9,999',
-     'ロング … ¥10,000以上。記録用スプレッドシートと同じ分け方です。',
+    ['ワンメーター … ¥999以下　ショート … ¥1,000〜4,999',
+     'ミドル … ¥5,000〜9,999　ロング … ¥10,000〜19,999　超ロング … ¥20,000以上',
+     'ロング率 … ¥10,000以上（ロング＋超ロング）の割合です。',
      '割合 … それぞれの本数 ÷ 金額の分かった本数です。',
      CALC_MIN, CALC_UNK],
   'ロングが出やすい時間帯':
