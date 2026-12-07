@@ -5360,8 +5360,11 @@ console.log('\n■ ピンの場所を、自分で決める（ご指示・2026/11
     '★★★決めた場所を読み込む');
   t(/try \{ fx = placeFix\[pkey\(p\)\]; \} catch \(e\) \{ fx = null; \}/.test(app),
     '★★★決めた場所は、もとの表より先に使う');
-  t(/data-pinset="/.test(app) && /data-pindel="/.test(app),
-    '　 決める・消すの両方がある');
+  /* ★決めた乗り場は、上の一覧から外し、【自分で決めたピン】の
+       【修正】から直します（ご指示・2026/12/07）。 */
+  t(/data-pinset="/.test(app), '　 場所を決める・直すボタンがある');
+  t(/filter\(function \(o\)\{ return !placeFix\[o\.key\]; \}\)/.test(app),
+    '★★★いちど決めた乗り場は、上の一覧に出さない');
   t(/\.psmap\{height:/.test(css), '　 その見た目もある');
 
   /* 台帳の棚と、守り（RLS）。消せるのは 本人と まーく様だけ */
@@ -6278,8 +6281,14 @@ console.log('\n■ みんなの記録を、この画面の中で描く（ご指�
   t(/\.mnkpis\{display:grid/.test(css2()), '　 数のます目が3つ並ぶ');
   t(/\.mnbars\{display:flex/.test(css2()), '　 縦棒がある');
   t(/\.mnbar\.top \.fill\{/.test(css2()), '　 一番高いところが分かる');
-  t(/\.mnride\.bL\{border-left-color:#6FD8A8\}/.test(css2()),
-    '★★★ショート・ミドル・ロングの色は、ほかの画面と同じ');
+  t(/\.mnride\.bW\{border-left-color:#9AA3AE\}/.test(css2()) &&
+    /\.mnride\.bL\{border-left-color:#F0A33B\}/.test(css2()) &&
+    /\.mnride\.bLL\{border-left-color:#FF8ACB\}/.test(css2()),
+    '★★★金額5段階の色は、ほかの画面と同じ');
+  /* ★地図のしるしを戻しました（ご指摘・2026/12/07
+       「これの地図ピンマークどこいったのですか」） */
+  t(/<a class="pgo" href="' \+ esc\(mapUrl\(r\.place\)\)/.test(app),
+    '★★★記録の行に、地図のしるしが出る');
 }
 
 console.log('\n■ 車は その人のもの・つかめる・ぶっ飛んだ要素（ご指示・2026/11/30）');

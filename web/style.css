@@ -3776,6 +3776,12 @@ body.saycl .toc{bottom:calc(42px + env(safe-area-inset-bottom, 0px)) !important}
      「そもそも、ふきだしの同時出しはやめてください」）。
    車がしゃべっている間は、右上のふきだしを ひっこめます。
    消すのではなく すっと消えるだけなので、終われば また出ます。 */
+/* ★ふきだしの字が「ええや／ん！」のように、途中で切れていました
+     （ご指摘・2026/12/07「このわけのわからない区切りやサイズは何なのですか？」）。
+   短い言葉は1行のまま、長い言葉だけ折り返します。 */
+.bnover .bubble{word-break:keep-all;overflow-wrap:anywhere}
+/* 左（場所・時刻）を少し狭めて、ふきだしに幅を回します */
+.bnover > .bnwho{max-width:46%}
 .bncard.carspeak .bnover > .saymount.bnsay{opacity:0;pointer-events:none}
 .bnover > .saymount.bnsay{transition:opacity .22s ease}
 @media (prefers-reduced-motion:reduce){
@@ -3853,8 +3859,12 @@ body.saycl .toc{bottom:calc(42px + env(safe-area-inset-bottom, 0px)) !important}
   filter:drop-shadow(0 2px 2px rgba(0,0,0,.55))}
 /* ★つかんだ車から飛ぶ叫び声（ご指示・2026/12/07）。
      絵の箱の中だけに出ます。指は通します（下の車をさわれるように）。 */
+/* ★字は、もっと大きく・強く（ご指示・2026/12/07
+     「あともっと文字が大きく、強調して良いです」）。
+   細い機種でも はみ出さないよう、画面の幅に合わせて縮めます。 */
 .bnyell{position:absolute;z-index:6;pointer-events:none;white-space:nowrap;
-  font-size:11px;font-weight:800;color:#FFE08A;text-shadow:0 1px 2px #000,0 0 6px rgba(0,0,0,.8);
+  font-size:clamp(13px,4.4vw,19px);font-weight:900;color:#FFE08A;letter-spacing:.02em;
+  text-shadow:0 2px 3px #000,0 0 9px rgba(0,0,0,.9),0 0 2px #000;
   transform:translate(-50%,-50%);opacity:0;animation:bnYell 1.1s ease-out forwards}
 @keyframes bnYell{
   0%{opacity:0;transform:translate(-50%,-50%) scale(.6)}
@@ -4056,9 +4066,18 @@ body.saycl .toc{bottom:calc(42px + env(safe-area-inset-bottom, 0px)) !important}
   font-family:var(--mono)}
 .mnride{display:flex;align-items:center;gap:8px;padding:5px 7px;margin:3px 0;
   border-radius:8px;background:var(--ink2);border-left:3px solid var(--ink3)}
-.mnride.bS{border-left-color:#7FA9F0}
-.mnride.bM{border-left-color:#F0A33B}
-.mnride.bL{border-left-color:#6FD8A8}
+/* ★左のふちの色は、金額の5段階にそろえます（ご指示・2026/12/07）。
+     ワンメーター＝グレー／ショート＝白／ミドル＝青／
+     ロング＝オレンジ／超ロング＝ピンク。 */
+.mnride.bW{border-left-color:#9AA3AE}
+.mnride.bS{border-left-color:#FFFFFF}
+.mnride.bM{border-left-color:#6BA8FF}
+.mnride.bL{border-left-color:#F0A33B}
+.mnride.bLL{border-left-color:#FF8ACB}
+/* ★乗り場の地図は、📍の札だけが押しどころです（行ぜんぶは押せません） */
+.mnride .pgo{flex:0 0 auto;margin-left:6px;font-size:10.5px;text-decoration:none;
+  color:#FFFFFF;opacity:.9;border:1px solid var(--line);border-radius:999px;
+  padding:1px 6px;line-height:1.5}
 .mnride .t{flex:0 0 46px;font-size:12px;font-family:var(--mono);color:#FFFFFF}
 .mnride .p{flex:1 1 auto;min-width:0;font-size:12.5px;color:#FFFFFF;
   overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

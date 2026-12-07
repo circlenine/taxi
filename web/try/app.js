@@ -3029,8 +3029,32 @@ function carGrabOn_(el){
            あらゆる叫び声を つかめられたところから四方八方に飛び交わせて」）。
        ★動かしているのは CSS だけなので、電池も通信も食いません。
        ★動きを切っておられる方の画面では、1つも飛ばしません。 */
-    carYell_(el);
+    carYellStart_(el);
   } catch (e) {}
+}
+
+/*
+ * ★つかんでいる間は、ずっと叫ばせます（ご指示・2026/12/07
+ *   「掴んでる間中、ずっと続く形にしてください」）。
+ *   前は つかんだ しゅんかんに1回きりだったので、
+ *   指でひっぱっている間は 静かになっていました。
+ * ★放したら、その場で止めます（出しっぱなしにしません）。
+ */
+let carYellT_ = 0;
+function carYellStart_(el){
+  carYellStop_();
+  carYell_(el);
+  carYellT_ = setInterval(function (){
+    try {
+      const on = carDrag_ && carDrag_.el === el;
+      if (!on || !el.isConnected) { carYellStop_(); return; }
+      carYell_(el);
+    } catch (e) { carYellStop_(); }
+  }, 620);
+}
+function carYellStop_(){
+  try { clearInterval(carYellT_); } catch (e) {}
+  carYellT_ = 0;
 }
 
 /**
@@ -3079,6 +3103,7 @@ function carYell_(el){
 function carDragEnd_(){
   const d = carDrag_;
   carDrag_ = null;
+  carYellStop_();                 /* 放したら、叫び声も止めます */
   if (!d) return;
   try { clearTimeout(d.t); } catch (e) {}
   if (!d.on) return;
@@ -6470,8 +6495,11 @@ function paneMap(){
   const mfn = (MAP_FARES.filter(f => f.v === mapMin)[0] || MAP_FARES[0]).n;
   const sum = `<div class="card"><h2>${mapHour === '' ? 'すべての時間帯' : mapHour + '時台'}　${
     mfn === 'すべて' ? '金額すべて' : mfn}</h2>
-    <p class="note">${R.length}件・ピンの立つ乗り場 ${G.hit.length}か所。
-      ピンは、乗り場のあるあたりです。</p>
+    <!-- ★いつの記録なのかを、はっきり出します（ご指摘・2026/12/07
+           「これもっと、具体的な日時を書いてもらわないとまるで意味がわかりません」）。
+         件数だけでは、どの期間の・だれの・どの曜日の話か分かりませんでした。 -->
+    ${dataWhat_(R, mapHour, G.hit.length)}
+    <p class="note">ピンは、乗り場のあるあたりです。</p>
     ${(function(){ const t = myTopPlace_(R); return t
       ? '<p class="note">あなたの一番：<b>' + esc(t.p) +
         '</b>（' + t.n + '件）</p>' : ''; })()}
@@ -6500,7 +6528,13 @@ function paneMap(){
            設定できるようにしてください」）。
          前は「地図に出せていない乗り場」からしか決められず、
          すでにピンが立っている所は、ずれていても直せませんでした。 */
-  const top = G.hit.slice().sort(function (a, b){ return b.rows.length - a.rows.length; });
+  /* ★いちど決めた乗り場は、ここには出しません（ご指示・2026/12/07
+         「直したやつは、もう表示させなくて良いです
+           修正ボタンを別につけて、過去に設定したものは直せる形に」）。
+       決めたものは、下の【自分で決めたピン】から いつでも直せます。 */
+  const top = G.hit.slice()
+    .filter(function (o){ return !placeFix[o.key]; })
+    .sort(function (a, b){ return b.rows.length - a.rows.length; });
   const list = top.length ? `<div class="card"><h2>ピンの乗り場（押すと場所を直せます）</h2>
     <div class="misslist">${
       top.map(function (o){
@@ -6546,10 +6580,12 @@ function fixCard_(){
   return '<div class="card"><h2>自分で決めたピン</h2>' +
     '<div class="misslist">' + ks.slice(0, 60).map(function (k){
       const o = placeFix[k];
+      /* ★出すのは 名前と【修正】だけです（ご指示・2026/12/07
+             「これも同様です、編集ボタンがあるだけで良いです」）。
+           緯度・経度の数字は、走りながら読むものではありません。
+           場所を直したいときは【修正】から、地図を押して決め直せます。 */
       return '<div class="missrow"><b>' + esc(o.key) + '</b>' +
-        '<i>' + o.lat.toFixed(4) + ', ' + o.lon.toFixed(4) + '</i>' +
-        '<button class="mini set" data-pinset="' + esc(o.key) + '">直す</button>' +
-        '<button class="mini del" data-pindel="' + esc(o.key) + '">消す</button></div>';
+        '<button class="mini set" data-pinset="' + esc(o.key) + '">修正</button></div>';
     }).join('') + '</div></div>';
 }
 
@@ -10148,7 +10184,13 @@ function mnRides_(R){
     const b = fareBand(r.fare);
     H.push('<div class="mnride b' + (b || 'X') + '">' +
       '<span class="t">' + esc(showT(r.dep)) + '</span>' +
+      /* ★地図のしるしを戻しました（ご指摘・2026/12/07
+             「これの地図ピンマークどこいったのですか」）。
+           押しどころは 📍 の札だけです（行ぜんぶを押せる形にすると、
+           誤って地図のアプリへ飛んでしまいます）。 */
       '<span class="p">' + esc(r.place || '不明') + '</span>' +
+      (r.place ? '<a class="pgo" href="' + esc(mapUrl(r.place)) +
+        '" target="_blank" rel="noopener">📍</a>' : '') +
       '<span class="m">' + (hasFare(r) ? yen(r.fare) : '不明') + '</span>' +
       '</div>');
   });
