@@ -5704,6 +5704,28 @@ console.log('\n■ 走る車のグレード（ご指示・2026/11/25）');
     '★★★段（Lv）を、上の帯に出す');
   t(/data-goto="tro"/.test(fs.readFileSync(path.join(W, 'index.html'), 'utf8')),
     '　 押すと【トロフィー】へ行ける');
+
+  /* ---- 顔から「ははは」が ふわっと出る（ご指示・2026/12/07） ---- */
+  /* ★字を顔のとなりに ならべて置いていたので、その幅のぶん
+       時計が押しのけられて、秒が切れていました。
+       いまは浮かせてあるので、場所を1pxも取りません。 */
+  t(/\.hface i\{position:absolute;right:30px;/.test(css2()),
+    '★★★「ははは」は浮かせて出す（場所を取らない）');
+  t(/@keyframes hfSay\{/.test(css2()) && /\.hface\.say i\{animation:hfSay/.test(css2()),
+    '★★★ふわっと出て、ふわっと消える');
+  t(/function hFaceSay_\(el, tx\)/.test(app) && /if \(room >= w \+ 4\) el\.classList\.add\('say'\);/.test(app),
+    '★★★入る場所が無ければ、出さない（時計に重ねない）');
+  t(/\.hface\{[^}]*min-width:68px/.test(css2()),
+    '　 出る場所を、あらかじめ空けてある');
+  /* ★時計は けっして縮めません（ご指摘・2026/12/07「時刻が見切れる」） */
+  t(/header#hdr \.hclock\{flex:0 0 auto;/.test(css2()),
+    '★★★時計は縮めない（秒の最後から切れていた）');
+  /* ★上の帯の時計は 分まで。秒は、絵の中の時計に出ます */
+  t(/z\(d\.getHours\(\)\) \+ ':' \+ z\(d\.getMinutes\(\)\) \+ '<\/i>'/.test(app),
+    '　 上の帯の時計は、分まで');
+  t(/function bnClockTxt_\(\)/.test(app), '　 秒は、絵の中の時計に出す');
+  t(/@media \(prefers-reduced-motion:reduce\)\{\n  \.hface\{transition:none\}/.test(css2()),
+    '　 動きを切っておられる画面では、動かさない');
   /* 黒い車が、道と同じ暗さで消えないこと */
   {
     const seg = app.slice(app.indexOf('const CAR_GRADES'), app.indexOf('function carGrade'));

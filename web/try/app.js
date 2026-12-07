@@ -5079,7 +5079,36 @@ function hFaceSet_(){
       tx.textContent = 'ははは';
       el.hidden = false;
       el.classList.add('on');
+      /* ★「ははは」は、顔から ふわっと出て、ふわっと消えます
+             （ご指示・2026/12/07）。
+           となりに ならべて置くと、その幅のぶん 時計が押しのけられて、
+           秒が切れていました。いまは浮かせてあるので、場所を取りません。
+         ★入る幅が無いときは、出しません（時計に重ねないため）。 */
+      hFaceSay_(el, tx);
     }, 180);
+  } catch (e) {}
+}
+
+/**
+ * 顔から「ははは」を出します。
+ *  ★時計との間の空いている所に出します。入らなければ、出しません。
+ *  ★出しっぱなしにしません（4秒ほどで、ひとりでに消えます）。
+ */
+function hFaceSay_(el, tx){
+  try {
+    el.classList.remove('say');
+    /* いちど外してから付け直すと、またはじめから出ます */
+    void el.offsetWidth;
+    /* 字そのものが出ない機種（細い画面）では、何もしません */
+    const w = tx.offsetWidth || 0;
+    if (!w) return;
+    /* 顔の左に空けてある所に、字が入るかを測ります。
+       入らなければ出しません（時計や題に重ねないため）。 */
+    const img = el.querySelector('img');
+    const room = img
+      ? (img.getBoundingClientRect().left - el.getBoundingClientRect().left)
+      : 0;
+    if (room >= w + 4) el.classList.add('say');
   } catch (e) {}
 }
 
@@ -12034,9 +12063,13 @@ function clockTick_(){
     if (!el) return;
     const d = new Date();
     const z = function (n){ return ('0' + n).slice(-2); };
+    /* ★上の帯の時計は、**分まで**にしました（ご指摘・2026/12/07
+           「しっかり時刻が見切れないように調整してください」）。
+         秒まで入れると、細い機種では最後の1けたから切れていました。
+         秒は、【記録】の絵の中の時計（bnClock）に出ています。 */
     el.innerHTML = '<b>' + (d.getMonth() + 1) + '/' + d.getDate() +
       '(' + CLK_W[d.getDay()] + ')</b><i>' +
-      z(d.getHours()) + ':' + z(d.getMinutes()) + ':' + z(d.getSeconds()) + '</i>';
+      z(d.getHours()) + ':' + z(d.getMinutes()) + '</i>';
   } catch (e) {}
   /* ★絵の中の時刻も、秒まで動かします（ご指示・2026/12/04）。
        画面ぜんぶを描き直さず、字だけを書きかえます（軽いため）。 */
