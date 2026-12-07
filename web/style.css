@@ -761,8 +761,12 @@ footer{color:var(--muted);font-size:11px;text-align:center;padding:26px 8px 0;li
 .bandbar{display:flex;height:16px;border-radius:8px;overflow:hidden;background:#0C1422;
   border:1px solid var(--line);margin:4px 0}
 .bandbar.big{height:30px;border-radius:10px;margin:10px 0 14px}
+/* ★帯の中の数字は、**濃い色**にします（ご指摘・2026/12/07
+     「グラフが白だとまったくパーセンテージが見えません」）。
+   5段階の色は どれも明るいので、白い字だと読めません。
+   濃い字にすると、どの色の上でも はっきり読めます（測って確かめました）。 */
 .bandbar span{display:flex;align-items:center;justify-content:center;
-  font-family:var(--mono);font-size:11px;color:#FFFFFF;font-weight:700;min-width:0;
+  font-family:var(--mono);font-size:11px;color:#121A28;font-weight:800;min-width:0;
   /* ★中の字が帯より広くなり、3pxほど はみ出していました（2026/11/13）。
        字のほうを縮めて、帯の中に収めます。 */
   overflow:hidden;white-space:nowrap}
@@ -4186,7 +4190,7 @@ body.bgphoto header#hdr nav#tabs.topnav{background:rgba(10,14,28,.62)}
      ワンメーター＝グレー／ショート＝白／ミドル＝青／
      ロング＝オレンジ／超ロング＝ピンク。 */
 .mnride.bW{border-left-color:#9AA3AE}
-.mnride.bS{border-left-color:#FFFFFF}
+.mnride.bS{border-left-color:#D5DCE5}
 .mnride.bM{border-left-color:#6BA8FF}
 .mnride.bL{border-left-color:#F0A33B}
 .mnride.bLL{border-left-color:#FF8ACB}
