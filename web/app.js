@@ -48,6 +48,20 @@ function scPicksSave(){
 /* はじめに出す期間（終わったばかりの営業月）。16日で ひとりでに移ります */
 const PERIOD_DEF = 'c1';
 let onlyPlace = '', onlyCat = '', onlyBig = '', period = { mode: PERIOD_DEF, from: '', to: '' };
+/* ★取り方（GO・Uber…）と、特定（バラシ・関空・チケット・離脱）でも絞れます
+     （ご指摘・2026/12/08）。【特定】のページのかわりです。 */
+let onlyWay = '', onlySp = '';
+const SP_NAMES = ['バラシ', '関空', 'チケット', '離脱'];
+/** その記録が、えらんだ「特定」に当たるか */
+function spHit_(r, k){
+  if (!k) return true;
+  const no = String((r && r.note) || '') + ' ' + String((r && r.place) || '');
+  if (k === 'バラシ')   return /バラシ|ﾊﾞﾗｼ|ばらし/.test(no);
+  if (k === '関空')     return /関空|関西空港/.test(no);
+  if (k === 'チケット') return /チケ/.test(no);
+  if (k === '離脱')     return isLeave_(r);
+  return true;
+}
 /* ★営業曜日の絞り込みは、開いた日に当たる区分からはじめます
      （ご指示・2026/11/13）。平日と金・祝前日では、売上の出方が違うためです。
      ここでは空にしておき、読み込みのときに その日の区分を入れます。 */
@@ -135,6 +149,8 @@ function filtLoad(){
     if (typeof o.place === 'string') onlyPlace = o.place;
     if (typeof o.cat === 'string') onlyCat = o.cat;
     if (typeof o.big === 'string') onlyBig = o.big;
+    if (typeof o.way === 'string') onlyWay = o.way;
+    if (typeof o.sp === 'string')  onlySp  = o.sp;
     /* ★営業日が変わったら、その日に当たる区分に戻します
          （ご指示・2026/11/13「開いた日に応じた曜日が、最初に選択されてる形に」）。
          同じ夜のうちは、押して選んだものを そのまま残します。 */
@@ -156,13 +172,17 @@ function filtSave(){
   try {
     localStorage.setItem(FILT_KEY,
       JSON.stringify({ place: onlyPlace, cat: onlyCat, big: onlyBig, day: onlyDay,
+        way: onlyWay, sp: onlySp,
         dayAt: today(), mine: onlyMine, period: period, periodAt: today() }));
   } catch (e) {}
 }
+/* ★「絞り込みを解除」は、**ぜんぶ**元に戻します（取り方・特定もふくめて）。
+     1つでも残ると、数字を読み違えます。 */
 function filtClear(){ onlyPlace = ''; onlyCat = ''; onlyBig = ''; onlyDay = '';
+  onlyWay = ''; onlySp = '';
   period = { mode: PERIOD_DEF, from:'', to:'' }; filtSave(); }
 const filtOn = () => !!onlyPlace || !!onlyCat || !!onlyBig || !!onlyDay ||
-  period.mode !== PERIOD_DEF;
+  !!onlyWay || !!onlySp || period.mode !== PERIOD_DEF;
 
 /* ---------- 起動 ---------- */
 (async () => {
@@ -275,8 +295,42 @@ async function reload(){
      種類にも持つと、同じことを2か所で言うことになります。
    ★前に「乗り場」「付け待ち」で入れた記録は、そのまま「乗り場」と出ます
      （消していません）。また要るようになれば、ここに1語 戻すだけです。 */
-const METHODS = ['GO', 'Uber', 'S.Ride', '無線', '流し', '手上げ',
+const METHODS = ['GO', 'Uber', 'S.Ride', 'newmo', '無線', '流し', '手上げ',
                  'ホテル', '途中乗り', '呼び込み', 'エスライド', '道路'];
+
+/*
+ * ★★★ 「どうやって取ったか」と「どこで・どんな形で取ったか」は、別ものです
+ *   （ご指摘・2026/12/08「獲得経路と場所・状況を分けると、
+ *     手上げとUberを多く使う人にも、自分の営業に合った比較ができます」）。
+ *
+ *   これまで「乗車種類」に GO・Uber・無線 と ホテル・途中乗り が
+ *   ならんで入っていました。そのため
+ *     「ホテルの前で Uber の配車を受けた」
+ *     「ホテルの列に並んで乗せた」
+ *   の違いが、記録に残せませんでした。まったく別の営業です。
+ *
+ *   新しい棚は作りません。
+ *     ・取り方（経路）… これまでどおり「乗車種類」の欄
+ *     ・場所・状況    … 「そのほか」の欄（バラシ・関空と同じ考え方）
+ *   むかしの記録は、そのまま読めます（下の wayOf／spotOf が見分けます）。
+ */
+const WAY_NAMES  = ['GO', 'Uber', 'S.Ride', 'newmo', '無線', '流し', '手上げ', 'エスライド'];
+const SPOT_NAMES = ['ホテル', '途中乗り', '呼び込み', '道路'];
+/** その記録の「取り方（経路）」。分からなければ空 */
+function wayOf(r){
+  const m = String((r && r.method) || '').trim();
+  return (WAY_NAMES.indexOf(m) !== -1) ? m : '';
+}
+/** その記録の「場所・状況」。種類の欄にも、そのほかの欄にも入りえます */
+function spotOf(r){
+  const m = String((r && r.method) || '').trim();
+  if (SPOT_NAMES.indexOf(m) !== -1) return m;
+  const no = String((r && r.note) || '');
+  for (let i = 0; i < SPOT_NAMES.length; i++) {
+    if (no.indexOf(SPOT_NAMES[i]) !== -1) return SPOT_NAMES[i];
+  }
+  return '';
+}
 
 /* ----------------------------------------------------------
  *  入れるときに、ひと押しで選べるもの（タブ）
@@ -353,7 +407,9 @@ function depSet(v, h, mi){
      「7つ ぜんぶ METHODS にある」ことを押さえています。 */
 /* ★S.Ride を Uber の横に。付け待ちは出しません（ご指示・2026/11/12）
    ★「乗り場」も外しました（ご質問・2026/11/16） */
-const METHOD_CHIP_NAMES = ['GO', 'Uber', 'S.Ride', '無線', '手上げ', 'ホテル', '途中乗り'];
+/* ★取り方（経路）の札だけにします。場所・状況は「そのほか」の札へ移しました
+     （ご指摘・2026/12/08）。むかしの記録は、そのまま読めます。 */
+const METHOD_CHIP_NAMES = ['GO', 'Uber', 'S.Ride', 'newmo', '無線', '手上げ'];
 const METHOD_CHIPS = METHOD_CHIP_NAMES.filter(m => METHODS.indexOf(m) !== -1);
 
 /* 「他」のタブ。よく書くものを、ひと押しで入れられるように。
@@ -371,7 +427,7 @@ const METHOD_CHIPS = METHOD_CHIP_NAMES.filter(m => METHODS.indexOf(m) !== -1);
  *   新しい棚は作りません。「そのほか」の欄に字を入れるだけなので、
  *   スプレッドシートにも台帳にも、そのまま入ります。
  */
-const NOTE_CHIPS = ['行先：', '離脱', 'チケット', 'バラシ', '関空'];
+const NOTE_CHIPS = ['行先：', '離脱', 'ホテル', '途中乗り', 'チケット', 'バラシ', '関空'];
 /* 見分ける係（isLeave_）は、「いまアツい」の始めに置いてあります */
 
 /* ------------------------------------------------------------
@@ -795,6 +851,8 @@ const visible = () => records.filter(r =>
   (!onlyCat   || recCat(r) === onlyCat) &&
   (!onlyBig   || recBig(r) === onlyBig) &&
   (!onlyDay   || dayCls(r.date) === onlyDay) &&
+  (!onlyWay   || wayOf(r) === onlyWay) &&
+  spHit_(r, onlySp) &&
   inPeriod(r));
 /*
  * ★「営業曜日べつ」のグラフだけは、**営業曜日の絞りを外して**数えます。
@@ -808,6 +866,8 @@ const visibleAllDay = () => records.filter(r =>
   (!onlyPlace || hitPlace(r)) &&
   (!onlyCat   || recCat(r) === onlyCat) &&
   (!onlyBig   || recBig(r) === onlyBig) &&
+  (!onlyWay   || wayOf(r) === onlyWay) &&
+  spHit_(r, onlySp) &&
   inPeriod(r));
 const canEdit = r => r.user_id === ME.user.id || ME.profile.is_admin;
 const sorted  = () => [...visible()].sort((a,b) => a.date === b.date ? b.dep - a.dep : (a.date < b.date ? 1 : -1));
@@ -5848,6 +5908,7 @@ function periodShort_(){
 const filtNowText = () => [
   onlyBig ? onlyBig : '', onlyCat ? onlyCat : '',
   onlyPlace ? (splitSel(onlyPlace).place || onlyPlace) : '',
+  onlyWay ? onlyWay : '', onlySp ? onlySp : '',
   (DAY_CHIPS.filter(d => d.k === onlyDay)[0] || {}).n || '',
   periodShort_()].filter(Boolean).join('／');
 
@@ -5897,7 +5958,22 @@ const filterChips = (full, extra) => `<div class="filt${filtOpen ? '' : ' shut'}
         .map(k => fOpt(k, onlyCat, k)).join('')}
     </select></div>
   <div class="frow"><label>期間</label>${periodSel()}</div>
-  ${prangeBox()}` : ''}
+  ${prangeBox()}
+  <!-- ★★★【特定】のページは、やめました（ご指摘・2026/12/08
+         「『特定』という入口を覚えさせるより、乗り場比較の中で
+           『Uber × 関空』のように選べるほうが、実際の疑問に答えられます」）。
+       絞り込みの中に入れたので、どの画面でも そのまま効きます。
+       ページを作る係（paneTok）は、消していません。 -->
+  <div class="frow"><label>取り方</label>
+    <select class="fsel ${onlyWay?'on':''}" data-fs="way">
+      ${fOpt('', onlyWay, 'すべて')}
+      ${WAY_NAMES.map(k => fOpt(k, onlyWay, k)).join('')}
+    </select></div>
+  <div class="frow"><label>特定</label>
+    <select class="fsel ${onlySp?'on':''}" data-fs="sp">
+      ${fOpt('', onlySp, 'すべて')}
+      ${SP_NAMES.map(k => fOpt(k, onlySp, k)).join('')}
+    </select></div>` : ''}
   <!-- ★ここには「いま：〜」と【絞り込みを解除】を もう一度 出していました。
          どちらも見出しの行に 同じものが出ているので、やめました
          （ご指示・2026/12/06「被ってる情報はひとつにまとめる」
@@ -7346,7 +7422,9 @@ function mapBoot(){
                   '<br>' + esc(fmtD(r.date)) + '　' + showT(r.dep) +
                   '<br>金額 ' + showYen(r.fare) +
                   '<br>待ち ' + showMin(r.wait) +
-                  (r.method ? '<br>種類 ' + esc(r.method) : '') +
+                  /* ★取り方と、場所・状況は分けて出します（ご指摘・2026/12/08） */
+                  (wayOf(r)  ? '<br>取り方 ' + esc(wayOf(r))  : '') +
+                  (spotOf(r) ? '<br>場所・状況 ' + esc(spotOf(r)) : '') +
                   (r.who ? '<br>記録 ' + esc(kana(r.who)) : ''))
                 .addTo(layer);
             });
@@ -10847,6 +10925,8 @@ function condChips_(){
   const pl  = onlyPlace ? (splitSel(onlyPlace).place || onlyPlace) : 'すべての乗り場';
   return [['期間', periodShort_()], ['だれの', onlyMine ? '自分だけ' : '全員'],
           ['営業曜日', day], ['乗り場', pl]]
+    .concat(onlyWay ? [['取り方', onlyWay]] : [])
+    .concat(onlySp  ? [['特定', onlySp]]   : [])
     .map(function (x){
       return '<span class="cch"><i>' + esc(x[0]) + '</i>' + esc(x[1]) + '</span>';
     }).join('');
@@ -10896,6 +10976,11 @@ function mnDetPop_(id){
       '<span class="w" style="color:' + ucol(r.who) + '">' +
         esc(hanName_(r.who)) + '</span>' +
       '<span class="m">' + (hasFare(r) ? yen(r.fare) : '不明') + '</span>' +
+      /* ★取り方と、場所・状況を分けて出します（ご指摘・2026/12/08）。
+           「ホテル前でUber配車」と「ホテルの列から乗車」は、別の営業です。 */
+      ((wayOf(r) || spotOf(r) || isLeave_(r))
+        ? '<span class="x">' + [isLeave_(r) ? '離脱' : '', wayOf(r), spotOf(r)]
+            .filter(Boolean).map(esc).join('・') + '</span>' : '') +
       '</div>';
   }).join('') + '</div>';
   popBox_(o.t + '（' + L.length + '件）', body);
@@ -12773,6 +12858,9 @@ function wire(){
       if (k === 'day')  onlyDay  = v;
       if (k === 'cat')  { onlyCat = v; onlyPlace = ''; }
       if (k === 'big')  { onlyBig = v; onlyCat = ''; onlyPlace = ''; }
+      /* ★取り方と特定（ご指摘・2026/12/08）。【特定】のページのかわりです */
+      if (k === 'way')  onlyWay = v;
+      if (k === 'sp')   onlySp  = v;
       filtSave(); render();
     };
   });

@@ -883,6 +883,10 @@ footer{color:var(--muted);font-size:11px;text-align:center;padding:26px 8px 0;li
 .mncond .cch i{font-style:normal;font-size:10px;font-weight:700;
   color:#FFFFFF;opacity:.7}
 
+/* 取り方・場所・状況（ご指摘・2026/12/08）。1件ずつの中身に出します */
+.mndrow .x{grid-column:1/-1;font-size:11px;color:#FFFFFF;opacity:.85;
+  letter-spacing:.02em}
+
 /* ★1行は「必要最低限」に（ご指摘・2026/12/08）。
      待ちの中央値と【くわしく】だけにして、
      5段階の内訳・ロング率・先輩データは 押した先へ移しました。 */

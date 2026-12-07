@@ -327,7 +327,8 @@ console.log('■ 入れる欄のタブ（ご指示・2026/11/11）');
     vm.createContext(box);
     vm.runInContext(code.slice(a, b) + `
       globalThis.C = { chips: MIN_CHIPS, all: MIN_ALL,
-                       m: METHOD_CHIPS, names: METHOD_CHIP_NAMES, ms: METHODS };`, box);
+                       m: METHOD_CHIPS, names: METHOD_CHIP_NAMES, ms: METHODS,
+                       n: NOTE_CHIPS, way: WAY_NAMES, spot: SPOT_NAMES };`, box);
     const C = box.C;
     /* ★タグが多すぎると「嫌に見えてくる」とのご指示（2026/11/12）。
        0〜60分の13個までにして、2行に収めます。 */
@@ -336,7 +337,15 @@ console.log('■ 入れる欄のタブ（ご指示・2026/11/11）');
          （ご指示・2026/11/12）。 */
     t(C.chips.length === 20, '★★★0〜95分の20個（45までが1段目）', C.chips.length);
     t(Math.max.apply(null, C.all) === 100,   '★★★欄を押したときの候補も100分まで', Math.max.apply(null, C.all));
-    t(C.m.indexOf('途中乗り') !== -1,        '★★★種類のタブに「途中乗り」がある', C.m.join('/'));
+    /* ★「途中乗り」「ホテル」は、取り方ではなく **場所・状況**です
+         （ご指摘・2026/12/08「獲得経路と場所・状況を分ける」）。
+       「ホテル前でUber配車」と「ホテルの列から乗車」は別の営業なので、
+       取り方の欄に入れてしまうと、その違いが記録に残せません。
+       札は「そのほか」へ移しました（むかしの記録は、そのまま読めます）。 */
+    t(C.m.indexOf('途中乗り') === -1 && C.m.indexOf('ホテル') === -1,
+      '★★★種類のタブは「取り方」だけ（場所・状況は入れない）', C.m.join('/'));
+    t(C.n.indexOf('途中乗り') !== -1 && C.n.indexOf('ホテル') !== -1,
+      '★★★場所・状況の札は「そのほか」にある', C.n.join('/'));
     t(C.m.indexOf('流し') === -1,            '　 「流し」は出していない（ご指示）');
     /* ★S.Ride は Uber のすぐ右（ご指示・2026/11/12）。
        並び順まで押さえないと、足したつもりで別の場所に出ます。 */
@@ -1742,7 +1751,9 @@ console.log('■ 名前と、画面のちがい（ご指示・2026/11/12）');
       const mo = h3.slice(h3.indexOf('<nav id="more"'), h3.indexOf('</nav>', h3.indexOf('<nav id="more"')));
       /* ★【いま】と【先輩データ】は、ページとしては出しません
            （ご指示・2026/12/07）。 */
-      ['ev','tok','tro','nippo','news','fb','set'].forEach(function (k){
+      /* ★【特定】は、ページとしては出しません（ご指摘・2026/12/08）。
+           絞り込みの中の「取り方」「特定」で選べます。 */
+      ['ev','tro','nippo','news','fb','set'].forEach(function (k){
         t(mo.indexOf('data-t="' + k + '"') !== -1, '　 ' + k + ' は【メニュー】の中');
       });
       t(/const inTop = document\.querySelector\('#tabs \[data-t=/.test(app),
@@ -2104,7 +2115,7 @@ console.log('■ 似ている乗り場に気づく・説明を短く（ご指示
        ぜんぶ同じだけ小さくなります（style.css の clamp）。 */
   /* ★2026/11/24：押しどころは、まーく様のお言葉のまま
        「パーセント」です（ご指示「・パーセント ⇒ メニューに表示」）。 */
-  ['記録', 'グラフ', '地図', 'パーセント', '特定'].forEach(function (n) {
+  ['記録', 'グラフ', '地図', 'パーセント'].forEach(function (n) {
     t(tabs.indexOf(n) !== -1, '★★★タブ「' + n + '」がある', tabs.join('/'));
   });
   t(tabs.indexOf('全記録') === -1 && tabs.indexOf('集計') === -1,
@@ -3522,7 +3533,7 @@ console.log('■ 記録の表と、色の決まり（ご指示・2026/11/12）')
   t(/function paneBara\(/.test(app) && /function paneKix\(/.test(app),
     '★★★バラシと関空、それぞれの画面がある');
   /* ★2026/11/15 から、バラシ・関空・チケットは1つの押しどころ【特定】です */
-  t(/data-t="tok"/.test(idx), '　 タブからも行ける');
+  t(!/data-t="tok"/.test(idx), '　 【特定】の入口は、もう無い（絞り込みの中へ）');
   t(/function paneTok\(/.test(app) && /gMenu\(TOK_KINDS, tokKind, 'data-tk'\)/.test(app),
     '★★★バラシ・関空・チケットを、1つのメニューでえらべる');
   /* ★GOを足し、並びを GO → Uber → バラシ → 関空 → チケット にしました
@@ -4929,7 +4940,16 @@ console.log('\n■ 2026/11/16 のご指示');
 
   /* ⑦ タブの名前 */
   t(/<b>日報<\/b><i>写真で取り込む<\/i>/.test(idx), '★★★日報は「写真で取り込む」');
-  t(/<b>特定<\/b><i>GO・Uber・バラシ<\/i>/.test(idx), '★★★特定は「GO・Uber・バラシ」');
+  /* ★【特定】は、絞り込みの中へ移しました（ご指摘・2026/12/08）。
+       「Uber × 関空」のように、組み合わせて選べます。 */
+  t(/<label>取り方<\/label>/.test(app) && /<label>特定<\/label>/.test(app),
+    '★★★取り方と特定は、絞り込みの中で選ぶ');
+  t(/const SP_NAMES = \['バラシ', '関空', 'チケット', '離脱'\];/.test(app),
+    '　 特定は バラシ・関空・チケット・離脱');
+  t((app.match(/\(!onlyWay   \|\| wayOf\(r\) === onlyWay\) &&\n  spHit_\(r, onlySp\) &&/g) || []).length === 2,
+    '★★★どの画面でも、そのまま効く（visible と visibleAllDay の両方）');
+  t(/onlyWay = ''; onlySp = '';/.test(app),
+    '★★★「絞り込みを解除」で、取り方と特定も元に戻る');
 
   /* ⑧ 右下の固定ボタンは、いったん出さない／ボタン位置は 左利き→右利き */
   t(/id="fabAdd" hidden data-off="1"/.test(idx), '★★★右下の固定ボタンは出さない');
