@@ -1357,10 +1357,11 @@ console.log('■ 乗り場と期間でしぼる（ご指示・2026/11/12）');
   t(/function midRank\(rs\)\{[\s\S]{0,700}?x\.o\.n >= HOT_MIN_N/.test(app),
     '★★★3件未満の乗り場は出さない');
   t(/<i>パーセント<\/i>/.test(app), '★★★「％」ではなく「パーセント」と書く');
-  t(/mbM" style="width:' \+ mw\.toFixed\(1\) \+ '%;background:' \+ bandCol_\('M'\)/.test(app),
-    '★★★色は、ほかの画面と同じ（BANDS）');
-  t(/mbL" style="width:' \+ lw\.toFixed\(1\) \+ '%;background:' \+ bandCol_\('L'\)/.test(app),
-    '　 ロングの色も同じ');
+  t(/'<span class="mbar">' \+ bandBar\(x\.o\) \+ bandPctLine\(x\.o\)/.test(app),
+    '★★★色は、ほかの画面と同じ（記録ページと同じ係を通す）');
+  t(/\.mrow \.sbar\{grid-area:b;/.test(css2()) &&
+    /'<span class="sbar"><i style="width:' \+ x\.L/.test(app),
+    '　 先輩のデータは、ロング率ひとつだけの帯（別ものとして出す）');
   t(/3件以上たまった乗り場が、まだありません。/.test(app), '　 空のときも、黙らない');
   /* ---- 「どういうデータなのか」の根拠（ご指示・2026/12/03）
          「確実な根拠（曜日別、時間帯、データ数）はしっかり分かるようにして
@@ -6844,6 +6845,23 @@ console.log('\n■ 指で、車をつかんで動かせる（ご指摘・2026/12
        （帯の高さは、場所の名前の長さや画面の幅で変わるため）。 */
   t(/function sayOnceSet\(o\)\{/.test(sh2()),
     '　 1回かぎりのひとことは、ふだんのふきだしに渡す');
+}
+
+console.log('\n■ パーセントの帯を、記録ページとそろえる（ご指示・2026/12/07）');
+{
+  /* ★「パーセンテージグラフの表示はしっかり統一してください。
+         表記方法は記録ページの方がまだ分かりやすいです」
+     ★パーセントの画面だけ、ミドルとロングの2色しか塗らず、
+       数字も出していませんでした。記録ページと同じ係にそろえます。 */
+  t(/'<span class="mbar">' \+ bandBar\(x\.o\) \+ bandPctLine\(x\.o\) \+ '<\/span>' \+/.test(app),
+    '★★★帯は、記録ページと同じ係（bandBar ＋ bandPctLine）');
+  t(!/mbM|mbL/.test(app) && !/\.mbM|\.mbL/.test(css2()),
+    '　 2色だけの帯は、どこにも残っていない');
+  t(/\.mrow \.mbar\{grid-area:b;display:block\}/.test(css2()),
+    '　 置き場所だけを決める（見た目は、記録ページと同じもの）');
+  /* 色の見方も、5段階ぜんぶ */
+  t(/'<p class="mleg">' \+\n\s*BANDS\.map\(function \(bd\)\{/.test(app),
+    '★★★色の見方も、5段階ぜんぶ（ミドルとロングだけにしない）');
 }
 
 console.log('\n■ Googleスクリプトと台帳で、数え方をそろえる（ご指摘・2026/12/07）');

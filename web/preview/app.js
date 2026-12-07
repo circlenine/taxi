@@ -9424,10 +9424,8 @@ function midRankCard(rs, n, filt){
 
   const rowsOf = function (rk){
     return rk.map(function (x, i){
-      /* 帯は、そのまま割合です（ミドルぶん＋ロングぶん）。
-         色は ほかの画面と同じ（同じ言葉が画面ごとに違う色だと、覚え直しになります）。 */
-      const mw = x.o.n ? (x.o.M / x.o.n * 100) : 0;
-      const lw = x.o.n ? (x.o.L / x.o.n * 100) : 0;
+      /* 帯は、記録ページと同じ係（bandBar ＋ bandPctLine）で描きます。
+         色も数え方も1か所から来るので、画面ごとに違う形にはなりません。 */
       /* ★割合が高いほど、数字の後ろを濃くします。
            薄い色の上に字を乗せても読めるよう、濃さは4割までにしてあります。 */
       const heat = 'background:rgba(240,163,59,' + (0.05 + x.pct / 100 * 0.33).toFixed(3) + ')';
@@ -9452,10 +9450,15 @@ function midRankCard(rs, n, filt){
           (few ? '<span class="mks">※</span>' : '') + '</b>' +
           '<i>パーセント</i><em>' + ((x.o.M || 0) + (x.o.L || 0) + (x.o.LL || 0)) +
             '/' + x.o.n + '</em></span>' +
-        '<span class="mbar">' +
-          '<span class="mbM" style="width:' + mw.toFixed(1) + '%;background:' + bandCol_('M') + '"></span>' +
-          '<span class="mbL" style="width:' + lw.toFixed(1) + '%;background:' + bandCol_('L') + '"></span>' +
-        '</span>' +
+        /*
+         * ★★★ 帯は、記録ページと**まったく同じもの**にします
+         *   （ご指示・2026/12/07「パーセンテージグラフの表示はしっかり
+         *     統一してください。表記方法は記録ページの方がまだ分かりやすい」）。
+         *   ここだけ ミドルとロングの2色しか塗らず、数字も出していませんでした。
+         *   いまは 5段階ぜんぶを塗り、帯の中と、下の色つきの行に
+         *   パーセントを出します（bandBar ＋ bandPctLine）。
+         */
+        '<span class="mbar">' + bandBar(x.o) + bandPctLine(x.o) + '</span>' +
         /* ★ロング率も ここに入れました（ご指示・2026/12/04
              「被ってる情報はひとつにまとめる」）。
            前は「ロングが出やすい乗り場」という同じ並びの表が、
@@ -9492,8 +9495,11 @@ function midRankCard(rs, n, filt){
        「金額の入った記録だけ」は、すぐ上の根拠に書いてあります。 */
   const note = '<p class="note">3件未満の乗り場は出していません。' +
     (few ? '※は' + MID_FEW_N + '件未満です。' : '') + '</p>' +
-    '<p class="mleg"><span><i style="background:' + bandCol_('M') + '"></i>ミドル</span>' +
-    '<span><i style="background:' + bandCol_('L') + '"></i>ロング</span>' +
+    /* ★色の見方も、記録ページと同じ5段階にそろえます */
+    '<p class="mleg">' +
+    BANDS.map(function (bd){
+      return '<span><i style="background:' + bd.c + '"></i>' + bd.n + '</span>';
+    }).join('') +
     '<button class="mhelp" type="button" data-mhelp="1">表の見方</button></p>';
   if (!body) {
     return head + note +
@@ -10461,8 +10467,11 @@ function paneSenpai(){
       '<span class="mv" style="' + heat + '"><b>' + x.L +
         (few ? '<span class="mks">※</span>' : '') + '</b>' +
         '<i>パーセント</i><em>' + x.a + '/' + x.b + '</em></span>' +
-      '<span class="mbar"><span class="mbL" style="width:' + x.L + '%;background:' +
-        bandCol_('L') + '"></span></span>' +
+      /* ★先輩のデータは、ロング率ひとつしか無いので、1本の帯のままです
+             （5段階の内わけが無いため。数え方も違うので、並べて比べません）。
+           乗車記録のほうの帯（bandbar）とは、別の見た目にしてあります。 */
+      '<span class="sbar"><i style="width:' + x.L + '%;background:' +
+        bandCol_('L') + '"></i></span>' +
       '<span class="mn">待ち始め1回当たり ' + x.per + 'パーセント</span></div>';
   }).join('');
   return '<div class="card"><h2>先輩のデータ（乗り場別のロング率）</h2>' +
