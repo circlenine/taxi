@@ -1037,6 +1037,10 @@ function bodyWire_(){
     }
     /* 乗り場ランキングの【表の見方】（ご指示・2026/12/03） */
     if (q('[data-mhelp]')) { midHelpPop_(); return; }
+    /* ★乗り場の【くわしく】（ご指摘・2026/12/08）。
+         一覧から外した 5段階の内訳・ロング率・先輩データは、ここに出ます。 */
+    { const b = q('[data-midp]');
+      if (b) { midPlacePop_(b.getAttribute('data-midp')); return; } }
     /* 【詳しく見る】（雨・ご指示・2026/12/07） */
     if (q('[data-rain]')) { rainPop_(); return; }
     /* 棒や行を押すと、その中身の1件ずつが出ます（ご指摘・2026/12/07） */
@@ -9550,12 +9554,52 @@ function longNote(rank){
  *  ★**3件より少ない乗り場は出しません。** 1件は たまたまの1本で、
  *    それを「100パーセント」と並べると、走る先を間違えます。
  * ================================================================ */
+/*
+ * 乗り場を押したときの、くわしい中身（ご指摘・2026/12/08）。
+ *  ★一覧から外したものは、ぜんぶ ここに入れてあります。
+ *    5段階の内訳／ロング率／1本の平均／先輩データ／乗せられた割合。
+ *  ★一覧に出す数と、ここで出す数は **同じ係**で出します。
+ *    別々に数えると、押す前と後で数字が食い違います。
+ */
+let midPop_ = {};
+function midPlacePop_(p){
+  const x = midPop_[p];
+  if (!x) return;
+  const g = gotPct(x.o);
+  const H = [];
+  H.push('<p class="mdef">ミドル以上＝¥5,000以上（ミドル＋ロング）</p>');
+  H.push('<div class="mprow"><b>ミドル以上</b><span>' + x.pct.toFixed(1) +
+    'パーセント（' + ((x.o.M || 0) + (x.o.L || 0) + (x.o.LL || 0)) + '／' + x.o.n + '件）</span></div>');
+  H.push('<div class="mprow"><b>ロング</b><span>' + bandPctL(x.o) +
+    'パーセント・¥10,000以上（' + ((x.o.L || 0) + (x.o.LL || 0)) + '／' + x.o.n + '件）</span></div>');
+  H.push('<div class="mprow"><b>1本の平均</b><span>' + yen(x.avg) + '</span></div>');
+  H.push('<div class="mprow"><b>待ち（まん中の値）</b><span>' +
+    (x.wn ? Math.round(x.wmed) + '分（' + x.wn + '件）' : '不明') + '</span></div>');
+  if (g != null) {
+    H.push('<div class="mprow"><b>並んで乗せられた</b><span>' + g + 'パーセント（' +
+      ((x.o.n || 0) + (x.o.unk || 0)) + '／' +
+      ((x.o.n || 0) + (x.o.unk || 0) + x.o.lv) + '回）</span></div>');
+  }
+  H.push('<div class="mpband">' + bandBar(x.o, true) + bandPctLine(x.o) + '</div>');
+  const sp = senpaiNote_(p);
+  if (sp) H.push('<p class="note">' + sp + '</p>');
+  if (x.o.unk) H.push('<p class="note">金額が「不明」の記録 ' + x.o.unk +
+    '件は、どの数にも入れていません。</p>');
+  popBox_(p, H.join(''));
+}
+
 function midRank(rs){
   const m = {};
   rs.forEach(function (r){ const p = r.place; if (p) (m[p] = m[p] || []).push(r); });
   return Object.keys(m).map(function (p){
     const o = bandCount(m[p]);
-    return { p: p, o: o,
+    /* ★待ち時間の中央値（ご指摘・2026/12/08）。
+         付け待ちで一番 知りたいのは「どれくらい待つか」です。
+         平均だと、1本の長い待ちに引っぱられます。
+       ★離脱のぶんも入れます（並んだ時間は同じだからです）。 */
+    const wt = m[p].filter(function (r){ return !isUnk(r.wait); })
+                   .map(function (r){ return +r.wait || 0; });
+    return { p: p, o: o, rows: m[p], wn: wt.length, wmed: medOf_(wt),
              /* ★ミドル以上 ＝ ¥5,000以上（ミドル＋ロング＋超ロング）。
                     5段階になっても、数え方は変えません。 */
              pct: o.n ? Math.round(((o.M || 0) + (o.L || 0) + (o.LL || 0)) / o.n * 1000) / 10 : 0,
@@ -9689,41 +9733,33 @@ function midRankCard(rs, n, filt){
           '<i>パーセント</i><em>' + ((x.o.M || 0) + (x.o.L || 0) + (x.o.LL || 0)) +
             '/' + x.o.n + '</em></span>' +
         /*
-         * ★★★ 帯は、記録ページと**まったく同じもの**にします
-         *   （ご指示・2026/12/07「パーセンテージグラフの表示はしっかり
-         *     統一してください。表記方法は記録ページの方がまだ分かりやすい」）。
-         *   ここだけ ミドルとロングの2色しか塗らず、数字も出していませんでした。
-         *   いまは 5段階ぜんぶを塗り、帯の中と、下の色つきの行に
-         *   パーセントを出します（bandBar ＋ bandPctLine）。
+         * ★★★ 1行は「必要最低限」にします（ご指摘・2026/12/08
+         *   「一覧は 乗り場名／待ちの中央値／5,000円以上が何件中何件／地図 まで。
+         *     5段階の内訳や先輩資料は、その乗り場を押した先に残します」）。
+         *
+         *   5段階の帯・ロング率・平均・先輩データ・乗せられた割合を
+         *   1行に積んでいたので、**どれを見て決めるのか**が
+         *   分からなくなっていました。
+         *   消してはいません。行を押すと、ぜんぶ出ます。
          */
-        '<span class="mbar">' + bandBar(x.o) + bandPctLine(x.o) + '</span>' +
-        /* ★ロング率も ここに入れました（ご指示・2026/12/04
-             「被ってる情報はひとつにまとめる」）。
-           前は「ロングが出やすい乗り場」という同じ並びの表が、
-           すぐ下にもう1枚ありました。 */
-        '<span class="mn">' + x.o.n + '件（ロング ' + bandPctL(x.o) +
-        /* ★ロング率の横に、基準額を書きます（ご指摘・2026/12/08）。
-             先輩データの率と並ぶので、どちらの基準か分からなくなります。 */
-        'パーセント・¥10,000以上）' +
-        '<i>平均 ' + yen(x.avg) + '</i>' + senpaiNote_(x.p) + '</span>' +
-        /* ★並んで乗せられた割合（ご指摘・2026/12/08）。
-             「離脱」の記録がある乗り場だけに出します。
-             離脱を書いていないだけで「100パーセント」と出すと、嘘になります。 */
-        (gotPct(x.o) == null ? ''
-          : '<span class="mgot">並んで乗せられた <b>' + gotPct(x.o) +
-            'パーセント</b>（' + ((x.o.n || 0) + (x.o.unk || 0)) + '／' +
-            ((x.o.n || 0) + (x.o.unk || 0) + x.o.lv) + '回）</span>') +
+        '<span class="mwait">待ち ' +
+          (x.wn ? '<b>' + Math.round(x.wmed) + '分</b>（まん中の値・' + x.wn + '件）'
+                : '<b>不明</b>') + '</span>' +
+        '<button class="mmore" type="button" data-midp="' + esc(x.p) +
+          '">くわしく</button>' +
         '</div>';
     }).join('');
   };
 
   let body = '', shown = 0, few = 0, all = [];
+  midPop_ = {};
   BIG_ORDER.forEach(function (bk){
     const mine = byBig[bk];
     if (!mine || !mine.length) return;        /* そのエリアの記録が1件も無ければ、出しません */
     const rk = midRank(mine).slice(0, n || 10);
     shown += rk.length;
-    rk.forEach(function (x){ all.push(x); if (x.o.n < MID_FEW_N) few++; });
+    rk.forEach(function (x){ all.push(x); midPop_[x.p] = x;
+      if (x.o.n < MID_FEW_N) few++; });
     body += '<h3 class="mbig">' + esc(bk) + '<i>' + rk.length + 'か所</i></h3>';
     body += rk.length
       ? '<div class="mrank">' + rowsOf(rk) + '</div>'

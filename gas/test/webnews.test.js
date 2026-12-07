@@ -1354,11 +1354,19 @@ console.log('■ 乗り場と期間でしぼる（ご指示・2026/11/12）');
     '★★★ミドル以上＝ミドル＋ロング＋超ロング（ロングだけで数えない）');
   t(/function midRank\(rs\)\{[\s\S]{0,400}?bandCount\(m\[p\]\)/.test(app),
     '★★★金額の入った記録だけで数える（「不明」は数えない）');
-  t(/function midRank\(rs\)\{[\s\S]{0,700}?x\.o\.n >= HOT_MIN_N/.test(app),
+  t(/function midRank\(rs\)\{[\s\S]{0,1100}?x\.o\.n >= HOT_MIN_N/.test(app),
     '★★★3件未満の乗り場は出さない');
   t(/<i>パーセント<\/i>/.test(app), '★★★「％」ではなく「パーセント」と書く');
-  t(/'<span class="mbar">' \+ bandBar\(x\.o\) \+ bandPctLine\(x\.o\)/.test(app),
+  /* ★帯は、一覧から 押した先へ移しました（ご指摘・2026/12/08）。
+       色と数え方は、記録ページと同じ係のままです。 */
+  t(/H\.push\('<div class="mpband">' \+ bandBar\(x\.o, true\) \+ bandPctLine\(x\.o\)/.test(app),
     '★★★色は、ほかの画面と同じ（記録ページと同じ係を通す）');
+  t(/function midPlacePop_\(p\)/.test(app) && /data-midp="/.test(app),
+    '★★★乗り場を押すと、くわしい中身が出る');
+  t(/'<span class="mwait">待ち ' \+/.test(app) && /x\.wmed/.test(app),
+    '★★★一覧に出すのは、待ちの中央値まで');
+  t(!/mbar">' \+ bandBar/.test(app),
+    '　 5段階の帯は、一覧の行には出さない');
   t(/\.mrow \.sbar\{grid-area:b;/.test(css2()) &&
     /'<span class="sbar"><i style="width:' \+ x\.L/.test(app),
     '　 先輩のデータは、ロング率ひとつだけの帯（別ものとして出す）');
@@ -1386,8 +1394,8 @@ console.log('■ 乗り場と期間でしぼる（ご指示・2026/11/12）');
   /* ★ロング率も、同じ行に入れました（ご指示・2026/12/04
        「被ってる情報はひとつにまとめる」）。すぐ下に同じ並びの表が
        もう1枚ありましたが、まるごと同じ話でした。 */
-  t(/'件（ロング ' \+ bandPctL\(x\.o\) \+\n[\s\S]{0,260}?'パーセント・¥10,000以上）'/.test(app),
-    '★★★ロング率も、同じ行に出す（基準額つき）');
+  t(/'パーセント・¥10,000以上（' \+ \(\(x\.o\.L \|\| 0\) \+ \(x\.o\.LL \|\| 0\)\)/.test(app),
+    '★★★ロング率は、押した先に 基準額つきで出す');
 
   /* ---- 乗せずに離脱（ご指摘・2026/12/08） ----
      ★「並んで乗せられた割合」と「乗せたあとロングになった割合」を
@@ -1403,8 +1411,8 @@ console.log('■ 乗り場と期間でしぼる（ご指示・2026/11/12）');
   t(/const lv = all\.filter\(isLeave_\);/.test(app) &&
     /const a  = all\.filter\(function \(r\)\{ return !isLeave_\(r\); \}\);/.test(app),
     '　 いま並ぶとよい所でも、乗車と待機回数を分ける');
-  t(/並んで乗せられた <b>' \+ gotPct\(x\.o\)/.test(app),
-    '　 乗り場ランキングにも出す');
+  t(/'<div class="mprow"><b>並んで乗せられた<\/b><span>' \+ g \+ 'パーセント（'/.test(app),
+    '　 乗り場を押した先にも出す');
   t(/const MID_FEW_N = 10;/.test(app) && /const few = x\.o\.n < MID_FEW_N;/.test(app) &&
     /few \? '<span class="mks">※<\/span>' : ''/.test(app),
     '★★★件数が少ない行には ※（1件で数字が大きく動くため）');
@@ -1464,6 +1472,10 @@ console.log('■ 乗り場と期間でしぼる（ご指示・2026/11/12）');
       '  if (r.fare === "" || r.fare == null) return; n++;' +
       '  if (r.fare >= 10000) L++; else if (r.fare >= 5000) M++; else S++; });' +
       '  return { n:n, S:S, M:M, L:L }; }' +
+      /* 待ちの中央値も数えるようになったので、その係も用意します */
+      'function isUnk(v){ return v === "" || v == null || v === "不明"; }' +
+      'function medOf_(xs){ if(!xs.length) return 0; const a=xs.slice().sort(function(x,y){return x-y;});' +
+      '  const m=Math.floor(a.length/2); return (a.length%2)?a[m]:(a[m-1]+a[m])/2; }' +
       'function bandAvg(rs){ const v = rs.filter(function(r){' +
       '  return !(r.fare === "" || r.fare == null); });' +
       '  return v.length ? v.reduce(function(a,r){ return a + r.fare; },0) / v.length : 0; }' +
@@ -7008,7 +7020,9 @@ console.log('\n■ パーセントの帯を、記録ページとそろえる（�
          表記方法は記録ページの方がまだ分かりやすいです」
      ★パーセントの画面だけ、ミドルとロングの2色しか塗らず、
        数字も出していませんでした。記録ページと同じ係にそろえます。 */
-  t(/'<span class="mbar">' \+ bandBar\(x\.o\) \+ bandPctLine\(x\.o\) \+ '<\/span>' \+/.test(app),
+  /* ★帯そのものは、一覧から 押した先へ移しました（ご指摘・2026/12/08）。
+       使う係は、記録ページと同じまま（色も数え方も1か所から）。 */
+  t(/bandBar\(x\.o, true\) \+ bandPctLine\(x\.o\)/.test(app),
     '★★★帯は、記録ページと同じ係（bandBar ＋ bandPctLine）');
   t(!/mbM|mbL/.test(app) && !/\.mbM|\.mbL/.test(css2()),
     '　 2色だけの帯は、どこにも残っていない');
