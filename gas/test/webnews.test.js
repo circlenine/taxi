@@ -5724,18 +5724,32 @@ console.log('\n■ 走る車のグレード（ご指示・2026/11/25）');
   t(/function hotNowCard_\(now\)[\s\S]{0,1400}?esc\(got\.basis\)/.test(app),
     '★★★何を根拠にしたかを、必ず書く');
 
-  /* ---- 顔から「ははは」が ふわっと出る（ご指示・2026/12/07） ---- */
-  /* ★字を顔のとなりに ならべて置いていたので、その幅のぶん
-       時計が押しのけられて、秒が切れていました。
-       いまは浮かせてあるので、場所を1pxも取りません。 */
-  t(/\.hface i\{position:absolute;right:30px;/.test(css2()),
-    '★★★「ははは」は浮かせて出す（場所を取らない）');
-  t(/@keyframes hfSay\{/.test(css2()) && /\.hface\.say i\{animation:hfSay/.test(css2()),
-    '★★★ふわっと出て、ふわっと消える');
-  t(/function hFaceSay_\(el, tx\)/.test(app) && /if \(room >= w \+ 4\) el\.classList\.add\('say'\);/.test(app),
+  /* ---- 顔から「ははは」が 飛び出す（ご指摘・2026/12/07） ---- */
+  /* ★「顔からフェードイン、フェードアウト、ズームインみたいな形で
+         出てくる仕様です」。顔のとなりに ならべて置いていたので、
+       ただ現れて消えるだけでした。ふきだしの顔と同じ hahafx に戻します。 */
+  t(/<span class="hahafx hhfx" aria-hidden="true"><i>は<\/i><i>は<\/i><i>は<\/i><\/span>/
+      .test(fs.readFileSync(path.join(W, 'index.html'), 'utf8')),
+    '★★★上の帯の「ははは」は、ふきだしと同じ3つの「は」');
+  t(/@keyframes hhfx\{\n  0%\{opacity:0;transform:translate\(11px,5px\) scale\(\.3\)\}/
+      .test(css2()),
+    '★★★顔の中から、小さく現れる（ズームイン）');
+  t(/16%\{opacity:1;transform:translate\(3px,0\) scale\(1\.14\)\}/.test(css2()),
+    '　 ぐっと大きくなる');
+  t(/100%\{opacity:0;transform:translate\(-11px,-14px\) scale\(\.9\)\}/.test(css2()),
+    '★★★左上へ流れながら、ふわっと消える（フェードアウト）');
+  t(/\.hface \.hhfx\.go i\{animation:hhfx /.test(css2()) &&
+    /\.hface \.hhfx\.go i:nth-child\(2\)\{animation-delay:\.16s\}/.test(css2()),
+    '　 3つの「は」が、1つずつ遅れて出る');
+  t(/\.hface \.hhfx\{left:auto;right:17px;top:8px\}/.test(css2()),
+    '★★★顔の上に浮かせる（場所を1pxも取らない）');
+  t(/function hFaceSay_\(el, fx\)/.test(app) &&
+    /if \(room >= w\) fx\.classList\.add\('go'\);/.test(app),
     '★★★入る場所が無ければ、出さない（時計に重ねない）');
-  t(/\.hface\{[^}]*min-width:68px/.test(css2()),
-    '　 出る場所を、あらかじめ空けてある');
+  t(/const HF_FX_FLOW = 11;/.test(app),
+    '　 左へ流れるぶんも、測りに入れる');
+  t(!/min-width:68px/.test(css2()),
+    '　 場所取りは、もう要らない（顔から飛び出すため）');
   /* ★時計は けっして縮めません（ご指摘・2026/12/07「時刻が見切れる」） */
   t(/header#hdr \.hclock\{flex:0 0 auto;/.test(css2()),
     '★★★時計は縮めない（秒の最後から切れていた）');
@@ -5743,7 +5757,8 @@ console.log('\n■ 走る車のグレード（ご指示・2026/11/25）');
   t(/z\(d\.getHours\(\)\) \+ ':' \+ z\(d\.getMinutes\(\)\) \+ '<\/i>'/.test(app),
     '　 上の帯の時計は、分まで');
   t(/function bnClockTxt_\(\)/.test(app), '　 秒は、絵の中の時計に出す');
-  t(/@media \(prefers-reduced-motion:reduce\)\{\n  \.hface\{transition:none\}/.test(css2()),
+  t(/@media \(prefers-reduced-motion:reduce\)\{\n  \.hface\{transition:none\}/.test(css2()) &&
+    /prefers-reduced-motion:reduce\)\{\.hahafx\{display:none\}\}/.test(css2()),
     '　 動きを切っておられる画面では、動かさない');
   /* 黒い車が、道と同じ暗さで消えないこと */
   {

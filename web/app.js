@@ -4987,6 +4987,8 @@ function bannerCard(){
  *  ★時計と同じで、**1つの時計だけ**を動かします（画面を作り直しても
  *    立て直しません）。立て直すと、どんどん速くなります。
  * ================================================================ */
+/* 「ははは」が左へ流れるぶん（CSS の hhfx の -11px と そろえます） */
+const HF_FX_FLOW = 11;
 let hFaceT_ = 0;
 function hFaceStart_(){
   const el = document.getElementById('hFace');
@@ -5004,51 +5006,52 @@ function hFaceSet_(){
   if (!el) return;
   try {
     const f = FACES[Math.floor(Math.random() * FACES.length)];
-    const img = el.querySelector('img'), tx = el.querySelector('i');
-    if (!img || !tx) return;
+    const img = el.querySelector('img'), fx = el.querySelector('.hhfx');
+    if (!img) return;
     el.classList.remove('on');
     /* いちど消してから出すと、ふわっと入れ替わって見えます */
     setTimeout(function (){
       img.src = sayFaceSrc(f.k, true);
       img.alt = f.n;
-      /* ★出すのは「ははは」だけです（ご指示・2026/12/07
-             「上部固定メニューは、ふきだしはいりません。
-               顔と、ははは、だけです」）。
-           前は その人の決まり文句を出していたので、長い言葉が
-           時計や段（Lv）を押しのけていました。 */
-      tx.textContent = 'ははは';
       el.hidden = false;
       el.classList.add('on');
-      /* ★「ははは」は、顔から ふわっと出て、ふわっと消えます
-             （ご指示・2026/12/07）。
-           となりに ならべて置くと、その幅のぶん 時計が押しのけられて、
-           秒が切れていました。いまは浮かせてあるので、場所を取りません。
-         ★入る幅が無いときは、出しません（時計に重ねないため）。 */
-      hFaceSay_(el, tx);
+      /* ★出すのは「ははは」だけです（ご指示・2026/12/07
+             「上部固定メニューは、ふきだしはいりません。
+               顔と、ははは、だけです」）。 */
+      /* ★「ははは」は、**顔から飛び出して**、左上へ流れながら消えます
+             （ご指摘・2026/12/07「顔からフェードイン、フェードアウト、
+               ズームインみたいな形で出てくる仕様です」）。
+           ふきだしの顔と、まったく同じ出し方（hahafx）です。
+         ★浮かせてあるので、場所を取りません（時計を押しのけません）。
+         ★出る場所が無いときは、出しません（時計に重ねないため）。 */
+      hFaceSay_(el, fx);
     }, 180);
   } catch (e) {}
 }
 
 /**
- * 顔から「ははは」を出します。
- *  ★時計との間の空いている所に出します。入らなければ、出しません。
- *  ★出しっぱなしにしません（4秒ほどで、ひとりでに消えます）。
+ * 顔から「ははは」を飛び出させます。
+ *  ★3つの「は」が、顔の中から1つずつ小さく現れ、ぐっと大きくなって、
+ *    左上へ流れながら消えます（ふきだしの顔と、同じ出し方です）。
+ *  ★出しっぱなしにしません（3秒ほどで、ひとりでに消えます）。
+ *  ★時計に重なる細い機種では、そもそも出しません。
+ *    字は顔の左へ流れるので、**時計の右はしから顔の左はしまで**に
+ *    入るかどうかを測ります。
  */
-function hFaceSay_(el, tx){
+function hFaceSay_(el, fx){
   try {
-    el.classList.remove('say');
+    if (!fx) return;
+    fx.classList.remove('go');
     /* いちど外してから付け直すと、またはじめから出ます */
-    void el.offsetWidth;
-    /* 字そのものが出ない機種（細い画面）では、何もしません */
-    const w = tx.offsetWidth || 0;
+    void fx.offsetWidth;
+    /* 字の幅（＋左へ流れるぶん 11px）が入るかを測ります */
+    const w = (fx.scrollWidth || 0) + HF_FX_FLOW;
     if (!w) return;
-    /* 顔の左に空けてある所に、字が入るかを測ります。
-       入らなければ出しません（時計や題に重ねないため）。 */
-    const img = el.querySelector('img');
-    const room = img
-      ? (img.getBoundingClientRect().left - el.getBoundingClientRect().left)
+    const cl = document.getElementById('hclock');
+    const room = cl
+      ? (el.getBoundingClientRect().left - cl.getBoundingClientRect().right)
       : 0;
-    if (room >= w + 4) el.classList.add('say');
+    if (room >= w) fx.classList.add('go');
   } catch (e) {}
 }
 

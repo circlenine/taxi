@@ -3544,21 +3544,14 @@ nav#tabs.topnav button#fabMenu.open{background:var(--andonink);
   border-color:var(--andonink);color:#FFFFFF;font-weight:800}
 nav#tabs.topnav button .dot{width:6px;height:6px;border-radius:50%;background:var(--gold)}
 /* ★上の帯の顔と、顔から出る字（ご指示・2026/12/07）。
-     10秒ごとに、ふわっと入れ替わります。細い機種では 字だけ消します
-     （顔が消えると、だれの言葉か分からなくなるため）。 */
-/* ★「ははは」が出る場所を、あらかじめ空けておきます。
-     空けておかないと、出たときに時計や題と重なります。
-     顔は、その空き地の右はしに置きます（字は左へ出ます）。
-     320〜360pxの機種は、空ける余裕が無いので 字を出しません。 */
+     10秒ごとに、ふわっと入れ替わります。
+     「ははは」は顔から飛び出して消えるので、場所は取りません
+     （下の .hhfx）。出る場所が無い細い機種では、出しません。 */
 .hface{flex:none;position:relative;display:flex;align-items:center;
-  justify-content:flex-end;min-width:68px;
-  margin-right:6px;opacity:0;transition:opacity .35s ease}
-@media (max-width:360px){
-  .hface{min-width:0}
-  .hface i{display:none}
-}
+  justify-content:flex-end;margin-right:6px;opacity:0;
+  transition:opacity .35s ease}
 /* ★細い機種では、題の字間を詰めます（2026/12/07）。
-     時計と「ははは」の場所を空けたぶん、題が切れていました。
+     時計と顔と段（Lv）を置いたぶん、題が切れていました。
      字を小さくせず、間だけ詰めるので、読みにくくはなりません。 */
 @media (max-width:430px){
   header#hdr .hmain{gap:6px}
@@ -3569,30 +3562,35 @@ nav#tabs.topnav button .dot{width:6px;height:6px;border-radius:50%;background:va
 .hface.on{opacity:1}
 .hface img{width:26px;height:26px;object-fit:contain;flex:none}
 /*
- * ★「ははは」は、**顔から ふわっと出て、ふわっと消える**形に戻しました
- *   （ご指示・2026/12/07）。
- *   字を顔のとなりに ならべて置いていたので、その幅のぶん
- *   時計が押しのけられて、秒が切れていました。
- * ★浮かせて置くので、**場所を1pxも取りません**。
- *   時計のとなりの空いている所に、出ては消えます。
- * ★入る幅が無いときは、そもそも出しません（JS が測ります）。
+ * ★「ははは」は、**顔から 飛び出して、ふわっと消える**形に戻しました
+ *   （ご指摘・2026/12/07「はははの出し方が 顔からフェードイン、
+ *     フェードアウト、ズームインみたいな形で出てくる仕様です」）。
+ *   顔のとなりに ならべて置いていたので、ただ現れて消えるだけでした。
+ * ★いまは、ふきだしの顔と同じ `hahafx` の形です。
+ *   顔の中から小さく現れ（scale .3）、ぐっと大きくなって（1.14）、
+ *   左上へ ふわっと流れながら消えます。3つの「は」が1つずつ遅れて出ます。
+ * ★浮かせてあるので、**場所を1pxも取りません**（時計を押しのけません）。
+ * ★出る場所が無いときは、そもそも出しません（JS が測ります）。
  */
-.hface i{position:absolute;right:30px;top:50%;
-  transform:translateY(-50%);font-style:normal;font-size:11.5px;font-weight:800;
-  color:#FFD86E;white-space:nowrap;pointer-events:none;opacity:0;
-  letter-spacing:.02em;line-height:1.3;
-  text-shadow:0 1px 2px #000,0 0 6px rgba(0,0,0,.85)}
-.hface.say i{animation:hfSay 4.2s ease-in-out 1 both}
-@keyframes hfSay{
-  0%{opacity:0;transform:translateY(-50%) scale(.82)}
-  10%{opacity:1;transform:translateY(-50%) scale(1)}
-  72%{opacity:1;transform:translateY(-50%) scale(1)}
-  100%{opacity:0;transform:translateY(-50%) scale(.95)}
+.hface .hhfx{left:auto;right:17px;top:8px}  /* ★top は 8px。顔の下半分から出て、顔の上はしまで上がって消えます。
+       0px にすると、上がりきった「は」が 帯の上へ4px 出て切れました
+       （430・390pxで測りました）。 */
+.hface .hhfx i{font-size:11.5px;font-weight:900;color:#FFD86E;
+  text-shadow:0 1px 2px #000,0 0 7px rgba(0,0,0,.92);animation:none}
+.hface .hhfx.go i{animation:hhfx 2.6s ease-out 1 both}
+.hface .hhfx.go i:nth-child(2){animation-delay:.16s}
+.hface .hhfx.go i:nth-child(3){animation-delay:.32s}
+@keyframes hhfx{
+  0%{opacity:0;transform:translate(11px,5px) scale(.3)}
+  16%{opacity:1;transform:translate(3px,0) scale(1.14)}
+  32%{opacity:1;transform:translate(0,-3px) scale(1)}
+  70%{opacity:.95;transform:translate(-5px,-8px) scale(1)}
+  100%{opacity:0;transform:translate(-11px,-14px) scale(.9)}
 }
-/* ★動きを切っておられる画面では、動かしません（出しっぱなしにもしません） */
+/* ★動きを切っておられる画面では、動かしません。
+     「ははは」は、そもそも出しません（.hahafx は display:none）。 */
 @media (prefers-reduced-motion:reduce){
   .hface{transition:none}
-  .hface.say i{animation:none;opacity:1}
 }
 /* ★自分の段（Lv）。上の帯の右の空きに置きます（ご指示・2026/12/07）。
      押すと【トロフィー】へ飛びます。走りながらでも押せる大きさにします。 */
