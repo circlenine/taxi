@@ -1460,6 +1460,8 @@ function render(){
          /* ★「いま 行くとよい所」を【記録】にも出します
               （ご指示・2026/12/07）。出せないときは、見出しごと出しません。 */
          hotNowCard_() +
+         /* ★終演の情報も、1画面目に出します（ご指摘・2026/12/08） */
+         evSoonCard_() +
          leadCard('in') + paneInNew() +
          /* ★「この乗り場は、この時間がアツい」を【記録】に出します
               （ご指示・2026/11/24）。
@@ -13724,6 +13726,52 @@ function evTitle(day){
  * ★消したものは、一番下に1行だけ名前を出します。
  *   黙って消すと、載っていないことに気づけません。
  */
+/*
+ * ★★★ このあと終わる催し（ご指摘・2026/12/08
+ *   「iPhoneの最初の1画面に置くなら、私なら ①今いるエリアの候補2〜3件、
+ *     ②『乗せた／乗せずに離脱』の記録、
+ *     ③その時間に関係する乗り場規制・終演情報 の順です」）。
+ *
+ *   【記録】を開いたときに、いまから3時間のうちに終わる催しだけを
+ *   1行ずつ出します。終演は、車を着ける時刻を決める材料です。
+ *   いちいち【メニュー】→【イベント】を開かずに済みます。
+ * ★終わった催しは出しません。無ければ、見出しごと出しません。
+ * ★終演の分かっていない催しは、ここには出しません
+ *   （時刻を決められないので、1画面目では じゃまになるだけです）。
+ *   【イベント】の画面には、これまでどおり ぜんぶ出ています。
+ */
+const EV_SOON_H = 3;            /* いまから何時間先までを見るか */
+function evSoonCard_(now){
+  try {
+    const d = evToday();
+    if (!d) return '';
+    const t = now || new Date();
+    const mm = t.getHours() * 60 + t.getMinutes();
+    const L = evSplit(d).show.map(function (x){
+      const m = String(x.e || '').match(/(\d{1,2}):(\d{2})/);
+      if (!m) return null;
+      let e = Number(m[1]) * 60 + Number(m[2]);
+      if (e < 6 * 60) e += 24 * 60;              /* 0〜6時は、その夜の続き */
+      let c = mm; if (c < 6 * 60) c += 24 * 60;
+      const left = e - c;
+      if (left < 0 || left > EV_SOON_H * 60) return null;
+      return { x: x, e: x.e, left: left };
+    }).filter(Boolean).sort(function (a, b){ return a.left - b.left; });
+    if (!L.length) return '';
+    return '<div class="card"><h2>このあと終わる催し' +
+      '<span class="nowk">' + EV_SOON_H + '時間以内</span></h2>' +
+      '<p class="note">終演の時刻です。着ける時刻は、ご自分でお決めください。' +
+      '（発表）＝会場が出していた時刻／（予定）＝こちらで見積もった時刻。</p>' +
+      L.map(function (o){
+        return '<div class="evsoon"><b>' + esc(o.e) +
+          (o.x.g ? '（予定）' : '（発表）') + '</b>' +
+          '<span class="vn">' + esc(o.x.v || '') + '</span>' +
+          '<span class="nm">' + esc(o.x.t || '') + '</span>' +
+          '<i>あと' + Math.round(o.left) + '分</i></div>';
+      }).join('') + '</div>';
+  } catch (e) { return ''; }
+}
+
 function evSplit(day){
   const L = (day && day.list) ? day.list : [];
   const show = L.filter(x => x.k === 'hanyu' || x.s || x.e);

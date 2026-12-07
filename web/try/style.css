@@ -902,6 +902,18 @@ footer{color:var(--muted);font-size:11px;text-align:center;padding:26px 8px 0;li
 .mprow span{font-family:var(--mono);text-align:right}
 .mpband{margin:10px 0 2px}
 
+/* このあと終わる催し（ご指摘・2026/12/08）。1件1行で、横に動かしません */
+.evsoon{display:grid;grid-template-columns:auto minmax(0,1fr) auto;
+  gap:2px 8px;align-items:baseline;padding:6px 0;
+  border-bottom:1px solid var(--ink3)}
+.evsoon b{font-family:var(--mono);font-size:13.5px;color:#FFD86E;white-space:nowrap}
+.evsoon .vn{font-size:12px;color:#FFFFFF;opacity:.9;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.evsoon i{font-style:normal;font-size:11.5px;color:#FFFFFF;opacity:.85;
+  white-space:nowrap;justify-self:end}
+.evsoon .nm{grid-column:1/-1;font-size:13px;color:#FFFFFF;
+  overflow-wrap:anywhere;line-height:1.3}
+
 /* ★「前の夜」の札。いま走っている夜のぶんだと分かるように（2026/12/08） */
 .evkyo.pre{background:var(--ink3);border:1px solid var(--line);color:#FFFFFF}
 
