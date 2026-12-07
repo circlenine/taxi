@@ -2,7 +2,15 @@
  * ================================================================
  *  会場・イベント情報あつめ（006-Venue.gs）
  *
- *  ★★★  V134ver  （2026/12/06）  ★★★
+ *  ★★★  V135ver  （2026/12/07）  ★★★
+ *
+ *  [V135ver]
+ *  ・会場の「読み取り状況」を、1日1回 ひとりでに書き直すようにした
+ *    ★これまでは、手で走らせたときしか書いていなかった。
+ *      そのため ドライブの紙が **1か月 古いまま**になっていた。
+ *      古い紙を見て「読めています」と言うと、それは嘘になる。
+ *    ★中身を置く係と同じ、夜中の3時台に1回だけ。
+ *      持ち時間の残りが少ない日は走らない（これまでと同じ歯止め）。
  *
  *  [V134ver]
  *  ・🔇 「くそっ!!!!やられた!!!!」という返事をやめた（ご指示・2026/12/06）
@@ -1942,7 +1950,7 @@
  */
 
 /** このファイルのバージョン */
-const VN_VERSION = "V134ver";
+const VN_VERSION = "V135ver";
 
 /*
  * ★催しの名前ではなく「ページの名前」だと分かる言葉
@@ -4247,6 +4255,31 @@ function vnDumpTick_() {
   try { pr.setProperty(key, today); } catch (e) {}   // 先に印を付ける（二度やらない）
   try { vnDumpAll(); } catch (e) {
     try { logErr_("vnDumpAll", e); } catch (e2) {}
+  }
+  return true;
+}
+
+/**
+ * 会場の「読み取り状況」を、1日1回 書き直す。
+ *
+ * ★これまでは、こちらが手で走らせたときしか書かれていませんでした。
+ *   そのため ドライブの「会場の読み取り状況.txt」が
+ *   **1か月 古いまま**になっていました（2026/12/07 に気づきました）。
+ *   古い紙を見て「読めています」と言うと、それは嘘になります。
+ * ★中身を置く係（vnDumpTick_）と同じ、夜中の3時台に1回だけ走らせます。
+ *   どちらも外へ聞きにいくので、持ち時間の残りが少ない日は走りません
+ *   （呼び出し元の heavyOk で止まります）。
+ */
+function vnProbeTick_() {
+  const now = new Date();
+  if (now.getHours() !== 3) return false;            // 夜中の3時台だけ
+  const key = "VN_PROBE_DONE";
+  const today = Utilities.formatDate(now, "Asia/Tokyo", "yyyy-MM-dd");
+  const pr = PropertiesService.getScriptProperties();
+  try { if (pr.getProperty(key) === today) return false; } catch (e) {}
+  try { pr.setProperty(key, today); } catch (e) {}   // 先に印を付ける（二度やらない）
+  try { vnProbeAll(); } catch (e) {
+    try { logErr_("vnProbeAll", e); } catch (e2) {}
   }
   return true;
 }
@@ -13374,6 +13407,12 @@ function venueDailyBody_() {
     if (heavyOk) {
       try { vnStep_("会場の中身", function () { vnDumpTick_(); }); }
       catch (e) { if (typeof logErr_ === "function") logErr_("vnDumpTick", e); }
+      /* ★「読み取り状況」も、1日1回 書き直します（2026/12/07）。
+           手で走らせたときしか書いていなかったので、紙が1か月
+           古いままになっていました。古い紙を見て「読めています」と
+           言うと、それは嘘になります。 */
+      try { vnStep_("読み取り状況", function () { vnProbeTick_(); }); }
+      catch (e) { if (typeof logErr_ === "function") logErr_("vnProbeTick", e); }
     }
 
     /*
