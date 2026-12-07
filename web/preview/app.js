@@ -1015,6 +1015,20 @@ function bodyWire_(){
     if (q('[data-rain]')) { rainPop_(); return; }
     /* かざりのトロフィー（ご指示・2026/12/07） */
     if (q('[data-deco]')) { troDecoPop_(); return; }
+    /* 背景をえらぶ（ご指示・2026/12/07） */
+    const bgb = q('[data-bg]');
+    if (bgb) {
+      if (bgb.dataset.bg === 'photo' && !bgImgGet()) {
+        const fi = document.getElementById('bgFile');
+        if (fi) fi.click();
+        return;
+      }
+      bgSet(bgb.dataset.bg); render(); return;
+    }
+    if (q('#bgClr')) {
+      try { localStorage.removeItem(BG_IMG_KEY); } catch (e) {}
+      bgSet('auto'); render(); return;
+    }
     /* 【計算方法】（ご指示・2026/12/06） */
     const hw = q('[data-how]');
     if (hw) { howPop_(hw.dataset.how); return; }
@@ -1026,6 +1040,19 @@ function bodyWire_(){
     if (q('#hFold')) { foldSet_('hdrcl', HDR_FOLD, !document.body.classList.contains('hdrcl')); return; }
     /* ふきだしを たたむ・広げる */
     if (q('#sayFold')) { foldSet_('saycl', SAY_FOLD, !document.body.classList.contains('saycl')); return; }
+  });
+
+  /* 写真をえらんだとき（背景・ご指示・2026/12/07） */
+  document.body.addEventListener('change', function (e){
+    const t = e.target;
+    if (!t || t.id !== 'bgFile' || !t.files || !t.files[0]) return;
+    bgPhotoPick_(t.files[0], function (ok, msg){
+      try { render(); } catch (e2) {}
+      if (!ok) {
+        const m = document.getElementById('bgMsg');
+        if (m) m.textContent = msg;
+      }
+    });
   });
 
   /* 設定の切り替え（チェックの入り切り） */
@@ -2570,6 +2597,111 @@ function paneTro(){
  *  ★≡ の中から開きます。下の帯には置きません（行き先が増えすぎるため）。
  *  ★ここで切り替えたものは、この機械の中だけに残ります。
  * ================================================================ */
+/* ================================================================
+ *  背景を えらぶ（ご指示・2026/12/07）
+ *
+ *  まーく様のご指示：「ヘッダー背景と背景画像も 季節によって
+ *  切り替えができるように 様々なパターンのおしゃれ背景を
+ *  作成してください 自分で画像取り込みも可能とします」
+ *
+ *  ★お金は1円もかかりません。絵は1枚も読みにいかず、色だけで作ります。
+ *  ★自分の写真は、**その機械の中だけ**に残ります（台帳にもドライブにも
+ *    送りません）。小さくしてから入れるので、場所も食いません。
+ *  ★暗い車内で読めるよう、背景は うすく敷くだけにします。
+ *    字は これまでどおり 真っ白のままです。
+ * ================================================================ */
+const BG_KEY = 'tn_bg', BG_IMG_KEY = 'tn_bg_img';
+const BG_THEMES = [
+  { k:'auto',   n:'季節で自動' },
+  { k:'sakura', n:'春 さくら',
+    a:'linear-gradient(165deg,#3A2140 0%,#6E3550 46%,#2A1B33 100%)' },
+  { k:'umi',    n:'夏 夜の海',
+    a:'linear-gradient(165deg,#0E2B3A 0%,#13506B 46%,#09202B 100%)' },
+  { k:'momiji', n:'秋 紅葉',
+    a:'linear-gradient(165deg,#3A1E12 0%,#7A3A17 46%,#241208 100%)' },
+  { k:'yuki',   n:'冬 雪あかり',
+    a:'linear-gradient(165deg,#16243A 0%,#2E4D73 46%,#101A2B 100%)' },
+  { k:'neon',   n:'ミナミのネオン',
+    a:'linear-gradient(165deg,#2A0E2B 0%,#7A1246 46%,#1A0A20 100%)' },
+  { k:'kin',    n:'金の夜',
+    a:'linear-gradient(165deg,#2A2210 0%,#6B5118 46%,#1A1508 100%)' },
+  { k:'ame',    n:'雨の夜',
+    a:'linear-gradient(165deg,#111C28 0%,#24405A 46%,#0C1420 100%)' },
+  { k:'photo',  n:'自分の写真' }
+];
+function bgGet(){
+  try { return localStorage.getItem(BG_KEY) || 'auto'; } catch (e) { return 'auto'; }
+}
+function bgSet(k){
+  try { localStorage.setItem(BG_KEY, k); } catch (e) {}
+  bgApply_();
+}
+/** いまの季節（3〜5=春／6〜8=夏／9〜11=秋／12〜2=冬） */
+function bgSeason_(){
+  const m = new Date().getMonth() + 1;
+  if (m >= 3 && m <= 5)  return 'sakura';
+  if (m >= 6 && m <= 8)  return 'umi';
+  if (m >= 9 && m <= 11) return 'momiji';
+  return 'yuki';
+}
+function bgImgGet(){
+  try { return localStorage.getItem(BG_IMG_KEY) || ''; } catch (e) { return ''; }
+}
+function bgApply_(){
+  try {
+    let k = bgGet();
+    const b = document.body, r = document.documentElement;
+    b.classList.remove('bgon', 'bgphoto');
+    if (k === 'photo') {
+      const u = bgImgGet();
+      if (!u) { k = 'auto'; }                 /* 写真が無ければ、季節に戻します */
+      else {
+        r.style.setProperty('--bgImg', 'url("' + u + '")');
+        b.classList.add('bgon', 'bgphoto');
+        return;
+      }
+    }
+    if (k === 'auto') k = bgSeason_();
+    const th = BG_THEMES.filter(function (x){ return x.k === k; })[0];
+    if (!th || !th.a) return;                 /* 分からない名前なら、これまでの地のまま */
+    r.style.setProperty('--bgA', th.a);
+    b.classList.add('bgon');
+  } catch (e) {}
+}
+/**
+ * 写真を取り込みます。
+ *  ★小さくしてから入れます（そのままだと、機械の置き場に入りきりません）。
+ *  ★入りきらなかったときは、黙らずに そう出します。
+ */
+function bgPhotoPick_(file, done){
+  try {
+    const fr = new FileReader();
+    fr.onload = function (){
+      const im = new Image();
+      im.onload = function (){
+        try {
+          const max = 1024;
+          const sc = Math.min(1, max / Math.max(im.width, im.height));
+          const cv = document.createElement('canvas');
+          cv.width  = Math.max(1, Math.round(im.width  * sc));
+          cv.height = Math.max(1, Math.round(im.height * sc));
+          cv.getContext('2d').drawImage(im, 0, 0, cv.width, cv.height);
+          const u = cv.toDataURL('image/jpeg', 0.72);
+          localStorage.setItem(BG_IMG_KEY, u);
+          bgSet('photo');
+          done(true, '');
+        } catch (e) {
+          done(false, '写真が大きすぎて、この機械に入りませんでした。');
+        }
+      };
+      im.onerror = function (){ done(false, '写真を読めませんでした。'); };
+      im.src = String(fr.result || '');
+    };
+    fr.onerror = function (){ done(false, '写真を読めませんでした。'); };
+    fr.readAsDataURL(file);
+  } catch (e) { done(false, '写真を読めませんでした。'); }
+}
+
 function paneSet(){
   const offTro = troPopOff();
   const hid    = tocHidden();
@@ -2594,6 +2726,22 @@ function paneSet(){
     '<div class="setrow btns">' +
       '<span><b>はじめての案内</b><i>使い方の案内を、もう一度 見ます。</i></span>' +
       '<span class="setb"><button class="btn ghost" id="setTut">見る</button></span></div>' +
+    /* ★背景をえらべます（ご指示・2026/12/07）。
+         「季節で自動」にしておくと、月が変わると ひとりでに替わります。
+         自分の写真は、その機械の中だけに残ります。 */
+    '<div class="setrow btns bgrow">' +
+      '<span><b>背景</b><i>上の帯とページの地の色です。写真も使えます。</i></span>' +
+      '<span class="setb bgpick">' + BG_THEMES.map(function (x){
+        return '<button class="chip' + (bgGet() === x.k ? ' on' : '') +
+          '" data-bg="' + esc(x.k) + '">' + esc(x.n) + '</button>';
+      }).join('') + '</span></div>' +
+    '<div class="setrow btns">' +
+      '<span><b>写真を使う</b><i>選ぶと、背景が その写真になります。</i></span>' +
+      '<span class="setb"><label class="btn ghost" for="bgFile">写真をえらぶ</label>' +
+      '<input type="file" id="bgFile" accept="image/*" hidden>' +
+      (bgImgGet() ? '<button class="btn ghost" id="bgClr">写真を消す</button>' : '') +
+      '</span></div>' +
+    '<p class="note" id="bgMsg"></p>' +
     '</div>';
 }
 
@@ -11826,6 +11974,8 @@ function barWire_(){
   if (typeof window !== 'undefined' && window.addEventListener && !barWire_.done) {
     barWire_.done = true;
     foldLoad_();
+    /* 背景（えらんだもの・季節）を、開いたときに当てます */
+    try { bgApply_(); } catch (e) {}
     window.addEventListener('scroll', scWatch_, { passive: true });
     window.addEventListener('resize', function (){ barPad_(); }, { passive: true });
     clockTick_();

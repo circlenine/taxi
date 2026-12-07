@@ -5948,6 +5948,22 @@ console.log('\n■ ふきだしは、車の絵の中（ご指示・2026/12/04）
     '　 おふざけを切ってあれば、起こさない');
   t(/\.troslot\{/.test(css2()) && /\.decopick\{/.test(css2()), '　 見た目も入っている');
 
+  /* ---- 背景をえらぶ（ご指示・2026/12/07） ---- */
+  t(/const BG_THEMES = \[/.test(app) && /k:'auto',   n:'季節で自動'/.test(app),
+    '★★★背景は、季節で自動にできる');
+  t(/function bgSeason_\(\)/.test(app) && /return 'sakura';/.test(app),
+    '　 季節は、月から決める');
+  t((app.match(/\{ k:'[a-z]+',\s*n:'[^']+',\s*\n?\s*a:'linear-gradient/g) || []).length >= 6,
+    '　 おしゃれな柄を、いくつも持っている');
+  t(/function bgPhotoPick_\(file, done\)/.test(app) && /toDataURL\('image\/jpeg', 0\.72\)/.test(app),
+    '★★★自分の写真も使える（小さくしてから入れる）');
+  t(/写真が大きすぎて、この機械に入りませんでした。/.test(app),
+    '　 入りきらないときも、黙らない');
+  t(/body\.bgon::before\{/.test(css2()) && /body\.bgon header#hdr\{/.test(css2()),
+    '★★★上の帯とページの地、どちらにも効く');
+  t(/accept="image\/\*"/.test(app), '　 写真をえらぶ所がある');
+  t(/const bgb = q\('\[data-bg\]'\);/.test(app), '　 押しどころは bodyWire_ で受ける');
+
   /* ---- 止まっているかどうかを、どのページでも出す（ご指示・2026/12/07） ---- */
   t(/仕組みは 動いています/.test(app) && /\.okbar\{/.test(css2()),
     '★★★動いているときも、細い1行で知らせる（まーく様だけ）');

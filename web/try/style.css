@@ -3789,6 +3789,25 @@ body.saycl .toc{bottom:calc(42px + env(safe-area-inset-bottom, 0px)) !important}
  *      組み合わせによって、何かがランダムで起こる形にして」
  *  ★天気の行の、右の空いている所に3つ。押すと えらび直せます。
  * ================================================================ */
+/* ================================================================
+ *  背景（ご指示・2026/12/07「季節によって切り替え・自分で画像取り込みも」）
+ *  ★うすく敷くだけにします。字は これまでどおり 真っ白のままで、
+ *    暗い車内でも読めます（読みやすさは測って確かめています）。
+ * ================================================================ */
+body.bgon::before{content:'';position:fixed;inset:0;z-index:-1;pointer-events:none;
+  background:var(--bgA,transparent);opacity:.5}
+body.bgphoto::before{background-image:var(--bgImg);background-size:cover;
+  background-position:center;opacity:.22}
+body.bgon header#hdr{background-color:var(--bar);background-image:var(--bgA,none);
+  background-blend-mode:soft-light}
+body.bgphoto header#hdr{background-image:var(--bgImg);background-size:cover;
+  background-position:center}
+/* 写真の上でも題が読めるよう、帯の中だけ 暗い幕を1枚かけます */
+body.bgphoto header#hdr .hmain,
+body.bgphoto header#hdr nav#tabs.topnav{background:rgba(10,14,28,.62)}
+.bgpick{display:flex;flex-wrap:wrap;gap:6px}
+@media (prefers-reduced-motion:reduce){body.bgon::before{transition:none}}
+
 .troslot{margin-left:auto;display:flex;align-items:center;gap:4px;
   background:none;border:0;padding:2px 0;cursor:pointer}
 .troslot .trod{display:inline-flex;align-items:center;justify-content:center;
