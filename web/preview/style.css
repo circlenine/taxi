@@ -2399,6 +2399,11 @@ a.chip{display:inline-flex}
      （ご指示・2026/11/16「もっと、それぞれ曜日と時間帯が目立つように
        してください」）。前は ふつうの字で1行書くだけ、曜日にいたっては
      1文字も出していませんでした。 */
+/* ★【時間】と【曜日】を、横に並べます（ご指摘・2026/12/07）。
+     縦に積んでいたので、右半分が ずっと空いたままでした。
+     細い機種では、これまでどおり 上下に折り返します。 */
+.wkeys{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));
+  gap:0 10px}
 .wkey{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin-top:7px}
 .wkl{flex:none;width:2.6em;font-size:10px;color:#FFFFFF;font-weight:700;
   background:rgba(255,255,255,.14);border-radius:4px;padding:2px 0;text-align:center}
@@ -3836,12 +3841,8 @@ body.saycl .toc{bottom:calc(42px + env(safe-area-inset-bottom, 0px)) !important}
   border-radius:999px;padding:2px 9px;white-space:nowrap}
 .bnwx .bnrain:empty{display:none}
 
-/* ================================================================
- *  かざりのトロフィー（ご指示・2026/12/07）
- *    「トロフィーはこの辺りに、3つ配置できるのはどうでしょうか
- *      組み合わせによって、何かがランダムで起こる形にして」
- *  ★天気の行の、右の空いている所に3つ。押すと えらび直せます。
- * ================================================================ */
+/* ★「かざりのトロフィー（3つ置く）」は、やめました（ご指示・2026/12/07）。 */
+
 /* ================================================================
  *  背景（ご指示・2026/12/07「季節によって切り替え・自分で画像取り込みも」）
  *  ★うすく敷くだけにします。字は これまでどおり 真っ白のままで、
@@ -3859,38 +3860,38 @@ body.bgphoto header#hdr{background-image:var(--bgImg);background-size:cover;
 body.bgphoto header#hdr .hmain,
 body.bgphoto header#hdr nav#tabs.topnav{background:rgba(10,14,28,.62)}
 .bgpick{display:flex;flex-wrap:wrap;gap:6px}
+/* ★「この表のもと」は、たたんでおきます（ご指示・2026/12/07）。
+     開いたときだけ、期間・曜日・件数が ぜんぶ出ます。 */
+.dwrap{margin:0 0 8px;border:1px solid var(--line);border-radius:10px;
+  background:rgba(255,255,255,.04)}
+.dwrap > summary{list-style:none;cursor:pointer;display:flex;align-items:center;
+  gap:8px;min-height:36px;padding:0 10px;font-size:12.5px;font-weight:700;
+  color:#FFFFFF}
+.dwrap > summary::-webkit-details-marker{display:none}
+.dwrap > summary i{font-style:normal;font-size:11.5px;font-weight:400;opacity:.85;
+  min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dwrap > summary::after{content:'▼';margin-left:auto;font-size:11px;opacity:.7}
+.dwrap[open] > summary::after{content:'▲'}
+.dwrap .dwhat{margin:0;padding:2px 10px 8px}
+/* ★棒や行を押すと出る「中身」（ご指摘・2026/12/07
+     「具体的にどこの乗り場で何円だったのかが分からない」）。 */
+.mndet{max-height:52vh;overflow-y:auto;margin:6px 0 2px}
+.mndrow{display:grid;grid-template-columns:auto auto minmax(0,1fr) auto auto;
+  gap:0 7px;align-items:center;padding:5px 2px;font-size:12px;color:#FFFFFF;
+  border-top:1px solid rgba(255,255,255,.08)}
+.mndrow:first-child{border-top:0}
+.mndrow .d,.mndrow .t,.mndrow .m{font-family:var(--mono);white-space:nowrap}
+.mndrow .w{font-family:var(--mono);font-size:10.5px;opacity:.85;white-space:nowrap;
+  max-width:38px;overflow:hidden}
+.mndrow .p{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mndrow .m{justify-self:end;font-weight:700}
+/* 押せる棒・行（見た目は これまでと同じ） */
+button.mnbar{border:0;padding:0;background:none;cursor:pointer}
+button.mnrow{border:0;background:none;width:100%;text-align:left;cursor:pointer;
+  font:inherit;color:inherit}
 /* ★しるしの ひとこと（ご指示・2026/12/07）。条件の下に、小さく置きます */
 .trofun{margin:6px 0 0;font-size:12px;line-height:1.7;color:#FFFFFF;opacity:.92}
 @media (prefers-reduced-motion:reduce){body.bgon::before{transition:none}}
-
-.troslot{margin-left:auto;display:flex;align-items:center;gap:4px;
-  background:none;border:0;padding:2px 0;cursor:pointer}
-.troslot .trod{display:inline-flex;align-items:center;justify-content:center;
-  width:23px;height:23px;border-radius:7px;font-style:normal;font-size:13px;
-  line-height:1;color:#121A28;background:#AFBACB;border:1px solid rgba(255,255,255,.35)}
-.troslot .trod.bronze{background:#C98A5B}
-.troslot .trod.silver{background:#AFBACB}
-.troslot .trod.gold{background:#E0B341}
-.troslot .trod.rainbow{background:#E23B30;color:#FFFFFF}
-.troslot .trod.none{background:transparent;color:#FFFFFF;opacity:.5;
-  border:1px dashed var(--line)}
-.troslot:active{transform:scale(.94)}
-/* えらぶ箱 */
-.decopick{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));
-  gap:7px;margin:8px 0 4px;max-height:46vh;overflow-y:auto}
-.decob{display:flex;align-items:center;gap:7px;min-width:0;text-align:left;
-  background:rgba(255,255,255,.05);border:1px solid var(--line);border-radius:10px;
-  padding:7px 9px;color:#FFFFFF;cursor:pointer}
-.decob i{flex:0 0 auto;width:22px;height:22px;border-radius:6px;font-style:normal;
-  display:inline-flex;align-items:center;justify-content:center;font-size:13px;
-  color:#121A28;background:#AFBACB}
-.decob.bronze i{background:#C98A5B}
-.decob.gold i{background:#E0B341}
-.decob.rainbow i{background:#E23B30;color:#FFFFFF}
-.decob b{font-size:11.5px;font-weight:700;min-width:0;overflow:hidden;
-  text-overflow:ellipsis;white-space:nowrap}
-.decob.on{border-color:#E0B341;background:rgba(224,179,65,.16)}
-@media (prefers-reduced-motion:reduce){.troslot:active{transform:none}}
 
 /* ★ふきだしは、いちどに1つだけ（ご指示・2026/12/07
      「そもそも、ふきだしの同時出しはやめてください」）。
@@ -3901,7 +3902,13 @@ body.bgphoto header#hdr nav#tabs.topnav{background:rgba(10,14,28,.62)}
    短い言葉は1行のまま、長い言葉だけ折り返します。 */
 .bnover .bubble{word-break:keep-all;overflow-wrap:anywhere}
 /* 左（場所・時刻）を少し狭めて、ふきだしに幅を回します */
-.bnover > .bnwho{max-width:46%}
+/* ★顔とふきだしの場所を、いつも同じにします（ご指摘・2026/12/07
+     「左上の場所とは絶対に被らずに、その右側から顔とふきだしの位置は固定して」）。
+   前は左（場所・時刻）の幅が 名前の長さで変わり、そのぶん
+   顔の位置が 毎回ずれていました。いまは 46％と54％で分けています。 */
+.bnover{grid-template-columns:46% minmax(0,1fr)}
+.bnover > .bnwho{max-width:100%}
+.bnover > .saymount.bnsay{justify-self:start}
 .bncard.carspeak .bnover > .saymount.bnsay{opacity:0;pointer-events:none}
 .bnover > .saymount.bnsay{transition:opacity .22s ease}
 @media (prefers-reduced-motion:reduce){
@@ -3915,18 +3922,22 @@ body.bgphoto header#hdr nav#tabs.topnav{background:rgba(10,14,28,.62)}
 }
 
 /* ---------- グラフの下の「色の見方」（ご指示・2026/11/25） ---------- */
-.ulegend{margin:10px 0 0;padding:9px 10px;border-radius:9px;
+/* ★1人を1行に収めます（ご指摘・2026/12/07「幅を取りすぎ」）。
+     前は 名前／期間／営業曜日 で3行ぶん使っていました。
+     入りきらない右はしは、…で切ります（折り返して増やしません）。 */
+.ulegend{margin:8px 0 0;padding:7px 9px;border-radius:9px;
   border:1px solid var(--ink3);background:rgba(255,255,255,.04);color:#FFFFFF}
-.ulegend .ulh{font-size:11px;letter-spacing:.06em;opacity:.7;margin:0 0 6px}
-.ulrow{display:grid;grid-template-columns:14px minmax(54px,auto) auto 1fr;
-  gap:4px 8px;align-items:center;font-size:12.5px;line-height:1.5;
-  padding:4px 0;border-top:1px solid rgba(255,255,255,.06)}
+.ulegend .ulh{font-size:11px;letter-spacing:.06em;opacity:.7;margin:0 0 4px}
+.ulrow{display:grid;grid-template-columns:12px auto auto minmax(0,1fr);
+  gap:0 7px;align-items:center;font-size:12px;line-height:1.35;
+  padding:3px 0;border-top:1px solid rgba(255,255,255,.06)}
 .ulrow:first-of-type{border-top:0}
-.ulrow > i{width:12px;height:12px;border-radius:3px;display:block}
-.ulrow > b{font-weight:800;white-space:nowrap}
-.ulrow .uln{font-family:var(--mono);white-space:nowrap;opacity:.95}
-.ulrow .ulw{grid-column:2 / -1;font-size:11.5px;opacity:.8}
-.ulrow .uld{grid-column:2 / -1;font-size:11.5px;opacity:.8}
+.ulrow > i{width:11px;height:11px;border-radius:3px;display:block}
+.ulrow > b{font-weight:800;white-space:nowrap;overflow:hidden;
+  text-overflow:ellipsis;max-width:76px}
+.ulrow .uln{font-family:var(--mono);white-space:nowrap;opacity:.95;font-size:11.5px}
+.ulrow .ulw{min-width:0;font-size:11px;opacity:.85;text-align:right;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
 /* ---------- 「どこを押すと、どこが変わるか」（ご指示・2026/11/25） ---------- */
 .howto{margin:0 0 10px;padding:9px 11px;border-radius:9px;
@@ -4184,24 +4195,33 @@ body.bgphoto header#hdr nav#tabs.topnav{background:rgba(10,14,28,.62)}
 .mnday .d{font-size:13px;font-weight:800;color:#FFFFFF}
 .mnday .s{margin-left:auto;font-size:11px;color:#FFFFFF;opacity:.75;
   font-family:var(--mono)}
-.mnride{display:flex;align-items:center;gap:8px;padding:5px 7px;margin:3px 0;
+/* ★ます目で並べます（ご指摘・2026/12/07「ピンの列の位置はきちんと統一して」）。
+     前は 乗り場の名前の長さで 📍 の場所がずれていました。
+     名前・時刻・乗り場・📍・金額を、縦にそろえます。 */
+.mnride{display:grid;grid-template-columns:auto auto minmax(0,1fr) auto auto;
+  align-items:center;gap:0 7px;padding:5px 7px;margin:3px 0;
   border-radius:8px;background:var(--ink2);border-left:3px solid var(--ink3)}
+/* だれの記録か（半角カタカナ・ぎりぎりまで詰める） */
+.mnride .w{font-size:10.5px;font-family:var(--mono);color:#FFFFFF;opacity:.85;
+  white-space:nowrap;overflow:hidden;text-overflow:clip;max-width:38px}
 /* ★左のふちの色は、金額の5段階にそろえます（ご指示・2026/12/07）。
-     ワンメーター＝グレー／ショート＝白／ミドル＝青／
+     ワンメーター＝濃いグレー／ショート＝薄いグレー／ミドル＝青／
      ロング＝オレンジ／超ロング＝ピンク。 */
-.mnride.bW{border-left-color:#9AA3AE}
+.mnride.bW{border-left-color:#8A94A1}
 .mnride.bS{border-left-color:#D5DCE5}
 .mnride.bM{border-left-color:#6BA8FF}
 .mnride.bL{border-left-color:#F0A33B}
 .mnride.bLL{border-left-color:#FF8ACB}
 /* ★乗り場の地図は、📍の札だけが押しどころです（行ぜんぶは押せません） */
-.mnride .pgo{flex:0 0 auto;margin-left:6px;font-size:10.5px;text-decoration:none;
+.mnride .pgo{font-size:10.5px;text-decoration:none;justify-self:end;
   color:#FFFFFF;opacity:.9;border:1px solid var(--line);border-radius:999px;
   padding:1px 6px;line-height:1.5}
-.mnride .t{flex:0 0 46px;font-size:12px;font-family:var(--mono);color:#FFFFFF}
-.mnride .p{flex:1 1 auto;min-width:0;font-size:12.5px;color:#FFFFFF;
+.mnride .t{font-size:12px;font-family:var(--mono);color:#FFFFFF;white-space:nowrap}
+.mnride .p{min-width:0;font-size:12.5px;color:#FFFFFF;
   overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.mnride .m{flex:0 0 auto;font-size:12.5px;font-family:var(--mono);color:#FFFFFF}
+.mnride .m{font-size:12.5px;font-family:var(--mono);color:#FFFFFF;
+  white-space:nowrap;justify-self:end;min-width:58px;text-align:right}
+@media (max-width:340px){ .mnride .w{max-width:30px;font-size:10px} }
 @media (max-width:340px){
   .mnkpi b{font-size:13px}
   .mnrow .p{flex-basis:30%}

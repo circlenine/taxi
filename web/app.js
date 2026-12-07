@@ -1013,8 +1013,14 @@ function bodyWire_(){
     if (q('[data-mhelp]')) { midHelpPop_(); return; }
     /* 【詳しく見る】（雨・ご指示・2026/12/07） */
     if (q('[data-rain]')) { rainPop_(); return; }
+    /* 棒や行を押すと、その中身の1件ずつが出ます（ご指摘・2026/12/07） */
+    const md = q('[data-mnd]');
+    if (md) { mnDetPop_(md.dataset.mnd); return; }
+    /* トロフィー一覧の並べ替え（ご指示・2026/12/07） */
+    const ts = q('[data-tsort]');
+    if (ts) { troSort = ts.dataset.tsort; render(); return; }
     /* かざりのトロフィー（ご指示・2026/12/07） */
-    if (q('[data-deco]')) { troDecoPop_(); return; }
+
     /* 背景をえらぶ（ご指示・2026/12/07） */
     const bgb = q('[data-bg]');
     if (bgb) {
@@ -2025,7 +2031,19 @@ function troCheck(){
     if (!fresh.length) return;
     /* はじめて開いた方（もう何本も記録がある）には、まとめて1回だけ */
     const got = troAll().filter(function (x){ return fresh.indexOf(x.k) !== -1; });
-    troPopup(got);
+    /*
+     * ★お知らせは、**ふだんのふきだしと同じ所**に出します
+     *   （ご指示・2026/12/07「トロフィーのお知らせの位置も、
+     *     通常ふきだしとの同時出しを避けた状態で、
+     *     通常ふきだしと全く同じ顔位置とふきだし位置に統一してください」）。
+     *   別の帯で出していたので、場所も見た目も バラバラでした。
+     *   同じふきだしに入れれば、いちどに1つしか出ません。
+     */
+    const nm = String((ME.profile && (ME.profile.display_name || ME.profile.title)) || '');
+    troOwn_ = got.map(function (x){
+      return { t: x.n + ' をアンロック', k: crewFace_(nm) };
+    });
+    try { troNewsPush(); } catch (e) {}
     troDot(true);
   } catch (e) {}
 }
@@ -2368,10 +2386,17 @@ function troGroup(g){
  * ★形は TRO_LIST の並びで決まるので、取る前と後で変わりません。
  */
 const TRO_SYM = {
-  bronze : ['◆', '▲', '●', '■', '✚', '❖', '⬟', '⬢', '◗', '◐', '⬣', '◇'],
-  silver : ['☆', '✧', '❄', '✵', '✜', '❂', '✱', '◍'],
-  gold   : ['★', '✯', '✺', '❁', '✴', '✹', '✸'],
-  rainbow: ['♛', '♕', '⯍', '✥', '❉']
+  /* ブロンズ（28こ）… かんたんな形 */
+  bronze : ['◆','◇','◈','○','◉','◎','●','■','□','▣','▲','△','▼','▽',
+            '◀','◁','▶','▷','◐','◑','◒','◓','◔','◕','◧','◨','◩','◪'],
+  /* シルバー（32こ）… もよう入り・十字 */
+  silver : ['▤','▥','▦','▧','▨','▩','◫','◬','◭','◮','◯','◢','◣','◤','◥','◖',
+            '◗','✚','✜','✛','✢','✣','✤','✥','✦','✧','✩','✪','✫','✬','✭','✮'],
+  /* ゴールド（26こ）… 星とひらめき */
+  gold   : ['★','✯','✰','✱','✲','✳','✴','✵','✶','✷','✸','✹','✺','✻','✼',
+            '✽','✾','✿','❀','❁','❂','❃','❄','❅','❆','❇'],
+  /* レインボー（14こ）… 一番 込み入った形 */
+  rainbow: ['❈','❉','❊','❋','❖','♛','♕','♚','♔','♞','♜','♝','♟','♖']
 };
 /** その段の中で、何番目のしるしか（TRO_LIST の並びで決めます） */
 function troSymIdx_(k, t){
@@ -2383,130 +2408,9 @@ function troSymIdx_(k, t){
   }
   return 0;
 }
-/* ================================================================
- *  かざりのトロフィー（ご指示・2026/12/07）
- *
- *  まーく様のご指示：「トロフィーはこの辺りに、3つ配置できるのは
- *  どうでしょうか／組み合わせによって、何かがランダムで起こる形にして
- *  楽しさを増して欲しいです」
- *
- *  ★置けるのは、**取ったしるしだけ**です（取っていないものは選べません）。
- *  ★どれを置いたかは、その機械の中だけに残ります（台帳に棚を作りません）。
- *  ★3つそろうと、押したときに「何か」が起きます。
- *    起きるものは、組み合わせで変わります。
- * ================================================================ */
-const TRO_DECO_KEY = 'tn_tro_deco';
-function troDecoGet(){
-  try {
-    const a = JSON.parse(localStorage.getItem(TRO_DECO_KEY) || '[]');
-    return Array.isArray(a) ? a.slice(0, 3) : [];
-  } catch (e) { return []; }
-}
-function troDecoSet(a){
-  try { localStorage.setItem(TRO_DECO_KEY, JSON.stringify((a || []).slice(0, 3))); }
-  catch (e) {}
-}
-/** かざりの3つ（取っていないものは、落とします） */
-function troDecoNow_(){
-  const by = {};
-  try { troAll().forEach(function (x){ if (x.on) by[x.k] = x; }); } catch (e) {}
-  return troDecoGet().filter(function (k){ return by[k]; })
-    .map(function (k){ return by[k]; });
-}
-function troDecoHtml_(){
-  const on = troDecoNow_();
-  let o = '';
-  for (let i = 0; i < 3; i++) {
-    const x = on[i];
-    o += x ? '<i class="trod ' + esc(x.t) + '" title="' + esc(x.n) + '">' +
-               troIcon(x) + '</i>'
-           : '<i class="trod none">＋</i>';
-  }
-  return o;
-}
-/*
- * かざりを えらぶ箱。取ったしるしだけが並びます。
- *  ★3つ そろっていれば、その場で「何か」が起きます。
- *    起きるものは、組み合わせで変わります（同じ3つなら、同じ仲間が出ます）。
- *  ★おふざけを切っておられる画面・動きを切っておられる画面では、
- *    えらぶことはできますが、何も起こしません。
- */
-function troDecoPop_(){
-  let got = [];
-  try { got = troAll().filter(function (x){ return x.on; }); } catch (e) {}
-  const sel = troDecoGet();
-  const box = document.createElement('div');
-  box.className = 'modal';
-  const draw = function (){
-    const now = troDecoGet();
-    box.innerHTML = '<div class="modalbox">' +
-      '<h2>かざりのトロフィー</h2>' +
-      '<p class="note">取ったしるしを、3つまで 絵の中に置けます。' +
-      '3つ そろうと、押したときに 何かが起きます。</p>' +
-      '<div class="decopick">' + (got.length
-        ? got.map(function (x){
-            const on = now.indexOf(x.k) !== -1;
-            return '<button class="decob ' + esc(x.t) + (on ? ' on' : '') +
-              '" type="button" data-dk="' + esc(x.k) + '">' +
-              '<i>' + troIcon(x) + '</i><b>' + esc(x.n) + '</b></button>';
-          }).join('')
-        : '<p class="note">まだ1つも取っていません。記録を入れると増えます。</p>') +
-      '</div>' +
-      '<div class="modalfoot">' +
-        '<button class="btn ghost" id="decoClr">ぜんぶ外す</button>' +
-        '<button class="btn" id="decoOk">閉じる</button>' +
-      '</div></div>';
-    box.querySelectorAll('[data-dk]').forEach(function (b){
-      b.onclick = function (){
-        const k = b.dataset.dk;
-        let a = troDecoGet();
-        if (a.indexOf(k) !== -1) a = a.filter(function (x){ return x !== k; });
-        else if (a.length < 3) a.push(k);
-        else { a = a.slice(1); a.push(k); }      /* 3つを超えたら、古いものから外します */
-        troDecoSet(a); draw();
-      };
-    });
-    box.querySelector('#decoClr').onclick = function (){ troDecoSet([]); draw(); };
-    box.querySelector('#decoOk').onclick = function (){ close(); };
-  };
-  const close = function (){
-    try { box.remove(); } catch (e) {}
-    try { document.body.classList.remove('modalon'); } catch (e) {}
-    try { render(); } catch (e) {}
-    setTimeout(troComboFire_, 260);
-  };
-  document.body.appendChild(box);
-  try { document.body.classList.add('modalon'); } catch (e) {}
-  draw();
-  box.addEventListener('click', function (e){ if (e.target === box) close(); });
-}
-/*
- * 3つの組み合わせで、起きるものが変わります。
- *  ★作り物の「あたり」ではありません。ただの遊びです。
- *  ★動きを切っておられる画面・おふざけを切ってある画面では、何も起こしません。
- */
-function troComboFire_(){
-  const on = troDecoNow_();
-  if (on.length < 3) return;
-  try {
-    if (window.matchMedia &&
-        window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  } catch (e) {}
-  try { if (typeof funOff === 'function' && funOff()) return; } catch (e) {}
-  /* 組み合わせから数を作ります（同じ3つなら、同じ仲間が出ます） */
-  let h = 0;
-  on.map(function (x){ return x.k; }).sort().join('|').split('').forEach(function (c){
-    h = (h * 31 + c.charCodeAt(0)) % 99991;
-  });
-  const gold = on.filter(function (x){
-    return x.t === 'gold' || x.t === 'rainbow'; }).length;
-  try {
-    /* 金・レインボーが多いほど、大きいものが出ます */
-    if (gold >= 2)      bnFever_();
-    else if (gold === 1) bnSkit_(SKIT_KINDS[h % SKIT_KINDS.length]);
-    else                 bnHapGo_(BN_HAPS[h % BN_HAPS.length]);
-  } catch (e) {}
-}
+/* ★「かざりのトロフィー（3つ置く）」は、やめました
+     （ご指示・2026/12/07「これは撤廃してください」）。
+   置く所も、組み合わせで何かが起きるしかけも、まるごと外しています。 */
 
 function troIcon(x){
   const pool = TRO_SYM[x.t] || TRO_SYM.bronze;
@@ -2570,6 +2474,8 @@ async function troMarkSave(m, nm){
   } catch (e) {}
 }
 
+/* 自分が いま取ったぶん（ふきだしに、みんなのぶんより先に出します） */
+let troOwn_ = [];
 function troNewsPush(){
   try {
     if (typeof sayNewsSet !== 'function') return;
@@ -2601,7 +2507,7 @@ function troNewsPush(){
       });
       if (!had && ME.user && ME.user.id) troMarkSave(m, nm);
     }
-    sayNewsSet(lines);
+    sayNewsSet(troOwn_.concat(lines));
   } catch (e) {}
 }
 
@@ -2610,6 +2516,14 @@ function troLv(got){
   const inLv = got % 3;
   return { lv: lv, inLv: inLv, next: 3 - inLv, pct: Math.round(inLv / 3 * 100) };
 }
+
+/* 並べ替えの3つ（ご指示・2026/12/07） */
+const TRO_SORTS = [
+  { k:'g', n:'まとまり順' },
+  { k:'r', n:'レア順' },
+  { k:'o', n:'そろった順' }
+];
+let troSort = 'g';
 
 function paneTro(){
   const all = troAll();
@@ -2649,6 +2563,43 @@ function paneTro(){
       }).join('') + '</div>';
   }
 
+  /* ----------------------------------------------------------
+   *  並べ替え（ご指示・2026/12/07「レア順や、取得順などの
+   *  並び替えができるようにしてください」）
+   *
+   *  ★**取った時刻は、どこにも残していません。** だから
+   *    「取った順」とは書かず、「そろった順」（アンロック済みが先）に
+   *    しています。無い数字から順番を作ると、嘘になります。
+   * ---------------------------------------------------------- */
+  const tile = function (x){
+    const p = Math.round(x.raw / x.need * 100);
+    return '<button class="trotile ' + x.t + (x.on ? ' on' : '') + '" data-tro="' + esc(x.k) + '">' +
+      '<span class="trobadge">' + troIcon(x) + '</span>' +
+      '<b>' + esc(x.n) + '</b>' +
+      (x.on
+        ? '<i class="trook">アンロック済み</i>'
+        : '<span class="trobar sm"><span style="width:' + Math.min(100, p) + '%"></span></span>' +
+          '<i>' + troNum(x, x.raw) + ' / ' + troNum(x, x.need) + '</i>') +
+      '</button>';
+  };
+  out += '<div class="card"><h2>トロフィー一覧</h2>' +
+    gMenu(TRO_SORTS, troSort, 'data-tsort') + '</div>';
+  if (troSort !== 'g') {
+    const rank = { rainbow: 4, gold: 3, silver: 2, bronze: 1 };
+    const L = all.slice().sort(function (a2, b2){
+      if (troSort === 'r') {
+        /* レア順 … 段が上のものから。同じ段なら、条件の重いほうが先 */
+        return (rank[b2.t] || 0) - (rank[a2.t] || 0) || b2.need - a2.need;
+      }
+      /* そろった順 … アンロック済みが先。あとは進み具合の多い順 */
+      return (b2.on ? 1 : 0) - (a2.on ? 1 : 0) ||
+             (b2.raw / b2.need) - (a2.raw / a2.need);
+    });
+    out += '<div class="card"><div class="trogrid">' +
+      L.map(tile).join('') + '</div></div>';
+    return out;
+  }
+
   /* ---- まとまりごと ---- */
   const gs = [];
   all.forEach(function (x){ if (gs.indexOf(x.g) === -1) gs.push(x.g); });
@@ -2658,17 +2609,7 @@ function paneTro(){
     out += '<div class="card"><h2>' + esc(g) +
       '<span class="trogn">' + n + '/' + rows.length + '</span>' +
       '<button class="trogi" data-trog="' + esc(g) + '" type="button">?</button></h2>' +
-      '<div class="trogrid">' + rows.map(function (x){
-        const p = Math.round(x.raw / x.need * 100);
-        return '<button class="trotile ' + x.t + (x.on ? ' on' : '') + '" data-tro="' + esc(x.k) + '">' +
-          '<span class="trobadge">' + troIcon(x) + '</span>' +
-          '<b>' + esc(x.n) + '</b>' +
-          (x.on
-            ? '<i class="trook">アンロック済み</i>'
-            : '<span class="trobar sm"><span style="width:' + Math.min(100, p) + '%"></span></span>' +
-              '<i>' + troNum(x, x.raw) + ' / ' + troNum(x, x.need) + '</i>') +
-          '</button>';
-      }).join('') + '</div></div>';
+      '<div class="trogrid">' + rows.map(tile).join('') + '</div></div>';
   });
   return out;
 }
@@ -4962,11 +4903,6 @@ function bannerCard(){
            「詳しく見るボタンも追加して、詳しい雨情報を見れるように」）。 */
       ((wx && wx.rainHours && wx.rainHours.length)
         ? '<button class="howbtn" type="button" data-rain="1">詳しく見る</button>' : '') +
-      /* ★かざりのトロフィー（ご指示・2026/12/07
-           「トロフィーはこの辺りに、3つ配置できるのはどうでしょうか」）。
-         右の空いている所に3つ。押すと、えらび直せます。 */
-      '<button class="troslot" type="button" data-deco="1" ' +
-        'aria-label="かざりのトロフィー">' + troDecoHtml_() + '</button>' +
     '</div>' +
     /* ★きょうの出勤（ご指示・2026/11/24）。
          走っている車の数は、この人数と同じです。 */
@@ -5035,7 +4971,8 @@ function bannerCard(){
                 ? '<span class="bnnote">Safariの「ぁあ」→サイトの設定→位置情報 で許可できます</span>'
                 : ''))) +
       /* ★押せることが分からないと、だれも気づけません（1行だけ） */
-      '<span class="bnnote">※車はタップ長押しで摘めます</span>' +
+      /* ★「※車はタップ長押しで摘めます」の注意書きは出しません
+             （ご指示・2026/12/07）。つかめること自体は、そのままです。 */
       /* ★雨雲レーダーへのボタンも、外しました（ご指示・2026/11/25） */
     '</div>' +
   '</div>';
@@ -6973,7 +6910,9 @@ function paneMap(){
     </div>` : '';
 
   if (!R.length) return head + emptyCard('該当データがありません') + missCard + fixCard_() + buzzCard();
-  return head + sum + list + nextCard(visible()) + missCard + fixCard_() + buzzCard();
+  /* ★「1本のあと、次に拾えた乗り場」は出しません（ご指示・2026/12/07
+         「これはいりません」）。数える係は残してあります。 */
+  return head + sum + list + missCard + fixCard_() + buzzCard();
 }
 
 /* ================================================================
@@ -8708,13 +8647,23 @@ function userLegend(R){
   }).sort(function (a, b){ return b.n - a.n; });
   return '<div class="ulegend"><div class="ulh">色の見方（色＝人）</div>' +
     rows.map(function (x){
+      /* ★1人を**1行**に収めます（ご指摘・2026/12/07
+             「ここ、幅を取りすぎなので、もっとスマートに高さ短縮して」）。
+           前は 名前／期間／営業曜日 で3行ぶん使っていました。
+           日付は「10/19〜11/11」とだけ書きます（曜日は右に1つ出ます）。 */
+      const md = function (d){
+        const p2 = String(d || '').split('-');
+        return p2.length === 3 ? (Number(p2[1]) + '/' + Number(p2[2])) : '';
+      };
+      const span = x.from
+        ? (md(x.from) + (x.to && x.to !== x.from ? '〜' + md(x.to) : ''))
+        : '';
+      const sub = [span, x.wd.join('・')].filter(Boolean).join('　');
       return '<div class="ulrow">' +
         '<i style="background:' + ucol(x.u) + '"></i>' +
         '<b>' + esc(x.nm) + '</b>' +
         '<span class="uln">' + x.n + '件・' + x.dn + '日</span>' +
-        '<span class="ulw">' + (x.from ? esc(fmtD(x.from)) +
-          (x.to && x.to !== x.from ? '〜' + esc(fmtD(x.to)) : '') : '') + '</span>' +
-        '<span class="uld">' + (x.wd.length ? esc(x.wd.join('・')) : '') + '</span>' +
+        '<span class="ulw">' + esc(sub) + '</span>' +
         '</div>';
     }).join('') + '</div>';
 }
@@ -8806,7 +8755,7 @@ function scChart(R){
     pts.forEach(r => {
       const x = sx(r.dep), y = sy(r.fare);
       /* ★丸は小さく（ご指示・2026/11/13）。押せる広さは透明の丸で別にとります */
-      s += `<g data-tip="${fmtD(d)} ${esc(r.place||'')}・${esc(r.who)}&#10;${showT(r.dep)}・${showYen(r.fare)}&#10;待ち${showMin(r.wait)}／乗車${showMin(r.ride)}">
+      s += `<g data-tip="${fmtD(d)} ${esc(r.place||'')}・${esc(r.who)}&#10;${showT(r.dep)}・${showYen(r.fare)}&#10;待ち${showMin(r.wait)}">
         <circle class="gdot" cx="${x}" cy="${y}" r="2.2" fill="${c}"/><circle cx="${x}" cy="${y}" r="11" fill="transparent"/></g>`;
       if (scOpt.label) {
         const txt = yen(r.fare), w = txt.length*5.2;
@@ -8980,7 +8929,11 @@ const FARE_SHORT_MAX = 4999;    // これ以下がショート
 const FARE_LONG_MIN  = 10000;   // これ以上がロング
 const FARE_XL_MIN    = 20000;   // これ以上が超ロング
 const BANDS = [
-  { k:'W',  n:'ワンメーター', d:'¥999 以下',        c:'#9AA3AE' },
+  /* ★ワンメーターは、ショート（薄いグレー）より暗くします
+         （ご指示・2026/12/07「ダークグレーか、グレーより目立たないかつ、
+           黒背景への視認性を良くした色に」）。
+       暗い地との差は 5.6倍（4.5倍が下限）あり、読めます。 */
+  { k:'W',  n:'ワンメーター', d:'¥999 以下',        c:'#8A94A1' },
   /* ★ショートは、真っ白をやめて 明るいグレーにしました
          （ご指摘・2026/12/07「グラフが白だとまったくパーセンテージが
            見えません。視認性の良いグレーにしてください」）。
@@ -9268,7 +9221,8 @@ function bestTimeCard(D, noFilt){
      *   肝心の乗り場名が埋もれていました。
      */
     '<div class="bestbig">' +
-      '<span class="bbl">おすすめの乗り場</span>' +
+      /* ★「おすすめの乗り場」とは書きません（ご指示・2026/12/07）。
+             ここは、えらんでいる乗り場の中身を出す所です。 */
       '<b class="bbp">' + esc(pick) + '</b>' +
       '<span class="bbt">' + top.h + '時台</span>' +
       '<span class="bbm">ロング ' + top.L + 'パーセント／平均 ' + yen(top.avg) +
@@ -9377,6 +9331,10 @@ function dataWhat_(rs, hr, shown){
   const li = function (k, v){
     return '<li><b>' + esc(k) + '</b><span>' + esc(v) + '</span></li>';
   };
+  /* ★長いので、たたんでおきます（ご指示・2026/12/07
+         「もっと短縮するか、三などで、折りたたむなどして、
+           メインをしっかり情報量を限定させて出して」）。
+       押したときだけ開きます（何で数えたかは、必ず読めるように残します）。 */
   let o2 = '<ul class="dwhat">';
   /* ★「期間」と「ほんとうに記録のあった日」は、分けて書きます。
        1行にまとめると、日付が2組 並んで、どちらのことか分かりません。 */
@@ -9393,7 +9351,10 @@ function dataWhat_(rs, hr, shown){
        「必要最低限に文字数を極限まで減らして」）。中身は落としません。 */
   o2 += li('数えた記録', o.n + '件（乗り場' + Object.keys(pl).length +
     (shown == null ? '' : '・3件以上' + shown) + (unk > 0 ? '・不明' + unk + '除く' : '') + '）');
-  return o2 + '</ul>';
+  /* 見出しの行に、一番 大事な2つ（期間・件数）だけ出しておきます */
+  const head = periodLabel() + '／' + o.n + '件';
+  return '<details class="dwrap"><summary>≡ この表のもと' +
+    '<i>' + esc(head) + '</i></summary>' + o2 + '</ul></details>';
 }
 
 /*
@@ -10229,8 +10190,13 @@ function whenPane(cat, title, label, lead, test, noLead){
       '<div class="wh"><b>' + esc(o.p) + '</b>' +
       '<a class="mini" href="' + mapUrl(o.p) + '" target="_blank" rel="noopener">📍 地図</a>' +
       (o.nd < HOT_MIN_N ? '<i class="wfew">まだ ' + o.nd + '件</i>' : '') + '</div>' +
-      '<div class="wkey"><span class="wkl">時間</span>' + hTop + '</div>' +
-      (dTop ? '<div class="wkey"><span class="wkl">曜日</span>' + dTop + '</div>' : '') +
+      /* ★【時間】と【曜日】は、横に並べます（ご指摘・2026/12/07
+             「右側の空白／時間と曜日を横並びにしても良いのでは」）。
+           縦に積んでいたので、右半分が ずっと空いたままでした。 */
+      '<div class="wkeys">' +
+        '<div class="wkey"><span class="wkl">時間</span>' + hTop + '</div>' +
+        (dTop ? '<div class="wkey"><span class="wkl">曜日</span>' + dTop + '</div>' : '') +
+      '</div>' +
       /* ★記録が1件しかない／時間が1つしかないときは、図を出しません
            （ご指摘・2026/11/23「これ、みづらいので、もっといい感じにしてください」）。
          1本の帯が横いっぱいに伸びるだけで、何も読み取れないためです。
@@ -10568,23 +10534,107 @@ function mnCond_(){
  *    件数で高さを決めると、たまたま多い時間が一番よく見えてしまいます。
  *  ★一番高いところには、白い棒と「最高」の札を出します。
  */
+/*
+ * 棒・行を押すと、**その中身の1件ずつ**が出ます（ご指摘・2026/12/07
+ *   「具体的にどこの乗り場で何円だったのかなどの詳しいデータが
+ *     分からない」）。
+ * ★平均の棒だけでは、どの乗り場の、いくらの乗車で そうなったのかが
+ *   分かりません。走る前に効くのは、そちらです。
+ * ★中身は、その場で持っておきます（台帳に聞きにいきません）。
+ */
+let mnDet_ = {};
+let mnDetN_ = 0;
+function mnDetPut_(title, rows){
+  const id = 'd' + (++mnDetN_);
+  mnDet_[id] = { t: title, rows: (rows || []).slice() };
+  return id;
+}
+function mnDetPop_(id){
+  const o = mnDet_[id];
+  if (!o || !o.rows.length) return;
+  /* 金額の高い順。金額の無いものは、そのあとに並べます */
+  const L = o.rows.slice().sort(function (a, b){
+    const fa = hasFare(a) ? (+a.fare || 0) : -1;
+    const fb = hasFare(b) ? (+b.fare || 0) : -1;
+    return fb - fa;
+  });
+  const body = '<div class="mndet">' + L.map(function (r){
+    return '<div class="mndrow">' +
+      '<span class="d">' + esc(fmtD(r.date)) + '</span>' +
+      '<span class="t">' + esc(showT(r.dep)) + '</span>' +
+      '<span class="p">' + esc(r.place || '不明') + '</span>' +
+      '<span class="w">' + esc(hanName_(r.who)) + '</span>' +
+      '<span class="m">' + (hasFare(r) ? yen(r.fare) : '不明') + '</span>' +
+      '</div>';
+  }).join('') + '</div>';
+  popBox_(o.t + '（' + L.length + '件）', body);
+}
+/** 中身を出す小さな箱（題と中身だけ。押せば閉じます） */
+function popBox_(title, html){
+  const box = document.createElement('div');
+  box.className = 'modal';
+  box.innerHTML = '<div class="modalbox"><h2>' + esc(title) + '</h2>' + html +
+    '<div class="modalfoot"><button class="btn" id="pbClose">とじる</button></div></div>';
+  document.body.appendChild(box);
+  try { document.body.classList.add('modalon'); } catch (e) {}
+  const close = function (){
+    try { box.remove(); } catch (e) {}
+    try { document.body.classList.remove('modalon'); } catch (e) {}
+  };
+  box.querySelector('#pbClose').addEventListener('click', close);
+  box.addEventListener('click', function (e){ if (e.target === box) close(); });
+}
+
 function mnBar_(title, sub, items, orange){
   const ok = items.filter(i => i.v > 0);
   if (!ok.length) return '';
   const max = Math.max.apply(null, ok.map(i => i.v));
   const best = ok.reduce((a, b) => (b.v > a.v ? b : a), ok[0]);
-  const bars = items.map(i =>
-    '<div class="mnbar' + (orange ? ' o' : '') + (i === best ? ' top' : '') + '">' +
+  const bars = items.map(function (i){
+    const id = (i.v > 0 && i.rows && i.rows.length)
+      ? mnDetPut_(title + '　' + i.k, i.rows) : '';
+    return '<' + (id ? 'button' : 'div') + ' class="mnbar' + (orange ? ' o' : '') +
+      (i === best ? ' top' : '') + '"' +
+      (id ? ' type="button" data-mnd="' + id + '"' : '') + '>' +
       (i.v > 0 ? '<span class="n">' + (Math.round(i.v / 100) / 10) + '千</span>' : '') +
       '<span class="fill" style="height:' + Math.round(i.v / max * 100) + '%"></span>' +
-    '</div>').join('');
+      '</' + (id ? 'button' : 'div') + '>';
+  }).join('');
   return '<div class="card mncard' + (orange ? ' o' : '') + '">' +
     '<div class="mnhead"><b>' + esc(title) + '</b><span class="sub">' + esc(sub) + '</span>' +
     '<span class="mnbadge">最高：' + esc(best.k) + '<br><i>' + yen(best.v) + '</i></span></div>' +
     '<div class="mnbars">' + bars + '</div>' +
     '<div class="mnx">' + items.map(i => '<span>' + esc(i.k) + '</span>').join('') + '</div>' +
     '<p class="note">棒＝1本の平均金額（千円）・' +
-    items.reduce((a, b) => a + b.n, 0) + '件です。</p></div>';
+    items.reduce((a, b) => a + b.n, 0) + '件です。' +
+    '<b>棒を押すと、その中身（乗り場と金額）が出ます。</b></p></div>';
+}
+
+/*
+ * 名前を、半角カタカナに直します（ご指示・2026/12/07
+ *   「名前は1番左で、半角ｶﾀｶﾅで、ギリギリまで幅を詰めて」）。
+ * ★半角にすると、全角の半分の幅で収まります。
+ *   記録の1行は、時刻・乗り場・金額で いっぱいなので、
+ *   名前に全角を使うと、乗り場の名前が切れていきます。
+ * ★直せない字（漢字など）は、そのまま出します（消しません）。
+ */
+const HAN_KANA = {
+  'ア':'ｱ','イ':'ｲ','ウ':'ｳ','エ':'ｴ','オ':'ｵ','カ':'ｶ','キ':'ｷ','ク':'ｸ','ケ':'ｹ','コ':'ｺ',
+  'サ':'ｻ','シ':'ｼ','ス':'ｽ','セ':'ｾ','ソ':'ｿ','タ':'ﾀ','チ':'ﾁ','ツ':'ﾂ','テ':'ﾃ','ト':'ﾄ',
+  'ナ':'ﾅ','ニ':'ﾆ','ヌ':'ﾇ','ネ':'ﾈ','ノ':'ﾉ','ハ':'ﾊ','ヒ':'ﾋ','フ':'ﾌ','ヘ':'ﾍ','ホ':'ﾎ',
+  'マ':'ﾏ','ミ':'ﾐ','ム':'ﾑ','メ':'ﾒ','モ':'ﾓ','ヤ':'ﾔ','ユ':'ﾕ','ヨ':'ﾖ',
+  'ラ':'ﾗ','リ':'ﾘ','ル':'ﾙ','レ':'ﾚ','ロ':'ﾛ','ワ':'ﾜ','ヲ':'ｦ','ン':'ﾝ',
+  'ガ':'ｶﾞ','ギ':'ｷﾞ','グ':'ｸﾞ','ゲ':'ｹﾞ','ゴ':'ｺﾞ','ザ':'ｻﾞ','ジ':'ｼﾞ','ズ':'ｽﾞ','ゼ':'ｾﾞ','ゾ':'ｿﾞ',
+  'ダ':'ﾀﾞ','ヂ':'ﾁﾞ','ヅ':'ﾂﾞ','デ':'ﾃﾞ','ド':'ﾄﾞ','バ':'ﾊﾞ','ビ':'ﾋﾞ','ブ':'ﾌﾞ','ベ':'ﾍﾞ','ボ':'ﾎﾞ',
+  'パ':'ﾊﾟ','ピ':'ﾋﾟ','プ':'ﾌﾟ','ペ':'ﾍﾟ','ポ':'ﾎﾟ',
+  'ァ':'ｧ','ィ':'ｨ','ゥ':'ｩ','ェ':'ｪ','ォ':'ｫ','ッ':'ｯ','ャ':'ｬ','ュ':'ｭ','ョ':'ｮ',
+  'ー':'ｰ','・':'･','゛':'ﾞ','゜':'ﾟ'
+};
+function hanName_(v){
+  let o = '';
+  const t = String(v || '');
+  for (let i = 0; i < t.length; i++) o += (HAN_KANA[t[i]] || t[i]);
+  return o;
 }
 
 /** 営業日の見出し（11/30(月) の形） */
@@ -10614,14 +10664,14 @@ function mnMove_(R){
   const D = R.filter(r => hasDep(r) && hasFare(r));
   H.push(mnBar_('時間帯べつ 平均金額', '1時間ごと', mnSlots_().map(x => {
     const g = D.filter(r => Math.floor(r.dep) === x);
-    return { k: mnSlotName_(x), n: g.length,
+    return { k: mnSlotName_(x), n: g.length, rows: g,
              v: g.length ? g.reduce((a, r) => a + (+r.fare || 0), 0) / g.length : 0 };
   }), false));
 
   H.push(mnBar_('営業曜日べつ 平均金額', '1本当たり',
     ['平日', '金・祝前日', '土', '日・祝'].map(t => {
       const g = F.filter(r => dayName(r.date) === t);
-      return { k: t, n: g.length,
+      return { k: t, n: g.length, rows: g,
                v: g.length ? g.reduce((a, r) => a + (+r.fare || 0), 0) / g.length : 0 };
     }), true));
 
@@ -10645,11 +10695,14 @@ function mnPlace_(R, title, pick){
   const mx = list[0].n;
   return '<div class="card mncard"><div class="mnhead"><b>' + esc(title) + '</b>' +
     '<span class="sub">' + (pick ? '多い順' : '3件以上・多い順') + '</span></div>' +
-    list.map(x =>
-      '<div class="mnrow"><span class="p">' + esc(x.p) + '</span>' +
-      '<span class="g"><i style="width:' + Math.round(x.n / mx * 100) + '%"></i></span>' +
-      '<span class="r"><b>' + x.n + '回</b>' +
-      (x.v ? '<em>' + yen(x.v) + '</em>' : '') + '</span></div>').join('') +
+    list.map(function (x){
+      const id = mnDetPut_(title + '　' + x.p, by[x.p]);
+      return '<button class="mnrow" type="button" data-mnd="' + id + '">' +
+        '<span class="p">' + esc(x.p) + '</span>' +
+        '<span class="g"><i style="width:' + Math.round(x.n / mx * 100) + '%"></i></span>' +
+        '<span class="r"><b>' + x.n + '回</b>' +
+        (x.v ? '<em>' + yen(x.v) + '</em>' : '') + '</span></button>';
+    }).join('') +
     '</div>';
 }
 
@@ -10670,6 +10723,9 @@ function mnRides_(R){
     }
     const b = fareBand(r.fare);
     H.push('<div class="mnride b' + (b || 'X') + '">' +
+      /* ★だれの記録かを、一番左に 半角カタカナで出します
+             （ご指示・2026/12/07）。幅は ぎりぎりまで詰めてあります。 */
+      '<span class="w">' + esc(hanName_(r.who)) + '</span>' +
       '<span class="t">' + esc(showT(r.dep)) + '</span>' +
       /* ★地図のしるしを戻しました（ご指摘・2026/12/07
              「これの地図ピンマークどこいったのですか」）。
@@ -10693,7 +10749,7 @@ function mnWait_(R){
   if (W.length) {
     H.push(mnBar_('時間帯べつ 待ち時間', '1回あたりの分', mnSlots_().map(x => {
       const g = W.filter(r => Math.floor(r.dep) === x);
-      return { k: mnSlotName_(x), n: g.length,
+      return { k: mnSlotName_(x), n: g.length, rows: g,
                v: g.length ? g.reduce((a, r) => a + (+r.wait_min || 0), 0) / g.length : 0 };
     }), true).replace(/棒＝1本の平均金額（千円）・/, '棒＝1回あたりの待ち時間・')
        .replace(/最高：/, '一番 長い：'));

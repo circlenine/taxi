@@ -3088,7 +3088,7 @@ console.log('■ 記録の表と、色の決まり（ご指示・2026/11/12）')
   /* ★ショートは 真っ白をやめ、明るいグレーにしました
        （ご指摘・2026/12/07「グラフが白だとまったくパーセンテージが
          見えません。視認性の良いグレーにしてください」）。 */
-  t(/c:'#9AA3AE'/.test(app) && /c:'#D5DCE5'/.test(app) && /c:'#6BA8FF'/.test(app)
+  t(/c:'#8A94A1'/.test(app) && /c:'#D5DCE5'/.test(app) && /c:'#6BA8FF'/.test(app)
     && /c:'#F0A33B'/.test(app) && /c:'#FF8ACB'/.test(app),
     '　 色は 濃いグレー・薄いグレー・青・オレンジ・ピンク');
   t(!/c:'#FFFFFF'/.test(app), '★★★帯に 真っ白は使わない（数字が読めなくなる）');
@@ -4345,7 +4345,9 @@ console.log('\n■ 次に拾えた場所（ご指示・2026/11/13）');
   const app = fs.readFileSync(path.join(W, 'app.js'), 'utf8');
   t(/function nextChains\(R\)/.test(app) && /function nextCard\(R\)/.test(app),
     '★★★「次に拾えた場所」がある');
-  t(/nextCard\(visible\(\)\)/.test(app), '　 地図の画面に出ている');
+  /* ★画面には出しません（ご指示・2026/12/07「これはいりません」）。
+       数える係は残してあります（戻したくなったら呼ぶだけ）。 */
+  t(!/nextCard\(visible\(\)\)/.test(app), '　 画面には出さない');
 
   /* 実際に引いてみます */
   const box = { HOT_MIN_N: 3,
@@ -5970,22 +5972,24 @@ console.log('\n■ ふきだしは、車の絵の中（ご指示・2026/12/04）
   /* ---- しるしの形は1つずつ違う／かざり3つ（ご指示・2026/12/07） ---- */
   t(/const TRO_SYM = \{/.test(app) && /function troSymIdx_\(k, t\)/.test(app),
     '★★★しるしの形は、1つずつ違う');
-  t(/rainbow: \['♛'/.test(app), '　 難しい段ほど、込み入った形');
-  t(/class="troslot"/.test(app) && /data-deco="1"/.test(app),
-    '★★★かざりのトロフィーを、絵の中に3つ置ける');
-  t(/if \(q\('\[data-deco\]'\)\) \{ troDecoPop_\(\); return; \}/.test(app),
+  t(/rainbow: \['❈'/.test(app), '　 難しい段ほど、込み入った形');
+  /* ★100こ ぜんぶ ちがう形にします（ご指摘・2026/12/07
+       「トロフィーアイコン、同じものがあるのですか？」）。
+     段ごとの数より しるしの数が少ないと、同じ形が出てしまいます。 */
+  t(/bronze : \[[^\]]*\]/.test(app), '　 段ごとに しるしの表がある');
+  /* ★「かざりのトロフィー（3つ置く）」は、やめました
+       （ご指示・2026/12/07「これは撤廃してください」）。 */
+  t(!/class="troslot"/.test(app) && !/troDecoPop_/.test(app),
+    '★★★かざりのトロフィーは、まるごと外してある');
+  t(!/\.troslot\{/.test(css2()) && !/\.decopick\{/.test(css2()),
+    '　 見た目も残っていない');
+  /* ★並べ替え（ご指示・2026/12/07「レア順や、取得順などの並び替え」）。
+       取った時刻は残していないので「そろった順」と書きます。 */
+  t(/const TRO_SORTS = \[/.test(app) && /n:'レア順'/.test(app) && /n:'そろった順'/.test(app),
+    '★★★トロフィー一覧を、並べ替えられる');
+  t(/<h2>トロフィー一覧<\/h2>/.test(app), '　 名前は「トロフィー一覧」');
+  t(/if \(ts\) \{ troSort = ts\.dataset\.tsort; render\(\); return; \}/.test(app),
     '　 押しどころは bodyWire_ で受ける');
-  t(/JSON\.stringify\(\(a \|\| \[\]\)\.slice\(0, 3\)\)/.test(app),
-    '　 置けるのは3つまで');
-  t(/function troDecoNow_\(\)/.test(app) && /return x\.on; \}\)/.test(app),
-    '★★★置けるのは、取ったしるしだけ');
-  t(/function troComboFire_\(\)/.test(app) && /if \(on\.length < 3\) return;/.test(app),
-    '★★★3つ そろうと、組み合わせで 何かが起きる');
-  t(/function troComboFire_\(\)[\s\S]{0,700}?prefers-reduced-motion: reduce/.test(app),
-    '　 動きを切っておられる画面では、起こさない');
-  t(/function troComboFire_\(\)[\s\S]{0,800}?funOff\(\)\) return;/.test(app),
-    '　 おふざけを切ってあれば、起こさない');
-  t(/\.troslot\{/.test(css2()) && /\.decopick\{/.test(css2()), '　 見た目も入っている');
 
   /* ---- 背景をえらぶ（ご指示・2026/12/07） ---- */
   t(/const BG_THEMES = \[/.test(app) && /k:'auto',   n:'季節で自動'/.test(app),
@@ -6149,7 +6153,9 @@ console.log('\n■ グラフの下の「色の見方」（ご指示・2026/11/25
   t(/function userLegend\(R\)\{/.test(app), '★★★人ごとの見方を作る係がある');
   t(/const DCLS_N = \{ 'd-wd':'平日'/.test(app), '★★★営業曜日も書く');
   t(/x\.n \+ '件・' \+ x\.dn \+ '日</.test(app), '★★★件数と日数も書く');
-  t(/esc\(fmtD\(x\.from\)\)/.test(app), '★★★いつからいつまでかも書く');
+  t(/md\(x\.from\)/.test(app), '★★★いつからいつまでかも書く');
+  /* ★1人を1行に収めます（ご指摘・2026/12/07「幅を取りすぎ」） */
+  t(!/class="uld"/.test(app), '★★★1人1行（3行ぶん使わない）');
   t((app.match(/\$\{userLegend\(R\)\}/g) || []).length >= 2,
     '　 線グラフにも 棒グラフにも出す');
   t(/\.ulegend\{/.test(css2()), '　 その見た目も入っている');
@@ -6376,7 +6382,7 @@ console.log('\n■ みんなの記録を、この画面の中で描く（ご指�
   t(/\.mnkpis\{display:grid/.test(css2()), '　 数のます目が3つ並ぶ');
   t(/\.mnbars\{display:flex/.test(css2()), '　 縦棒がある');
   t(/\.mnbar\.top \.fill\{/.test(css2()), '　 一番高いところが分かる');
-  t(/\.mnride\.bW\{border-left-color:#9AA3AE\}/.test(css2()) &&
+  t(/\.mnride\.bW\{border-left-color:#8A94A1\}/.test(css2()) &&
     /\.mnride\.bL\{border-left-color:#F0A33B\}/.test(css2()) &&
     /\.mnride\.bLL\{border-left-color:#FF8ACB\}/.test(css2()),
     '★★★金額5段階の色は、ほかの画面と同じ');
