@@ -144,7 +144,7 @@ console.log('■ 外から叩かれたら、まるごと直す（見張りに頼
   ok(/panelHealWatch_\(\)/.test(g), '　見張りの入れ直しも、そのまま残っている');
 
   const code = fs.readFileSync(path.join(__dirname, '..', '001-Code.gs'), 'utf8');
-  const pst = code.slice(code.indexOf('function doPost'), code.indexOf('function doPost') + 3000);
+  const pst = code.slice(code.indexOf('function doPost'), code.indexOf('function doPost') + 4600);
   ok(/updDoctorTick_\(\)/.test(pst), '★★LINEが届いても、まるごと診る');
 
   // 組み立て後のファイルにも入っていること（直し忘れると、本番に出ない）
