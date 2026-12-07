@@ -839,7 +839,7 @@ footer{color:var(--muted);font-size:11px;text-align:center;padding:26px 8px 0;li
 .mleg i{display:inline-block;width:11px;height:11px;border-radius:2px;
   margin-right:5px;vertical-align:-1px}
 .mrow{display:grid;grid-template-columns:22px 1fr 76px;
-  grid-template-areas:"i p v" "b b b" "n n n";
+  grid-template-areas:"i p v" "b b b" "n n n" "g g g";
   align-items:center;gap:5px 6px;padding:9px 2px;
   border-bottom:1px solid var(--ink3);text-decoration:none;color:var(--paper)}
 .mrow .mi{grid-area:i;font-family:var(--mono);font-size:13px;
@@ -882,6 +882,12 @@ footer{color:var(--muted);font-size:11px;text-align:center;padding:26px 8px 0;li
   overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .mncond .cch i{font-style:normal;font-size:10px;font-weight:700;
   color:#FFFFFF;opacity:.7}
+
+/* ★並んで乗せられた割合（ご指摘・2026/12/08）。
+     ロング率とは別の話なので、行を分けて出します。 */
+.mrow .mgot{grid-area:g;font-size:12px;color:#FFFFFF;opacity:.95;
+  display:block}
+.mrow .mgot b{font-family:var(--mono);font-size:13px;color:#7FE3B0}
 
 /* 先輩のデータの帯（ロング率ひとつだけ。乗車記録の帯とは別もの） */
 .mrow .sbar{grid-area:b;display:flex;height:9px;border-radius:5px;
