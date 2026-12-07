@@ -5774,18 +5774,25 @@ console.log('\n■ 走る車のグレード（ご指示・2026/11/25）');
   t(/<span class="hahafx hhfx" aria-hidden="true"><i>は<\/i><i>は<\/i><i>は<\/i><\/span>/
       .test(fs.readFileSync(path.join(W, 'index.html'), 'utf8')),
     '★★★上の帯の「ははは」は、ふきだしと同じ3つの「は」');
-  t(/@keyframes hhfx\{\n  0%\{opacity:0;transform:translate\(11px,5px\) scale\(\.3\)\}/
+  /* ★★★ 顔「から」出すには、**かたまりごと**動かす必要があります
+         （ご指摘・2026/12/08「顔のアイコンから、はははが
+           フェードイン、ズームアップで出てくる状態です」）。
+       1文字ずつ縮めても、3つの「は」は離れたままで、
+       顔の上には集まりません。だから顔から出て見えませんでした。 */
+  t(/\.hface \.hhfx\{left:auto;right:17px;top:8px;transform-origin:100% 50%;opacity:0\}/
       .test(css2()),
-    '★★★顔の中から、小さく現れる（ズームイン）');
-  t(/16%\{opacity:1;transform:translate\(3px,0\) scale\(1\.14\)\}/.test(css2()),
-    '　 ぐっと大きくなる');
-  t(/100%\{opacity:0;transform:translate\(-11px,-14px\) scale\(\.9\)\}/.test(css2()),
+    '★★★ちぢむ中心を、かたまりの右はし＝顔の上にする');
+  t(/\.hface \.hhfx\.go\{animation:hhfx /.test(css2()),
+    '★★★動かすのは、かたまりごと（1文字ずつではない）');
+  t(/0%  \{opacity:0;transform:scale\(\.15\) translate\(2px,4px\)\}/.test(css2()),
+    '★★★顔の上から、小さく現れる（0.15倍）');
+  t(/24% \{opacity:1;transform:scale\(1\.12\) translate\(0,0\)\}/.test(css2()),
+    '　 ぐっと大きくなる（ズームアップ）');
+  t(/100%\{opacity:0;transform:scale\(\.94\) translate\(-11px,-14px\)\}/.test(css2()),
     '★★★左上へ流れながら、ふわっと消える（フェードアウト）');
-  t(/\.hface \.hhfx\.go i\{animation:hhfx /.test(css2()) &&
-    /\.hface \.hhfx\.go i:nth-child\(2\)\{animation-delay:\.16s\}/.test(css2()),
-    '　 3つの「は」が、1つずつ遅れて出る');
-  t(/\.hface \.hhfx\{left:auto;right:17px;top:8px\}/.test(css2()),
-    '★★★顔の上に浮かせる（場所を1pxも取らない）');
+  t(/\.hface \.hhfx\.go i\{animation:hhfxi /.test(css2()) &&
+    /\.hface \.hhfx\.go i:nth-child\(2\)\{animation-delay:\.12s\}/.test(css2()),
+    '　 3つの「は」が、1つずつ遅れて濃くなる');
   t(/function hFaceSay_\(el, fx\)/.test(app) &&
     /if \(room >= w\) fx\.classList\.add\('go'\);/.test(app),
     '★★★入る場所が無ければ、出さない（時計に重ねない）');
