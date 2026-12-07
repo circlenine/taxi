@@ -2809,6 +2809,18 @@ const TUT_STEPS = [
     b:'俺、白越拓也。略してシロタク。へへ･･･。\nこの台帳の使い方、ざっと案内するわ。' },
   { t:'in',   h:'ここが【記録】',
     b:'いま開いてるのが【記録】や。\n乗り場・時刻・金額を入れて、保存する所。\n書きかけは閉じても消えへんから、安心してええ。' },
+  /*
+   * ★★★ 画面の「開き方」を、必ず案内します（ご指示・2026/12/08
+   *   「各自の折りたたまれてるところの説明はしてくれないと、
+   *     表示方法が分かりません。ページの使い方に対する、
+   *     抑えるべきところは必ず載せてください」）。
+   *   どの画面も、中身は たたんであります。
+   *   開き方を知らないと、**ほとんどの中身にたどり着けません**。
+   */
+  { t:'in',   h:'▼ を押すと、中が開く',
+    b:'欄の右はしに ▼ があるやろ。\nあれを押したら、その欄が開く。もう一回で閉じる。\n場所を取らんよう、はじめは ぜんぶ たたんである。' },
+  { t:'in',   h:'【≡ 絞り込み】が、一番 大事',
+    b:'どの画面にもある【≡ 絞り込み】を押したら、\n期間・だれの記録・営業曜日・乗り場 の4つが出る。\nここを変えたら、下の数字が ぜんぶ変わるで。\n閉じてても、横に「いま何で絞ってるか」が出てる。' },
   { t:'in',   h:'一番上は、きょうの空と出番',
     b:'天気マークと気温、それに「何時から雨か」。\n走ってる車の数は、きょう出てる人数と同じや。\n絵の中は、日替わりで変わる。たまに変なもんも出る。' },
   { t:'g',    h:'ここが【グラフ】',
@@ -2823,8 +2835,10 @@ const TUT_STEPS = [
      この1枚に来たときだけ、見本のお知らせが上から すべり出ます。 */
   { t:'tro',  h:'記録すると、しるしが増える',
     b:'1本 入れるたびに、しるしが増えていく。\nほら、こんなふうに出るんや。\n気に入ったやつは、きょうの絵の所に3つ飾れるで。', demo:1 },
+  { t:'in',   h:'表や棒は、押したら中身が出る',
+    b:'棒グラフの棒、順位の行、ピン。押したら\n「どこの乗り場で、いくらやったか」が1件ずつ出る。\n数字だけ見て終わらんでええ。' },
   { t:'in',   h:'ほな、いこか',
-    b:'困ったら、上の【?】を押したらええ。\nその画面の数え方まで、ちゃんと書いたる。へへ･･･。' }
+    b:'困ったら、上の【?】を押したらええ。\nその画面の数え方まで、ちゃんと書いたる。\n【メニュー】の中に、残りの画面も ぜんぶ入ってる。へへ･･･。' }
 ];
 
 function tutDone(){
@@ -2970,6 +2984,43 @@ function bnArea(la, lo){
   });
   /* 遠すぎるときは、近くの地名を言い切りません（嘘になります） */
   return (d0 > BN_FAR) ? { k: best.k, n: '大阪の外', far: true } : best;
+}
+
+/*
+ * ★★★ 雨の強さ（ご指示・2026/12/08「雨の時は雨量に応じた背景に」）。
+ *   気象庁の言い方に合わせます（1時間あたりのミリ）。
+ *     0      … 降っていない
+ *     〜1mm  … 弱い雨        雨つぶ 少なめ・細い
+ *     〜3mm  … 雨            普通
+ *     〜10mm … 強い雨        多め・太い。空を暗く、もやを足す
+ *     10mm〜 … 激しい雨      一番 多い。空をもっと暗く、道に はねる
+ *   雨量が読めないときは「雨」として描きます（止めてしまわない）。
+ * ★増やしているのは 線の数と太さ、空の色だけです。
+ *   絵を読みにいかないので、通信も電池も これまでと同じです。
+ */
+const BN_RAIN_LV = [
+  { lv:0, n:'',       drops:0,  w:0,   op:0,   dim:0,   mist:0   },
+  { lv:1, n:'弱い雨', drops:10, w:0.8, op:.45, dim:.10, mist:0   },
+  { lv:2, n:'雨',     drops:14, w:1,   op:.70, dim:.20, mist:.05 },
+  { lv:3, n:'強い雨', drops:22, w:1.4, op:.82, dim:.34, mist:.12 },
+  { lv:4, n:'激しい雨', drops:30, w:1.8, op:.92, dim:.46, mist:.20 }
+];
+function bnRainLv_(wx){
+  if (!wx || !wx.rainNow) return BN_RAIN_LV[0];
+  const mm = (wx.mmNow == null) ? 2 : wx.mmNow;   /* 読めなければ「雨」 */
+  if (mm <  1) return BN_RAIN_LV[1];
+  if (mm <  3) return BN_RAIN_LV[2];
+  if (mm < 10) return BN_RAIN_LV[3];
+  return BN_RAIN_LV[4];
+}
+/* 色を、雨雲の灰色へ k のぶんだけ寄せます（0〜1）。空を暗くするのに使います */
+function bnDim_(hex, k){
+  const to = [58, 68, 86];                        /* 雨雲の灰色 */
+  const v = [1, 3, 5].map(function (i){ return parseInt(String(hex).substr(i, 2), 16); });
+  const o = v.map(function (c, i){
+    return Math.max(0, Math.min(255, Math.round(c * (1 - k) + to[i] * k - k * 26)));
+  });
+  return '#' + o.map(function (c){ return ('0' + c.toString(16)).slice(-2); }).join('').toUpperCase();
 }
 
 /* 空（開いた時刻で変わります）。s は「星を出すか」の濃さ */
@@ -4358,11 +4409,15 @@ function bannerSvg(area, sky, wx){
   const TOP = -20, VH = H - TOP;
   const hs = BN_SKYLINE[area.k] || BN_SKYLINE.umeda;
   const lit = (sky.k === 'night' || sky.k === 'deep' || sky.k === 'dawn');
+  /* ★雨の強さ。空の色も、雨つぶの数も、これで決まります（2026/12/08） */
+  const rn = bnRainLv_(wx);
+  const skyA = rn.dim ? bnDim_(sky.a, rn.dim) : sky.a;
+  const skyB = rn.dim ? bnDim_(sky.b, rn.dim) : sky.b;
   let s = '<svg class="bnsvg" viewBox="0 ' + TOP + ' ' + W + ' ' + VH + '" preserveAspectRatio="none" aria-hidden="true">';
-  /* 空 */
+  /* 空（雨のときは、雨量のぶん 暗くします） */
   s += '<defs><linearGradient id="bnsky" x1="0" y1="0" x2="0" y2="1">' +
-       '<stop offset="0" stop-color="' + sky.a + '"/>' +
-       '<stop offset="1" stop-color="' + sky.b + '"/></linearGradient>' +
+       '<stop offset="0" stop-color="' + skyA + '"/>' +
+       '<stop offset="1" stop-color="' + skyB + '"/></linearGradient>' +
        /* ★丸く切り抜く型は、やめました（ご指示・2026/11/30）。
             顔の絵は すきとおっているので、そのまま置けば顔だけが出ます。 */
        /*
@@ -4484,12 +4539,36 @@ function bannerSvg(area, sky, wx){
            '</g></g>';
     }
   }
-  /* 雨（降っているときだけ） */
-  if (wx && wx.rainNow) {
-    s += '<g class="bnrain">' + [6,28,52,74,98,122,146,170,194,218,242,266,290,310].map(function (x, i){
-      return '<line x1="' + x + '" y1="0" x2="' + (x - 4) + '" y2="10" stroke="#9FC6F0" ' +
-             'stroke-width="1" opacity=".7" style="animation-delay:' + (i * .17).toFixed(2) + 's"/>';
-    }).join('') + '</g>';
+  /*
+   * 雨（降っているときだけ）。**雨量に合わせて**、数・太さ・濃さを変えます。
+   *   ★強い雨・激しい雨では、もやを1枚かぶせ、道に はねを出します。
+   *   ★動かしているのは CSS だけ。絵を読みにいきません。
+   */
+  if (rn.lv) {
+    if (rn.mist) {
+      s += '<rect x="0" y="' + TOP + '" width="' + W + '" height="' + VH +
+           '" fill="#6E7A90" opacity="' + rn.mist + '"/>';
+    }
+    let dr = '';
+    for (let i = 0; i < rn.drops; i++) {
+      const x = 4 + (i * (W - 8) / rn.drops) + ((i % 3) * 5);
+      const len = 8 + rn.lv * 2.4;
+      dr += '<line x1="' + x.toFixed(1) + '" y1="0" x2="' + (x - 3 - rn.lv).toFixed(1) +
+            '" y2="' + len.toFixed(1) + '" stroke="#9FC6F0" stroke-width="' + rn.w +
+            '" opacity="' + rn.op + '" style="animation-delay:' + ((i * 0.11) % 1.1).toFixed(2) + 's"/>';
+    }
+    s += '<g class="bnrain lv' + rn.lv + '">' + dr + '</g>';
+    /* 強い雨からは、道に はねを出します（弱い雨では出しません） */
+    if (rn.lv >= 3) {
+      let sp = '';
+      for (let i = 0; i < 9; i++) {
+        const x = 14 + i * 34;
+        sp += '<ellipse class="bnsplash" cx="' + x + '" cy="' + (GND + 10) +
+              '" rx="4" ry="1.3" fill="#9FC6F0" opacity=".5" ' +
+              'style="animation-delay:' + (i * 0.13).toFixed(2) + 's"/>';
+      }
+      s += '<g>' + sp + '</g>';
+    }
   }
   s += '</svg>';
   return s;
@@ -4622,6 +4701,10 @@ async function bnLoadWx(la, lo){
       temp: isFinite(temp) ? temp : null,
       hum:  isFinite(hum)  ? hum  : null,
       rainNow: Number(cur.precipitation) > 0,
+      /* ★いまの雨量（1時間あたりのミリ）。絵の空を、これに合わせます
+           （ご指示・2026/12/08「雨の時は雨量に応じた背景に」）。
+         読めなければ null。そのときは「弱い雨」として描きます。 */
+      mmNow: isFinite(Number(cur.precipitation)) ? Number(cur.precipitation) : null,
       rain3: rain3,
       rainWhen: rainWhen,
       rainFrom: rainFrom,
@@ -5723,11 +5806,24 @@ const fOpt = (v, now, label) =>
  * ★「絞り込みを解除」も、たたんだままで押せる所に置きます。
  * ★開いたか閉じたかは、その端末が覚えます。
  */
+/*
+ * ★たたんだ見出しに出す「期間」は、短い形にします
+ *   （ご指摘・2026/12/08「どのぱたーんであっても、
+ *     最後まで文字が見える形にしてください」）。
+ *   「10/16(金) 〜 11/15(日)」は長く、細い機種で切れていました。
+ *   曜日と空白を落として「10/16〜11/15」にします。
+ *   くわしい形は、開いた中の【期間】にそのまま出ています。
+ */
+function periodShort_(){
+  const t = periodLabel();
+  return t.replace(/\([月火水木金土日]\)/g, '').replace(/\s*〜\s*/, '〜');
+}
+
 const filtNowText = () => [
   onlyBig ? onlyBig : '', onlyCat ? onlyCat : '',
   onlyPlace ? (splitSel(onlyPlace).place || onlyPlace) : '',
   (DAY_CHIPS.filter(d => d.k === onlyDay)[0] || {}).n || '',
-  periodLabel()].filter(Boolean).join('／');
+  periodShort_()].filter(Boolean).join('／');
 
 /* ★絞り込みは、開いたときは 必ず たたんだ状態から始めます
      （ご指示・2026/12/06「三か何か適切な方法にして折りたたんで、
@@ -6312,9 +6408,9 @@ function heatSvg(rows, pls, hrs, mx, sumLabel){
     hrs.forEach((h,i) => { const c = cell(p,h), x = lw+i*cw, t = c.n ? Math.min(1, c.avg/mx) : 0;
       o += `<g data-tip="${esc(label)} ${h}時台&#10;件数 ${c.n}件&#10;1本の平均金額 ${c.n?yen(c.avg):'—'}&#10;平均 待ち ${c.n?Math.round(c.wait)+'分':'—'}">
         <rect x="${x+2}" y="${y+2}" width="${cw-4}" height="${ch-4}" rx="4" fill="${c.n?`rgba(240,163,59,${.10+t*.82})`:'rgba(255,255,255,.03)'}" stroke="#243350"/>
-        ${(c.n && mode === 'yen') ? `<text class="glab" x="${x+cw/2}" y="${y+ch/2-1}" text-anchor="middle" style="font-size:${fz1}px" fill="${t>.55?'#14100A':'#EDE6D8'}">${yen(c.avg)}</text>
+        ${(c.n && mode === 'yen') ? `<text class="glab" x="${x+cw/2}" y="${y+ch/2-1}" text-anchor="middle" style="font-size:${fz1}px;fill:${t>.55?BAND_TXT:'#EDE6D8'}">${yen(c.avg)}</text>
         <text class="glab" x="${x+cw/2}" y="${y+ch/2+12}" text-anchor="middle" style="font-size:${fz2}px" fill="${t>.55?'#4A3A1E':'#8A99B5'}">${cw >= 44 ? '平均・' + c.n + '件' : c.n + '件'}</text>` : ''}
-        ${(c.n && mode === 'n') ? `<text class="glab" x="${x+cw/2}" y="${y+ch/2+4}" text-anchor="middle" style="font-size:${Math.max(7, Math.min(10, cw/2.6))}px" fill="${t>.55?'#14100A':'#EDE6D8'}">${c.n}</text>` : ''}
+        ${(c.n && mode === 'n') ? `<text class="glab" x="${x+cw/2}" y="${y+ch/2+4}" text-anchor="middle" style="font-size:${Math.max(7, Math.min(10, cw/2.6))}px;fill:${t>.55?BAND_TXT:'#EDE6D8'}">${c.n}</text>` : ''}
       </g>`; });
     return o; };
   pls.forEach((p,i) => s += row(p, p, 34+i*ch));
@@ -6613,11 +6709,14 @@ function buzzCard(){
          （ご指摘・2026/12/07「表の枠が、外枠よりはみ出すな、言いましたよね？」）。
        fit を付けた表は、細い機種でも 画面の幅に収まります。 */
     '<div class="tblwrap"><div class="scroll tbl fit"><table><thead><tr>' +
-    '<th>乗り場</th><th>はじめて</th><th class="n">件</th>' +
+    /* ★📍の位置を、列の左にそろえます（ご指摘・2026/12/08
+           「📍の列位置は左位置に統一してください」）。
+         まん中そろえだと、名前の長さで 📍 の場所がずれていました。 */
+    '<th class="pcol">乗り場</th><th>はじめて</th><th class="n">件</th>' +
     '<th class="n">1本の平均</th></tr></thead><tbody>' +
     L.slice(0, 12).map(function (o){
       const a = agg(o.rows);
-      return '<tr><td><a class="plink" href="' + esc(mapUrl(o.p)) +
+      return '<tr><td class="pcol"><a class="plink" href="' + esc(mapUrl(o.p)) +
         '" target="_blank" rel="noopener">' + esc(o.p) + '</a></td>' +
         '<td>' + esc(fmtD(o.first)) + '</td>' +
         '<td class="n">' + o.n + '</td>' +
@@ -6891,27 +6990,34 @@ function paneMap(){
       ${spotOn ? '<div class="pl1"><b>白いひし形</b>＝有名な場所とホテル（記録ではありません）</div>' : ''}
     </div></div>`;
 
-  /* ★ピンの立つ乗り場を、文字でも出します（地図が読めない機種のため）。
-       ★ここから **ピンの場所を直せます**（ご指示・2026/12/06
-         「マップもめちゃくちゃなので web上で、マップ位置が
-           設定できるようにしてください」）。
-         前は「地図に出せていない乗り場」からしか決められず、
-         すでにピンが立っている所は、ずれていても直せませんでした。 */
-  /* ★いちど決めた乗り場は、ここには出しません（ご指示・2026/12/07
-         「直したやつは、もう表示させなくて良いです
-           修正ボタンを別につけて、過去に設定したものは直せる形に」）。
-       決めたものは、下の【自分で決めたピン】から いつでも直せます。 */
+  /*
+   * ★★★ 地図に立っているピンと、そのまま同じ並びの一覧です
+   *   （ご指示・2026/12/08「マップにピンが立ってるものに対して連動して
+   *     マップ一覧として表を表示させて、ピンを編集ボタンも追加して」）。
+   *   前は「ピンの乗り場」と「自分で決めたピン」の2つに分かれていて、
+   *   **地図に出ているものと、一覧が食い違って**いました。
+   *   いまは、地図のピン（G.hit）を そのまま並べます。
+   * ★どの行からも、その場で ピンの場所を直せます。
+   * ★📍は、名前の**前**に そろえて置きます（列の位置をそろえるため）。
+   */
   const top = G.hit.slice()
-    .filter(function (o){ return !placeFix[o.key]; })
     .sort(function (a, b){ return b.rows.length - a.rows.length; });
-  const list = top.length ? `<div class="card"><h2>ピンの乗り場（押すと場所を直せます）</h2>
-    <div class="misslist">${
-      top.map(function (o){
-        const a = agg(o.rows);
-        return '<div class="missrow"><b>' + esc(o.key) + '</b>' +
-          '<i>' + o.rows.length + '件・平均 ' + (a.fare ? yen(a.fare) : UNK) + '</i>' +
-          '<button class="mini set" data-pinset="' + esc(o.key) + '">場所を直す</button></div>';
-      }).join('')}</div></div>` : '';
+  const list = top.length ? '<div class="card"><h2>マップ一覧（地図のピン）</h2>' +
+    '<p class="note">いま地図に立っているピンです。件数の多い順。' +
+    '【ピンを修正】で、場所を直せます。</p>' +
+    '<div class="tblwrap"><div class="scroll tbl fit"><table><thead><tr>' +
+    '<th class="pcol">乗り場</th><th class="n">件</th>' +
+    '<th class="n">1本の平均</th><th>ピン</th></tr></thead><tbody>' +
+    top.map(function (o){
+      const a = agg(o.rows);
+      return '<tr><td class="pcol"><a class="plink" href="' + esc(mapUrl(o.key)) +
+        '" target="_blank" rel="noopener">' + esc(o.key) + '</a>' +
+        (placeFix[o.key] ? '<em class="pmine">自分で決めた</em>' : '') + '</td>' +
+        '<td class="n">' + o.rows.length + '</td>' +
+        '<td class="n">' + (a.fare ? yen(a.fare) : UNK) + '</td>' +
+        '<td><button class="mini set" data-pinset="' + esc(o.key) +
+          '">ピンを修正</button></td></tr>';
+    }).join('') + '</tbody></table></div></div></div>' : '';
 
   /* 場所の分からない乗り場は、黙って落とさずに名前を出します */
   const missCard = missNames.length ? `<div class="card"><h2>地図に出せていない乗り場</h2>
@@ -6928,10 +7034,14 @@ function paneMap(){
         <button class="mini set" data-pinset="${esc(p)}">場所を決める</button></div>`).join('')}</div>
     </div>` : '';
 
-  if (!R.length) return head + emptyCard('該当データがありません') + missCard + fixCard_() + buzzCard();
+  /* ★【自分で決めたピン】の欄は、出しません（ご指示・2026/12/08
+         「ピンの乗り場や自分で決めたピンなどは載せる必要がありません」）。
+       自分で決めたものも、上の【マップ一覧】に「自分で決めた」と出て、
+       同じ【ピンを修正】から直せます。係（fixCard_）は消していません。 */
+  if (!R.length) return head + emptyCard('該当データがありません') + missCard + buzzCard();
   /* ★「1本のあと、次に拾えた乗り場」は出しません（ご指示・2026/12/07
          「これはいりません」）。数える係は残してあります。 */
-  return head + sum + list + missCard + fixCard_() + buzzCard();
+  return head + sum + list + missCard + buzzCard();
 }
 
 /* ================================================================
@@ -8972,6 +9082,18 @@ function fareBand(v){
   if (n >  FARE_ONE_MAX)   return 'S';
   return 'W';
 }
+/*
+ * ★★★ 帯の中に乗せる字の色（ご指摘・2026/12/07
+ *   「薄グレーに白文字は見づらいです。視認性を意識しろと何度言ったら」）。
+ *   5段階の色は どれも明るいので、**白い字は読めません**
+ *   （ショートの上では 1.38倍しかありません。読める下限は4.5倍）。
+ *   この濃い色なら、5色ぜんぶで 5.6倍以上あります（下限は4.5倍）。
+ * ★帯に字を乗せる所は、**必ず この色**を使います。
+ *   絵（SVG）の中では、style で書きます。class（.glab）が白を
+ *   上書きしてしまうためです。**実際に3か所、白くなっていました。**
+ */
+const BAND_TXT = '#121A28';
+
 /** ロングかどうか（¥10,000 以上。超ロングも ふくみます） */
 function isLong(v){ return !isUnk(v) && (+v) >= FARE_LONG_MIN; }
 /** 金額から、その段（名前と色）を返します。どの画面でも ここを通します */
@@ -9726,7 +9848,8 @@ function paneRatio(){
           g += '<rect class="gcol" x="' + (x + 5) + '" y="' + y + '" width="' + (cw - 10) + '" height="' + hh +
                '" fill="' + bd.c + '" rx="3"/>' +
             (hh > 18 ? '<text class="glab" x="' + (x + cw/2) + '" y="' + (y + hh/2 + 4) +
-              '" text-anchor="middle" fill="#14100A">' + Math.round(pp) + '</text>' : '');
+              '" text-anchor="middle" style="fill:' + BAND_TXT + '">' +
+              Math.round(pp) + '</text>' : '');
         });
       }
       g += '</g>';
@@ -10550,6 +10673,22 @@ function mnKpi_(l, v, u, sub){
  *   数字だけが3つ並んでいて、いつの・だれの・どこの記録なのかが
  *   どこにも書いてありませんでした。
  */
+/*
+ * 何で絞っているかを、札にして並べます（ご指摘・2026/12/08）。
+ *  ★1本の長い文にすると、走りながらでは読み飛ばされます。
+ *    「いつの」「だれの」「どの曜日」「どの乗り場」を、分けて並べます。
+ *  ★字は真っ白。図より先に目に入る大きさにします。
+ */
+function condChips_(){
+  const day = (DAY_CHIPS.filter(function (d){ return d.k === onlyDay; })[0] || {}).n || 'すべての曜日';
+  const pl  = onlyPlace ? (splitSel(onlyPlace).place || onlyPlace) : 'すべての乗り場';
+  return [['期間', periodShort_()], ['だれの', onlyMine ? '自分だけ' : '全員'],
+          ['営業曜日', day], ['乗り場', pl]]
+    .map(function (x){
+      return '<span class="cch"><i>' + esc(x[0]) + '</i>' + esc(x[1]) + '</span>';
+    }).join('');
+}
+
 function mnCond_(){
   const day = (DAY_CHIPS.filter(function (d){ return d.k === onlyDay; })[0] || {}).n || 'すべての曜日';
   const pl  = onlyPlace ? (splitSel(onlyPlace).place || onlyPlace) : 'すべての乗り場';
@@ -10632,9 +10771,14 @@ function mnBar_(title, sub, items, orange, extra){
   return '<div class="card mncard' + (orange ? ' o' : '') + '">' +
     '<div class="mnhead"><b>' + esc(title) + '</b><span class="sub">' + esc(sub) + '</span>' +
     '<span class="mnbadge">最高：' + esc(best.k) + '<br><i>' + yen(best.v) + '</i></span></div>' +
+    /* ★★★ 何のデータかを、題のすぐ下に はっきり出します
+           （ご指摘・2026/12/08「もっと、具体的に、なんの乗り場や
+             日常などのなんのデータなのかが一目でわかるような形に」）。
+         前は、図の**下**に薄い字で1行あるだけでした。
+         走りながら見るものなので、図より先に目に入る所へ置きます。 */
+    '<div class="mncond">' + condChips_() + '</div>' +
     '<div class="mnbars">' + bars + '</div>' +
     '<div class="mnx">' + items.map(i => '<span>' + esc(i.k) + '</span>').join('') + '</div>' +
-    '<p class="note">' + esc(mnCond_()) + '</p>' +
     '<p class="note">棒＝1本の平均金額（千円）・' +
     items.reduce((a, b) => a + b.n, 0) + '件です。' +
     '<b>棒を押すと、その中身（乗り場と金額）が出ます。</b>' +
@@ -10730,6 +10874,8 @@ function mnPlace_(R, title, pick){
   const mx = list[0].n;
   return '<div class="card mncard"><div class="mnhead"><b>' + esc(title) + '</b>' +
     '<span class="sub">' + (pick ? '多い順' : '3件以上・多い順') + '</span></div>' +
+    /* ★何のデータかを、題のすぐ下に出します（ご指摘・2026/12/08） */
+    '<div class="mncond">' + condChips_() + '</div>' +
     list.map(function (x){
       const id = mnDetPut_(title + '　' + x.p, by[x.p]);
       return '<button class="mnrow" type="button" data-mnd="' + id + '">' +

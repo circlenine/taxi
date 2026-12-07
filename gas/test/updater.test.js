@@ -5929,13 +5929,33 @@ console.log('\n■ ★止まったときだけ、再開の予約を立てる（�
   t(triggers.filter(x => x.getHandlerFunction() === 'updResumeFire').length === 0,
     '★★何度見にきても、動いているうちは予約しない');
 
-  // ② 25分こえて止まった → 予約する
+  /*
+   * ②-0 ★★★ 上限と書いていないのに、40分で鳴らさない
+   *   （ご指摘・2026/12/08「lineへの不要な通知も止まってません」）。
+   *   ふだんの作業でも 25分は すぐ空きます。そのたびに予約が立ち、
+   *   5時間後に「再開できます」が鳴っていました。
+   *   上限と書いていないときは、90分 待ちます。
+   */
   setWork({ state: 'working', at: iso(now - 40 * 60000) });
   W();
+  t(triggers.filter(x => x.getHandlerFunction() === 'updResumeFire').length === 0,
+    '★★★上限と書いていなければ、40分では鳴らさない（ふだんの作業）');
+  {
+    const u5 = fs.readFileSync(path.join(__dirname, '..', '005-Updater.gs'), 'utf8');
+    t(/const UPD_STALL_LONG_MIN = 90;/.test(u5) &&
+      /function updStallMin_\(j\)/.test(u5),
+      '　 待つ分数は、足あとの中身で変える');
+  }
+
+  // ② それでも止まったまま（90分こえた）→ 予約する
+  reset([]); props['GH_REPO'] = 'circlenine/taxi'; props['GH_BRANCH'] = 'main';
+  triggers.length = 0;
+  setWork({ state: 'working', at: iso(now - 100 * 60000) });
+  W();
   const t1 = triggers.filter(x => x.getHandlerFunction() === 'updResumeFire');
-  t(t1.length === 1, '★★止まったときだけ、予約を立てる');
+  t(t1.length === 1, '★★ほんとうに止まったときだけ、予約を立てる');
   const fire = t1[0]._at ? t1[0]._at.getTime() : 0;
-  const want = (now - 40 * 60000) + 5 * 60 * 60000;
+  const want = (now - 100 * 60000) + 5 * 60 * 60000;
   t(Math.abs(fire - want) < 120000,
     '★resetAt が無ければ、止まった時刻＋5時間（5時間枠）',
     new Date(fire).toISOString());
@@ -5993,15 +6013,15 @@ console.log('\n■ ★止まったときだけ、再開の予約を立てる（�
   reset([]); props['GH_REPO'] = 'circlenine/taxi'; props['GH_BRANCH'] = 'main';
   triggers.length = 0;
   const n8 = Date.now();
-  // 止まったのは40分前。再開できるのは その5時間後＝まだ先
-  setWork({ state: 'working', at: iso(n8 - 40 * 60000) });
+  // 止まったのは100分前。再開できるのは その5時間後＝まだ先
+  setWork({ state: 'working', at: iso(n8 - 100 * 60000) });
   W();
   t(triggers.filter(x => x.getHandlerFunction() === 'updResumeFire').length === 1,
     '★止まったので、1回だけ予約が立つ');
   F('updResumeFire')();                       // その時刻が来て、鳴った
   t(triggers.filter(x => x.getHandlerFunction() === 'updResumeFire').length === 0,
     '　 鳴ったあと、予約そのものは片づく');
-  t(props['UPD_WORK_ARMED'] === String(Date.parse(iso(n8 - 40 * 60000))),
+  t(props['UPD_WORK_ARMED'] === String(Date.parse(iso(n8 - 100 * 60000))),
     '★★鳴ったあとも「もう鳴らした」札は残す');
   // ここから3分おきの見張りが何度来ても、二度と鳴らない
   W(); W(); W(); W(); W();
@@ -6027,7 +6047,7 @@ console.log('\n■ ★止まったときだけ、再開の予約を立てる（�
   const n10 = Date.now();
   const dk = F('updDayKey_')(n10);
   props['UPD_RESUME_DAY'] = dk; props['UPD_RESUME_CNT'] = '3';
-  setWork({ state: 'working', at: iso(n10 - 40 * 60000) });
+  setWork({ state: 'working', at: iso(n10 - 100 * 60000) });
   t(W() === false, '★★きょう3回 鳴っていたら、もう立てない（安全網）');
   t(triggers.filter(x => x.getHandlerFunction() === 'updResumeFire').length === 0,
     '　 予約も立てない');
@@ -6042,7 +6062,7 @@ console.log('\n■ ★止まったときだけ、再開の予約を立てる（�
   reset([]); props['GH_REPO'] = 'circlenine/taxi'; props['GH_BRANCH'] = 'main';
   triggers.length = 0;
   const n11 = Date.now();
-  setWork({ state: 'working', at: iso(n11 - 40 * 60000) });
+  setWork({ state: 'working', at: iso(n11 - 100 * 60000) });
   W(); F('updResumeFire')();
   t(!!props['UPD_WORK_ARMED'], '　 1回目の札が立っている');
   setWork({ state: 'working', at: iso(n11) });              // 動き出した

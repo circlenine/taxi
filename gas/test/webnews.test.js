@@ -3022,8 +3022,8 @@ console.log('■ 記録の表と、色の決まり（ご指示・2026/11/12）')
   t(/'平均・' \+ c\.n \+ '件'/.test(app), '★★★マスの下に「平均・〇件」と書く');
   t(/マスの数字は1本の平均金額、下は件数です/.test(app), '★★★表の上にも、平均だとはっきり書く');
   t(/一番濃いマスの平均/.test(app), '　 色の案内も「平均」と書く');
-  t(/style="font-size:\$\{fz1\}px"/.test(app),
-    '　 字の大きさは style で指定する（font-size の決まりに負けないため）');
+  t(/style="font-size:\$\{fz1\}px;fill:/.test(app),
+    '　 字の大きさも色も style で指定する（.glab の決まりに負けないため）');
 
   /* ⑥-11 「¥〇〇/h」は、台帳のどこにも残さない。
           ご指示（2026/11/13）「￥〇〇/h って計算は全部却下です、
@@ -3093,8 +3093,37 @@ console.log('■ 記録の表と、色の決まり（ご指示・2026/11/12）')
     && /c:'#F0A33B'/.test(app) && /c:'#FF8ACB'/.test(app),
     '　 色は 濃いグレー・薄いグレー・青・オレンジ・ピンク');
   t(!/c:'#FFFFFF'/.test(app), '★★★帯に 真っ白は使わない（数字が読めなくなる）');
-  t(/\.bandbar span\{[^}]*color:#121A28/.test(css2()),
+  /* ★帯に乗せる字の色は、1か所（BAND_TXT）で決めます。
+       5段階の色は どれも明るいので、白い字は読めません
+       （ショートの上では1.38倍。下限は4.5倍）。 */
+  t(/const BAND_TXT = '#121A28';/.test(app) &&
+    /\.bandbar span\{[^}]*color:#121A28/.test(css2()),
     '★★★帯の中の数字は、濃い色（どの帯でも読める）');
+  /* ★絵（SVG）の中は style で書く。class（.glab）が白で上書きするため。
+       実際に3か所、白いままになっていました。 */
+  t(!/text-anchor="middle" fill="#14100A"/.test(app) &&
+    (app.match(/fill:' \+ BAND_TXT|fill:\$\{t>\.55\?BAND_TXT/g) || []).length >= 3,
+    '★★★絵の中の数字も、必ず style で色を書く（白に上書きされない）');
+  {
+    /* 5段階 ぜんぶの上で、4.5倍以上あることを測ります */
+    const lum = function (h){
+      const v = [1, 3, 5].map(function (i){
+        const c = parseInt(h.substr(i, 2), 16) / 255;
+        return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+      });
+      return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2];
+    };
+    const seg = app.slice(app.indexOf('const BANDS = ['), app.indexOf('function fareBand'));
+    const cols = (seg.match(/c:'(#[0-9A-Fa-f]{6})'/g) || []).map(function (x){ return x.slice(3, 10); });
+    const tx = lum('#121A28');
+    let worst = 99;
+    cols.forEach(function (c){
+      const a = lum(c);
+      worst = Math.min(worst, (Math.max(a, tx) + 0.05) / (Math.min(a, tx) + 0.05));
+    });
+    t(cols.length === 5 && worst >= 4.5,
+      '★★★5段階ぜんぶの上で、帯の数字が読める（' + worst.toFixed(1) + '倍）');
+  }
   t(/function isLong\(v\)\{ return !isUnk\(v\) && \(\+v\) >= FARE_LONG_MIN; \}/.test(app),
     '★★★ロング率は、これまでどおり ¥10,000以上（超ロングもふくむ）');
   t(!/#FF6A60|#F2C14E|#6FB7FF/.test(app), '　 画面ごとに違う色が、残っていない');
@@ -5371,11 +5400,22 @@ console.log('\n■ ピンの場所を、自分で決める（ご指示・2026/11
     '★★★決めた場所を読み込む');
   t(/try \{ fx = placeFix\[pkey\(p\)\]; \} catch \(e\) \{ fx = null; \}/.test(app),
     '★★★決めた場所は、もとの表より先に使う');
-  /* ★決めた乗り場は、上の一覧から外し、【自分で決めたピン】の
-       【修正】から直します（ご指示・2026/12/07）。 */
+  /* ★一覧は、**地図に立っているピンと、そのまま同じ**にします
+       （ご指示・2026/12/08「マップにピンが立ってるものに対して連動して
+         マップ一覧として表を表示させて、ピンを編集ボタンも追加して」）。
+     ★「ピンの乗り場」と「自分で決めたピン」の2つに分かれていたので、
+       地図に出ているものと、一覧が食い違っていました。 */
   t(/data-pinset="/.test(app), '　 場所を決める・直すボタンがある');
-  t(/filter\(function \(o\)\{ return !placeFix\[o\.key\]; \}\)/.test(app),
-    '★★★いちど決めた乗り場は、上の一覧に出さない');
+  t(/マップ一覧（地図のピン）/.test(app),
+    '★★★地図のピンと、そのまま同じ一覧を1つだけ出す');
+  t(/'">ピンを修正<\/button><\/td><\/tr>'/.test(app),
+    '★★★どの行からも、ピンの場所を直せる');
+  t(!/\+ missCard \+ fixCard_\(\)/.test(app),
+    '　 【自分で決めたピン】の欄は、もう出さない');
+  t(/function fixCard_\(\)/.test(app),
+    '　 ただし、係は消していない（戻したくなったら呼ぶだけ）');
+  t(/placeFix\[o\.key\] \? '<em class="pmine">自分で決めた<\/em>' : ''/.test(app),
+    '　 自分で決めたものは、一覧の中でそう分かる');
   t(/\.psmap\{height:/.test(css), '　 その見た目もある');
 
   /* 台帳の棚と、守り（RLS）。消せるのは 本人と まーく様だけ */
@@ -6847,6 +6887,55 @@ console.log('\n■ 指で、車をつかんで動かせる（ご指摘・2026/12
     '　 1回かぎりのひとことは、ふだんのふきだしに渡す');
 }
 
+console.log('\n■ 使い方の押さえどころを、案内に入れる（ご指示・2026/12/08）');
+{
+  /* ★「各自の折りたたまれてるところの説明はしてくれないと、
+         表示方法が分かりません」 */
+  const seg = app.slice(app.indexOf('const TUT_STEPS = ['),
+                        app.indexOf('function tutDone'));
+  t(/▼ を押すと、中が開く/.test(seg),
+    '★★★たたんである所の開き方を、必ず案内する');
+  t(/【≡ 絞り込み】が、一番 大事/.test(seg),
+    '★★★絞り込みの開き方と、4つの中身を案内する');
+  t(/表や棒は、押したら中身が出る/.test(seg),
+    '　 押すと1件ずつ出ることも案内する');
+  t(/【メニュー】の中に、残りの画面も ぜんぶ入ってる/.test(seg),
+    '　 残りの画面の行き方も案内する');
+}
+
+console.log('\n■ 雨の強さに合わせた背景（ご指示・2026/12/08）');
+{
+  /* ★「車のイラストですが、雨の時は雨量に応じた背景に
+         ちゃんと適用してください」 */
+  t(/mmNow: isFinite\(Number\(cur\.precipitation\)\)/.test(app),
+    '★★★いまの雨量（1時間あたりのミリ）を持つ');
+  t(/const BN_RAIN_LV = \[/.test(app) && /function bnRainLv_\(wx\)/.test(app),
+    '★★★雨量から、強さ（弱い雨〜激しい雨）を決める');
+  /* 気象庁の分け方（1・3・10ミリ）と そろっていること */
+  t(/if \(mm <  1\) return BN_RAIN_LV\[1\];/.test(app) &&
+    /if \(mm <  3\) return BN_RAIN_LV\[2\];/.test(app) &&
+    /if \(mm < 10\) return BN_RAIN_LV\[3\];/.test(app),
+    '　 分け方は 1・3・10ミリ');
+  t(/const mm = \(wx\.mmNow == null\) \? 2 : wx\.mmNow;/.test(app),
+    '★★★雨量が読めなくても、止めない（「雨」として描く）');
+  t(/function bnDim_\(hex, k\)/.test(app) &&
+    /const skyA = rn\.dim \? bnDim_\(sky\.a, rn\.dim\) : sky\.a;/.test(app),
+    '★★★空の色も、雨量のぶん 暗くする');
+  t(/'<g class="bnrain lv' \+ rn\.lv \+ '">'/.test(app),
+    '　 雨つぶの数・太さ・濃さも、強さで変わる');
+  t(/\.bnrain\.lv4 line\{animation-duration:\.55s\}/.test(css2()),
+    '　 強いほど、速く落ちる');
+  t(/if \(rn\.lv >= 3\) \{/.test(app) && /class="bnsplash"/.test(app),
+    '　 強い雨からは、道に はねが出る');
+  t(/\.bnsplash\}/.test(css2()) || /\.bnsplash\{animation:none\}/.test(css2()) ||
+    /\n  \.bnsplash\{animation:none\}/.test(css2()) ||
+    /bnrain line,\n  \.bnsplash\{animation:none\}/.test(css2()),
+    '★★★動きを切っておられる画面では、1つも動かさない');
+  /* 雨量が0のときは、1本も出さない */
+  t(/if \(!wx \|\| !wx\.rainNow\) return BN_RAIN_LV\[0\];/.test(app),
+    '　 降っていないときは、雨を出さない');
+}
+
 console.log('\n■ パーセントの帯を、記録ページとそろえる（ご指示・2026/12/07）');
 {
   /* ★「パーセンテージグラフの表示はしっかり統一してください。
@@ -6893,8 +6982,15 @@ console.log('\n■ Googleスクリプトと台帳で、数え方をそろえる�
   t(/区分どうしを比べる図なので、ここだけ 曜日の絞り込みは掛けていません。/.test(app),
     '★★★外したことを、図に必ず書く（黙って変えない）');
   /* どの図にも「いつの・だれの・どの曜日・どの乗り場か」を出す */
-  t(/'<p class="note">' \+ esc\(mnCond_\(\)\) \+ '<\/p>' \+/.test(app),
-    '★★★どの図にも、何で絞っているかを書く（数が違う理由が分かるように）');
+  /* ★図の**下**に薄い字で1行では、走りながら読めませんでした。
+       題のすぐ下に、札にして分けて並べます（ご指摘・2026/12/08）。 */
+  t(/function condChips_\(\)/.test(app) &&
+    (app.match(/'<div class="mncond">' \+ condChips_\(\) \+ '<\/div>'/g) || []).length >= 2,
+    '★★★どの図にも、何のデータかを題のすぐ下に書く');
+  t(/\['期間', periodShort_\(\)\], \['だれの', onlyMine \? '自分だけ' : '全員'\]/.test(app),
+    '　 いつの・だれの・どの曜日・どの乗り場を、分けて並べる');
+  t(/\.mncond\{display:flex;flex-wrap:wrap/.test(css2()),
+    '　 札が増えても、横に動かさず 折り返す');
 }
 
 console.log('\n■ ふきだしの顔と名前（ご指摘・2026/12/03）');
