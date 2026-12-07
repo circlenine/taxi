@@ -883,6 +883,9 @@ footer{color:var(--muted);font-size:11px;text-align:center;padding:26px 8px 0;li
 .mncond .cch i{font-style:normal;font-size:10px;font-weight:700;
   color:#FFFFFF;opacity:.7}
 
+/* ★「前の夜」の札。いま走っている夜のぶんだと分かるように（2026/12/08） */
+.evkyo.pre{background:var(--ink3);border:1px solid var(--line);color:#FFFFFF}
+
 /* ★並んで乗せられた割合（ご指摘・2026/12/08）。
      ロング率とは別の話なので、行を分けて出します。 */
 .mrow .mgot{grid-area:g;font-size:12px;color:#FFFFFF;opacity:.95;

@@ -2,7 +2,14 @@
  * ================================================================
  *  会場・イベント情報あつめ（006-Venue.gs）
  *
- *  ★★★  V136ver  （2026/12/07）  ★★★
+ *  ★★★  V137ver  （2026/12/08）  ★★★
+ *
+ *  [V137ver]
+ *  ・前の夜の催しを、乗務が終わる朝6時まで残すようにした
+ *    ★0時すぎに紙を置き直すと「きょう・あす」に入れ替わり、
+ *      いま走っている夜の公演が、紙から消えていた。
+ *      7日の夜に走っている人が、0時をすぎた時点で
+ *      7日の公演を振り返れなかった。
  *
  *  [V136ver]
  *  ・様子の紙が置き直せず、しくじりが出続けていたのを直した
@@ -1957,7 +1964,7 @@
  */
 
 /** このファイルのバージョン */
-const VN_VERSION = "V136ver";
+const VN_VERSION = "V137ver";
 
 /*
  * ★催しの名前ではなく「ページの名前」だと分かる言葉
@@ -12761,8 +12768,21 @@ function vnFeedPush_(force) {
   try {
     if (typeof updRepo_ !== "function" || typeof updGhHeaders_ !== "function") return false;
     const now = new Date();
+    /*
+     * ★★★ 前の夜の分も、乗務が終わるまで残します（ご指摘・2026/12/08）。
+     *
+     *   夜勤は 日付をまたぎます。0時すぎに置き直すと、
+     *   中身が「きょう・あす」に入れ替わり、
+     *   **いま走っている夜の公演が、紙から消えて**いました。
+     *   7日の夜に走っている人が、0時をすぎた時点で
+     *   7日の公演を振り返れなくなります。
+     *
+     *   朝6時までは「きのう」も入れます（記録の営業日と同じ区切りです）。
+     */
+    const d0 = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
     const d1 = new Date(now.getFullYear(), now.getMonth(), now.getDate());
     const d2 = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+    const night = (now.getHours() < 6);        /* 朝6時までは、前の夜の続き */
     const key = function (d) {
       return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2);
     };
@@ -12789,10 +12809,10 @@ function vnFeedPush_(force) {
 
     const body = {
       at: Utilities.formatDate(now, "Asia/Tokyo", "yyyy-MM-dd HH:mm"),
-      days: [
+      days: (night ? [{ d: key(d0), list: vnFeedDay_(d0), last: true }] : []).concat([
         { d: key(d1), list: vnFeedDay_(d1) },
         { d: key(d2), list: vnFeedDay_(d2) }
-      ]
+      ])
     };
     const text = JSON.stringify(body, null, 1);
 
