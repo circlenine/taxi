@@ -631,7 +631,15 @@ function wbDayType_(d) {
   const hol = (typeof isHoliday_ === "function") ? isHoliday_(d) : false;
   if (w === 0 || hol) return "日祝";
   if (w === 6) return "土曜";
-  if (w === 5) return "金曜";
+  /*
+   * ★★★ 祝前日も「金曜」に入れます（まーく様のご指示）。
+   *   次の日が休みなら、終電を気にせず飲むので、動き方は金曜と同じです。
+   *   ここだけ入れ忘れていたので、**台帳（TAXI NOTE）と数が食い違って**
+   *   いました。同じ日の同じ記録が、こちらでは「平日」、
+   *   あちらでは「金・祝前日」に入っていました。
+   */
+  const eve = (typeof isHoliEve_ === "function") ? isHoliEve_(d) : false;
+  if (w === 5 || eve) return "金曜";
   return "平日";
 }
 

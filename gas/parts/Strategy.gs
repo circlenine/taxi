@@ -55,7 +55,11 @@ function stDayType_(date) {
   const w = date.getDay();
   if (w === 0 || isHoliday_(date)) return "日祝";
   if (w === 6) return "土曜";
-  if (w === 5) return "金曜";
+  /* ★祝前日も「金曜」に入れます（まーく様のご指示）。
+       次の日が休みなら、終電を気にせず飲むため。
+       ここだけ入れ忘れていて、台帳（TAXI NOTE）と数が食い違っていました。 */
+  const eve = (typeof isHoliEve_ === "function") ? isHoliEve_(date) : false;
+  if (w === 5 || eve) return "金曜";
   return "平日";
 }
 const ST_DAY_TYPES = ["平日", "金曜", "土曜", "日祝"];

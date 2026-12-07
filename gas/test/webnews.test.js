@@ -6846,6 +6846,39 @@ console.log('\n■ 指で、車をつかんで動かせる（ご指摘・2026/12
     '　 1回かぎりのひとことは、ふだんのふきだしに渡す');
 }
 
+console.log('\n■ Googleスクリプトと台帳で、数え方をそろえる（ご指摘・2026/12/07）');
+{
+  /* ★ご指摘「Googleスクリプトと、webサイトで表示が違うのは何故ですか？」
+       ① 祝前日を、片方は「金曜」、片方は「平日」に入れていました。
+          同じ日の同じ記録が、画面によって別の区分に入っていました。
+       ② 台帳の「営業曜日べつ」の図が、曜日の絞り込みを受けていて、
+          棒が1本しか立っていませんでした。区分どうしを比べる図なのに。 */
+  const E = fs.readFileSync(path.join(G, '002-Extras.gs'), 'utf8');
+  const WA = fs.readFileSync(path.join(G, '004-WebApp.gs'), 'utf8');
+  const SP = fs.readFileSync(path.join(G, 'parts', 'Strategy.gs'), 'utf8');
+  const WP = fs.readFileSync(path.join(G, 'parts', 'WebApp.gs'), 'utf8');
+  [['002-Extras.gs', E], ['004-WebApp.gs', WA],
+   ['parts/Strategy.gs', SP], ['parts/WebApp.gs', WP]].forEach(function (x){
+    const fn = x[1].slice(x[1].search(/function (st|wb)DayType_/));
+    t(/w === 5 \|\| eve/.test(fn.slice(0, 700)),
+      '★★★' + x[0] + '：祝前日も「金曜」に入れる');
+  });
+  /* 組み立て前（parts）と 組み立て後が、ずれていないこと */
+  t(/isHoliEve_/.test(E) && /isHoliEve_/.test(WA),
+    '　 組み立て後のファイルにも、ちゃんと入っている');
+  /* 台帳の「営業曜日べつ」は、曜日の絞りを外す */
+  t(/const visibleAllDay = \(\) => records\.filter/.test(app) &&
+    !/visibleAllDay[\s\S]{0,400}?onlyDay/.test(app),
+    '★★★台帳：曜日べつの図は、曜日の絞り込みを外して数える');
+  t(/const AD = visibleAllDay\(\)\.filter\(hasFare\);/.test(app),
+    '　 その図だけが使う（ほかの図は、これまでどおり）');
+  t(/区分どうしを比べる図なので、ここだけ 曜日の絞り込みは掛けていません。/.test(app),
+    '★★★外したことを、図に必ず書く（黙って変えない）');
+  /* どの図にも「いつの・だれの・どの曜日・どの乗り場か」を出す */
+  t(/'<p class="note">' \+ esc\(mnCond_\(\)\) \+ '<\/p>' \+/.test(app),
+    '★★★どの図にも、何で絞っているかを書く（数が違う理由が分かるように）');
+}
+
 console.log('\n■ ふきだしの顔と名前（ご指摘・2026/12/03）');
 {
   /* 「名前と顔が被りすぎてるので ちゃんと調整してください」

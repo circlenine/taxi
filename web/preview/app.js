@@ -783,6 +783,19 @@ const visible = () => records.filter(r =>
   (!onlyBig   || recBig(r) === onlyBig) &&
   (!onlyDay   || dayCls(r.date) === onlyDay) &&
   inPeriod(r));
+/*
+ * ★「営業曜日べつ」のグラフだけは、**営業曜日の絞りを外して**数えます。
+ *   区分どうしを比べる図なので、1つの区分だけに絞ると
+ *   棒が1本しか立たず、何も比べられません
+ *   （ご指摘・2026/12/07「Googleスクリプトと、webサイトで表示が違う」）。
+ *   ほかの絞り（乗り場・期間・だれの）は、そのまま効きます。
+ */
+const visibleAllDay = () => records.filter(r =>
+  (!onlyMine  || r.user_id === ME.user.id) &&
+  (!onlyPlace || hitPlace(r)) &&
+  (!onlyCat   || recCat(r) === onlyCat) &&
+  (!onlyBig   || recBig(r) === onlyBig) &&
+  inPeriod(r));
 const canEdit = r => r.user_id === ME.user.id || ME.profile.is_admin;
 const sorted  = () => [...visible()].sort((a,b) => a.date === b.date ? b.dep - a.dep : (a.date < b.date ? 1 : -1));
 
@@ -10592,7 +10605,7 @@ function popBox_(title, html){
   box.addEventListener('click', function (e){ if (e.target === box) close(); });
 }
 
-function mnBar_(title, sub, items, orange){
+function mnBar_(title, sub, items, orange, extra){
   const ok = items.filter(i => i.v > 0);
   if (!ok.length) return '';
   const max = Math.max.apply(null, ok.map(i => i.v));
@@ -10612,9 +10625,11 @@ function mnBar_(title, sub, items, orange){
     '<span class="mnbadge">最高：' + esc(best.k) + '<br><i>' + yen(best.v) + '</i></span></div>' +
     '<div class="mnbars">' + bars + '</div>' +
     '<div class="mnx">' + items.map(i => '<span>' + esc(i.k) + '</span>').join('') + '</div>' +
+    '<p class="note">' + esc(mnCond_()) + '</p>' +
     '<p class="note">棒＝1本の平均金額（千円）・' +
     items.reduce((a, b) => a + b.n, 0) + '件です。' +
-    '<b>棒を押すと、その中身（乗り場と金額）が出ます。</b></p></div>';
+    '<b>棒を押すと、その中身（乗り場と金額）が出ます。</b>' +
+    (extra ? '<br>' + esc(extra) : '') + '</p></div>';
 }
 
 /*
@@ -10675,12 +10690,16 @@ function mnMove_(R){
              v: g.length ? g.reduce((a, r) => a + (+r.fare || 0), 0) / g.length : 0 };
   }), false));
 
+  /* ★ここだけ、営業曜日の絞りを外します（区分どうしを比べる図のため）。
+         絞ったままだと、棒が1本しか立たず、比べる意味がありません。
+         外したことは、下の一文に必ず書きます（黙って変えない）。 */
+  const AD = visibleAllDay().filter(hasFare);
   H.push(mnBar_('営業曜日べつ 平均金額', '1本当たり',
     ['平日', '金・祝前日', '土', '日・祝'].map(t => {
-      const g = F.filter(r => dayName(r.date) === t);
+      const g = AD.filter(r => dayName(r.date) === t);
       return { k: t, n: g.length, rows: g,
                v: g.length ? g.reduce((a, r) => a + (+r.fare || 0), 0) / g.length : 0 };
-    }), true));
+    }), true, '区分どうしを比べる図なので、ここだけ 曜日の絞り込みは掛けていません。'));
 
   H.push(mnPlace_(R, 'ロングが出た乗り場', r => isLong(r.fare)));
   return H.join('');

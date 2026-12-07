@@ -7,9 +7,12 @@ Strategy.gs / Opucha.gs / ChartFit.gs を Extras.gs に束ねる。
 """
 import pathlib, re, sys
 
-VERSION = "E005ver"
-DATE = "2026/09/06"
-CHANGELOG = """ *  [E005ver] 乗り場 → Googleマップ（MapLink）を、このファイルに同梱した
+VERSION = "E006ver"
+DATE = "2026/12/07"
+CHANGELOG = """ *  [E006ver] 🗓 祝前日を「金曜」の区分に入れた（これまで「平日」だった）
+ *    ★台帳（TAXI NOTE）は はじめから「金・祝前日」で数えていたので、
+ *      同じ日の同じ記録が、画面によって別の区分に入っていた。
+ *  [E005ver] 乗り場 → Googleマップ（MapLink）を、このファイルに同梱した
  *   ・G列の乗り場をタップすると Googleマップ が開く
  *   ・001-Code.gs の整形が終わるたびに、自動で貼り直す
  *   ・行き先が違うものは メニュー「🗺 マップの行き先を確認する」で一覧できる
