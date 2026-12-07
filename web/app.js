@@ -3088,7 +3088,9 @@ function carDragEnd_(){
         if (d.el.classList.contains('held') || d.el.classList.contains('grab')) return;
         d.el.classList.remove('face');
         const card = d.el.closest('.bncard'), bub = card && card.querySelector('.bnbub');
-        if (bub && card && !card.querySelector('.bncar.held')) { bub.hidden = true; bub.innerHTML = ''; }
+        if (bub && card && !card.querySelector('.bncar.held')) {
+          bub.hidden = true; bub.innerHTML = ''; card.classList.remove('carspeak');
+        }
       } catch (e) {}
     }, 1200);
     const g = d.el.querySelector('.bndrag');
@@ -3269,6 +3271,10 @@ function carBub_(el, line){
     bub.querySelector('.bnbn').textContent = nm || 'だれか';
     bub.querySelector('.bnbt').textContent = line;
     bub.hidden = false;
+    /* ★ふきだしは、いちどに1つだけ（ご指示・2026/12/07
+         「そもそも、ふきだしの同時出しはやめてください」）。
+       車がしゃべっている間は、右上のふきだしを ひっこめます。 */
+    card.classList.add('carspeak');
     /* 車のいる所の まうえに置きます（絵の はしからは出しません） */
     const r = el.getBoundingClientRect(), c = card.getBoundingClientRect();
     const w = bub.offsetWidth || 150;
@@ -3298,7 +3304,7 @@ function carBub_(el, line){
      *   むりに出すと、天気の字の上に乗ってしまいます。
      *   顔は窓から出るので、だまっているわけではありません。
      */
-    if (low < safe) { bub.hidden = true; return; }
+    if (low < safe) { bub.hidden = true; card.classList.remove('carspeak'); return; }
     let y = (above >= safe) ? above : ((below <= low) ? below : safe);
     y = Math.max(safe, Math.min(y, low));
     bub.style.top = y + 'px';
@@ -3354,7 +3360,9 @@ function bnFaceGo_(){
       if (el.classList.contains('held') || el.classList.contains('grab')) return;
       el.classList.remove('face');
       const bub = card.querySelector('.bnbub');
-      if (bub && !card.querySelector('.bncar.held')) { bub.hidden = true; bub.innerHTML = ''; }
+      if (bub && !card.querySelector('.bncar.held')) {
+        bub.hidden = true; bub.innerHTML = ''; card.classList.remove('carspeak');
+      }
     } catch (e) {}
   }, 4200);
 }
@@ -3370,7 +3378,7 @@ function carHold_(el){
     /* いま止まっている車を、ぜんぶ 放します */
     const held = card.querySelectorAll('.bncar.held');
     for (let i = 0; i < held.length; i++) held[i].classList.remove('held');
-    if (bub) { bub.hidden = true; bub.innerHTML = ''; }
+    if (bub) { bub.hidden = true; bub.innerHTML = ''; card.classList.remove('carspeak'); }
     if (carHold_.t) { clearTimeout(carHold_.t); carHold_.t = 0; }
     /* もう一度 押したときは、放すだけです */
     if (was) return;
@@ -3611,21 +3619,30 @@ function bnHapSvg_(k){
  *    画面にも、そう書きます（本当の見込みだと思われると困るため）。
  *  ★出てくる乗り場だけは、**本当にロングが出た乗り場**から選びます。
  *    無い所の名前を出すと、知らない乗り場を探しにいかせてしまいます。
- *  ★結果は その日かぎり。開き直しても変わりません（1日1つ）。
+ *  ★押すたびに 中身が変わります（ご指摘・2026/12/07
+ *    「押せ！の後の内容ですが、全て同じものしか出てきてませんが？」）。
+ *    前は「その日かぎり」で、1日のうちは 何度 押しても
+ *    同じ乗り場・同じ時間・同じ行き先しか出ていませんでした。
+ *    占いなので、押すたびに引き直すほうが楽しめます。
  * ================================================================ */
 const BN_TOI = ['奈良', '京都', '滋賀', '和歌山', '三重', '神戸', '姫路',
-                '岡山', '名古屋', '福井', '伊勢', '白浜'];
-/** その日の数（同じ日は、だれが見ても同じ結果） */
-function bnSeed_(){
-  const d = new Date();
-  const u = String((ME && ME.user && ME.user.id) || '');
-  let h = d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate();
-  for (let i = 0; i < u.length; i++) h = (h * 31 + u.charCodeAt(i)) % 99991;
-  return h;
-}
-/** きょうの占い（乗り場は、本当にロングが出た所から） */
+                '岡山', '名古屋', '福井', '伊勢', '白浜', '天橋立', '城崎',
+                '高野山', '鳥羽', '彦根', '有馬', '淡路島', '関空'];
+/** 当たりの札（上に出る大きな字） */
+const BN_HIT = ['大当たり', '激アツ', '超特大', '確変', '全ツッパ',
+                '特大フィーバー', '伝説', '神引き'];
+/** しめの ひとこと */
+const BN_URA_SHIME = ['きょうは、手が止まらんで。', '財布、厚なるな。',
+                      'メーター、見とけよ。', '帰る時間は、忘れとけ。',
+                      '無線、鳴るで。', '長いのが、1本 来る。',
+                      '腹くくって、行ってこい。', 'きょうは、ツイてる。'];
+/** 金額の見当（占いなので、幅のある言い方にします） */
+const BN_URA_KANE = ['万超え', '1万5千 超え', '2万 超え', '3万 見えた',
+                     'メーター振り切り'];
+/** 1つ、でたらめに引きます */
+function bnPick_(a){ return a[Math.floor(Math.random() * a.length)]; }
+/** 占い（押すたびに引き直します。乗り場は、本当にロングが出た所から） */
 function bnUranai_(){
-  const h = bnSeed_();
   let pl = [];
   try {
     const R = records.filter(function (r){
@@ -3634,10 +3651,12 @@ function bnUranai_(){
     pl = [...new Set(R.map(function (r){ return r.place; }))];
     if (!pl.length) pl = [...new Set(records.map(function (r){ return r.place; }).filter(Boolean))];
   } catch (e) { pl = []; }
-  const place = pl.length ? pl[h % pl.length] : '';
-  const toi = BN_TOI[(h >> 3) % BN_TOI.length];
-  const hour = 17 + ((h >> 5) % 12);
-  return { place: place, toi: toi,
+  const hour = 17 + Math.floor(Math.random() * 12);
+  return { place: pl.length ? bnPick_(pl) : '',
+           toi: bnPick_(BN_TOI),
+           kane: bnPick_(BN_URA_KANE),
+           hit: bnPick_(BN_HIT),
+           shime: bnPick_(BN_URA_SHIME),
            hour: (hour >= 24 ? hour - 24 : hour) + '時台' };
 }
 /* ================================================================
@@ -3829,15 +3848,21 @@ function bnFever_(){
     const u = bnUranai_();
     /* ★結果も、同じ絵の中に収めます。字数は絵の高さに合わせて short に */
     box.querySelector('.fvbox').innerHTML =
-      '<div class="fvhit">大当たり</div>' +
+      '<div class="fvhit">' + esc(u.hit) + '</div>' +
       '<div class="fvres">' +
         (u.place ? '<p class="b">' + esc(u.place) + '</p>' : '') +
-        '<p class="b2">' + esc(u.hour) + '　' + esc(u.toi) + 'まで ロング</p>' +
+        '<p class="b2">' + esc(u.hour) + '　' + esc(u.toi) + 'まで ' +
+          esc(u.kane) + '</p>' +
+        '<p class="b3">' + esc(u.shime) + '</p>' +
       '</div>' +
       '<p class="note">占いです（記録からの予想ではありません）。' +
       '乗り場だけ、本当にロングが出た所から選んでいます。</p>' +
-      '<div class="fvfoot"><button class="mini" id="fvNo2">閉じる</button></div>';
+      '<div class="fvfoot"><button class="mini" id="fvAgain">もう1回</button>' +
+      '<button class="mini" id="fvNo2">閉じる</button></div>';
     box.querySelector('#fvNo2').addEventListener('click', close);
+    /* ★もう1回 引けます（押すたびに 中身が変わります） */
+    const ag = box.querySelector('#fvAgain');
+    if (ag) ag.addEventListener('click', function (){ close(); setTimeout(bnFever_, 120); });
     fit();
     try { if (navigator.vibrate) navigator.vibrate([30, 60, 30, 60, 120]); } catch (e) {}
   });
@@ -4638,7 +4663,12 @@ function hFaceSet_(){
     setTimeout(function (){
       img.src = sayFaceSrc(f.k, true);
       img.alt = f.n;
-      tx.textContent = String(f.fx || '');
+      /* ★出すのは「ははは」だけです（ご指示・2026/12/07
+             「上部固定メニューは、ふきだしはいりません。
+               顔と、ははは、だけです」）。
+           前は その人の決まり文句を出していたので、長い言葉が
+           時計や段（Lv）を押しのけていました。 */
+      tx.textContent = 'ははは';
       el.hidden = false;
       el.classList.add('on');
     }, 180);
@@ -5322,7 +5352,11 @@ const filtNowText = () => [
 let filtOpen = false;
 function filtOpenSet(v){ filtOpen = !!v; }
 
-const filterChips = (full) => `<div class="filt${filtOpen ? '' : ' shut'}">
+/* ★extra … この画面だけの絞り（グラフの「乗り場」「さがす」）を、
+     同じ ≡ の中に入れます（ご指示・2026/12/07
+     「これも三か何か適切な形で折りたたんでください」）。
+     別の箱で外に出していたので、たたんでも5つのうち2つが残っていました。 */
+const filterChips = (full, extra) => `<div class="filt${filtOpen ? '' : ' shut'}">
   <div class="fhrow">
     <button class="fhead" id="fHead" type="button">
       <b>≡ 絞り込み</b><i>${esc(filtOn() ? filtNowText() : 'すべての記録')}</i>
@@ -5330,6 +5364,7 @@ const filterChips = (full) => `<div class="filt${filtOpen ? '' : ' shut'}">
     ${filtOn() ? '<button class="chip warn rst" id="fClear2">絞り込みを解除</button>' : ''}
   </div>
   <div class="fbody">
+  ${extra || ''}
   <div class="frow"><label>だれの記録</label>
     <select class="fsel ${onlyMine?'on':''}" data-fs="mine">
       ${fOpt('0', onlyMine?'1':'0', '全員')}${fOpt('1', onlyMine?'1':'0', '自分だけ')}
@@ -5964,18 +5999,16 @@ function paneG(){
       <button class="chip ${scOpt.line ? 'on' : ''}" data-opt="line">線でつなぐ</button>
       <button class="chip ${scOpt.label ? 'on' : ''}" data-opt="label">金額を出す</button>
     </div>` : ''}
-    ${filterChips(true)}
-    <!-- ★乗り場も、タグではなくプルダウンにしました（ご指示・2026/11/17）。
-           さがす欄に字を打つと、下のプルダウンの中身が そのぶんだけになります。 -->
-    <div class="filt">
-      <div class="frow"><label>乗り場</label>
+    <!-- ★乗り場・さがすも、同じ ≡ の中に入れます（ご指示・2026/12/07）。
+           外に出したままだと、たたんでも2つ残って見えていました。 -->
+    ${filterChips(true, `<div class="frow"><label>乗り場</label>
         <select class="fsel ${scPicks.length ? 'on' : ''}" id="scpSel">
           <option value=""${scPicks.length ? '' : ' selected'}>すべて</option>
           ${pls0.map(x => `<option value="${esc(x.p)}"${scPicks.indexOf(x.p) !== -1 ? ' selected' : ''}>${esc(x.p)}（${x.n}件）</option>`).join('')}
         </select></div>
       <div class="frow"><label>さがす</label>
-        <input class="ja" data-filt-sel="scpSel" placeholder="例：梅田"></div>
-    </div></div>`;
+        <input class="ja" data-filt-sel="scpSel" placeholder="例：梅田"></div>`)}
+    </div>`;
   if (!R.length) return head + emptyCard('該当データがありません');
 
   const title = scPicks.length ? scPicks.join('／') : (onlyCat || onlyBig || '乗り場：すべて');
@@ -6180,7 +6213,10 @@ function buzzCard(){
     '<p class="note">この' + NEWP_DAYS + '日のうちに <b>はじめて記録がつき</b>、' +
     'いまは' + HOT_MIN_N + '件以上たまっている乗り場です。' +
     '自分たちの記録だけから出しています。</p>' +
-    '<div class="tblwrap"><div class="scroll tbl"><table><thead><tr>' +
+    /* ★4つの欄しかないので、横に動かさずに ぜんぶ入ります
+         （ご指摘・2026/12/07「表の枠が、外枠よりはみ出すな、言いましたよね？」）。
+       fit を付けた表は、細い機種でも 画面の幅に収まります。 */
+    '<div class="tblwrap"><div class="scroll tbl fit"><table><thead><tr>' +
     '<th>乗り場</th><th>はじめて</th><th class="n">件</th>' +
     '<th class="n">1本の平均</th></tr></thead><tbody>' +
     L.slice(0, 12).map(function (o){
@@ -9980,24 +10016,11 @@ function mnSlotName_(x){ return (x >= 24 ? x - 24 : x) + '時'; }
 /** ① 立ち回り */
 function mnMove_(R){
   const F = R.filter(hasFare);
-  const sum = F.reduce((a, r) => a + (+r.fare || 0), 0);
-  const longN = F.filter(r => fareBand(r.fare) === 'L').length;
   const H = [];
-  /* ★何のデータなのかを、数字の前に書きます（ご指摘・2026/12/04）。
-       数字だけでは、いつの・だれの・どこの記録か分かりませんでした。 */
-  H.push('<div class="card">' +
-    '<h2>この絞り込みの まとめ</h2>' +
-    '<p class="mncond">' + esc(mnCond_()) + '</p>' +
-    '<div class="mnkpis">' +
-      /* ★ます目の下の字は、短く1行で（折り返すと読みにくいため） */
-      mnKpi_('乗車の件数', R.length, '件', '不明もふくむ') +
-      mnKpi_('1本の平均金額', F.length ? yen(sum / F.length) : '—', '',
-             F.length + '件の平均') +
-      mnKpi_('ロング率', F.length ? Math.round(longN / F.length * 100) : '—', 'パーセント',
-             '¥10,000以上 ' + longN + '件') +
-    '</div>' +
-    '<p class="note">平均とロング率は、金額の入った記録だけです。</p>' +
-    '</div>');
+  /* ★「この絞り込みの まとめ」の欄は、やめました（ご指示・2026/12/07
+         「これも入りません」）。
+       件数・平均・ロング率は、すぐ下の図と【過去の記録】に出ているので、
+       同じ数字を3通りの形で並べていただけでした。 */
 
   const D = R.filter(r => hasDep(r) && hasFare(r));
   H.push(mnBar_('時間帯べつ 平均金額', '1時間ごと', mnSlots_().map(x => {

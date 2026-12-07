@@ -2239,8 +2239,12 @@ console.log('■ 見返しやすさの3つ（ご指示・2026/11/12「全部や�
     '★★★合計の行は、まとまりのある単位だけに出す');
   t(/heatSvg\(R, pls, hrs, mx, '合計'\)/.test(app), '　 1枚にまとめたときの合計は「合計」');
   t(!/slice\(0,10\)/.test(heat), '★★★乗り場は ぜんぶ出す（10か所で切らない）');
-  t(/filterChips\(true\)/.test(app.slice(app.indexOf('function paneG()'), app.indexOf('function gChart'))),
+  t(/filterChips\(true,/.test(app.slice(app.indexOf('function paneG()'), app.indexOf('function gChart'))),
     '　 大カテゴリーと期間を、その場で切り替えられる');
+  /* ★乗り場・さがすも、同じ ≡ の中に入れます（ご指示・2026/12/07）。
+       外に出したままだと、たたんでも2つ残って見えていました。 */
+  t(!/<div class="filt">\n      <div class="frow"><label>乗り場<\/label>/.test(app),
+    '★★★乗り場・さがすを、ほかの箱で外に出さない');
 
   /* ③ 前の期間とくらべる */
   t(/function compareCard\(\)/.test(app), '★★★前の期間とくらべる所がある');
@@ -5012,8 +5016,10 @@ console.log('■ 絞り込みを たたむ（2026/11/22）');
 {
   const app = fs.readFileSync(path.join(W, 'app.js'), 'utf8');
   const css = fs.readFileSync(path.join(W, 'style.css'), 'utf8');
-  t(/const filterChips = \(full\) => `<div class="filt\$\{filtOpen \? '' : ' shut'\}">/.test(app),
+  t(/const filterChips = \(full, extra\) => `<div class="filt\$\{filtOpen \? '' : ' shut'\}">/.test(app),
     '★★★はじめは たたんでおく');
+  t(/<div class="fbody">\n  \$\{extra \|\| ''\}/.test(app),
+    '　 その画面だけの絞りも、同じ中に入る');
   /* ★「開いたまま」は覚えさせません（ご指示・2026/12/06）。
        覚えさせていたので、いちど開くと、次に開いたときも
        5つのプルダウンが並んだままでした。 */
@@ -5735,7 +5741,11 @@ console.log('\n■ 上の帯は いつも出す・たためる（ご指示・202
   t(/body\.sc header#hdr \.hmain\{height:44px/.test(css2()),
     '★★★下へ進んでも、題・時計・【?】は消えない');
   t(/id="hFold"/.test(ix) && /class="hfold"/.test(ix), '★★★たたむつまみがある');
-  t(/body\.hdrcl header#hdr \.hmain,/.test(css2()), '　 たたむと、題もメニューも隠れる');
+  /* ★たたむのは【メニューの行】だけです（ご指示・2026/12/07
+       「上部メニューの折りたたみですが、メニューのみを折りたたむ形に」）。
+       題・時計・顔・段（Lv）・【?】は、たたんでも残ります。 */
+  t(!/body\.hdrcl header#hdr \.hmain,/.test(css2()), '★★★たたむのは、メニューの行だけ');
+  t(/body\.hdrcl header#hdr nav#tabs\.topnav,/.test(css2()), '　 メニューの行は隠れる');
   t(/header#hdr \.hfold\{display:block/.test(css2()),
     '★★★たたんでも、つまみは必ず残る（残さないと戻せない）');
   t(/localStorage\.setItem\(key, on \? '1' : '0'\)/.test(app),
@@ -5771,8 +5781,12 @@ console.log('\n■ ふきだしは、車の絵の中（ご指示・2026/12/04）
     '★★★天気の字の上はしも、測って守る');
   t(/const safe = bnTopSafe_\(card, true\);/.test(app),
     '★★★車のひとことは、上の帯と煽りの字の下に置く');
-  t(/if \(low < safe\) \{ bub\.hidden = true; return; \}/.test(app),
+  t(/if \(low < safe\) \{ bub\.hidden = true; card\.classList\.remove\('carspeak'\); return; \}/.test(app),
     '★★★入る場所が無いときは、出さない（むりに重ねない）');
+  /* ★ふきだしは、いちどに1つだけ（ご指示・2026/12/07
+       「そもそも、ふきだしの同時出しはやめてください」） */
+  t(/card\.classList\.add\('carspeak'\);/.test(app), '★★★車がしゃべる間は、右上のふきだしを出さない');
+  t(/\.bncard\.carspeak [^\n]*\.bnsay/.test(css2()), '　 見た目の側でも ひっこめる');
   t(/const top = bnTopSafe_\(card, true\) \+ 10;/.test(app),
     '★★★叫び声も、上の帯と天気の間に収める');
   t(!/box\.style\.top = '70px';/.test(app),
@@ -5866,16 +5880,12 @@ console.log('\n■ ふきだしは、車の絵の中（ご指示・2026/12/04）
   /* ---- 数だけ並べない（ご指摘・2026/12/04
          「この表示がよく分からないので、もっと分かりやすく
            なんのデータなのか、端的にわかりやすく表示してください」） ---- */
-  t(/<h2>この絞り込みの まとめ<\/h2>/.test(app), '★★★何のまとめかを、題で書く');
-  t(/function mnCond_\(\)/.test(app) && /periodLabel\(\), onlyMine \? '自分だけ' : '全員'/.test(app),
-    '★★★いつの・だれの・どの曜日・どの乗り場かを、数字の前に出す');
-  t(/<p class="mncond">/.test(app) && /\.mncond\{/.test(css2()),
-    '　 その行の見た目も入っている');
-  t(/mnKpi_\('乗車の件数', R\.length, '件', '不明もふくむ'\)/.test(app),
-    '★★★ます目の下に、何を数えたかを書く');
-  t(/F\.length \+ '件の平均'/.test(app), '　 平均は、何件で割ったかを書く');
-  t(/'¥10,000以上 ' \+ longN \+ '件'/.test(app), '　 ロング率は、何件がロングかを書く');
-  t(/平均とロング率は、金額の入った記録だけです。/.test(app), '★★★数え方も1行で書く');
+  /* ★「この絞り込みの まとめ」の欄は、やめました（ご指示・2026/12/07
+       「これも入りません」）。同じ数字が、すぐ下の図と【過去の記録】に
+       出ているためです。数える係（mnKpi_・mnCond_）は残してあります。 */
+  t(!/<h2>この絞り込みの まとめ<\/h2>/.test(app), '★★★まとめの欄は出さない');
+  t(/function mnCond_\(\)/.test(app) && /function mnKpi_\(/.test(app),
+    '　 数える係は消していない（戻したくなったら呼ぶだけ）');
 
   /* ---- アンロックのお知らせは 黄色＋「アンロック解禁」（ご指示・2026/12/04） ---- */
   t(/class="bubble'[\s\S]{0,120}?say\.news \? ' news' : ''/.test(sh2()),
@@ -6331,7 +6341,15 @@ console.log('\n■ 車は その人のもの・つかめる・ぶっ飛んだ要
     '★★★絵の箱の中に出す（絵の無い画面では出さない）');
   t(/fareBand\(r\.fare\) === 'L' && r\.place/.test(app),
     '★★★乗り場は、本当にロングが出た所から選ぶ');
-  t(/function bnSeed_\(\)/.test(app), '　 結果は その日かぎり（開き直しても変わらない）');
+  /* ★押すたびに 中身が変わります（ご指摘・2026/12/07
+       「全て同じものしか出てきてませんが？」）。
+       前は その日かぎりだったので、何度 押しても同じでした。 */
+  t(!/function bnSeed_\(\)/.test(app), '★★★押すたびに 中身が変わる');
+  t(/const BN_HIT = \[/.test(app) && /const BN_URA_SHIME = \[/.test(app) &&
+    /const BN_URA_KANE = \[/.test(app), '　 当たりの札・金額・ひとことを引く');
+  t(/function bnPick_\(a\)\{ return a\[Math\.floor\(Math\.random\(\) \* a\.length\)\]; \}/.test(app),
+    '　 でたらめに1つ引く係がある');
+  t(/id="fvAgain"/.test(app), '　 【もう1回】で引き直せる');
 
   /* アンロックのお知らせ */
   t(/String\(x\.user_id \|\| ''\) !== me;/.test(app),

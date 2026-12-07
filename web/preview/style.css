@@ -1404,6 +1404,12 @@ header > h1, .login .head > h1{white-space:nowrap}
    余った幅は、それぞれの欄に分けて配られます。
    細い機種では、下の min-width で守られて 横に動かせます。 */
 .scroll.tbl table{table-layout:fixed;width:100%;min-width:354px}
+/* ★欄の少ない表は、横に動かさずに ぜんぶ入れます
+     （ご指摘・2026/12/07「表の枠が、外枠よりはみ出すな」）。
+   354px の下限を外し、長い乗り場名は折り返させます。 */
+.scroll.tbl.fit{overflow-x:hidden}
+.scroll.tbl.fit table{min-width:0}
+.scroll.tbl.fit td,.scroll.tbl.fit th{white-space:normal;overflow-wrap:anywhere}
 .scroll.tbl th,.scroll.tbl td{scroll-snap-align:start;padding:6px 2px;font-size:11.5px;
   vertical-align:middle}
 .scroll.tbl th{font-size:11px;letter-spacing:0;white-space:nowrap;text-align:center;font-weight:700}
@@ -3508,9 +3514,11 @@ nav#tabs.topnav button .dot{width:6px;height:6px;border-radius:50%;background:va
   opacity:0;transition:opacity .35s ease}
 .hface.on{opacity:1}
 .hface img{width:26px;height:26px;object-fit:contain;flex:none}
-.hface i{font-style:normal;font-size:10.5px;color:#FFFFFF;opacity:.95;
-  max-width:92px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-@media (max-width:390px){.hface i{display:none}}
+/* ★「ははは」だけなので、短くて済みます（2026/12/07）。
+     長い決まり文句を出していたころは、時計を押しのけていました。 */
+.hface i{font-style:normal;font-size:11px;font-weight:700;color:#FFFFFF;opacity:.95;
+  max-width:44px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media (max-width:360px){.hface i{display:none}}
 @media (prefers-reduced-motion:reduce){.hface{transition:none}}
 /* ★自分の段（Lv）。上の帯の右の空きに置きます（ご指示・2026/12/07）。
      押すと【トロフィー】へ飛びます。走りながらでも押せる大きさにします。 */
@@ -3682,12 +3690,13 @@ header#hdr .hfold{display:block;width:100%;height:15px;border:0;padding:0;margin
   background:rgba(255,255,255,.05);color:#FFFFFF;cursor:pointer;line-height:1}
 header#hdr .hfold i{font-style:normal;font-size:10px;opacity:.8;
   display:inline-block;transition:transform .18s}
-/* たたんだとき：つまみだけ残します */
-body.hdrcl header#hdr .hmain,
+/* ★たたむのは【メニューの行】だけです（ご指示・2026/12/07
+     「上部メニューの折りたたみですが、メニューのみを折りたたむ形に」）。
+     題・時計・顔・段（Lv）・【?】は、たたんでも残ります。
+     中身のずれは barPad_ が測って合わせるので、ここでは決め打ちしません。 */
 body.hdrcl header#hdr nav#tabs.topnav,
 body.hdrcl header#hdr #acctBox{display:none}
 body.hdrcl header#hdr .hfold i{transform:rotate(180deg)}
-body.hdrcl{padding-top:calc(15px + env(safe-area-inset-top, 0px) + 8px)}
 
 /* ================================================================
  *  ふきだしは、画面の下に固定（ご指示・2026/11/25）
@@ -3742,7 +3751,11 @@ body.saycl .toc{bottom:calc(42px + env(safe-area-inset-bottom, 0px)) !important}
 .bnev2 b{font-weight:800}
 
 /* 絵の中の天気（マーク・気温・いつ雨か の3つだけ） */
-.bnwx{display:flex;align-items:baseline;gap:9px;flex-wrap:wrap;
+/* ★高さの中心でそろえます（ご指摘・2026/12/07
+     「雨の予定が、気温に対しての位置とズレてます」）。
+   字の下ばし（baseline）でそろえていたので、ふちと内がわの余白のぶん、
+   雨の札だけが 5px 下にずれていました。 */
+.bnwx{display:flex;align-items:center;gap:9px;flex-wrap:wrap;
   margin:6px 0 0;color:#FFFFFF}
 .bnwx .bnic{font-size:22px;line-height:1}
 .bnwx .bnbig{font-size:26px;font-weight:800;letter-spacing:.01em}
@@ -3753,6 +3766,16 @@ body.saycl .toc{bottom:calc(42px + env(safe-area-inset-bottom, 0px)) !important}
   background:rgba(107,168,255,.18);border:1px solid rgba(107,168,255,.5);
   border-radius:999px;padding:2px 9px;white-space:nowrap}
 .bnwx .bnrain:empty{display:none}
+
+/* ★ふきだしは、いちどに1つだけ（ご指示・2026/12/07
+     「そもそも、ふきだしの同時出しはやめてください」）。
+   車がしゃべっている間は、右上のふきだしを ひっこめます。
+   消すのではなく すっと消えるだけなので、終われば また出ます。 */
+.bncard.carspeak .bnover > .saymount.bnsay{opacity:0;pointer-events:none}
+.bnover > .saymount.bnsay{transition:opacity .22s ease}
+@media (prefers-reduced-motion:reduce){
+  .bnover > .saymount.bnsay{transition:none}
+}
 
 @media (prefers-reduced-motion:reduce){
   .bnev-cat,.bnev-dog,.bnev-bike,.bnev-bus,.bnev-police,.bnev-bird,
@@ -4120,13 +4143,15 @@ body.saycl .toc{bottom:calc(42px + env(safe-area-inset-bottom, 0px)) !important}
   background:radial-gradient(circle at 35% 30%,#FF6A5E,#9E1710);
   box-shadow:0 5px 0 #6E0E09,0 0 18px rgba(255,120,90,.7)}
 .fvbtn:active{transform:translateY(4px);box-shadow:0 1px 0 #6E0E09}
-.fvfoot{margin-top:3px}
+.fvfoot{margin-top:3px;display:flex;gap:8px;justify-content:center}
 .fever .mini{min-height:24px;padding:0 10px;font-size:11px}
 .fvhit{font-size:clamp(17px,5.6vw,22px);font-weight:900;color:#FFD86E;
   text-shadow:0 0 14px rgba(255,216,110,.9);animation:fvflash .3s steps(1) 6}
 .fvres{margin:3px 0 2px}
 .fvres .b{margin:2px 0;font-size:clamp(14px,4.6vw,18px);font-weight:900;color:#FFFFFF}
 .fvres .b2{margin:2px 0;font-size:clamp(12px,4vw,15px);font-weight:900;color:#6FD8A8}
+/* ★しめの ひとこと（押すたびに 変わります・2026/12/07） */
+.fvres .b3{margin:2px 0;font-size:clamp(11px,3.4vw,13px);font-weight:700;color:#FFFFFF}
 .fever .note{margin:2px 0 0;font-size:9.5px;line-height:1.3;color:#FFFFFF;opacity:.85}
 
 @media(prefers-reduced-motion:reduce){
