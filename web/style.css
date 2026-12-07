@@ -3643,6 +3643,8 @@ body{padding-top:calc(var(--topH) + 8px);padding-bottom:28px}
 .bncrewh b{flex:1 1 auto;min-width:0}
 .bncrew b{font-size:13px;font-weight:700;color:var(--gold);line-height:1.3}
 .bncrew span{font-size:12.5px;color:#FFFFFF;line-height:1.35}
+/* 名前の色は、その人の色（UCOL）を JS が当てます */
+.bncrew span b{font-weight:800}
 .bncrew i{font-style:normal;font-size:10.5px;color:#FFFFFF;opacity:.8;line-height:1.3}
 /* ★きょうの出勤を その場で直す（ご指示・2026/11/30）。
      出番表は写真から読んだものなので、ずれることがあります。 */
@@ -3657,7 +3659,7 @@ body{padding-top:calc(var(--topH) + 8px);padding-bottom:28px}
   border:1px solid var(--line);background:rgba(255,255,255,.06);
   color:#FFFFFF;cursor:pointer;display:flex;flex-direction:column;
   align-items:center;justify-content:center;gap:1px}
-.crewt b{font-size:13px;font-weight:700;color:#FFFFFF}
+.crewt b{font-size:13px;font-weight:800}
 .crewt i{font-style:normal;font-size:10.5px;color:#FFFFFF;opacity:.8}
 .crewt.on{border-color:var(--gold);background:rgba(240,185,66,.18)}
 .crewt.on b{color:var(--gold)}
@@ -3906,7 +3908,21 @@ button.mnrow{border:0;background:none;width:100%;text-align:left;cursor:pointer;
    顔の位置が 毎回ずれていました。いまは 46％と54％で分けています。 */
 .bnover{grid-template-columns:46% minmax(0,1fr)}
 .bnover > .bnwho{max-width:100%}
-.bnover > .saymount.bnsay{justify-self:start}
+.bnover > .saymount.bnsay{justify-self:start;width:100%}
+/* ★★★ 顔を **左はしに固定** します（ご指摘・2026/12/07
+     「ふきだしと顔の位置がめちゃくちゃ」「どうして固定として直ってないのか」）。
+   いままで 顔は ふきだしの**右**に置いていたので、
+   ひとことが長いほど 顔が右へ、短いほど 左へ ずれていました。
+   **顔が先・ふきだしが後**にすれば、
+   　・顔の左はし＝いつも 画面の46％の所（1pxも動きません）
+   　・ふきだしの左はし＝顔の右はし＋6px（こちらも動きません）
+   になり、ひとことの長さが変わっても、どちらも動きません。
+   伸びるのは、ふきだしの**右**だけです。 */
+/* ★上ぞろえにします。まん中ぞろえだと、ひとことが2行になったとき
+     ふきだしが上へ ずれていました（測って分かりました）。 */
+.bnover > .saymount.bnsay{justify-content:flex-start;align-items:flex-start}
+.bnover > .saymount.bnsay > .facebox{order:0}
+.bnover > .saymount.bnsay > .bubble{order:1;flex:0 1 auto}
 .bncard.carspeak .bnover > .saymount.bnsay{opacity:0;pointer-events:none}
 .bnover > .saymount.bnsay{transition:opacity .22s ease}
 @media (prefers-reduced-motion:reduce){
@@ -3931,6 +3947,7 @@ button.mnrow{border:0;background:none;width:100%;text-align:left;cursor:pointer;
   padding:3px 0;border-top:1px solid rgba(255,255,255,.06)}
 .ulrow:first-of-type{border-top:0}
 .ulrow > i{width:11px;height:11px;border-radius:3px;display:block}
+/* 名前の色は、その人の色（UCOL）を JS が当てます */
 .ulrow > b{font-weight:800;white-space:nowrap;overflow:hidden;
   text-overflow:ellipsis;max-width:76px}
 .ulrow .uln{font-family:var(--mono);white-space:nowrap;opacity:.95;font-size:11.5px}
@@ -4200,7 +4217,9 @@ button.mnrow{border:0;background:none;width:100%;text-align:left;cursor:pointer;
   align-items:center;gap:0 7px;padding:5px 7px;margin:3px 0;
   border-radius:8px;background:var(--ink2);border-left:3px solid var(--ink3)}
 /* だれの記録か（半角カタカナ・ぎりぎりまで詰める） */
-.mnride .w{font-size:10.5px;font-family:var(--mono);color:#FFFFFF;opacity:.85;
+/* ★色は その人の色（UCOL）を、JS が字に当てます。
+     薄くすると色が にごるので、opacity は掛けません。 */
+.mnride .w{font-size:10.5px;font-family:var(--mono);font-weight:800;
   white-space:nowrap;overflow:hidden;text-overflow:clip;max-width:38px}
 /* ★左のふちの色は、金額の5段階にそろえます（ご指示・2026/12/07）。
      ワンメーター＝濃いグレー／ショート＝薄いグレー／ミドル＝青／
@@ -4211,9 +4230,9 @@ button.mnrow{border:0;background:none;width:100%;text-align:left;cursor:pointer;
 .mnride.bL{border-left-color:#F0A33B}
 .mnride.bLL{border-left-color:#FF8ACB}
 /* ★乗り場の地図は、📍の札だけが押しどころです（行ぜんぶは押せません） */
-.mnride .pgo{font-size:10.5px;text-decoration:none;justify-self:end;
-  color:#FFFFFF;opacity:.9;border:1px solid var(--line);border-radius:999px;
-  padding:1px 6px;line-height:1.5}
+.mnride .pgo{font-size:10px;text-decoration:none;justify-self:end;
+  color:#FFFFFF;border:1px solid var(--line);border-radius:999px;
+  padding:1px 5px;line-height:1.5;white-space:nowrap}
 .mnride .t{font-size:12px;font-family:var(--mono);color:#FFFFFF;white-space:nowrap}
 .mnride .p{min-width:0;font-size:12.5px;color:#FFFFFF;
   overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

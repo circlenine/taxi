@@ -4640,10 +4640,12 @@ console.log('\n■ 仕組みの様子を、台帳にも出す（ご質問・2026
     const V4 = fs.readFileSync(path.join(G, '006-Venue.gs'), 'utf8');
     const fn4 = V4.slice(V4.indexOf('function vnStatusPush_'),
                          V4.indexOf('/** しくじりの場所を、ざっくり日本語にします'));
-    t(/if \(code === 409 \|\| code === 422\)/.test(fn4),
-      '★★★ふだのずれで突き返されたら、取り直して もう1回');
-    t(/if \(sha3 && sha3 !== sha\) \{ res = put\(sha3\); code = res\.getResponseCode\(\); \}/.test(fn4),
-      '　 同じふだでは出し直さない（同じ失敗をくり返さないため）');
+    t(/for \(let k = 0; k < 2 && \(code === 409 \|\| code === 422\); k\+\+\) \{/.test(fn4),
+      '★★★ふだのずれで突き返されたら、取り直して 2回まで出し直す');
+    t(/Utilities\.sleep\(900 \+ k \* 900\)/.test(fn4),
+      '　 少し待ってから（相手が置き終わるのを待つ）');
+    t(/if \(!sha3\) break;/.test(fn4),
+      '　 ふだが取れなければ、あきらめる（いつまでも叩かない）');
     t(/logErr_\("vnStatusPush", new Error\("置き直せませんでした/.test(fn4),
       '★★★それでもだめなら、黙らずに控えに残す');
     t(/catch \(e\) \{\n    try \{ if \(typeof logErr_ === "function"\) logErr_\("vnStatusPush", e\);/.test(fn4),
@@ -5845,6 +5847,61 @@ console.log('\n■ ふきだしは、車の絵の中（ご指示・2026/12/04）
     '　 ふきだしは、必ず右のます目に入る');
   t(/id="bnHere2"/.test(app), '★★★場所の札を押すと、読み直せる');
 
+  /* ---- 顔とふきだしの位置を、ほんとうに固定する（ご指摘・2026/12/07
+         「ふきだしと顔の位置がめちゃくちゃ」「どうして固定として直ってないのか」）
+     ★顔は ふきだしの**右**に置いていたので、ひとことが長いほど
+       顔が右へ、短いほど 左へ ずれていました。
+     ★顔を先・ふきだしを後にすれば、どちらも左はしが動きません。 ---- */
+  t(/\.bnover > \.saymount\.bnsay > \.facebox\{order:0\}/.test(css2()),
+    '★★★顔は、いつも左はし（ひとことの長さで動かない）');
+  t(/\.bnover > \.saymount\.bnsay > \.bubble\{order:1;flex:0 1 auto\}/.test(css2()),
+    '★★★ふきだしは、顔のすぐ右（左はしは動かず、右へ伸びる）');
+  t(/\.bnover > \.saymount\.bnsay\{justify-content:flex-start;align-items:flex-start\}/
+      .test(css2()),
+    '★★★上ぞろえ（2行になっても、ふきだしの上が動かない）');
+
+  /* ---- 📍 のとなりに「地図」（ご指摘・2026/12/07
+         「📍マークの横には 地図という文字を入れてもらわないと
+           初見の人がわかると思いますか？」） ---- */
+  t(!/rel="noopener">📍<\/a>/.test(app),
+    '★★★「📍」だけの札を、1つも残さない');
+  t((app.match(/📍 地図/g) || []).length >= 5,
+    '　 どの画面でも「📍 地図」と書く');
+
+  /* ---- 名前の色を、1か所でそろえる（ご指示・2026/12/07
+         「ﾀﾞｲｽｹ＝水色／ｼｭﾝ＝緑色／ｶｲﾄ＝ピンク／ｱﾅﾙ＝オレンジ／
+           ｼﾞﾝｷﾁ＝紫色／ﾏｰｸ＝グレー」） ---- */
+  {
+    const seg = app.slice(app.indexOf('const UCOL = {'), app.indexOf('const UCOL_ETC'));
+    const want = {'w-dai':'#5CC8E8','w-shun':'#5FD39B','w-kaito':'#F07FB4',
+                  'w-ana':'#F0A33B','w-jin':'#B18BE8','w-mark':'#C6CEDC'};
+    let ok = true;
+    Object.keys(want).forEach(function (k){
+      if (seg.indexOf("'" + k + "'") < 0 || seg.indexOf(want[k]) < 0) ok = false;
+    });
+    t(ok, '★★★色を決める所は UCOL ひとつだけ（6人ぶん）');
+    /* 黒い地で読めること（小さい字なので 4.5倍が下限） */
+    const lum = function (h){
+      const v = [1, 3, 5].map(function (i){
+        const c = parseInt(h.substr(i, 2), 16) / 255;
+        return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+      });
+      return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2];
+    };
+    const bg = lum('#1A2435');
+    let worst = 99;
+    Object.keys(want).forEach(function (k){
+      worst = Math.min(worst, (lum(want[k]) + 0.05) / (bg + 0.05));
+    });
+    t(worst >= 4.5, '★★★黒い地でも、6人ぶん ぜんぶ読める（' + worst.toFixed(1) + '倍）');
+  }
+  t(/'<span class="w" style="color:' \+ ucol\(r\.who\) \+ '">'/.test(app),
+    '★★★記録の一覧の名前も、その人の色');
+  t(/'<b style="color:' \+ ucol\(x\.u\) \+ '">' \+ esc\(x\.nm\)/.test(app),
+    '　 色の見方の名前も、同じ色');
+  t(/const n = String\(names\[uid\] \|\| uid \|\| ''\)\.trim\(\);/.test(app),
+    '★★★名札を そのまま渡されても、同じ色になる（画面ごとに変わらない）');
+
   /* ---- 絵の中の字どうしを、かぶらせない（ご指摘・2026/12/07
          「車のイラスト部分、まだ色んな文字が被る状態が発生してます」） ---- */
   t(/function bnTopSafe_\(card, alsoTaunt\)\{/.test(app),
@@ -5875,10 +5932,14 @@ console.log('\n■ ふきだしは、車の絵の中（ご指示・2026/12/04）
     '　 ボタンの高さも詰めてある');
   t(/\(bnPos && !bnPosRough_\(\)\s*\n\s*\? ''/.test(app),
     '★★★場所が読めているときは、同じことを2度 書かない');
-  t(/if \(art && \(y \+ h > art\)\) \{ try \{ box\.remove\(\); \} catch \(e\) \{\} return; \}/.test(app),
-    '★★★煽りの字も、入る高さが無ければ出さない');
-  t(/\.bntaunt \.tb\{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap\}/
-    .test(css2()), '　 その字は1行に収める（2行だと、天気にぶつかる）');
+  /* ★「○○アンロックしてねぇヤツ」は、**ふだんのふきだし**で言います
+         （ご指摘・2026/12/07「ふきだしと顔の位置がめちゃくちゃ」）。
+       別の顔・別のふきだしを作っていたので、2つ同時に出ていました。
+       いまは1つだけなので、場所を測って避ける必要がありません。 */
+  t(/sayOnceSet\(\{/.test(app) && /アンロックしてねぇヤツ、いねぇよなぁ！？/.test(app),
+    '★★★煽りの字も、ふだんの顔とふきだしで言う（同時に2つ出さない）');
+  t(!/box\.className = 'bntaunt'/.test(app),
+    '　 別のふきだしを作らない');
 
   /* ---- 雨は「何時〜何時」。あいまいな言い方をしない（ご指示・2026/12/07） ---- */
   /* 画面に出す字（＝引用符の中）に、この言い方が1つも無いことを見ます
@@ -6553,8 +6614,15 @@ console.log('\n■ きょうの出勤を、その場で直す（ご指示・2026
   /* ★日付の形を そろえる（ずれると、台帳と突き合わせられない） */
   t(/function shiftDay_/.test(app) && /\('0' \+ dt\.getDate\(\)\)\.slice\(-2\)/.test(app),
     '　 日付は「2026-11-30」の形にそろえる');
-  /* ★字は真っ白（2026/11/11 のご指示） */
-  t(/\.crewt b\{[^}]*color:#FFFFFF/.test(css2()), '　 名前の字は、真っ白');
+  /* ★名前だけは、その人の色にします（ご指示・2026/12/07
+         「名前の色変えも統一しろと伝えてましたよね？」）。
+       ほかの字は、これまでどおり真っ白です。
+       6人ぶんとも、黒い地で 5.7倍以上あることを測ってあります。 */
+  t(/\.crewt b\{font-size:13px;font-weight:800\}/.test(css2()) &&
+    /'data-crewt="' \+ esc\(c\.n\) \+ '"><b style="color:' \+ ucol\(c\.n\)/.test(app),
+    '　 出勤の名前も、その人の色');
+  t(/'<b style="color:' \+ ucol\(n\) \+ '">' \+ esc\(n\) \+ '<\/b>';/.test(app),
+    '　 出勤の一覧の名前も、その人の色');
   t(/\.crewt\{[^}]*min-height:44px/.test(css2()), '　 押しどころは 44px');
 }
 
@@ -6774,8 +6842,8 @@ console.log('\n■ 指で、車をつかんで動かせる（ご指摘・2026/12
        ここもまだ空の上なので、車はふさぎません。 */
   /* ★2026/12/07：決め打ちをやめ、帯の下はしを**測って**置きます
        （帯の高さは、場所の名前の長さや画面の幅で変わるため）。 */
-  t(/const y = bnTopSafe_\(card\);/.test(app) && /box\.style\.top = y \+ 'px';/.test(app),
-    '　 字は、場所・時刻・ふきだしの下（測って置く）');
+  t(/function sayOnceSet\(o\)\{/.test(sh2()),
+    '　 1回かぎりのひとことは、ふだんのふきだしに渡す');
 }
 
 console.log('\n■ ふきだしの顔と名前（ご指摘・2026/12/03）');

@@ -2,7 +2,14 @@
  * ================================================================
  *  会場・イベント情報あつめ（006-Venue.gs）
  *
- *  ★★★  V135ver  （2026/12/07）  ★★★
+ *  ★★★  V136ver  （2026/12/07）  ★★★
+ *
+ *  [V136ver]
+ *  ・様子の紙が置き直せず、しくじりが出続けていたのを直した
+ *    ★ふだ（sha）のずれで突き返されると、1回だけ取り直していた。
+ *      置き直している最中に よそからも置き直されるので、
+ *      取り直したそばから 古くなる。**2回まで**、少し待ってから
+ *      取り直して出し直す。
  *
  *  [V135ver]
  *  ・会場の「読み取り状況」を、1日1回 ひとりでに書き直すようにした
@@ -1950,7 +1957,7 @@
  */
 
 /** このファイルのバージョン */
-const VN_VERSION = "V135ver";
+const VN_VERSION = "V136ver";
 
 /*
  * ★催しの名前ではなく「ページの名前」だと分かる言葉
@@ -12422,14 +12429,26 @@ function vnStatusPush_(force) {
     };
     let res = put(sha);
     let code = res.getResponseCode();
-    if (code === 409 || code === 422) {
-      /* ふだを取り直して、もう1回だけ */
+    /*
+     * ★1回では足りませんでした（2026/12/04 に また突き返されました）。
+     *   置き直している最中に、よそからも置き直されることがあるので、
+     *   ふだ（sha）は 取り直したそばから 古くなります。
+     *   **2回まで**、少し待ってから 取り直して出し直します。
+     *   待つのは、相手が置き終わるのを待つためです。
+     */
+    let sha2 = sha;
+    for (let k = 0; k < 2 && (code === 409 || code === 422); k++) {
+      try { Utilities.sleep(900 + k * 900); } catch (e) {}
       let sha3 = "";
       try {
         const got2 = updGhTry_(base + "?ref=" + ref);
         if (got2.code === 200) sha3 = (JSON.parse(got2.body).sha || "");
       } catch (e) {}
-      if (sha3 && sha3 !== sha) { res = put(sha3); code = res.getResponseCode(); }
+      if (!sha3) break;
+      /* ふだが同じでも、出し直します（待っている間に通ることがあります） */
+      sha2 = sha3;
+      res = put(sha2);
+      code = res.getResponseCode();
     }
     const okk = code < 300;
     if (okk) { try { pr.setProperty("VN_STATUS_AT", String(Date.now())); } catch (e) {} }

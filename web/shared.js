@@ -334,10 +334,26 @@ function sayNewsSet(list){
   });
 }
 
+/*
+ * ★1回かぎりのひとこと（ご指摘・2026/12/07
+ *   「ふきだしと顔の位置がめちゃくちゃ」）。
+ *   「○○アンロックしてねぇヤツ」は、別の顔と別のふきだしを
+ *   絵のまん中に作っていたので、ふだんのふきだしと**同時に2つ**出て、
+ *   大きさも場所も ばらばらでした。
+ *   いまは、ふだんと**同じ顔・同じふきだし**で1回だけ出します。
+ */
+let _sayOnce = null;
+function sayOnceSet(o){ _sayOnce = (o && o.t) ? o : null; }
+
 /* 必ず交互に出します（ぼやき → ありがとう → ぼやき → …） */
 let _sayTurn = 0;
 let _sayNewsAt = 0;
 function sayNext(){
+  /* 1回かぎりのひとことが待っていれば、それを先に出します */
+  if (_sayOnce) {
+    const o = _sayOnce; _sayOnce = null;
+    return { t: o.t, good: !!o.good, news: false, face: o.k || '' };
+  }
   /* 3回に1回は、お知らせを出します（毎回だと、ひとことが出なくなります） */
   if (_sayNews.length && (_sayTurn % 3 === 2)) {
     _sayTurn++;

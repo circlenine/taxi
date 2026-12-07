@@ -3787,37 +3787,26 @@ function bnTaunt_(){
   let fc = null;
   try { fc = facePick(); } catch (e) { fc = null; }
   if (!fc) return;
-  const box = document.createElement('div');
-  box.className = 'bntaunt';
-  box.innerHTML =
-    '<span class="tf"><img alt="" decoding="async"><b></b></span>' +
-    '<span class="tb"></span>';
-  const im = box.querySelector('img');
-  if (im && typeof sayFaceSrc === 'function') im.src = sayFaceSrc(fc.k, true);
-  box.querySelector('.tf b').textContent = fc.n;
-  box.querySelector('.tb').textContent =
-    '「' + String(t.n || '') + '」アンロックしてねぇヤツ、いねぇよなぁ！？';
-  card.appendChild(box);
   /*
-   * ★空の上のほうに置きます（2026/12/03）。
-   *   前は 絵の下のほう＝**車の上**に置いていたので、
-   *   出ている8秒のあいだ、車を押しても長押ししても
-   *   ぜんぶ この字が受け取ってしまい、何も起きませんでした。
-   *   開いた直後の8秒は、一番さわる時間です。
+   * ★★★ ふだんのふきだしで言わせます（ご指摘・2026/12/07
+   *   「ふきだしと顔の位置がめちゃくちゃ」
+   *   「トロフィーのお知らせの位置も…通常ふきだしと全く同じ
+   *     顔位置とふきだし位置に統一してください」）。
+   *
+   *   前は、絵のまん中に **別の顔と別のふきだし**を作っていました。
+   *   そのため、
+   *   　・ふだんのふきだしと **2つ同時**に出る
+   *   　・大きさも場所も ばらばら
+   *   　・車の上に乗って、押しどころを ふさぐ
+   *   という形でした。いまは 1回かぎりのひとこととして渡すだけです。
+   *   顔もふきだしも、ふだんと同じ所に出ます（1つだけ）。
    */
-  /* ★決め打ちをやめ、**帯の下はしを測って**置きます（2026/12/07）。
-       帯の高さは、場所の名前の長さや画面の幅で変わるためです。
-     ★天気の字にも かぶせません。入る高さが無ければ、出しません。 */
-  {
-    const y = bnTopSafe_(card);
-    const h = box.offsetHeight || 24;
-    const art = bnArtBottom_(card);
-    if (art && (y + h > art)) { try { box.remove(); } catch (e) {} return; }
-    box.style.top = y + 'px';
-  }
-  const away = function (){ try { box.remove(); } catch (e) {} };
-  box.addEventListener('click', away);
-  setTimeout(away, 8000);
+  try {
+    sayOnceSet({
+      t: '「' + String(t.n || '') + '」アンロックしてねぇヤツ、いねぇよなぁ！？',
+      k: fc.k
+    });
+  } catch (e) {}
 }
 
 /* ================================================================
@@ -4919,7 +4908,11 @@ function bannerCard(){
           '<button class="bncrewb" id="crewEdit" type="button">' +
             (shiftOpen ? '閉じる' : '設定') + '</button>' +
         '</div>';
-      if (w.length) o += '<span>' + esc(w.join('・')) + '</span>';
+      /* ★名前は、その人の色で出します（ご指示・2026/12/07）。
+           どの画面でも、同じ人は同じ色です（色の出どころは UCOL 1つ）。 */
+      if (w.length) o += '<span>' + w.map(function (n){
+        return '<b style="color:' + ucol(n) + '">' + esc(n) + '</b>';
+      }).join('・') + '</span>';
       o += '<i>決まった勤務表から出しています。実際はお休みの場合があります</i>';
       if (shiftOpen) {
         o += '<div class="bncrewe">' +
@@ -4927,7 +4920,8 @@ function bannerCard(){
           CREW.map(function (c){
             const on = w.indexOf(c.n) !== -1;
             return '<button class="crewt' + (on ? ' on' : '') + '" type="button" ' +
-              'data-crewt="' + esc(c.n) + '"><b>' + esc(c.n) + '</b>' +
+              'data-crewt="' + esc(c.n) + '"><b style="color:' + ucol(c.n) + '">' +
+              esc(c.n) + '</b>' +
               '<i>' + (on ? '出勤' : '休み') + '</i></button>';
           }).join('') +
           '<p class="crewnt">' + (shiftLocalOnly
@@ -6129,6 +6123,12 @@ const UCOL = {
   'w-mark': '#C6CEDC'    /* まーく様 … 白ねずみ */
 };
 const UCOL_ETC = ['#E8D06A', '#7FA9F0', '#E4573D', '#5FBFC4'];
+/* ★名前そのものを、その人の色で出します（ご指示・2026/12/07
+     「名前の色変えも統一しろと伝えてましたよね？
+       ﾀﾞｲｽｹ＝水色／ｼｭﾝ＝緑色／ｶｲﾄ＝ピンク／ｱﾅﾙ＝オレンジ／
+       ｼﾞﾝｷﾁ＝紫色／ﾏｰｸ＝グレー」）。
+   色を決める所は UCOL **ひとつだけ**です。グラフの点も、表の地の色も、
+   名前の字も、ぜんぶ ここから来ます。黒い地でも読める明るさです。 */
 /** その人の色。表に無い方も、いつも同じ色になります */
 function ucol(uid){
   const c = UCOL[whoCls(uid)];
@@ -6143,7 +6143,10 @@ function ucol(uid){
 
 /* ★人ごとの色（記録用スプレッドシートのタブ色と同じ考え方・ご指示 2026/11/12） */
 function whoCls(uid){
-  const n = String(names[uid] || '').trim();
+  /* ★名札（ダイスケ…）を そのまま渡されても、同じ色にします。
+       記録の一覧は 名札を持っていて、IDを持っていないため。
+       ここを見落とすと、**同じ人が 画面ごとに違う色**になります。 */
+  const n = String(names[uid] || uid || '').trim();
   if (/ダイスケ|だいすけ|齊藤|齋藤|大介/.test(n)) return 'w-dai';
   if (/シュン|しゅん|山敷/.test(n))               return 'w-shun';
   if (/カイト|かいと|海斗|山脇/.test(n))           return 'w-kaito';
@@ -8664,7 +8667,7 @@ function userLegend(R){
       const sub = [span, x.wd.join('・')].filter(Boolean).join('　');
       return '<div class="ulrow">' +
         '<i style="background:' + ucol(x.u) + '"></i>' +
-        '<b>' + esc(x.nm) + '</b>' +
+        '<b style="color:' + ucol(x.u) + '">' + esc(x.nm) + '</b>' +
         '<span class="uln">' + x.n + '件・' + x.dn + '日</span>' +
         '<span class="ulw">' + esc(sub) + '</span>' +
         '</div>';
@@ -10566,7 +10569,8 @@ function mnDetPop_(id){
       '<span class="d">' + esc(fmtD(r.date)) + '</span>' +
       '<span class="t">' + esc(showT(r.dep)) + '</span>' +
       '<span class="p">' + esc(r.place || '不明') + '</span>' +
-      '<span class="w">' + esc(hanName_(r.who)) + '</span>' +
+      '<span class="w" style="color:' + ucol(r.who) + '">' +
+        esc(hanName_(r.who)) + '</span>' +
       '<span class="m">' + (hasFare(r) ? yen(r.fare) : '不明') + '</span>' +
       '</div>';
   }).join('') + '</div>';
@@ -10728,15 +10732,19 @@ function mnRides_(R){
     H.push('<div class="mnride b' + (b || 'X') + '">' +
       /* ★だれの記録かを、一番左に 半角カタカナで出します
              （ご指示・2026/12/07）。幅は ぎりぎりまで詰めてあります。 */
-      '<span class="w">' + esc(hanName_(r.who)) + '</span>' +
+      '<span class="w" style="color:' + ucol(r.who) + '">' +
+        esc(hanName_(r.who)) + '</span>' +
       '<span class="t">' + esc(showT(r.dep)) + '</span>' +
       /* ★地図のしるしを戻しました（ご指摘・2026/12/07
              「これの地図ピンマークどこいったのですか」）。
            押しどころは 📍 の札だけです（行ぜんぶを押せる形にすると、
            誤って地図のアプリへ飛んでしまいます）。 */
       '<span class="p">' + esc(r.place || '不明') + '</span>' +
+      /* ★「📍」だけでは、はじめての方に通じません（ご指摘・2026/12/07
+             「📍マークの横には 地図という文字を入れてもらわないと
+               初見の人がわかると思いますか？」）。 */
       (r.place ? '<a class="pgo" href="' + esc(mapUrl(r.place)) +
-        '" target="_blank" rel="noopener">📍</a>' : '') +
+        '" target="_blank" rel="noopener">📍 地図</a>' : '') +
       '<span class="m">' + (hasFare(r) ? yen(r.fare) : '不明') + '</span>' +
       '</div>');
   });
