@@ -1361,6 +1361,9 @@ function render(){
   if (pt) pt.innerHTML =
     ((tab === 'in')
       ? (bannerCard() +
+         /* ★「いま 行くとよい所」を【記録】にも出します
+              （ご指示・2026/12/07）。出せないときは、見出しごと出しません。 */
+         hotNowCard_() +
          leadCard('in') + paneInNew() +
          /* ★「この乗り場は、この時間がアツい」を【記録】に出します
               （ご指示・2026/11/24）。
@@ -8146,6 +8149,53 @@ function radarBoot(){
   sc.onload = go;
   sc.onerror = function (){ box.textContent = '地図が読めませんでした。下のボタンから見られます。'; };
   document.head.appendChild(sc);
+}
+
+/* ================================================================
+ *  【記録】に出す「いま」（ご指示・2026/12/07
+ *    「記録のページには いま、の内容も載せて
+ *      記録が出せる状態なら表示、記録が出せない(データ不足)なら
+ *      非表示に切り替えてください」）
+ *
+ *  ★出すのは「いま行くとよい所」の3つだけです。
+ *    くわしい表（いまの時間帯に強い乗り場・時間帯ごとの狙い目）は
+ *    出しません。走る前に見るものなので、短くします。
+ *  ★**出せないときは、見出しごと出しません。**
+ *    「記録が足りません」とだけ書いた箱が残ると、
+ *    壊れているように見えますし、場所も食います。
+ *  ★数え方は【いま】の画面と1つも変えていません（同じ係を通します）。
+ * ================================================================ */
+function hotNowCard_(now){
+  /* ★now は、検査のときだけ渡します（ふだんは「いま」） */
+  try {
+    const c = hotNow(now);
+    const cc = { h: c.ah, date: c.date, kind: c.kind };
+    /* まず「この1か月＋去年の同じ月」で見て、足りなければ全期間に広げます */
+    const sel = hotSeason(now);
+    let got = hotBest(cc, sel), near = true;
+    if (!got || !got.rows.length) { got = hotBest(cc); near = false; }
+    if (!got || !got.rows.length) return '';      /* 出せないので、出しません */
+    const when = near ? 'この1か月＋去年の同じ月' : '全期間';
+    const cards = got.rows.slice(0, 3).map(function (x, i){
+      return '<a class="hotc' + (i === 0 ? ' top' : '') + '" href="' + hotMap(x.p) +
+        '" target="_blank" rel="noopener">' +
+        '<small>' + (i + 1) + '位' + (i === 0 ? '　一番濃い' : '') + '</small>' +
+        '<b>' + esc(x.p) + '</b>' +
+        '<div class="hv"><i>1本の平均</i>' + (x.fn ? yen(x.avg) : UNK) + '</div>' +
+        '<div class="hs">' + x.n + '件・待ち ' +
+          (x.wn ? Math.round(x.wait) + '分' : UNK) + '</div>' +
+        '<span class="mini">📍 地図</span></a>';
+    }).join('');
+    /* ★時刻は、上の帯の時計に出ています。ここでは曜日の種類だけ出します
+         （乗務前に見ると「09:26 平日の夜」となって、おかしく読めるため）。 */
+    return '<div class="card"><h2>いま 行くとよい所' +
+      '<span class="nowk">' + esc(c.kind) + 'の夜</span></h2>' +
+      (c.early ? '<p class="note">乗務前なので、' + HOT_FROM + '時台から見ています。</p>' : '') +
+      '<div class="hot">' + cards + '</div>' +
+      '<p class="note">根拠：' + esc(got.basis) + '（' + esc(when) + '）' +
+      (got.loose ? '／この時間ぴったりの記録が足りないので、少し広げました' : '') +
+      '</p></div>';
+  } catch (e) { return ''; }
 }
 
 function paneHot(now){
