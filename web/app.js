@@ -6326,7 +6326,7 @@ function tableHTML(rows){
       /* ★金額は右にそろえます（ご指示・2026/11/16「金額は右揃えにしてください」）。
            桁がそろうので、高い・安いが一目で分かります。 */
       '<td class="n c-fare ' + fareCls(r.fare) + '">' + showYen(r.fare) + '</td>' +
-      /* ★名前を押すと くわしい中身、📍 を押すと地図（CLAUDE.md の決まり）。
+      /* ★名前を押すと 詳しい中身、📍 を押すと地図（CLAUDE.md の決まり）。
            行ぜんぶを地図のリンクにはしません（見たいだけで飛んでしまうため）。 */
       '<td class="c-place">' + (r.place
         ? placeLink(canonPlace(r.place)) +
