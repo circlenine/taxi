@@ -13179,7 +13179,10 @@ function clockTick_(){
       el.innerHTML = '<b>' + (d.getMonth() + 1) + '/' + d.getDate() +
         '(' + CLK_W[d.getDay()] + ')</b><i>' +
         z(d.getHours()) + ':' + z(d.getMinutes()) +
-        (sec ? '<s>:' + z(d.getSeconds()) + '</s>' : '') + '</i>';
+        /* ★55〜59秒は、薄いピンクにします（ご指示・2026/12/08）。
+             分が変わる直前が、一目で分かります。 */
+        (sec ? '<s' + (d.getSeconds() >= 55 ? ' class="p5"' : '') +
+               '>:' + z(d.getSeconds()) + '</s>' : '') + '</i>';
     };
     if (clkSec_ === null) {
       draw(true);

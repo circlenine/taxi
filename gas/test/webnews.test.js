@@ -5939,8 +5939,22 @@ console.log('\n■ 走る車のグレード（ご指示・2026/11/25）');
      分までだと1分に1回しか変わらないので、止まって見えていました。 */
   t(/let clkSec_ = null;/.test(app) && /function clkFits_\(\)/.test(app),
     '★★★秒を出せるかを、その場で測る');
-  t(/'<s>:' \+ z\(d\.getSeconds\(\)\) \+ '<\/s>'/.test(app),
+  t(/'>:' \+ z\(d\.getSeconds\(\)\) \+ '<\/s>'/.test(app),
     '★★★入るときは、秒まで出す');
+  /* ★秒は、時刻と まったく同じ大きさ・同じ濃さ（ご指摘・2026/12/08
+       「秒数の文字大きさと色が日時と違う」）。
+     小さく薄くしていたので、同じ1つの時刻に見えませんでした。 */
+  t(/header#hdr \.hclock i\{font-style:normal;font-size:11px;opacity:\.8\}/.test(css2()) &&
+    /header#hdr \.hclock s\{text-decoration:none;font-size:11px;opacity:\.8\}/.test(css2()),
+    '★★★秒は、時刻と同じ大きさ・同じ濃さ');
+  t(/header#hdr \.hclock i\{font-size:10px\}/.test(css2()) &&
+    /header#hdr \.hclock s\{font-size:10px\}/.test(css2()),
+    '　 細い機種でも、同じ大きさ');
+  /* ★55〜59秒だけ、薄いピンク（ご指示・2026/12/08） */
+  t(/header#hdr \.hclock s\.p5\{color:#FFB3D1;opacity:1\}/.test(css2()),
+    '★★★55〜59秒は、薄いピンク');
+  t(/d\.getSeconds\(\) >= 55 \? ' class="p5"' : ''/.test(app),
+    '★★★55秒から、その色にする');
   t(/clkSec_ = null;                 \/\* 幅が変わったら/.test(app),
     '　 幅が変わったら、測り直す');
   t(/function bnClockTxt_\(\)/.test(app), '　 秒は、絵の中の時計に出す');
