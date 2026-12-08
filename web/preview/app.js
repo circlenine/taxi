@@ -4258,6 +4258,28 @@ function bnHapGo_(k){
   }
   /* ★ロケランは、当たって爆発するところまで（世紀末なので） */
   if (kind === 'rocket') setTimeout(function (){ try { bnHapGo_('boom'); } catch (e) {} }, 2200);
+  /* ★いきなり起きることも、すぐ止められます（同じ【スキップ】）。
+       絵の中に描いているので、札は絵の箱に置きます。 */
+  try {
+    const card = svg.closest('.bncard');
+    if (card) {
+      const away = function (){
+        try { g.remove(); } catch (e) {}
+        try { card.classList.remove('shake'); } catch (e) {}
+        try { const b = card.querySelector('.skskip.hapskip'); if (b) b.remove(); } catch (e) {}
+      };
+      let host = card.querySelector('.hapwrap');
+      if (!host) {
+        host = document.createElement('div');
+        host.className = 'hapwrap';
+        card.appendChild(host);
+      }
+      skipBtn_(host, away);
+      const sb = host.querySelector('.skskip');
+      if (sb) sb.classList.add('hapskip');
+      setTimeout(function (){ try { host.remove(); } catch (e) {} }, 4200);
+    }
+  } catch (e) {}
   setTimeout(function (){ try { g.remove(); } catch (e) {} }, 4200);
   /* ★たまに、そのまま大当たりが始まります（いきなり画面が変わります） */
   if (!k && Math.random() < 0.14) setTimeout(bnFever_, 2600);
@@ -4432,6 +4454,28 @@ function funOffSet(v){
 const skitPick_ = function (a){ return a[Math.floor(Math.random() * a.length)]; };
 
 /** 寸劇を1つ出します（数秒で消えます） */
+/*
+ * 勝手に出てくるものには、**必ず【スキップ】を付けます**
+ * （ご指摘・2026/12/08「映画風や、他の画面になる時全てにおいて、
+ *   スキップボタンがないのですか？」）。
+ *
+ * ★場所も字も、どれも同じにします（右下・「スキップ」）。
+ *   出るものごとに違うと、探すことになります。
+ * ★押したら その場で終わります。走っている最中に、待たせません。
+ * ★新しい演出を足したら、必ず この係を通すこと。
+ */
+function skipBtn_(box, away){
+  try {
+    if (!box || box.querySelector('.skskip')) return;
+    const b = document.createElement('button');
+    b.className = 'skskip';
+    b.type = 'button';
+    b.textContent = 'スキップ';
+    b.addEventListener('click', function (e){ e.stopPropagation(); away(); });
+    box.appendChild(b);
+  } catch (e) {}
+}
+
 function bnSkit_(kind){
   if (funOff()) return;
   if (!document.querySelector('.bncard')) return;   /* 絵のある画面だけ */
@@ -4493,7 +4537,7 @@ function bnSkit_(kind){
        「映画調のやつになる時、スキップボタンがないのですが？」）。
      押せば その場で終わります。走っている最中に、数秒 待たせません。
      （絵のどこを押しても消えますが、押す所が見えないと分かりません） */
-  box.innerHTML = inner + '<button class="skskip" type="button">スキップ</button>';
+  box.innerHTML = inner;
   const im = box.querySelector('img');
   if (im && src) im.src = src;
   /*
@@ -4511,8 +4555,7 @@ function bnSkit_(kind){
   } catch (e) {}
   const away = function (){ try { box.remove(); } catch (e) {} };
   box.addEventListener('click', away);
-  const sk = box.querySelector('.skskip');
-  if (sk) sk.addEventListener('click', function (e){ e.stopPropagation(); away(); });
+  skipBtn_(box, away);
   setTimeout(away, msec);
 }
 
@@ -4563,6 +4606,7 @@ function bnFever_(){
   fit();
   const close = function (){ try { box.remove(); } catch (e) {} };
   box.querySelector('#fvNo').addEventListener('click', close);
+  skipBtn_(box, close);
   box.querySelector('#fvGo').addEventListener('click', function (){
     const u = bnUranai_();
     /* ★結果も、同じ絵の中に収めます。字数は絵の高さに合わせて short に */
@@ -4579,6 +4623,7 @@ function bnFever_(){
       '<div class="fvfoot"><button class="mini" id="fvAgain">もう1回</button>' +
       '<button class="mini" id="fvNo2">閉じる</button></div>';
     box.querySelector('#fvNo2').addEventListener('click', close);
+    skipBtn_(box, close);
     /* ★もう1回 引けます（押すたびに 中身が変わります） */
     const ag = box.querySelector('#fvAgain');
     if (ag) ag.addEventListener('click', function (){ close(); setTimeout(bnFever_, 120); });

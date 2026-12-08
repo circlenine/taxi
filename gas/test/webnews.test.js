@@ -7462,10 +7462,19 @@ console.log('\n■ 2026/12/08（午後）のご指摘');
   /* ② 場所の札の、余計な黒い帯 */
   t(/\.bnwho\{display:flex;flex-direction:column;gap:2px;min-width:0;align-items:flex-start\}/.test(c),
     '★★★場所の札は、字のぶんだけの長さ');
-  /* ③ 寸劇のスキップ */
-  t(/box\.innerHTML = inner \+ '<button class="skskip" type="button">スキップ<\/button>';/.test(app),
-    '★★★寸劇に【スキップ】を付ける');
+  /* ③ 勝手に出るもの ぜんぶに【スキップ】 */
+  t(/function skipBtn_\(box, away\)/.test(app),
+    '★★★【スキップ】を付ける係が、1か所にある');
   t(/\.skskip\{position:absolute;right:8px;bottom:8px/.test(c), '　 右下に、いつも出す');
+  // 寸劇・大当たり（はじめと占いの結果）・いきなり起きること、ぜんぶで呼ぶ
+  t((app.match(/skipBtn_\(box, away\);/g) || []).length >= 1, '　 寸劇で呼ぶ');
+  t((app.match(/skipBtn_\(box, close\);/g) || []).length >= 2,
+    '　 大当たりは、はじめと 占いの結果の両方で呼ぶ');
+  t(/skipBtn_\(host, away\);/.test(app), '　 いきなり起きることでも呼ぶ');
+  t(/host\.className = 'hapwrap';/.test(app), '　 いきなり起きることは、置き場を作ってから付ける');
+  t(/\.hapwrap\{position:absolute;inset:0;pointer-events:none/.test(c),
+    '　 その置き場は、指を通す（下の車を押せる）');
+  t(/\.hapwrap \.skskip\{pointer-events:auto\}/.test(c), '　 【スキップ】だけは押せる');
   /* ④ 卍は回ってズームする */
   t(/animation:xgleam 1\.15s ease-in-out, xgspin 1\.15s/.test(c),
     '★★★卍は、光るだけでなく 回る');

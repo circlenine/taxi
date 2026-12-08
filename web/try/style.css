@@ -885,6 +885,10 @@ footer{color:var(--muted);font-size:11px;text-align:center;padding:26px 8px 0;li
 /* ★寸劇の【スキップ】（ご指摘・2026/12/08
      「映画調のやつになる時、スキップボタンがないのですが？」）。
    走っている最中に、数秒 待たせません。右下に、いつも出します。 */
+/* いきなり起きること（爆発など）の【スキップ】の置き場。
+   絵の中に描いているので、札だけを絵の箱に浮かせます。 */
+.hapwrap{position:absolute;inset:0;pointer-events:none;z-index:9}
+.hapwrap .skskip{pointer-events:auto}
 .skskip{position:absolute;right:8px;bottom:8px;z-index:9;
   background:rgba(10,12,22,.78);border:1px solid rgba(255,255,255,.5);
   color:#FFFFFF;font:inherit;font-size:12px;font-weight:700;
