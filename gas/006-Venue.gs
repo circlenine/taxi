@@ -5,6 +5,9 @@
  *  ★★★  V140ver  （2026/12/08）  ★★★
  *
  *  [V140ver]
+ *  ・会場の紙（読み取り状況・中身）を、夜中の2〜5時台のどこかで必ず書き直す
+ *    ★3時台の1回に賭けていたので、その回が重たいと その日ごと飛び、
+ *      飛んだことも どこにも残らなかった。実際に紙が1か月 古いままだった。
  *  ・話のタネ・客層が、言いかけで終わっていたのを直した
  *    ★控えには「切る前のもの」を入れ、出すときだけ切る形にした。
  *      前は切ったあとを控えに入れていたので、切り方を直しても
@@ -4275,9 +4278,20 @@ function vnIllumiLine_(day) {
  * ★夜中（3時台）にやります。会場のページがいちばん空いている時間で、
  *   こちらの見張りもほかに用事がないためです。
  */
+/* 夜中の、この時間のあいだに1回だけ（2〜5時台）。
+   ★3時台の1回に賭けていたので、その回が重たくて飛ぶと
+     **その日ごと飛んで、翌日まで書き直されません**でした。
+     実際に、ドライブの紙が1か月 古いままになっていました。
+     窓を広げたので、1回 飛んでも その夜のうちに書き直します。 */
+const VN_NIGHT_FROM = 2, VN_NIGHT_TO = 5;
+function vnNight_(now) {
+  const h = now.getHours();
+  return h >= VN_NIGHT_FROM && h <= VN_NIGHT_TO;
+}
+
 function vnDumpTick_() {
   const now = new Date();
-  if (now.getHours() !== 3) return false;            // 夜中の3時台だけ
+  if (!vnNight_(now)) return false;                  // 夜中（2〜5時台）だけ
   const key = "VN_DUMP_DONE";
   const today = Utilities.formatDate(now, "Asia/Tokyo", "yyyy-MM-dd");
   const pr = PropertiesService.getScriptProperties();
@@ -4302,7 +4316,7 @@ function vnDumpTick_() {
  */
 function vnProbeTick_() {
   const now = new Date();
-  if (now.getHours() !== 3) return false;            // 夜中の3時台だけ
+  if (!vnNight_(now)) return false;                  // 夜中（2〜5時台）だけ
   const key = "VN_PROBE_DONE";
   const today = Utilities.formatDate(now, "Asia/Tokyo", "yyyy-MM-dd");
   const pr = PropertiesService.getScriptProperties();

@@ -4301,6 +4301,36 @@ console.log('\n■ イベントの 詳しいこと（ご依頼・2026/11/16）')
    * 話のタネが、言いかけで終わらないこと（ご指摘・2026/12/08
    *   「話のタネが中途半端なのなぜですか？」）
    * ---------------------------------------------------------------- */
+  /* ------------------------------------------------------------------
+   * 会場の紙は、夜中のうちに必ず書き直す（2026/12/08）
+   *   3時台の1回に賭けていたので、その回が重たいと その日ごと飛び、
+   *   ドライブの紙が1か月 古いままになっていた。
+   * ---------------------------------------------------------------- */
+  console.log('\n■ 会場の紙は、夜中のうちに必ず書き直す');
+  ok(/const VN_NIGHT_FROM = 2, VN_NIGHT_TO = 5;/.test(src),
+    '★★★夜中は 2〜5時台（1回きりに賭けない）');
+  ok(/function vnNight_\(now\)/.test(src), '★★★時間を見る係は、1か所だけ');
+  ok(!/if \(now\.getHours\(\) !== 3\) return false;/.test(src),
+    '★★★3時台ちょうど、には戻さない');
+  ok((src.match(/if \(!vnNight_\(now\)\) return false;/g) || []).length >= 2,
+    '★★★読み取り状況も、中身も、同じ窓で動く');
+  {
+    const fn = (src.match(/function vnNight_\(now\) \{[\s\S]*?\n\}/) || [''])[0];
+    const vnNight_ = new Function(
+      'const VN_NIGHT_FROM = 2, VN_NIGHT_TO = 5; return (' + fn + ')')();
+    const h = function (x){ return vnNight_({ getHours: function (){ return x; } }); };
+    ok(!h(1) && h(2) && h(3) && h(4) && h(5) && !h(6),
+      '　 1時台は出ない・2〜5時台は出る・6時台は出ない');
+  }
+  /* ★飛んだことを、黙らせない（報告の紙に日付を出す） */
+  {
+    const up = fs.readFileSync(path.join(__dirname, '..', '005-Updater.gs'), 'utf8');
+    ok(/■ 会場の紙　/.test(up), '★★★報告の紙に「最後に書き直した日」を出す');
+    ok(/one\("読み取り状況", "VN_PROBE_DONE"\)/.test(up) &&
+       /one\("中身", "VN_DUMP_DONE"\)/.test(up), '　 2つとも出す');
+    ok(/（きょうは まだ）/.test(up), '　 きょう書いていなければ、そう出す');
+  }
+
   console.log('\n■ 話のタネは、言いかけで終わらせない');
   ok(/function vnRaw_\(v\)/.test(src), '★★★控えには「切る前のもの」を入れる係がある');
   ok(/out = \{ audience: vnRaw_\(j\.audience\), know: vnRaw_\(j\.know\), avoid: vnRaw_\(j\.avoid\) \};/.test(src),

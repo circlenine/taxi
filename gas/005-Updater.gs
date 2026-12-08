@@ -2,7 +2,12 @@
  * ================================================================
  *  コードの自動更新（005-Updater.gs）
  *
- *  ★★★  U204ver  （2026/12/08）  ★★★
+ *  ★★★  U205ver  （2026/12/08）  ★★★
+ *
+ *  [U205ver]
+ *  ・報告の紙に「会場の紙を、最後に書き直した日」を出した
+ *    ★飛んだことが どこにも残らず、1か月 古い紙を見て
+ *      「読めています」と言ってしまった。一目で分かるようにした。
  *
  *  [U204ver]
  *  ・日報の写真を、1回に3枚まで読むようにした
@@ -2172,7 +2177,7 @@
  * ================================================================
  */
 
-const UPD_VERSION = "U204ver";
+const UPD_VERSION = "U205ver";
 
 /** ドライブ上の置き場所（GitHubを使わないときの読み元） */
 const UPD_FOLDER  = "taxi-gas";
@@ -10526,6 +10531,28 @@ function updKarteBuild_() {
       .getProperty(UPD_OPEN_OK) || ""); } catch (e) {}
     put("■ 外から起こす受け口：" +
         (og ? (og + (ogok ? "（開けます）" : "（まだ開けません）")) : "まだ ありません"), true);
+  } catch (e) {}
+
+  /*
+   * ★会場の紙を、最後に書き直した日（2026/12/08）。
+   *   夜中に1回だけ書き直す決まりですが、その回が重たいと飛びます。
+   *   **飛んだことが、どこにも残っていませんでした。**
+   *   そのため ドライブの紙が1か月 古いままなのに、
+   *   こちらは「読めています」と言ってしまいました。
+   *   古い紙を見て そう言うのは、嘘を配るのと同じです。
+   *   ここに日付が出ていれば、一目で分かります。
+   */
+  try {
+    const pr2 = PropertiesService.getScriptProperties();
+    const today2 = Utilities.formatDate(new Date(), "Asia/Tokyo", "yyyy-MM-dd");
+    const one = function (nm, k) {
+      const d = String(pr2.getProperty(k) || "");
+      if (!d) return nm + "：まだ 一度も";
+      const old = (d !== today2);
+      return nm + "：" + d + (old ? "（きょうは まだ）" : "");
+    };
+    put("■ 会場の紙　" + one("読み取り状況", "VN_PROBE_DONE") +
+        "／" + one("中身", "VN_DUMP_DONE"), true);
   } catch (e) {}
 
   // ⑥ 直近のしくじり
