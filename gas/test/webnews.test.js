@@ -6064,13 +6064,22 @@ console.log('\n■ ふきだしは、車の絵の中（ご指示・2026/12/04）
     '★★★「ここから下なら重ならない」高さを、測って出す');
   t(/function bnArtBottom_\(card\)\{/.test(app) && /\.bnwx/.test(app),
     '★★★天気の字の上はしも、測って守る');
-  t(/const safe = bnTopSafe_\(card, true\);/.test(app),
-    '★★★車のひとことは、上の帯と煽りの字の下に置く');
-  t(/if \(low < safe\) \{ bub\.hidden = true; card\.classList\.remove\('carspeak'\); return; \}/.test(app),
-    '★★★入る場所が無いときは、出さない（むりに重ねない）');
-  /* ★ふきだしは、いちどに1つだけ（ご指示・2026/12/07
-       「そもそも、ふきだしの同時出しはやめてください」） */
-  t(/card\.classList\.add\('carspeak'\);/.test(app), '★★★車がしゃべる間は、右上のふきだしを出さない');
+  /* ★★★ 車のひとことも、**右上の同じふきだし**に出します
+       （ご指摘・2026/12/08「ふきだし位置、右上で揃ってないじゃないですか」）。
+     車のそばに別のふきだしを作っていたので、車の居場所と
+     ひとことの長さで、出る場所が毎回ちがっていました。 */
+  t(!/card\.classList\.add\('carspeak'\);/.test(app),
+    '★★★車のそばに、別のふきだしを作らない');
+  {
+    const seg = app.slice(app.indexOf('function carBub_'),
+                          app.indexOf('function carBub_') + 1800);
+    t(/sayOnceSet\(\{ t: line, k: fk, good: true \}\);/.test(seg),
+      '★★★車のひとことは、ふだんのふきだしに入れる');
+    t(/sayPut_\(m\);/.test(seg), '★★★その場で出し直す');
+    t(/\}, CAR_SAY_MS\);/.test(seg), '★★★しばらくしたら、ふだんのひとことに戻す');
+    t(/bub\.hidden = true; bub\.innerHTML = '';/.test(seg),
+      '　 前の形（車のそばのふきだし）は出さない');
+  }
   t(/\.bncard\.carspeak [^\n]*\.bnsay/.test(css2()), '　 見た目の側でも ひっこめる');
   t(/const top = bnTopSafe_\(card, true\) \+ 10;/.test(app),
     '★★★叫び声も、上の帯と天気の間に収める');
@@ -6566,10 +6575,10 @@ console.log('\n■ 走っている車を、押してつかめる（ご指示・2
   t(/function carFx_\(/.test(app), '　 その人の決まり文句を使う');
   t(/sayNext\(\)/.test(app.slice(app.indexOf('function carHold_'))),
     '★★★2回めからは、みんなが足した ふきだしの言葉を使う');
-  t(/<div class="bnbub" hidden>/.test(app), '　 ふきだしの置き場が、絵の箱の中にある');
-  t(/\.bnbub\{position:absolute/.test(css2()), '　 ふきだしは、絵の上に重ねる');
-  t(/x = Math\.max\(6, Math\.min\(c\.width - w - 6, x\)\)/.test(app),
-    '★★★ふきだしは、絵のはしから はみ出さない');
+  /* ★ふきだしは、ふだんのもの（右上）1つだけです。
+       絵のはしから はみ出さないのは、そちらの決まりで守られています。 */
+  t(/\.bnover > \.saymount\.bnsay\{justify-self:start;width:100%\}/.test(css2()),
+    '★★★ふきだしは、いつも右上の同じ所に出る');
 
   /* 飽きさせない工夫 */
   t(/const spd = \[11, 9\.6/.test(app), '　 1台ずつ 速さが違う');

@@ -3991,61 +3991,46 @@ function bnArtBottom_(card){
   } catch (e) { return 0; }
 }
 
+/* 車のひとことを、右上のふきだしに出しておく長さ */
+const CAR_SAY_MS = 4600;
 function carBub_(el, line){
   try {
     const card = el.closest ? el.closest('.bncard') : null;
     if (!card) return;
-    const bub = card.querySelector('.bnbub');
-    if (!bub) return;
-    const nm = el.getAttribute('data-cn') || '';
+    /*
+     * ★★★ ふきだしは、いつも **右上の同じ所** に出します
+     *   （ご指摘・2026/12/08「ふきだし位置、右上で揃ってないじゃないですか」）。
+     *
+     *   前は、車のそばに **別のふきだし** を作っていました。
+     *   そのため、車がどこを走っているか・ひとことが何文字かで、
+     *   出る場所も大きさも 毎回 ちがっていました。
+     *   長いひとことのときは、場所の札の下まで降りて
+     *   横いっぱいに広がっていました。
+     *
+     *   いまは、ふだんのふきだし（右上の1つ）に そのまま入れます。
+     *   顔も名前も、ふだんと同じ出し方です。
+     *   ★顔が窓から出るのは、これまでどおりです（絵の中の話）。
+     */
     const fk = el.getAttribute('data-cf') || '';
-    bub.innerHTML =
-      (fk ? '<img class="bnbf" alt="" decoding="async">' : '') +
-      '<b class="bnbn"></b><span class="bnbt"></span>';
-    if (fk) {
-      const im = bub.querySelector('.bnbf');
-      if (im && typeof sayFaceSrc === 'function') im.src = sayFaceSrc(fk, true);
-    }
-    bub.querySelector('.bnbn').textContent = nm || 'だれか';
-    bub.querySelector('.bnbt').textContent = line;
-    bub.hidden = false;
-    /* ★ふきだしは、いちどに1つだけ（ご指示・2026/12/07
-         「そもそも、ふきだしの同時出しはやめてください」）。
-       車がしゃべっている間は、右上のふきだしを ひっこめます。 */
-    card.classList.add('carspeak');
-    /* 車のいる所の まうえに置きます（絵の はしからは出しません） */
-    const r = el.getBoundingClientRect(), c = card.getBoundingClientRect();
-    const w = bub.offsetWidth || 150;
-    let x = (r.left - c.left) + (r.width / 2) - (w / 2);
-    x = Math.max(6, Math.min(c.width - w - 6, x));
-    bub.style.left = Math.round(x) + 'px';
-    /*
-     * ★★★ 一番上の帯（場所・時刻・ふきだし）には、ぜったいに重ねません
-     *   （ご指摘・2026/12/07「車のイラスト部分、まだ色んな文字が
-     *     被る状態が発生してます」）。
-     *   前は「車のまうえ、ただし4pxまで」としていたので、
-     *   車が高い所にいると、場所の札やふきだしの上に乗っていました。
-     * ★上に場所が無ければ、**車の下**に出します（重ねるくらいなら下）。
-     */
-    const safe = bnTopSafe_(card, true);
-    const h    = bub.offsetHeight || 28;
-    const art  = bnArtBottom_(card);
-    const low  = art ? (art - h - 4) : (c.height - h - 4);   /* これより下へは出しません */
-    const above = Math.round(r.top - c.top - h - 6);
-    const below = Math.round(r.bottom - c.top + 6);
-    /* ①車の上に置けるなら、そこ ②だめなら車の下 ③どちらも入らなければ、帯のすぐ下
-         （車の上に重なっても、**字どうしは重ねません**） */
-    /*
-     * ★入る場所が無いときは、**出しません**（ご指摘・2026/12/07）。
-     *   「○○アンロックしてねぇヤツ」が出ている8秒のあいだは、
-     *   絵の中に ひとこと ぶんの高さが残りません。
-     *   むりに出すと、天気の字の上に乗ってしまいます。
-     *   顔は窓から出るので、だまっているわけではありません。
-     */
-    if (low < safe) { bub.hidden = true; card.classList.remove('carspeak'); return; }
-    let y = (above >= safe) ? above : ((below <= low) ? below : safe);
-    y = Math.max(safe, Math.min(y, low));
-    bub.style.top = y + 'px';
+    const m = (typeof sayMount_ === 'function')
+      ? sayMount_() : document.getElementById('saymount');
+    if (!m) return;
+    if (typeof sayOnceSet !== 'function' || typeof sayPut_ !== 'function') return;
+    sayOnceSet({ t: line, k: fk, good: true });
+    sayPut_(m);
+    /* しばらくしたら、ふだんのひとことに戻します（出したままにしません） */
+    try { clearTimeout(carBub_.t); } catch (e) {}
+    carBub_.t = setTimeout(function (){
+      try {
+        const m2 = (typeof sayMount_ === 'function')
+          ? sayMount_() : document.getElementById('saymount');
+        if (m2) sayPut_(m2);
+      } catch (e) {}
+    }, CAR_SAY_MS);
+    /* 前の形（車のそばのふきだし）は、もう出しません */
+    const bub = card.querySelector('.bnbub');
+    if (bub) { bub.hidden = true; bub.innerHTML = ''; }
+    card.classList.remove('carspeak');
   } catch (e) {}
 }
 
