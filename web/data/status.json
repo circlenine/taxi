@@ -1,8 +1,8 @@
 {
- "at": "2026-12-08 22:37",
+ "at": "2026-12-08 23:08",
  "ver": "U206ver / V140ver",
  "sync": {
-  "at": "12-08 22:08",
+  "at": "12-08 23:08",
   "n": 0
  },
  "trig": 8,
@@ -44,13 +44,13 @@
   }
  ],
  "web": true,
- "beat": "12-08 22:31",
- "beatMin": 6,
+ "beat": "12-08 23:01",
+ "beatMin": 7,
  "stop": false,
- "budMin": 16,
+ "budMin": 17,
  "budMax": 90,
  "budStop": 60,
- "verNo": 398,
+ "verNo": 400,
  "depMax": 20,
  "depN": 5,
  "errN": 5,
