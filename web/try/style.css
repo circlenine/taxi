@@ -870,6 +870,18 @@ footer{color:var(--muted);font-size:11px;text-align:center;padding:26px 8px 0;li
      「パーセントの横積みグラフどこいったんですか…」）。
    行の2段目いっぱいに広げます。どの乗り場へ行くかを決める材料なので、
    押さないと見えない所には置きません。 */
+/* ★「いまは〇時台だけ」の行。表のすぐ頭に、目立つ形で出します
+     （ご指摘・2026/12/08「押しても何も変わらないのですが？」）。 */
+.hrnow{display:flex;align-items:center;flex-wrap:wrap;gap:6px;
+  border:1px dashed rgba(240,163,59,.7);border-radius:9px;
+  padding:6px 9px;margin:0 0 7px;background:rgba(240,163,59,.1)}
+.hrnow > span{flex:1 1 150px;min-width:0}
+/* ★この行では、字を先に、ボタンを右はしに置きます。
+     「右利き」の決まり（.rst を先頭へ）は、画面の下に貼り付く
+     ボタンのためのものなので、この行には効かせません。
+     「全時間に戻す」が先に出ると、何の話か分からないまま読むことになります。 */
+.hrnow > .chip.rst{flex:0 0 auto;margin-left:auto;order:1}
+.hrnow b{color:#FFD86E}
 .mrow .mband{grid-area:b;min-width:0}
 .mrow .mband .bandbar{margin:2px 0 0}
 /* 帯の下の1行。左に「何件（ロング何パーセント）」、右に「平均」 */

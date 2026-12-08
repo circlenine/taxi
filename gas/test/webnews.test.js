@@ -1363,7 +1363,7 @@ console.log('■ 乗り場と期間でしぼる（ご指示・2026/11/12）');
        ③ ミドル以上なのに、ロングだけで数えてしまう　　　　　　　　　 */
   t(/function midRank\(/.test(app), '★★★乗り場べつに数える係がある');
   t(/function midRankCard\(/.test(app), '　 その表を作る係もある');
-  t(/let out = midRankCard\(pickRs, null, true\);/.test(app),
+  t(/out = midRankCard\(pickRs, null, true, hourNote\);/.test(app),
     '★★★ページの一番上が、乗り場ランキング');
   t(/<h2>乗り場ランキング（ミドル以上）<\/h2>/.test(app), '　 題が分かる言葉');
   t(/\(\(o\.M \|\| 0\) \+ \(o\.L \|\| 0\) \+ \(o\.LL \|\| 0\)\) \/ o\.n/.test(app),
@@ -3272,9 +3272,12 @@ console.log('■ 記録の表と、色の決まり（ご指示・2026/11/12）')
     '★★★時間帯別のランキングは、出さない（同じ話が2つになる）');
   t(/if \(HOUR_RANK_ON\) hrs\.forEach/.test(app),
     '　 出さないので、組み立てもしない');
-  t(/いまは <b>' \+ hourPick \+ '時台<\/b>の記録だけで並べています。/.test(app) &&
+  /* ★「いまは〇時台だけ」は、**変わる表（ランキング）の頭**に出します
+       （ご指摘・2026/12/08「押しても何も変わらないのですが？」）。
+     下の棒の欄に置いていたので、上に戻った画面では見えませんでした。 */
+  t(/いまは <b>' \+ hourPick \+\s*\n?\s*'時台<\/b>の記録だけで並べています。/.test(app) &&
     /hourNote/.test(app),
-    '★★★「いまは〇時台だけ」は、欄を増やさずに棒の欄へ入れる');
+    '★★★「いまは〇時台だけ」は、欄を増やさずにランキングの頭へ入れる');
   /* ★どこを押すと どこが変わるのかを、番号で書きます
        （ご指摘・2026/11/25「使い方がまるでわかりません
          (何とリンクしてるのかが分かりづらい)」）。 */
@@ -7401,6 +7404,28 @@ console.log('\n■ 乗り場ランキングの横積みの帯（ご指摘・2026
   t(/grid-template-areas:"i p v" "b b b" "w w m"/.test(css2()),
     '★★★帯は、行の中で横いっぱいに広げる');
   t(/\.mrow \.mband\{grid-area:b/.test(css2()), '　 帯の置き場がある');
+}
+
+console.log('\n■「この時間だけで並べる」（ご指摘・2026/12/08）');
+{
+  /* ★じつは並べ替わっていたのに、知らせが **下の棒の欄**にあったため、
+       上に戻った画面では「何も変わらない」ようにしか見えなかった。 */
+  t(/function midRankCard\(rs, n, filt, hourNote\)\{/.test(app),
+    '★★★ランキングの欄が「いまは〇時台」を受け取る');
+  t(/'<div class="card"><h2>乗り場ランキング（ミドル以上）<\/h2>' \+\s*\n\s*\(hourNote \|\| ''\) \+/.test(app),
+    '★★★その知らせを、表の頭に出す');
+  t(/out = midRankCard\(pickRs, null, true, hourNote\);/.test(app),
+    '★★★渡している');
+  t(/<h2>ロングが出やすい時間帯<\/h2>' \+\s*\n\s*'<div class="scroll fb">/.test(app.replace(/\n\s*\/\*[\s\S]*?\*\/\n/g, '\n')) ||
+    !/ロングが出やすい時間帯<\/h2>' \+ hourNote/.test(app),
+    '　 下の棒の欄には、同じものを出さない');
+  t(/if \(hourNote && !shown\) \{/.test(app),
+    '★★★その時間に3件以上の乗り場が無いときは、なぜ出ないかを書く');
+  t(/'時台は、記録が ' \+ rs\.length \+/.test(app),
+    '　 何件あるかも、その場に書く');
+  t(/\.hrnow\{display:flex/.test(css2()), '★★★その行は、字とボタンを1行にそろえる');
+  t(/\.hrnow > \.chip\.rst\{flex:0 0 auto;margin-left:auto;order:1\}/.test(css2()),
+    '★★★字が先、【全時間に戻す】は右はし');
 }
 
 console.log(fail ? ('\n☓ ' + fail + '件 こけました') : '\n全テスト通過');

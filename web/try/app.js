@@ -10134,7 +10134,7 @@ function senpaiNote_(p){
          '<b>（取り分5,000円以上・この台帳は乗車1万円以上）</b></i>';
 }
 
-function midRankCard(rs, n, filt){
+function midRankCard(rs, n, filt, hourNote){
   /*
    * ★エリアべつに分けます（ご指示・2026/12/03
    *   「これはきちんと、エリア別(北、南、他)に分けてください」）。
@@ -10226,7 +10226,14 @@ function midRankCard(rs, n, filt){
       : '<p class="note">3件以上 記録のある乗り場が、まだありません。</p>';
   });
 
+  /* ★★★「いまは〇時台だけ」は、**この欄の中**に出します
+       （ご指摘・2026/12/08「この時間だけで並べる、で押しても
+         何も変わらないのですが？」）。
+     じつは並べ替わっていたのですが、知らせが **下の棒の欄**にあったので、
+     上に戻ったまーく様の画面では、何も変わっていないように見えていました。
+     変わるのは この表なので、知らせも この表の頭に置きます。 */
   const head = '<div class="card"><h2>乗り場ランキング（ミドル以上）</h2>' +
+    (hourNote || '') +
     dataWhat_(rs, hourPick, shown) +
     /* ★絞り込みは、この中に入れます（ご指示・2026/12/04
          「1番初めにランキングが出るようにしてください」）。
@@ -10252,6 +10259,16 @@ function midRankCard(rs, n, filt){
   if (!body) {
     return head + note +
       '<p class="note">3件以上 記録のある乗り場が、まだありません。</p></div>';
+  }
+  /* ★その時間だけにすると、どの乗り場も3件に届かないことがあります。
+       そのまま空の表を出すと「押しても何も起きない」ようにしか見えません。
+       何件あって、なぜ出ないのかを、その場に書きます。 */
+  if (hourNote && !shown) {
+    const pl = {};
+    rs.forEach(function (r){ if (r.place) pl[r.place] = 1; });
+    body = '<p class="note">' + hourPick + '時台は、記録が ' + rs.length +
+      '件（乗り場 ' + Object.keys(pl).length + 'か所）しかないので、' +
+      '3件以上たまった乗り場がありません。</p>' + body;
   }
   /* 一番高い所・一番低い所を、箱の中で1行にして出すために覚えておきます */
   midRankCard.last = all;
@@ -10391,13 +10408,18 @@ function paneRatio(){
   /* ①＝乗り場ランキング。ページの一番上に出します（ご指示・2026/12/04）。
        絞り込みも、このカードの中にあります。 */
   let rankCard = '';
-  let out = midRankCard(pickRs, null, true);
+  let out = '';
   /* ★「いまは〇時台だけ」は、欄を1つ増やさずに、下の棒の欄へ入れます
        （ご指示・2026/12/07「本当にパーセントの部分は各情報必要なのですか？
          もっと必要事項だけパッと見でわかるものだけで精査してください」）。 */
   const hourNote = (hourPick === '') ? '' :
-    '<p class="note">いまは <b>' + hourPick + '時台</b>の記録だけで並べています。' +
+    /* ★字とボタンを、それぞれ1つのかたまりにします。
+         そうしないと「いまは」「16時台」「の記録だけ…」が
+         ばらばらに折り返して、ボタンが行の頭に回りこみます。 */
+    '<p class="note hrnow"><span>いまは <b>' + hourPick +
+    '時台</b>の記録だけで並べています。</span>' +
     '<button class="chip warn rst" data-hr="">全時間に戻す</button></p>';
+  out = midRankCard(pickRs, null, true, hourNote);
 
   /* ② ロングが出やすい時間帯（押すと、上の並びがその時間になります） */
   let hrs = [];
@@ -10484,7 +10506,9 @@ function paneRatio(){
       g += '</g>';
     });
     g += '</svg>';
-    out += '<div class="card"><h2>ロングが出やすい時間帯</h2>' + hourNote +
+    /* ★「いまは〇時台だけ」は、上のランキングの頭に出しています。
+         同じものを2つ出さないので、ここには出しません。 */
+    out += '<div class="card"><h2>ロングが出やすい時間帯</h2>' +
       (bestH ? '<p class="note">一番は <b>' + bestH.h + '時台</b>（ロング ' +
         bandPctL(bestH.o) + '%・平均 ' + yen(bestH.avg) + '・' + bestH.o.n + '件）です。' +
         '棒の下は乗り場（黄色＝ロングが出た所）。押すとその時間だけになります。</p>' : '') +
