@@ -814,5 +814,30 @@ console.log('■ 外から1回 叩けば、新しい中身が入り、頼まれ�
   ok(/updDoctorTick_\(\)/.test(part2), '　 自分で自分を診るのも、そのまま残っている');
 }
 
+/* ------------------------------------------------------------------
+ * 📱 イベントの【LINEに送る】は、画面から直に呼べる（2026/12/08）
+ *   新しいページを開く形だったので、iPhone では開かないことがあり、
+ *   押しても GAS まで届かず「何も起きなかった」ようにしか見えなかった。
+ * ---------------------------------------------------------------- */
+{
+  const fs2 = require('fs'), path2 = require('path');
+  const W = fs2.readFileSync(path2.join(__dirname, '..', '004-WebApp.gs'), 'utf8');
+  const A = fs2.readFileSync(path2.join(__dirname, '..', '..', 'web', 'app.js'), 'utf8');
+  console.log('\n■ イベントの【LINEに送る】');
+  ok(/if \(e\.parameter\.r\) \{/.test(W), '★★★r=1 なら、字だけで返す（機械が読める形）');
+  ok(/\(r && r\.ok \? "OK" : "NG"\)/.test(W), '　 うまくいったかが、1行目で分かる');
+  ok(/if \(e && e\.parameter && e\.parameter\.r\) \{\n\s*return ContentService/.test(W),
+    '★★★こけたときも、字だけで返す（黙らない）');
+  ok(/data-evline=/.test(A), '★★★新しいページを開かず、ボタンにする');
+  ok(/const el = q\('\[data-evline\]'\);/.test(A),
+    '★★★押しどころは body でまとめて受ける（作り直しても外れない）');
+  ok(/function evLineGo_\(which\)/.test(A) && /line=1&r=1&d=/.test(A),
+    '★★★画面から直に呼ぶ');
+  ok(/届きませんでした/.test(A) && /🎪/.test(A),
+    '★★★こけたら、理由と 🎪 の道を その場に出す');
+  ok(!/<a class="btn ghost evline" href=/.test(A),
+    '★★★新しいページを開く形には、戻さない');
+}
+
 console.log(ng ? '\n✗ ' + ng + '件 失敗\n' : '\n✓ すべて通りました\n');
 process.exit(ng ? 1 : 0);

@@ -1088,6 +1088,9 @@ function bodyWire_(){
     const ct = q('[data-crewt]');
     if (ct) { shiftToggle_(ct.dataset.crewt); return; }
     if (q('#crewReset')) { shiftReset_(); return; }
+    /* 📱 イベントを、まーく様の個人LINEへ送る */
+    const el = q('[data-evline]');
+    if (el) { evLineGo_(el.dataset.evline); return; }
     /* ほかのページへ飛ぶボタン */
     if (q('#topFab')) { window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
     const gt = q('[data-goto]');
@@ -14636,9 +14639,46 @@ function evLineBtn(which){
      この札は Google の受け口をブラウザで開くので、
      ログインでつまずくと 何も起きなかったように見えます。
      公式LINEに 🎪 と送れば、ログインは1つも要りません。 */
-  return '<a class="btn ghost evline" href="' + esc(u) + '" target="_blank" rel="noopener">' +
-         '📱 ＊LINEに送る</a>' +
-         '<span class="evlinen">開かないときは、公式LINEに <b>🎪</b> と送ってください</span>';
+  /*
+   * ★★★新しいページを開く形を、やめました（2026/12/08）。
+   *   iPhone では その新しいページが開かないことがあり、
+   *   押しても GAS まで届かず、**何も起きなかった**ようにしか
+   *   見えませんでした（実際に、届いていませんでした）。
+   *   受け口は ログイン無しで開けるので、この画面から直に呼んで、
+   *   結果を すぐ下に出します。
+   */
+  return '<button class="btn ghost evline" type="button" data-evline="' +
+         esc(which) + '">📱 ＊LINEに送る</button>' +
+         '<span class="evlinen" id="evlineMsg-' + esc(which) + '">' +
+         '押すと、まーく様の個人LINEへ届きます' +
+         '<a class="mini" href="' + esc(u) + '" target="_blank" rel="noopener">' +
+         '別の画面で開く</a></span>';
+}
+
+/* 送る中身（押したときに動きます） */
+let evLineBusy_ = false;
+function evLineGo_(which){
+  if (evLineBusy_) return;
+  const box = document.getElementById('evlineMsg-' + which);
+  const say = function (t){ if (box) box.textContent = t; };
+  if (!gasInfo || !gasInfo.exec) { say('受け口が分かりません。公式LINEに 🎪 と送ってください'); return; }
+  evLineBusy_ = true;
+  say('送っています…');
+  const u = gasInfo.exec + (gasInfo.exec.indexOf('?') === -1 ? '?' : '&') +
+            'line=1&r=1&d=' + encodeURIComponent(which);
+  /* ★こけても黙らせません。理由を そのまま出します。 */
+  fetch(u, { cache: 'no-store' })
+    .then(function (r){ return r.text(); })
+    .then(function (t){
+      const a = String(t || '').split('\n');
+      say((a[0] === 'OK' ? '📱 ' : '⚠️ ') +
+          (a.slice(1).join(' ').trim() || '返事がありませんでした'));
+    })
+    .catch(function (e){
+      say('⚠️ 届きませんでした（' + ((e && e.message) || e) +
+          '）。公式LINEに 🎪 と送ってください');
+    })
+    .then(function (){ evLineBusy_ = false; });
 }
 
 function paneEv(){

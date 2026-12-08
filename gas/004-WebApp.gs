@@ -2,12 +2,16 @@
  * ================================================================
  *  みんなの記録ページ（004-WebApp.gs）
  *
- *  ★★★  W019ver  （2026/12/07）  ★★★
+ *  ★★★  W020ver  （2026/12/08）  ★★★
  *
  *  ファイル記号: C=001-Code / E=002-Extras / L=003-LineReport
  *               W=004-WebApp / U=005-Updater / V=006-Venue
  *  直したら数字を1つ増やし、下の履歴に何を直したか書く。
  *
+ *  [W020ver] 📱 イベントの【LINEに送る】を、台帳の画面から直に呼べるようにした
+ *    ★新しいページを開く形だったので、iPhone では開かないことがあり、
+ *      押しても GAS まで届かず「何も起きなかった」ようにしか見えなかった。
+ *      r=1 のときは、字だけを返す（記録は1件も返さない）。
  *  [W019ver] 🗓 祝前日を「金曜」の区分に入れた（これまで「平日」だった）
  *    ★台帳（TAXI NOTE）と、数え方がそろっていなかった。
  *      「Googleスクリプトと、webサイトで表示が違う」の原因の1つ。
@@ -91,7 +95,7 @@
  * ================================================================
  */
 
-const WB_VERSION = "W019ver";
+const WB_VERSION = "W020ver";
 
 /** 何日ぶんを持っていくか。古い記録まで全部見たいときは URL に ?all=1 を付ける */
 const WB_DAYS = 190;
@@ -240,6 +244,24 @@ function doGet(e) {
   try {
     if (e && e.parameter && e.parameter.line && typeof vnLineSend_ === "function") {
       const r = vnLineSend_(e.parameter.d || "");
+      /*
+       * ★★★ 画面の中から直に呼べるようにします（2026/12/08）。
+       *
+       *   これまでは「新しいページを開いて、そこで送る」形でした。
+       *   ところが iPhone では、その新しいページが開かないことがあり、
+       *   押した側からは **何も起きなかった** ようにしか見えません
+       *   （実際に、押しても GAS まで届いていませんでした）。
+       *   受け口は ログイン無しで開けるので、台帳の画面から
+       *   そのまま呼んで、結果を その場に出せます。
+       * ★r=1 のときだけ、字だけを返します（機械が読むため）。
+       *   記録は1件も返しません。
+       */
+      if (e.parameter.r) {
+        return ContentService.createTextOutput(
+          (r && r.ok ? "OK" : "NG") + "\n" +
+          (r && r.ok ? "LINEへ送りました。" : ((r && r.why) || "送れませんでした。")))
+          .setMimeType(ContentService.MimeType.TEXT);
+      }
       const msg = r && r.ok
         ? "LINEへ送りました。アプリに戻ってください。"
         : ("送れませんでした。" + ((r && r.why) || "") +
@@ -263,6 +285,11 @@ function doGet(e) {
      *   ここで止めて、理由をそのまま画面に出します。
      */
     try { logErr_("webapp-line", err); } catch (e2) {}
+    if (e && e.parameter && e.parameter.r) {
+      return ContentService.createTextOutput(
+        "NG\n" + String((err && err.message) || err))
+        .setMimeType(ContentService.MimeType.TEXT);
+    }
     return HtmlService.createHtmlOutput(
       '<!doctype html><meta charset="utf-8">' +
       '<meta name="viewport" content="width=device-width,initial-scale=1">' +

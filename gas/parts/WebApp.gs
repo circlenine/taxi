@@ -162,6 +162,24 @@ function doGet(e) {
   try {
     if (e && e.parameter && e.parameter.line && typeof vnLineSend_ === "function") {
       const r = vnLineSend_(e.parameter.d || "");
+      /*
+       * ★★★ 画面の中から直に呼べるようにします（2026/12/08）。
+       *
+       *   これまでは「新しいページを開いて、そこで送る」形でした。
+       *   ところが iPhone では、その新しいページが開かないことがあり、
+       *   押した側からは **何も起きなかった** ようにしか見えません
+       *   （実際に、押しても GAS まで届いていませんでした）。
+       *   受け口は ログイン無しで開けるので、台帳の画面から
+       *   そのまま呼んで、結果を その場に出せます。
+       * ★r=1 のときだけ、字だけを返します（機械が読むため）。
+       *   記録は1件も返しません。
+       */
+      if (e.parameter.r) {
+        return ContentService.createTextOutput(
+          (r && r.ok ? "OK" : "NG") + "\n" +
+          (r && r.ok ? "LINEへ送りました。" : ((r && r.why) || "送れませんでした。")))
+          .setMimeType(ContentService.MimeType.TEXT);
+      }
       const msg = r && r.ok
         ? "LINEへ送りました。アプリに戻ってください。"
         : ("送れませんでした。" + ((r && r.why) || "") +
@@ -185,6 +203,11 @@ function doGet(e) {
      *   ここで止めて、理由をそのまま画面に出します。
      */
     try { logErr_("webapp-line", err); } catch (e2) {}
+    if (e && e.parameter && e.parameter.r) {
+      return ContentService.createTextOutput(
+        "NG\n" + String((err && err.message) || err))
+        .setMimeType(ContentService.MimeType.TEXT);
+    }
     return HtmlService.createHtmlOutput(
       '<!doctype html><meta charset="utf-8">' +
       '<meta name="viewport" content="width=device-width,initial-scale=1">' +
