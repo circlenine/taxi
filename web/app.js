@@ -10150,7 +10150,11 @@ function midRankCard(rs, n, filt){
              順番のます目が先だと「📍1」になって、22pxの中で折れていました。
              ます目の場所は下の決まり（grid-template-areas）で決めているので、
              書く順を入れ替えても、見た目の並びは変わりません。 */
-        '<span class="mp">' + esc(x.p) +
+        /* ★名前を押しても、詳しい中身が出ます（ご指示・2026/12/08
+             「データ系は対象をタップしたら具体的な詳細データが出るように」）。
+           【詳しく】の札を探さなくても、名前を押せば開きます。 */
+        '<span class="mp"><button class="pmore" type="button" data-midp="' +
+          esc(x.p) + '">' + esc(x.p) + '<i>›</i></button>' +
           '<a class="pgo" href="' + mapUrl(x.p) + '" target="_blank" rel="noopener">📍地図</a>' +
           '<i>' + esc(x.cat) + '</i></span>' +
         '<span class="mi">' + (i + 1) + '</span>' +
