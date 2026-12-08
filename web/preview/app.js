@@ -14568,15 +14568,38 @@ function evCards(list, slim){
  *  ★台数の目安は出しません（ご判断・2026/10/16）。
  *  ★無いものは、その行ごと出しません。
  * ---------------------------------------------------------- */
+/*
+ * 言いかけで終わっている一言を、文の切れ目まで戻します。
+ *
+ *  ★ご指摘（2026/12/08）「話のタネが中途半端なのなぜですか？」
+ *    Googleスクリプトの側で切らないように直しましたが、
+ *    **前に作った控え**（言いかけのまま）が、しばらく残ります。
+ *    その間も言いかけを出さないよう、画面の側でも戻します。
+ *  ★短い一言（30字より短いもの）は、そのまま出します。
+ */
+function talkTrim_(v){
+  const s = String(v == null ? '' : v).trim();
+  if (!s) return '';
+  if (/[。！？!?…」』）)]$/.test(s)) return s;   /* ちゃんと終わっている */
+  if (s.length < 30) return s;                    /* 短い一言は そのまま */
+  const m = s.match(/^[\s\S]*[。！？!?]/);        /* ①句点まで戻す */
+  if (m && m[0].length >= 20) return m[0];
+  const i = s.lastIndexOf('、');                  /* ②読点まで戻して「…」 */
+  if (i >= 20) return s.slice(0, i) + '…';
+  return s + '…';                                 /* ③どちらも無ければ「…」 */
+}
+
 function evDetail(x){
   const rows = [];
   if (x.cap > 0) {
     rows.push(['満席なら', Number(x.cap).toLocaleString('ja-JP') + '人' +
       '<i class="evnote">会場の席数です。その日の人数ではありません</i>', 'cap']);
   }
-  if (x.au) rows.push(['客層', esc(String(x.au)) + '<i class="evnote">見当です</i>', 'au']);
-  if (x.kn) rows.push(['話のタネ', esc(String(x.kn)), 'kn']);
-  if (x.av) rows.push(['ひかえる', esc(String(x.av)), 'av']);
+  /* ★どれも、言いかけで終わらせません（talkTrim_） */
+  const au = talkTrim_(x.au), kn = talkTrim_(x.kn), av = talkTrim_(x.av);
+  if (au) rows.push(['客層', esc(au) + '<i class="evnote">見当です</i>', 'au']);
+  if (kn) rows.push(['話のタネ', esc(kn), 'kn']);
+  if (av) rows.push(['ひかえる', esc(av), 'av']);
   if (!rows.length) return '';
   return '<div class="evdet">' + rows.map(function (r){
     return '<div class="evdr ' + r[2] + '"><b>' + r[0] + '</b><span>' + r[1] + '</span></div>';

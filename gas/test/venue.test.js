@@ -4296,6 +4296,33 @@ console.log('\n■ イベントの 詳しいこと（ご依頼・2026/11/16）')
   /* ★台帳の画面に、客層・話のタネ・席数を渡します */
   ok(/au: \(function \(\)\{ try \{ return vnTopicCached_/.test(src), '★★★客層を渡している');
   ok(/kn: \(function \(\)\{ try \{ return vnTopicCached_/.test(src), '★★★話のタネも渡している');
+
+  /* ------------------------------------------------------------------
+   * 話のタネが、言いかけで終わらないこと（ご指摘・2026/12/08
+   *   「話のタネが中途半端なのなぜですか？」）
+   * ---------------------------------------------------------------- */
+  console.log('\n■ 話のタネは、言いかけで終わらせない');
+  ok(/function vnRaw_\(v\)/.test(src), '★★★控えには「切る前のもの」を入れる係がある');
+  ok(/out = \{ audience: vnRaw_\(j\.audience\), know: vnRaw_\(j\.know\), avoid: vnRaw_\(j\.avoid\) \};/.test(src),
+    '★★★控えに入れるときは 切らない（あとで切り方を直せるように）');
+  ok(/return \{ audience: vnClean_\(j\.v\.audience\), know: vnClean_\(j\.v\.know\),/.test(src),
+    '★★★出すときに 切る（前からある控えにも効く）');
+  ok(/必ず句点（。）で言い切る1〜2文/.test(src), '★★★AIにも「言い切る」と頼む');
+  {
+    /* 中身そのものを動かして確かめます */
+    const fn = (src.match(/function vnClean_\(v\) \{[\s\S]*?\n\}/) || [''])[0];
+    const vnClean_ = new Function('return (' + fn + ')')();
+    const cut = '今回のツアーは50年を超えるキャリアの集大成的な演出が話題で、' +
+                'ユーミン自身が「宇宙」をテーマに掲げた壮大な構成が注目され';
+    const got = vnClean_(cut);
+    ok(!/注目され$/.test(got) && /…$/.test(got),
+      '★★★前の決まりで切られた控えも、文の切れ目まで戻す', got);
+    ok(vnClean_('40代から60代が中心。男女比は4対6で女性ファンがやや多め。') ===
+       '40代から60代が中心。男女比は4対6で女性ファンがやや多め。',
+      '　 ちゃんと終わっているものは、そのまま');
+    ok(vnClean_('初日です') === '初日です', '　 短い一言も、そのまま');
+    ok(vnClean_('不明') === '', '　 「不明」は出さない');
+  }
   ok(/av: \(function \(\)\{ try \{ return vnTopicCached_/.test(src), '★★★触れない方がよいことも渡している');
   ok(/cap: \(function \(\)\{ try \{ return vnCapOf_/.test(src), '★★★会場の席数も渡している');
   /* ★AIには たずね直しません（スクショの読み取りの無料枠を食うため） */

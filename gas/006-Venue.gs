@@ -2,9 +2,14 @@
  * ================================================================
  *  会場・イベント情報あつめ（006-Venue.gs）
  *
- *  ★★★  V139ver  （2026/12/08）  ★★★
+ *  ★★★  V140ver  （2026/12/08）  ★★★
  *
- *  [V139ver]
+ *  [V140ver]
+ *  ・話のタネ・客層が、言いかけで終わっていたのを直した
+ *    ★控えには「切る前のもの」を入れ、出すときだけ切る形にした。
+ *      前は切ったあとを控えに入れていたので、切り方を直しても
+ *      前の控えは言いかけのまま、3日ほど出続けた。
+
  *  ・🎢 USJ の「営業時間」という題を、出さないようにした
  *    ★会場の名前と、開園・閉園の時刻で、言うことは全部 出ている。
  *
@@ -1975,7 +1980,7 @@
  */
 
 /** このファイルのバージョン */
-const VN_VERSION = "V139ver";
+const VN_VERSION = "V140ver";
 
 /*
  * ★催しの名前ではなく「ページの名前」だと分かる言葉
@@ -5763,13 +5768,17 @@ function vnTopicInfo_(title, venue) {
     "出力は JSON ひとつだけ。前置きも説明も書かないでください。\n" +
     '{"audience":"","know":"","avoid":""}\n' +
     "・audience … 来場者の年代と男女のおおよその比率。35文字以内\n" +
-    "・know … 知っておくと話が弾むこと。50文字以内\n" +
+    /* ★必ず言い切らせます（ご指摘・2026/12/08
+         「話のタネが中途半端なのなぜですか？」）。
+       字数だけを言うと、長い文を書いて こちらで切ることになります。 */
+    "・know … 知っておくと話が弾むこと。**必ず句点（。）で言い切る1〜2文**で、70文字以内\n" +
     "　　　　　★その催し・その出演者 固有の、いまの話題だけを書く\n" +
     "　　　　　★会場そのものの説明（音響が良い・歴史がある・聖地 など）は書かない。\n" +
     "　　　　　　それは毎回同じことで、読む人には何の役にも立たない\n" +
     "　　　　　★書くことが無ければ、迷わず空文字にする\n" +
     "・avoid … 触れない方がよいこと（メンバーの訃報・脱退・活動休止・不祥事・けが・\n" +
-    "　　　　　負けた試合・対戦相手の話題など、言うと空気が悪くなること）。50文字以内\n" +
+    "　　　　　負けた試合・対戦相手の話題など、言うと空気が悪くなること）。\n" +
+    "　　　　　**必ず句点（。）で言い切る1文**で、50文字以内\n" +
     "決まり：\n" +
     "・知らない催し・アーティストなら、推測せず、3つとも空文字にする\n" +
     "・確かでないことは書かない。うわさ、憶測、古い情報は書かない\n" +
@@ -5787,7 +5796,11 @@ function vnTopicInfo_(title, venue) {
       const m = text.match(/\{[\s\S]*\}/);
       if (m) {
         const j = JSON.parse(m[0]);
-        out = { audience: vnClean_(j.audience), know: vnClean_(j.know), avoid: vnClean_(j.avoid) };
+        /* ★★★控えには「切る前のもの」を入れます（ご指摘・2026/12/08）。
+               前は切ったあとを入れていたので、切り方を直しても
+               **前の控えは言いかけのまま**で、3日ほど出続けました。
+             切るのは、出すときだけにします（vnTopicCached_）。 */
+        out = { audience: vnRaw_(j.audience), know: vnRaw_(j.know), avoid: vnRaw_(j.avoid) };
       }
     }
   } catch (e) { if (typeof logErr_ === "function") logErr_("vnTopic", e); }
@@ -5806,6 +5819,17 @@ function vnTopicInfo_(title, venue) {
   return out;
 }
 
+/**
+ * AIの返事から、要らないものだけを落とす（長さは そのまま）。
+ *   ★控えに入れるのは こちら。長さを切るのは、出すときだけにします。
+ */
+function vnRaw_(v) {
+  const s = String(v == null ? "" : v).replace(/[\r\n]+/g, " ").trim();
+  if (!s) return "";
+  if (/^(不明|なし|特になし|わかりません|分かりません|-|ー)$/.test(s)) return "";
+  return s;
+}
+
 /** AIの返事を、そのまま出せる形に整える（「不明」は空にする） */
 function vnClean_(v) {
   let s = String(v == null ? "" : v).replace(/[\r\n]+/g, " ").trim();
@@ -5821,8 +5845,16 @@ function vnClean_(v) {
    *   長さを少しのばし、**文の切れ目**で切ります。
    */
   const LIM = 80;
-  if (s.length <= LIM) return s;
-  const head = s.slice(0, LIM);
+  /*
+   * ★★★短くても、言いかけなら直します（ご指摘・2026/12/08
+   *     「話のタネが中途半端なのなぜですか？」）。
+   *   前は「80字より長いときだけ」直していたので、
+   *   **前の決まりで60字に切られた控え**は そのまま出ていました。
+   *   終わりが句点でも「…」でもない長い文は、言いかけとみなします。
+   */
+  const head = (s.length <= LIM) ? s : s.slice(0, LIM);
+  if (s.length <= LIM && /[。！？!?…」』）)]$/.test(s)) return s;
+  if (s.length <= LIM && s.length < 30) return s;   /* 短い一言は そのまま */
   /* ① 句点（。！？）があれば、そこまでを1つの文として残します */
   const m = head.match(/^[\s\S]*[。！？!?]/);
   if (m && m[0].length >= 20) return m[0];
@@ -5866,8 +5898,10 @@ function vnTopicCached_(title) {
     if (j && j.v) {
       const keep = (typeof VN_TOPIC_KEEP_MS === "number") ? VN_TOPIC_KEEP_MS : 3 * 24 * 3600 * 1000;
       if (j.at && Date.now() - Number(j.at) > keep) return empty;
-      return { audience: String(j.v.audience || ""), know: String(j.v.know || ""),
-               avoid: String(j.v.avoid || "") };
+      /* ★出すときに切ります。こうしておくと、切り方を直したときに
+           **前からある控えにも効きます**（ご指摘・2026/12/08）。 */
+      return { audience: vnClean_(j.v.audience), know: vnClean_(j.v.know),
+               avoid: vnClean_(j.v.avoid) };
     }
     if (j && (j.audience || j.know || j.avoid)) {
       return { audience: String(j.audience || ""), know: String(j.know || ""),
