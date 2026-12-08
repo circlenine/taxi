@@ -2,7 +2,14 @@
  * ================================================================
  *  会場・イベント情報あつめ（006-Venue.gs）
  *
- *  ★★★  V137ver  （2026/12/08）  ★★★
+ *  ★★★  V138ver  （2026/12/08）  ★★★
+ *
+ *  [V138ver]
+ *  ・公式LINEに 🎪 と送ると、その場でイベントが返るようにした
+ *    ★台帳の【LINEに送る】は Googleのログインが要るので、
+ *      そこでつまずくと「何も起きなかった」ようにしか見えなかった。
+ *  ・話のタネが、文のとちゅうで切れていたのを直した
+ *    ★60字でぶつ切りにしていたので、言いかけで終わっていた。
  *
  *  [V137ver]
  *  ・前の夜の催しを、乗務が終わる朝6時まで残すようにした
@@ -1964,7 +1971,7 @@
  */
 
 /** このファイルのバージョン */
-const VN_VERSION = "V137ver";
+const VN_VERSION = "V138ver";
 
 /*
  * ★催しの名前ではなく「ページの名前」だと分かる言葉
@@ -5798,7 +5805,26 @@ function vnClean_(v) {
   let s = String(v == null ? "" : v).replace(/[\r\n]+/g, " ").trim();
   if (!s) return "";
   if (/^(不明|なし|特になし|わかりません|分かりません|-|ー)$/.test(s)) return "";
-  return s.slice(0, 60);
+  /*
+   * ★文のとちゅうで切りません（ご指摘・2026/12/08
+   *     「話のタネとか、中途半端なところで途切れているので、
+   *       しっかり直してください」）。
+   *   前は60字でぶつ切りにしていたので、
+   *   「…集大成的な演出が」のように、言いかけで終わっていました。
+   *   読む側は、続きを知りようがありません。
+   *   長さを少しのばし、**文の切れ目**で切ります。
+   */
+  const LIM = 80;
+  if (s.length <= LIM) return s;
+  const head = s.slice(0, LIM);
+  /* ① 句点（。！？）があれば、そこまでを1つの文として残します */
+  const m = head.match(/^[\s\S]*[。！？!?]/);
+  if (m && m[0].length >= 20) return m[0];
+  /* ② 読点（、）があれば、そこで区切って「…」を付けます */
+  const i = head.lastIndexOf("、");
+  if (i >= 20) return head.slice(0, i) + "…";
+  /* ③ どちらも無ければ、字数で切って「…」を付けます */
+  return head + "…";
 }
 
 /** 年代・男女比だけがほしいとき（今までの呼び名を残しておく） */
@@ -12708,6 +12734,39 @@ function vnLineSendText_(day) {
     L.push("ほか " + (rows.length - max) + "件は、台帳の【イベント】で見られます。");
   }
   return L.join("\n");
+}
+
+/*
+ * 🎪 … 公式LINEに絵文字ひとつ送ると、その場でイベントが返ってきます
+ *     （ご指摘・2026/12/08「lineに送るを試しても上手く動作しませんでした」）。
+ *
+ * ★なぜ足したか
+ *   台帳の【LINEに送る】は、Googleの受け口をブラウザで開く形です。
+ *   開く側に Googleのログインが要るので、そこでつまずくと
+ *   **何も起きなかったように見えます**。原因も こちらから見えません。
+ *   LINEから呼べば、ログインは1つも要りません。
+ * ★返事（reply）なので、月200通には数えられません。
+ * ★届くのは話しかけた本人ひとりだけ。グループへは1文字も出しません。
+ * ★走りながら打てるよう、絵文字ひとつで呼べます（CLAUDE.md の決まり）。
+ *     🎪       … きょうのイベント
+ *     🎪あす   … あすのイベント
+ */
+function vnHandleEvCmd_(ev) {
+  const raw = String((ev && ev.message && ev.message.text) || "").trim();
+  const t = raw.replace(/[\s　\uFE0F\u200D]/g, "");
+  if (!/^(🎪|🎭|🎤|イベント)/.test(t)) return false;
+  /* グループで言われても、グループへは返しません（読むだけの決まり） */
+  const src = (ev && ev.source) || {};
+  if (src.type && src.type !== "user") return true;
+  const reply = (ev && ev.replyToken) || "";
+  const now = new Date();
+  const tom = /(あす|明日|あした|tom)/i.test(t);
+  const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() + (tom ? 1 : 0));
+  let text = "";
+  try { text = vnLineSendText_(day); } catch (e) { text = ""; }
+  if (!text) text = "🎪 イベントの中身を作れませんでした。";
+  try { if (typeof lineReply_ === "function") lineReply_(reply, text); } catch (e) {}
+  return true;
 }
 
 /** d は "today" か "tomorrow"。送れたら {ok:true}、だめなら理由を返します */

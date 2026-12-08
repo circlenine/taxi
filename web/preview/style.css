@@ -282,16 +282,23 @@ body[data-hand="l"] .hrow .whoR{margin-left:0;margin-right:auto;order:-1}
 .tocfab .toch{font-size:12px;padding:3px 2px;gap:6px;letter-spacing:.08em}
 .tocg{display:grid;grid-template-columns:1fr;gap:3px}
 .toc.fold .tocg{display:none}
-/* ★番号は3列（ご指示・2026/11/23「ボタン操作 123／456／789 みたいな感じ」） */
-.tocfab .tocg{grid-template-columns:repeat(3,1fr);gap:4px;margin-top:4px}
+/* ★目次は「縦長」にします（ご指示・2026/12/08
+     「目次はこんな横長にせず、メイン画面がしっかり見えるように、
+       縦長仕様にしてください」）。
+   前は番号を3列に並べていたので、箱が横にふくらみ、
+   見ている表の上に かぶさっていました。
+   いまは1列。番号を左、見出しを右に置いて、1行ずつ積みます。 */
+.tocfab{max-width:min(62vw,206px)}
+.tocfab .tocg{grid-template-columns:1fr;gap:3px;margin-top:4px}
 .tocfab.fold .tocg{display:none}
-.tocfab .tocit{flex-direction:column;align-items:center;gap:2px;min-height:46px;
+.tocfab .tocit{flex-direction:row;align-items:center;gap:7px;min-height:30px;
   background:var(--ink);border:1px solid var(--ink3);border-radius:8px;
-  padding:4px 3px;text-align:center}
-.tocfab .tocit em{font-size:13px;opacity:.95;font-weight:700}
-.tocfab .tocit > span{font-size:9.5px;line-height:1.25;opacity:.9;width:100%;
-  white-space:normal;text-overflow:clip;word-break:break-all;
-  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  padding:4px 7px;text-align:left}
+.tocfab .tocit em{font-size:12.5px;opacity:.95;font-weight:700;flex:0 0 auto;
+  min-width:13px;text-align:center}
+.tocfab .tocit > span{font-size:10.5px;line-height:1.25;opacity:.95;
+  flex:1 1 auto;min-width:0;white-space:nowrap;overflow:hidden;
+  text-overflow:ellipsis}
 .tocfab .tocfoot{display:flex;gap:6px;justify-content:flex-end;margin-top:6px}
 .tocfab.fold .tocfoot{display:none}
 /* ★1段に2つ、1行ずつ出します（ご指摘・2026/11/16
@@ -864,6 +871,27 @@ footer{color:var(--muted);font-size:11px;text-align:center;padding:26px 8px 0;li
    まん中そろえだと、乗り場の名前の長さで 📍 の場所がずれ、
    どこを押せばよいのかが 一目で分かりませんでした。 */
 .tbl table th.pcol, .tbl table td.pcol{text-align:left}
+/* 乗り場の名前は、押すと くわしい中身が出ます（ご指示・2026/12/08） */
+.pmore{background:none;border:0;color:#FFFFFF;font:inherit;font-weight:700;
+  cursor:pointer;padding:0;display:inline-flex;align-items:center;gap:4px;
+  text-align:left;max-width:100%;
+  border-bottom:1px dotted rgba(255,255,255,.45)}
+.pmore i{font-style:normal;font-size:11px;opacity:.75}
+.pmore:active{opacity:.7}
+.evlinen{display:block;font-size:11.5px;color:#FFFFFF;opacity:.85;margin:3px 0 0}
+.evlinen b{color:#FFD86E}
+
+/* ---------- メニューの並べ替え（ご指示・2026/12/08） ---------- */
+/* 上のメニューでは、そえ字（<i>）を出しません。
+   ≡ の中へ移したときに、そのまま説明として使います。 */
+#tabs button i{display:none}
+.nvrow{display:flex;align-items:center;gap:6px;padding:7px 2px;
+  border-bottom:1px solid var(--ink3)}
+.nvrow:last-of-type{border-bottom:0}
+.nvrow b{flex:1 1 auto;min-width:0;font-size:13.5px;font-weight:700;color:#FFFFFF;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nvrow .mini{flex:0 0 auto;min-width:34px}
+.nvrow .mini[disabled]{opacity:.35}
 .tbl table td.pcol .plink{display:inline-flex;align-items:center;gap:3px}
 /* 自分で決めたピンだと分かるしるし（場所は同じ列のまま） */
 .tbl table td.pcol .pmine{display:block;font-style:normal;font-size:10px;
@@ -2969,15 +2997,14 @@ button.bnwhere i{font-style:normal;font-size:10px;opacity:.85}
 .bnkv b{font-size:13px;color:#FFFFFF;font-family:var(--mono)}
 .bndiff.up{color:#F2A33C}
 .bndiff.down{color:#7FC4F2}
-.bnsay{padding:2px 12px 9px;font-size:12px;line-height:1.6;color:#FFFFFF;
-  background:rgba(255,255,255,.045)}
+.bnsay{font-size:12px;line-height:1.6;color:#FFFFFF}
 .bnfoot{display:flex;gap:8px;flex-wrap:wrap;padding:0 12px 7px;
   background:rgba(255,255,255,.045)}
 .bnnote{font-size:10.5px;color:#FFFFFF;opacity:.7;align-self:center;line-height:1.35}
 @media (max-width:340px){
   .bnwx{gap:9px;padding:8px 10px 4px}
   .bnbig{font-size:22px}
-  .bnsay,.bnfoot{padding-left:10px;padding-right:10px}
+  .bnfoot{padding-left:10px;padding-right:10px}
 }
 
 /* タクシーは、ずっと走っています */
@@ -3382,7 +3409,13 @@ body{padding-top:calc(var(--topH) + 10px);padding-bottom:calc(var(--botH) + 18px
 .setrow > span{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1 1 auto}
 .setrow b{font-size:13px;font-weight:700;color:#FFFFFF}
 .setrow i{font-style:normal;font-size:11px;color:#FFFFFF;opacity:.82;line-height:1.55}
-.setrow .setb{flex:none;display:flex;gap:6px;align-items:center;flex-direction:row}
+.setrow{flex-wrap:wrap}
+.setrow > span:first-of-type{flex:1 1 150px;min-width:0}
+.setrow .setb{flex:0 1 auto;display:flex;gap:6px;align-items:center;
+  flex-direction:row;flex-wrap:wrap;max-width:100%;justify-content:flex-end}
+/* 札が多い行（背景）は、見出しの下にまるごと折り返します */
+.setrow.bgrow > span:first-of-type{flex:1 1 100%}
+.setrow.bgrow .setb{flex:1 1 100%;justify-content:flex-start;margin-top:5px}
 .setrow.btns{cursor:default}
 
 /* 前の形の名残（つまみの下の灰色の棒）は、出しません */
@@ -3949,6 +3982,11 @@ body.saycl .toc{bottom:calc(42px + env(safe-area-inset-bottom, 0px)) !important}
   background:rgba(107,168,255,.18);border:1px solid rgba(107,168,255,.5);
   border-radius:999px;padding:2px 9px;white-space:nowrap}
 .bnwx .bnrain:empty{display:none}
+button.bnrain{cursor:pointer;font-family:inherit;display:inline-flex;
+  align-items:center;gap:6px;max-width:100%}
+button.bnrain .rmore{font-size:11px;font-weight:700;opacity:.85;flex:0 0 auto}
+button.bnrain:active{transform:scale(.97)}
+@media (prefers-reduced-motion:reduce){button.bnrain:active{transform:none}}
 
 /* ★「かざりのトロフィー（3つ置く）」は、やめました（ご指示・2026/12/07）。 */
 
@@ -4032,6 +4070,11 @@ button.mnrow{border:0;background:none;width:100%;text-align:left;cursor:pointer;
 .bnover > .saymount.bnsay{justify-content:flex-start;align-items:flex-start}
 .bnover > .saymount.bnsay > .facebox{order:0}
 .bnover > .saymount.bnsay > .bubble{order:1;flex:0 1 auto}
+/* ★絵の中のふきだしは、場所の札と同じ高さから始めます（ご指摘・2026/12/08
+     「右上のふきだし、顔と同じ位置にしろと言いましたよね？」）。
+   #saymount が1枚の帯だったころの余白（上12px・下10px・左右）が
+   そのまま残っていて、顔とふきだしを 下へ押していました。 */
+.bnover > #saymount.saymount{margin:0;padding:0;max-width:100%}
 .bncard.carspeak .bnover > .saymount.bnsay{opacity:0;pointer-events:none}
 .bnover > .saymount.bnsay{transition:opacity .22s ease}
 @media (prefers-reduced-motion:reduce){

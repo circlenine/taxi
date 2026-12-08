@@ -164,7 +164,8 @@ function doGet(e) {
       const r = vnLineSend_(e.parameter.d || "");
       const msg = r && r.ok
         ? "LINEへ送りました。アプリに戻ってください。"
-        : ("送れませんでした。" + ((r && r.why) || ""));
+        : ("送れませんでした。" + ((r && r.why) || "") +
+           "\n公式LINEに 🎪 と送っても、同じものが返ってきます。");
       return HtmlService.createHtmlOutput(
         '<!doctype html><meta charset="utf-8">' +
         '<meta name="viewport" content="width=device-width,initial-scale=1">' +
@@ -175,7 +176,25 @@ function doGet(e) {
         .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
     }
   } catch (err) {
+    /*
+     * ★こけたときに、そのまま下へ落ちてはいけません（ご指摘・2026/12/08
+     *     「lineに送るを試しても上手く動作しませんでした」）。
+     *   下へ落ちると、代わりに ふつうの一覧の画面が出るので、
+     *   押した側からは「何も起きなかった」ようにしか見えず、
+     *   どこでこけたのかも分かりませんでした。
+     *   ここで止めて、理由をそのまま画面に出します。
+     */
     try { logErr_("webapp-line", err); } catch (e2) {}
+    return HtmlService.createHtmlOutput(
+      '<!doctype html><meta charset="utf-8">' +
+      '<meta name="viewport" content="width=device-width,initial-scale=1">' +
+      '<body style="background:#0B0B0D;color:#FFF;font-family:system-ui;' +
+      'padding:28px 18px;line-height:1.8;font-size:16px">' +
+      '<p>⚠️ 送れませんでした。<br>' +
+      String((err && err.message) || err).replace(/[<>&]/g, "") + '</p>' +
+      '<p>公式LINEに <b>🎪</b> と送ると、同じものが返ってきます。</p>' +
+      '</body>')
+      .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
   }
 
   const all = !!(e && e.parameter && e.parameter.all);

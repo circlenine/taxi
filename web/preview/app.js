@@ -1095,6 +1095,27 @@ function bodyWire_(){
       render(); window.scrollTo(0, 0);
       return;
     }
+    /* メニューの並べ替え（ご指示・2026/12/08） */
+    { const mv = q('[data-nvmv]');
+      if (mv) { const a = mv.getAttribute('data-nvmv').split('|');
+        navMove_(a[0], +a[1]); return; } }
+    { const sw = q('[data-nvsw]');
+      if (sw) { navSwap_(sw.getAttribute('data-nvsw')); return; } }
+    if (q('[data-nvrst]')) {
+      try { localStorage.removeItem(NAV_ORD_KEY); } catch (e2) {}
+      navApply_(); navEditReopen_(); return;
+    }
+    if (q('#setNav')) { navEditPop_(); return; }
+    /* 時間帯の箱の中の【この時間だけで並べる】（ご指示・2026/12/08） */
+    { const hp = q('[data-hrpick]');
+      if (hp) {
+        document.querySelectorAll('.modal').forEach(function (m){ m.remove(); });
+        try { document.body.classList.remove('modalon'); } catch (e) {}
+        const v = hp.getAttribute('data-hrpick');
+        hourPick = (v === '') ? '' : String(+v);
+        render(); window.scrollTo(0, 0);
+        return;
+      } }
     /* 乗り場ランキングの【表の見方】（ご指示・2026/12/03） */
     if (q('[data-mhelp]')) { midHelpPop_(); return; }
     /* ★乗り場の【くわしく】（ご指摘・2026/12/08）。
@@ -1387,6 +1408,8 @@ function render(){
      **トロフィーを押しても何も出ない／設定の切り替えが効かない／
        ピンの場所を決められない**状態になっていました。 */
   bodyWire_();
+  /* ★メニューの並び（ご指示・2026/12/08）。覚えている形に置き直します */
+  try { navApply_(); navLongWire_(); } catch (e) {}
   /* 長押しで車をつかむ受け付け（1回だけ付けます・ご指示・2026/11/30） */
   try { carDragWire_(); } catch (e) {}
   /* 動かないものに「横にスクロールできます」と書かないようにします */
@@ -1702,7 +1725,25 @@ const LEADS = {
         c: '営業日・時刻（5分まで）・金額が同じなら「もう入っています」',
         n: '読んだだけでは記録に入りません' },
   news:{ w: ['使い方と、直したところのお知らせ'], m: '', c: '', n: '' },
-  fb: { w: ['気づいたことを書いて送れます'], m: '', c: '', n: '' }
+  fb: { w: ['気づいたことを書いて送れます'], m: '', c: '', n: '' },
+  /* ★【?】を押しても「まだ説明がありません」と出ていました
+       （ご指摘・2026/12/08「トロフィーページの？の説明がありません」
+         「設定ページも同様です」）。 */
+  tro:{ w: ['集めたしるしと、いまの段（レベル）',
+            'まだのものも薄く出るので、残りが分かります'],
+        m: '自分の記録だけ（人と人は並べません）',
+        c: 'しるし3つで 段が1つ上がります',
+        n: '絞り込みに関わらず、いつも全期間・自分の記録で数えます',
+        f: ['段＝（そろえたしるしの数）÷3 の切り捨て',
+            '進み具合＝いまの数 ÷ そのしるしに要る数'] },
+  set:{ w: ['知らせ・目次・ボタン位置・背景を切り替えるところ'],
+        m: 'この機械の中だけに残ります',
+        c: '',
+        n: '別の機械や、ほかの方の画面には移りません' },
+  sys:{ w: ['仕組みが動いているかの様子'],
+        m: '仕組みが1日1回 置く紙（数と○×だけ）',
+        c: '',
+        n: 'まーく様だけに出ています' }
 };
 function leadBody_(k){
   const L = LEADS[k];
@@ -2734,6 +2775,194 @@ function paneTro(){
  *    字は これまでどおり 真っ白のままです。
  * ================================================================ */
 const BG_KEY = 'tn_bg', BG_IMG_KEY = 'tn_bg_img';
+/* ================================================================
+ *  メニューの並べ替え（ご指示・2026/12/08）
+ *    「上部メニューと、メニュー内にある7つの項目ですが
+ *      タップ長押しで入れ替え可能にして欲しいのと
+ *      設定からも、上部メニューの入れ替えが
+ *      それぞれが好きにカスタムできるようになるようにしてください」
+ *
+ *  ★指でつまんで動かす形には しませんでした。
+ *    走りながら片手で使うものなので、少しでも指がずれると
+ *    別の所へ落ちます。押すたびに1つずつ動く形のほうが、
+ *    やり直しがききます。
+ *  ★入れ替えたものは、**その機械の中だけ**に残ります。
+ *    ほかの方の画面は変わりません。
+ * ================================================================ */
+const NAV_ORD_KEY = 'tn_navord';
+const NAV_TOP_MAX = 5;          /* 上のメニューに並べられる数 */
+let navCat_ = null;
+
+/** 画面にある行き先を、1回だけ覚えます（名前・そえ字・元の居場所） */
+function navCatInit_(){
+  if (navCat_) return navCat_;
+  navCat_ = [];
+  try {
+    const add = function (b, home){
+      if (!b || !b.dataset || !b.dataset.t) return;
+      navCat_.push({ k: b.dataset.t, el: b, home: home,
+        n: ((b.querySelector('b') || {}).textContent || '').replace(/^＊/, '').trim() });
+    };
+    [].forEach.call(document.querySelectorAll('#tabs button[data-t]'), function (b){ add(b, 'top'); });
+    [].forEach.call(document.querySelectorAll('#more button[data-t]'), function (b){ add(b, 'more'); });
+  } catch (e) {}
+  return navCat_;
+}
+
+/** いまの並び。覚えていないもの・知らないものは、ここで直します */
+function navOrd_(){
+  const cat = navCatInit_();
+  const def = { top: [], more: [] };
+  cat.forEach(function (x){ def[x.home === 'top' ? 'top' : 'more'].push(x.k); });
+  let st = null;
+  try { st = JSON.parse(localStorage.getItem(NAV_ORD_KEY) || 'null'); } catch (e) { st = null; }
+  if (!st || !Array.isArray(st.top) || !Array.isArray(st.more)) return def;
+  const known = {}; cat.forEach(function (x){ known[x.k] = 1; });
+  const seen = {};
+  const keep = function (a){
+    return a.filter(function (k){
+      if (!known[k] || seen[k]) return false;
+      seen[k] = 1; return true;
+    });
+  };
+  const top = keep(st.top).slice(0, NAV_TOP_MAX);
+  const more = keep(st.more);
+  /* 覚えていないものは、落とさずに それぞれの元の居場所へ戻します */
+  cat.forEach(function (x){
+    if (seen[x.k]) return;
+    (x.home === 'top' && top.length < NAV_TOP_MAX ? top : more).push(x.k);
+  });
+  if (!top.length) return def;              /* 空にはしません（押す所が無くなります） */
+  return { top: top, more: more };
+}
+
+function navOrdSet_(st){
+  try { localStorage.setItem(NAV_ORD_KEY, JSON.stringify(st)); } catch (e) {}
+  navApply_();
+}
+
+/** 覚えている並びのとおりに、ボタンを置き直します */
+function navApply_(){
+  const cat = navCatInit_();
+  if (!cat.length) return;
+  const tabs = document.getElementById('tabs');
+  const more = document.getElementById('more');
+  const fab  = document.getElementById('fabMenu');
+  if (!tabs || !more) return;
+  const st = navOrd_(), byK = {};
+  cat.forEach(function (x){ byK[x.k] = x.el; });
+  st.top.forEach(function (k){ if (byK[k]) tabs.insertBefore(byK[k], fab || null); });
+  st.more.forEach(function (k){ if (byK[k]) more.appendChild(byK[k]); });
+  try { navLit_(); } catch (e) {}
+}
+
+/** いま開いているページに、色を付け直します（置き直すと外れるため） */
+function navLit_(){
+  const lit = (tab === 'best') ? 'ratio' : tab;
+  [].forEach.call(document.querySelectorAll('#tabs button[data-t]'), function (b){
+    b.setAttribute('aria-selected', b.dataset.t === lit ? 'true' : 'false');
+  });
+}
+
+/** 並べ替えの箱（長押しからも、【設定】からも、ここへ来ます） */
+function navEditPop_(){
+  const cat = navCatInit_(), st = navOrd_();
+  const nameOf = function (k){
+    for (let i = 0; i < cat.length; i++) if (cat[i].k === k) return cat[i].n || k;
+    return k;
+  };
+  /* まーく様だけに出る行は、ほかの方の箱には出しません */
+  const vis = function (k){
+    for (let i = 0; i < cat.length; i++) if (cat[i].k === k) return !cat[i].el.hidden;
+    return true;
+  };
+  const rows = function (list, where){
+    const a = list.filter(vis);
+    if (!a.length) return '<p class="note">ここには、いま1つもありません。</p>';
+    return a.map(function (k, i){
+      return '<div class="nvrow"><b>' + esc(nameOf(k)) + '</b>' +
+        '<button class="mini" type="button" data-nvmv="' + esc(k) + '|-1"' +
+          (i === 0 ? ' disabled' : '') + '>▲</button>' +
+        '<button class="mini" type="button" data-nvmv="' + esc(k) + '|1"' +
+          (i === a.length - 1 ? ' disabled' : '') + '>▼</button>' +
+        '<button class="mini set" type="button" data-nvsw="' + esc(k) + '">' +
+          (where === 'top' ? 'メニューへ' : '上へ') + '</button></div>';
+    }).join('');
+  };
+  popBox_('メニューの並べ替え',
+    '<p class="note">▲▼で順番を、【上へ】【メニューへ】で場所を変えられます。' +
+    'この機械の中だけに残ります。</p>' +
+    '<p class="mdef">上のメニュー（' + NAV_TOP_MAX + 'つまで）</p>' +
+    rows(st.top, 'top') +
+    '<p class="mdef">≡ メニューの中</p>' +
+    rows(st.more, 'more') +
+    '<div class="actions"><button class="btn sub" type="button" data-nvrst="1">' +
+    '元の並びに戻す</button></div>');
+}
+
+/** ▲▼ で1つ動かす */
+function navMove_(k, d){
+  const st = navOrd_();
+  const key = st.top.indexOf(k) !== -1 ? 'top' : 'more';
+  const a = st[key], i = a.indexOf(k), j = i + d;
+  if (i < 0 || j < 0 || j >= a.length) return;
+  a[i] = a[j]; a[j] = k;
+  navOrdSet_(st); navEditReopen_();
+}
+
+/** 上のメニュー ⇄ ≡ の中 を入れ替える */
+function navSwap_(k){
+  const st = navOrd_();
+  if (st.top.indexOf(k) !== -1) {
+    if (st.top.length <= 1) return;            /* 上を空にはしません */
+    st.top = st.top.filter(function (x){ return x !== k; });
+    st.more.unshift(k);
+  } else {
+    st.more = st.more.filter(function (x){ return x !== k; });
+    if (st.top.length >= NAV_TOP_MAX) st.more.unshift(st.top.pop());
+    st.top.push(k);
+  }
+  navOrdSet_(st); navEditReopen_();
+}
+
+function navEditReopen_(){
+  try {
+    document.querySelectorAll('.modal').forEach(function (m){ m.remove(); });
+    document.body.classList.remove('modalon');
+  } catch (e) {}
+  navEditPop_();
+}
+
+/* 長押し（0.5秒）で、並べ替えの箱をひらきます */
+let navLongT_ = null, navLongGo_ = false;
+function navLongWire_(){
+  if (navLongWire_.done || typeof document === 'undefined') return;
+  navLongWire_.done = true;
+  const hit = function (t){
+    return t && t.closest && (t.closest('#tabs button[data-t]') ||
+      t.closest('#fabSheet .msrow') || t.closest('#more button[data-t]'));
+  };
+  const stop = function (){ if (navLongT_) { clearTimeout(navLongT_); navLongT_ = null; } };
+  document.addEventListener('pointerdown', function (e){
+    if (!hit(e.target)) return;
+    stop();
+    navLongT_ = setTimeout(function (){
+      navLongT_ = null; navLongGo_ = true;
+      navEditPop_();
+    }, 500);
+  }, true);
+  ['pointerup', 'pointercancel', 'pointermove', 'scroll'].forEach(function (n){
+    document.addEventListener(n, stop, true);
+  });
+  /* 長押しで箱を出したときは、そのあとの「押した」を無かったことにします */
+  document.addEventListener('click', function (e){
+    if (!navLongGo_) return;
+    navLongGo_ = false;
+    if (!hit(e.target)) return;
+    e.stopPropagation(); e.preventDefault();
+  }, true);
+}
+
 const BG_THEMES = [
   { k:'auto',   n:'季節で自動' },
   { k:'sakura', n:'春 さくら',
@@ -2849,6 +3078,12 @@ function paneSet(){
     '<div class="setrow btns">' +
       '<span><b>はじめての案内</b><i>使い方の案内を、もう一度 見ます。</i></span>' +
       '<span class="setb"><button class="btn ghost" id="setTut">見る</button></span></div>' +
+    /* ★メニューの並べ替え（ご指示・2026/12/08）。
+         上のメニューのボタンを長押ししても、同じ箱が出ます。 */
+    '<div class="setrow btns">' +
+      '<span><b>メニューの並べ替え</b>' +
+      '<i>上のメニューに出すページと、その順番を変えられます。</i></span>' +
+      '<span class="setb"><button class="btn ghost" id="setNav">ひらく</button></span></div>' +
     /* ★背景をえらべます（ご指示・2026/12/07）。
          「季節で自動」にしておくと、月が変わると ひとりでに替わります。
          自分の写真は、その機械の中だけに残ります。 */
@@ -4904,14 +5139,21 @@ function bnAdvice(wx){
 /* ★名前は、台帳の呼び名にそろえます（ご指示・2026/11/25
      「だいすけくん＝ダイスケ／しゅんくん＝シュン／かいとくん＝カイト／
        しろこしくん＝アナル／まーく＝マーク に直してください」）。 */
+/* ★並び順と名札は、まーく様がお決めになったもの（ご指示・2026/12/08
+     「ダイスケ、シュン、カイト、アナル、ジンキチ、ポンコツ の順に」
+     「マーク表記は全て ポンコツに変えてください」）。
+   ここの並びが、そのまま画面の並びになります。 */
 const CREW = [
+  { n: 'ダイスケ', han: 0 },    /* 0 … 班に入らず、日曜が休み */
   { n: 'シュン',   han: 2 },
-  { n: 'ジンキチ', han: 2 },
-  { n: 'マーク',   han: 2 },
-  { n: 'アナル',   han: 3 },
   { n: 'カイト',   han: 3 },
-  { n: 'ダイスケ', han: 0 }     /* 0 … 班に入らず、日曜が休み */
+  { n: 'アナル',   han: 3 },
+  { n: 'ジンキチ', han: 2 },
+  { n: 'ポンコツ', han: 2 }
 ];
+/* 台帳に、前の名札（マーク）で入っている行も拾うための言いかえ表。
+   これが無いと、名札を変えた日から、直した出勤が消えて見えます。 */
+const CREW_ALIAS = { 'マーク': 'ポンコツ', 'まーく': 'ポンコツ' };
 /* 昼夜1班の公休（月度のはじめ＝16日から数えて何日目か） */
 const KYU1 = [3, 4, 9, 16, 22, 27];
 
@@ -4969,7 +5211,9 @@ function shiftMap_(d){
   const day = shiftDay_(d || new Date());
   const m = shiftLoc_(day);
   shiftRows.forEach(function (r){
-    if (String(r.d) === day) m[r.n] = !!r.onduty;
+    if (String(r.d) !== day) return;
+    const nm = CREW_ALIAS[r.n] || r.n;      /* 前の名札（マーク）も拾います */
+    m[nm] = !!r.onduty;
   });
   return m;
 }
@@ -5071,11 +5315,13 @@ function bannerCard(){
     '<div class="bnwx">' +
       '<span class="bnic">' + bnIcon_() + '</span>' +
       '<span class="bnbig">' + t(wx && wx.temp, '℃') + '</span>' +
-      '<span class="bnrain">' + esc(bnRainLine_(wx)) + '</span>' +
-      /* ★1時間ごとの雨を、押したら出します（ご指示・2026/12/07
-           「詳しく見るボタンも追加して、詳しい雨情報を見れるように」）。 */
-      ((wx && wx.rainHours && wx.rainHours.length)
-        ? '<button class="howbtn" type="button" data-rain="1">詳しく見る</button>' : '') +
+      /* ★1時間ごとの雨は、雨の札そのものを押して出します
+           （ご指示・2026/12/08「【詳しく見る】をここに移動させて」）。
+         別のボタンを下に置くと、そのぶん1行ぶん 高さを食っていました。 */
+      ((wx && wx.rainHours && wx.rainHours.length && bnRainLine_(wx))
+        ? '<button class="bnrain" type="button" data-rain="1">' +
+            esc(bnRainLine_(wx)) + '<i class="rmore">詳しく ›</i></button>'
+        : '<span class="bnrain">' + esc(bnRainLine_(wx)) + '</span>') +
     '</div>' +
     /* ★きょうの出勤（ご指示・2026/11/24）。
          走っている車の数は、この人数と同じです。 */
@@ -5985,13 +6231,19 @@ const filterChips = (full, extra) => `<div class="filt${filtOpen ? '' : ' shut'}
   </div>
 </div>`;
 
-/** 場所の名前を、地図で開けるようにして返す（押すと新しいタブ） */
+/*
+ * 場所の名前は、押すと その乗り場の くわしい中身が出ます
+ * （ご指示・2026/12/08「データ系は対象をタップしたら
+ *   具体的な詳細データが出るようになってるのか見返してください」）。
+ * ★地図へは、同じ行の【📍 地図】の札から行きます。
+ *   名前そのものを地図のリンクにすると、見たいだけで押した指が
+ *   地図のアプリへ飛んでしまいます（CLAUDE.md の決まり）。
+ */
 function placeLink(p){
   const q = String(p || '');
   if (!q) return '';
-  const u = mapUrl(q);
-  return '<a class="plink" href="' + esc(u) + '" target="_blank" rel="noopener"' +
-         ' title="地図で開く">' + esc(q) + (placeOk(q) ? ' <b class="okmark">✓</b>' : '') + '</a>';
+  return '<button class="pmore" type="button" data-midp="' + esc(q) + '">' +
+         esc(q) + (placeOk(q) ? ' <b class="okmark">✓</b>' : '') + '<i>›</i></button>';
 }
 
 /* ------------------------------------------------------------
@@ -6820,8 +7072,8 @@ function buzzCard(){
     '<th class="n">1本の平均</th></tr></thead><tbody>' +
     L.slice(0, 12).map(function (o){
       const a = agg(o.rows);
-      return '<tr><td class="pcol"><a class="plink" href="' + esc(mapUrl(o.p)) +
-        '" target="_blank" rel="noopener">' + esc(o.p) + '</a></td>' +
+      return '<tr><td class="pcol"><button class="pmore" type="button" data-midp="' +
+        esc(o.p) + '">' + esc(o.p) + '<i>›</i></button></td>' +
         '<td>' + esc(fmtD(o.first)) + '</td>' +
         '<td class="n">' + o.n + '</td>' +
         '<td class="n">' + (a.fare ? yen(a.fare) : UNK) + '</td></tr>';
@@ -6926,13 +7178,13 @@ function nextCard(R){
   if (!L.length) return '';
   return '<div class="card"><h2>1本のあと、次に拾えた乗り場</h2>' +
     '<p class="note">次の1本を、どこで・何分後に拾えているか（' +
-    HOT_MIN_N + '件以上）。押すと地図が開きます。</p>' +
+    HOT_MIN_N + '件以上）。乗り場を押すと、くわしい中身が出ます。</p>' +
     '<div class="scroll"><table><thead><tr><th>この乗り場のあと</th><th>次に拾えた所</th>' +
     '<th class="n">件</th><th class="n">何分後</th><th class="n">次の1本</th></tr></thead><tbody>' +
     L.slice(0, 12).map(function (o){
       return '<tr><td>' + esc(o.from) + '</td>' +
-        '<td><a class="plink" href="' + hotMap(o.to) + '" target="_blank" rel="noopener">' +
-        esc(o.to) + '</a></td>' +
+        '<td><button class="pmore" type="button" data-midp="' + esc(o.to) + '">' +
+        esc(o.to) + '<i>›</i></button></td>' +
         '<td class="n">' + o.n + '</td>' +
         '<td class="n">' + Math.round(o.min) + '分</td>' +
         '<td class="n">' + (o.fare ? yen(o.fare) : UNK) + '</td></tr>';
@@ -7114,9 +7366,13 @@ function paneMap(){
     '<th class="n">1本の平均</th><th>ピン</th></tr></thead><tbody>' +
     top.map(function (o){
       const a = agg(o.rows);
-      return '<tr><td class="pcol"><a class="plink" href="' + esc(mapUrl(o.key)) +
-        '" target="_blank" rel="noopener">' + esc(o.key) + '</a>' +
-        (placeFix[o.key] ? '<em class="pmine">自分で決めた</em>' : '') + '</td>' +
+      /* ★行ぜんぶを地図のリンクにしません（CLAUDE.md の決まり）。
+           名前を押すと、その乗り場の くわしい中身が出ます
+           （ご指示・2026/12/08「データ系はタップしたら詳細が出るように」）。
+           地図へは、その箱の中の【📍 地図】から行きます。 */
+      return '<tr><td class="pcol"><button class="pmore" type="button" data-midp="' +
+        esc(o.key) + '">' + esc(o.key) + '<i>›</i></button>' +
+        '</td>' +
         '<td class="n">' + o.rows.length + '</td>' +
         '<td class="n">' + (a.fare ? yen(a.fare) : UNK) + '</td>' +
         '<td><button class="mini set" data-pinset="' + esc(o.key) +
@@ -8529,8 +8785,8 @@ function paneHot(now){
   }).join('');
 
   const bars = got.rows.slice(0, 8).map(function (x){
-    return '<tr><td><a class="plink" href="' + hotMap(x.p) + '" target="_blank" rel="noopener">' +
-      esc(x.p) + '</a></td><td class="n">' + x.n + '</td>' +
+    return '<tr><td><button class="pmore" type="button" data-midp="' + esc(x.p) + '">' +
+      esc(x.p) + '<i>›</i></button></td><td class="n">' + x.n + '</td>' +
       '<td class="n" style="color:var(--meter)">' + (x.fn ? yen(x.avg) : UNK) + '</td>' +
       '<td><div class="bar" style="width:' + Math.max(3, x.avg / mx * 100) + '%"></div></td>' +
       '<td class="n">' + (x.wn ? Math.round(x.wait) + '分' : UNK) + '</td></tr>';
@@ -9641,9 +9897,86 @@ function longNote(rank){
  *  ★一覧に出す数と、ここで出す数は **同じ係**で出します。
  *    別々に数えると、押す前と後で数字が食い違います。
  */
+/*
+ * 時間帯の棒を押したときの、くわしい中身（ご指示・2026/12/08
+ *   「これも同じく、タップしたら各データが具体的な詳細が分かる
+ *     ポップアップが出るようにしてください」）。
+ * ★一覧（棒）に出している数と、ここで出す数は **同じ係**で出します。
+ *   別々に数えると、押す前と後で数字が食い違います。
+ * ★押すと その時間だけに絞る動きは、箱の中のボタンに残してあります
+ *   （押しただけで絞ると、何の数字だったのかが分からないままでした）。
+ */
+let hourRows_ = {};
+function hourPop_(h){
+  const rows = hourRows_[h];
+  if (!rows || !rows.length) return;
+  const o = bandCount(rows), g = gotPct(o);
+  const mid = (o.M || 0) + (o.L || 0) + (o.LL || 0);
+  const H = [];
+  H.push('<div class="mprow"><b>記録</b><span>' + (rows.length) + '件（金額の入ったもの ' +
+    o.n + '件' + (o.unk ? '・不明 ' + o.unk + '件' : '') + '）</span></div>');
+  H.push('<div class="mprow"><b>1本の平均</b><span>' + yen(bandAvg(rows)) +
+    '（金額の入った ' + o.n + '件）</span></div>');
+  H.push('<div class="mprow"><b>ミドル以上</b><span>' +
+    (o.n ? (mid * 100 / o.n).toFixed(1) : '0.0') + 'パーセント・¥5,000以上（' +
+    mid + '／' + o.n + '件）</span></div>');
+  H.push('<div class="mprow"><b>ロング</b><span>' + bandPctL(o) +
+    'パーセント・¥10,000以上（' + ((o.L || 0) + (o.LL || 0)) + '／' + o.n + '件）</span></div>');
+  {
+    const w = rows.filter(function (r){ return !isUnk(r.wait); }).map(function (r){ return +r.wait; });
+    H.push('<div class="mprow"><b>待ち（まん中の値）</b><span>' +
+      (w.length ? Math.round(medOf_(w)) + '分（' + w.length + '件）' : '不明') + '</span></div>');
+  }
+  if (g != null) {
+    H.push('<div class="mprow"><b>並んで乗せられた</b><span>' + g + 'パーセント</span></div>');
+  }
+  H.push('<div class="mpband">' + bandBar(o, true) + bandPctLine(o) + '</div>');
+  /* その時間に、どの乗り場だったか（多い順に3つまで） */
+  {
+    const cnt = {};
+    rows.forEach(function (r){
+      const k = r.place || '（乗り場なし）';
+      if (!cnt[k]) cnt[k] = [];
+      cnt[k].push(r);
+    });
+    const ks = Object.keys(cnt).sort(function (a, b){ return cnt[b].length - cnt[a].length; });
+    H.push('<p class="mdef">この時間の乗り場</p>');
+    ks.slice(0, 3).forEach(function (k){
+      H.push('<div class="mprow"><b>' + esc(k) + '</b><span>' + cnt[k].length +
+        '件・平均 ' + yen(bandAvg(cnt[k])) + '</span></div>');
+    });
+    if (ks.length > 3) H.push('<p class="note">ほかに ' + (ks.length - 3) + 'か所あります。</p>');
+  }
+  H.push('<p class="note">0〜6時は、その夜の続きとして数えています。</p>');
+  H.push('<div class="actions">' +
+    (String(hourPick) === String(h)
+      ? '<button class="btn" data-hrpick="">全時間に戻す</button>'
+      : '<button class="btn" data-hrpick="' + h + '">この時間だけで並べる</button>') +
+    '</div>');
+  popBox_(h + '時台', H.join(''));
+}
+
 let midPop_ = {};
+/*
+ * 乗り場1つぶんの数を、その場で数えます（ご指示・2026/12/08
+ *   「全ページ見直して、データ系は対象をタップしたら
+ *     具体的な詳細データが出るようになってるのか見返してください」）。
+ * ★【パーセント】のランキング以外のページ（地図・記録など）から
+ *   押されたときは、覚えていないので、ここで数えます。
+ * ★数え方は、ランキングと1つも変えません（同じ係を通します）。
+ */
+function midCalc_(p){
+  const rows = visible().filter(function (r){ return String(r.place || '') === String(p); });
+  if (!rows.length) return null;
+  const ob = bandCount(rows);
+  const w = rows.filter(function (r){ return !isUnk(r.wait); }).map(function (r){ return +r.wait; });
+  const mid = (ob.M || 0) + (ob.L || 0) + (ob.LL || 0);
+  return { p: p, o: ob, avg: bandAvg(rows),
+    pct: ob.n ? (mid * 100 / ob.n) : 0,
+    wn: w.length, wmed: w.length ? medOf_(w) : 0 };
+}
 function midPlacePop_(p){
-  const x = midPop_[p];
+  const x = midPop_[p] || midCalc_(p);
   if (!x) return;
   const g = gotPct(x.o);
   const H = [];
@@ -9663,6 +9996,9 @@ function midPlacePop_(p){
   H.push('<div class="mpband">' + bandBar(x.o, true) + bandPctLine(x.o) + '</div>');
   const sp = senpaiNote_(p);
   if (sp) H.push('<p class="note">' + sp + '</p>');
+  /* ★地図へは、ここから行きます（行ぜんぶをリンクにしないため） */
+  H.push('<div class="actions"><a class="btn sub" href="' + esc(mapUrl(p)) +
+    '" target="_blank" rel="noopener">📍 地図</a></div>');
   if (x.o.unk) H.push('<p class="note">金額が「不明」の記録 ' + x.o.unk +
     '件は、どの数にも入れていません。</p>');
   popBox_(p, H.join(''));
@@ -9848,24 +10184,28 @@ function midRankCard(rs, n, filt){
   });
 
   const head = '<div class="card"><h2>乗り場ランキング（ミドル以上）</h2>' +
-    /* ★見出しのすぐ下に、言葉の意味を書きます（いただいた表と同じ形）。
-         これが無いと「ミドル以上」が何を指すのか、人によって変わります。 */
-    '<p class="mdef">ミドル以上＝¥5,000以上（ミドル＋ロング）</p>' +
     dataWhat_(rs, hourPick, shown) +
     /* ★絞り込みは、この中に入れます（ご指示・2026/12/04
          「1番初めにランキングが出るようにしてください」）。
        前は、上に説明だけの欄が1枚あって、ランキングが2枚目でした。 */
     (filt ? filterChips(true) : '');
-  /* ★短くしました（ご指示・2026/12/04「情報量がありすぎ」）。
-       「金額の入った記録だけ」は、すぐ上の根拠に書いてあります。 */
-  const note = '<p class="note">3件未満の乗り場は出していません。' +
+  /* ★表の上の説明は、ぜんぶ 1つの ≡ にまとめて、たたんだ状態で出します
+       （ご指示・2026/12/08「ここの上情報の設定部分も、ほかと同じく三などで、
+         1度折りたたんだ状態にしてください」）。
+     前は「言葉の意味」「3件未満…」「色の見方」が、たたまずに3行ぶん
+     並んでいて、表が画面の下へ押し出されていました。 */
+  const note = '<details class="dwrap mwrap"><summary>≡ 表の見方' +
+    '<i>ミドル以上＝¥5,000以上</i></summary>' +
+    '<p class="mdef">ミドル以上＝¥5,000以上（ミドル＋ロング）</p>' +
+    '<p class="note">3件未満の乗り場は出していません。' +
     (few ? '※は' + MID_FEW_N + '件未満です。' : '') + '</p>' +
     /* ★色の見方も、記録ページと同じ5段階にそろえます */
     '<p class="mleg">' +
     BANDS.map(function (bd){
       return '<span><i style="background:' + bd.c + '"></i>' + bd.n + '</span>';
     }).join('') +
-    '<button class="mhelp" type="button" data-mhelp="1">表の見方</button></p>';
+    '<button class="mhelp" type="button" data-mhelp="1">くわしい見方</button></p>' +
+    '</details>';
   if (!body) {
     return head + note +
       '<p class="note">3件以上たまった乗り場が、まだありません。</p></div>';
@@ -10038,8 +10378,11 @@ function paneRatio(){
     const cw = cwInfo.cw, L = 10, T = 22, BH = 210;
     const W = L + hrs.length * cw + 12, H = T + BH + 62;
     let g = '<svg viewBox="0 0 ' + W + ' ' + H + '" width="' + W + '" height="' + H + '">';
+    hourRows_ = {};
     hrs.forEach(function (h, i){
-      const o = bandCount(D.filter(r => Math.floor(r.dep) === h));
+      const mine = D.filter(r => Math.floor(r.dep) === h);
+      hourRows_[h] = mine;
+      const o = bandCount(mine);
       const x = L + i * cw;
       const on = (hourPick !== '' && +hourPick === h);
       /* 押せるように、1本まるごとを囲みます */
@@ -11537,7 +11880,7 @@ function nippoRowsHTML(x){
 
 function paneNippo(){
   const head = leadCard('nippo') + `<div class="card"><h2>日報の写真を読み込む</h2>
-    <p class="note">紙の日報を写した写真を置くと、1行ずつ読んで、
+    <p class="note">紙の日報を写した写真を選ぶと、1行ずつ読んで、
       いまの記録とつき合わせます。<b>読んだだけでは記録に入りません。</b>
       下の表で見てから【足す】を押してください。</p>
     <!-- ★営業日の欄は、まるごと なくしました（ご指摘・2026/11/17
@@ -11549,20 +11892,20 @@ function paneNippo(){
     <!-- ★複数えらべます。えらんだ写真は控えてあるので、
            画面が作り直されても消えません（ご指摘・2026/11/16）。 -->
     <div class="nippick">
-      <label class="btn nipbtn" for="nipFile">写真をえらぶ（何枚でも）</label>
+      <label class="btn nipbtn" for="nipFile">写真選択（複数枚可）</label>
       <input type="file" id="nipFile" accept="image/*" multiple>
       <div class="nipsel">${nippoFiles.length
         ? esc(nippoFiles.length + '枚 えらびました：' +
             nippoFiles.map(f => f.name || '写真').join('、').slice(0, 60))
         : 'まだ えらんでいません'}</div>
     </div>
-    <div class="actions"><button class="btn" id="nipSend"${nippoBusy ? ' disabled' : ''}>置く</button>
+    <div class="actions"><button class="btn" id="nipSend"${nippoBusy ? ' disabled' : ''}>取込開始</button>
       ${nippoFiles.length ? '<button class="btn sub" id="nipClear">えらび直す</button>' : ''}
       ${nippoBusy ? '<span class="msg">' + esc(nippoBusy) + '</span>' : ''}</div>
-    <p class="note">置いてから、読み終わるまで3分ほどかかります。
+    <p class="note">取込を始めてから、読み終わるまで3分ほどかかります。
       このページを開き直すと、読めたものが出ます。</p>
     ${msgHTML('msgnip')}</div>`;
-  if (!nippos.length) return head + emptyCard('まだ、置かれた写真はありません。');
+  if (!nippos.length) return head + emptyCard('まだ、取り込んだ写真はありません。');
   return head + nippos.map(function (x){
     const st = x.state === 'new' ? '読んでいます…'
              : x.state === 'done' ? '記録に入れました' : '読み終わりました';
@@ -12670,13 +13013,14 @@ function wire(){
   /* 「乗り場別 オススメ時間帯」の乗り場えらび */
   const bps = document.getElementById('bestPlaceSel');
   if (bps) bps.onchange = function () { bestPlace = bps.value; render(); };
-  /* ★時間帯の棒を押すと、その時間の乗り場だけになります（ご指示・2026/11/12） */
+  /* ★時間帯の棒を押すと、まず くわしい中身が出ます（ご指示・2026/12/08）。
+       「その時間だけで並べる」は、その箱の中のボタンです。 */
   document.querySelectorAll('[data-hr]').forEach(function (b) {
     b.onclick = function () {
-      hourPick = b.dataset.hr === '' ? '' : String(+b.dataset.hr);
-      render();
-      const c = document.querySelector('#panes .card h2');
-      if (c) c.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      const v = b.dataset.hr;
+      /* 【全時間に戻す】の札は、そのまま絞り込みを外します */
+      if (v === '') { hourPick = ''; render(); window.scrollTo(0, 0); return; }
+      hourPop_(+v);
     };
   });
   /* 天気の細かさ（15分／1時間／今日明日／2週間） */
@@ -13931,7 +14275,6 @@ function evCards(list, slim){
     <div class="evhead">${esc(x.v || '')}</div>
     ${evTimeLine(x)}
     <div class="evt">${esc(x.t || '')}</div>
-    ${x.a ? `<div class="evsub">🚕 着ける目安：${esc(x.a)}</div>` : ''}
     ${x.r ? `<div class="evsub">${esc(x.r)}</div>` : ''}
     ${slim ? '' : evDetail(x) + `<div class="evlinks evart">
       ${evArtHTML(x)}
@@ -13998,8 +14341,14 @@ function evLineBtn(which){
   if (!gasInfo || !gasInfo.exec) return '';
   const u = gasInfo.exec + (gasInfo.exec.indexOf('?') === -1 ? '?' : '&') +
             'line=1&d=' + encodeURIComponent(which);
+  /* ★開けないときの逃げ道を、その場に書きます（ご指摘・2026/12/08
+       「lineに送るを試しても上手く動作しませんでした」）。
+     この札は Google の受け口をブラウザで開くので、
+     ログインでつまずくと 何も起きなかったように見えます。
+     公式LINEに 🎪 と送れば、ログインは1つも要りません。 */
   return '<a class="btn ghost evline" href="' + esc(u) + '" target="_blank" rel="noopener">' +
-         '📱 ＊LINEに送る</a>';
+         '📱 ＊LINEに送る</a>' +
+         '<span class="evlinen">開かないときは、公式LINEに <b>🎪</b> と送ってください</span>';
 }
 
 function paneEv(){

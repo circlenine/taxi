@@ -1214,7 +1214,14 @@ console.log('■ 乗り場と期間でしぼる（ご指示・2026/11/12）');
          時間帯別に、どこの乗り場がアツいのかをランキング形式に」） */
   t(/let hourPick = ''/.test(app), '★★★えらんだ時間帯を覚える');
   t(/data-hr="' \+ h \+ '"/.test(app), '★★★時間帯の棒を押せる');
-  t(/hourPick = b\.dataset\.hr/.test(app), '★★★押すと、その時間帯になる');
+  /* ★押すと、まず くわしい中身が出ます（ご指示・2026/12/08）。
+       「その時間だけで並べる」は、その箱の中のボタンです。 */
+  t(/hourPop_\(\+v\);/.test(app), '★★★棒を押すと、くわしい中身が出る');
+  t(/function hourPop_\(h\)/.test(app), '★★★時間帯の くわしい中身を作る係がある');
+  t(/data-hrpick="' \+ h \+ '">この時間だけで並べる/.test(app),
+    '★★★その箱から、その時間だけに絞れる');
+  t(/hourPick = \(v === ''\) \? '' : String\(\+v\);/.test(app),
+    '★★★押すと、その時間帯になる');
   /* ★「ロングが出やすい乗り場」の表は、ランキングに1つにまとめました
        （ご指示・2026/12/04「被ってる情報はひとつにまとめる」）。
      いま何時台で絞っているかは、ランキングのすぐ下に1行で出ます。 */
@@ -1568,7 +1575,7 @@ console.log('■ 名前と、画面のちがい（ご指示・2026/11/12）');
          表はそれぞれ1つだけ表示して」）。 */
   /* ★入口の名前は「何をする所か」にしました（ご指摘・2026/12/08）。
        中身（線・棒・表の3つ）は、そのまま1ページです。 */
-  t(/data-t="g"[^>]*><b>振り返り</.test(html), '★★★タブは「振り返り」（3つを1ページに）');
+  t(/data-t="g"[^>]*><b>グラフ</.test(html), '★★★タブは「グラフ」（3つを1ページに）');
   t(!/data-t="heat"/.test(html) && !/data-t="tl"/.test(html) && !/data-t="sc"/.test(html),
     '　 前の3つのタブは、残っていない');
   t(!/アツい場所/.test(html), '　 前の「アツい場所」は、残っていない');
@@ -1896,11 +1903,12 @@ console.log('■ イベントは、開演の時刻を いちばん上に（ご�
    */
   const app = fs.readFileSync(path.join(W, 'app.js'), 'utf8');
   const row = app.slice(app.indexOf('function evTimeLine'), app.indexOf('function paneEv'));
-  const iGo  = row.indexOf('evTimeLine(x)}');
-  const iCar = row.indexOf('🚕');
   t(/function evTimeLine/.test(app), '★★★時刻の行を作る係がある');
-  t(iGo !== -1 && iCar !== -1 && iGo < iCar,
-    '★★★開演のほうが、着ける目安より先に出る', [iGo, iCar]);
+  /* ★「着ける目安」の行は、まるごと外しました（ご指示・2026/12/08
+       「イベントの着ける目安とかはまったくいらないので除外してください」）。
+     着ける時刻は、まーく様ご自身がお決めになるものです。 */
+  t(!/着ける目安：\$\{esc\(x\.a\)\}/.test(app),
+    '★★★イベントの札に「着ける目安」を出さない');
   /* ★言い方は会場に合わせます（2026/11/17。USJは「開園・閉園」）。
        ふだんは「開演・終演」のままです。 */
   t(/const sw = esc\(String\(x\.sk \|\| '開演'\)\);/.test(row) &&
@@ -2117,7 +2125,7 @@ console.log('■ 似ている乗り場に気づく・説明を短く（ご指示
        ぜんぶ同じだけ小さくなります（style.css の clamp）。 */
   /* ★2026/11/24：押しどころは、まーく様のお言葉のまま
        「パーセント」です（ご指示「・パーセント ⇒ メニューに表示」）。 */
-  ['記録', '振り返り', '地図', '乗り場比較'].forEach(function (n) {
+  ['記録', 'グラフ', '地図', 'パーセント'].forEach(function (n) {
     t(tabs.indexOf(n) !== -1, '★★★タブ「' + n + '」がある', tabs.join('/'));
   });
   t(tabs.indexOf('全記録') === -1 && tabs.indexOf('集計') === -1,
@@ -5283,9 +5291,10 @@ console.log('\n■ 上の行の作り直し（ご指示・2026/11/23）');
   /* ③ ます目の字は、どの札も同じ大きさで、長い名前も1行に収まる */
   t(/nav button b\{font-size:clamp\(/.test(css),
     '★★★ます目の字は、画面の幅に合わせて ぜんぶ同じだけ小さくなる');
-  /* ★入口の名前は「乗り場比較」にしました（ご指摘・2026/12/08）。
+  /* ★入口の名前は、まーく様がお決めになった「パーセント」に戻しました
+       （CLAUDE.md「まーく様がお決めになった言い方は変えない」）。
        「％」と書かない決まりは、画面の中（<i>パーセント</i>）で守っています。 */
-  t(/<b>乗り場比較<\/b>/.test(ix) && !/[％%]/.test(ix),
+  t(/<b>パーセント<\/b>/.test(ix) && !/[％%]/.test(ix),
     '★★★「％」ではなく「パーセント」と書く');
   /* ★字の長い【パーセント】だけが、ます目から はみ出していました
        （320pxで実際に測りました・2026/11/24）。
@@ -5337,8 +5346,13 @@ console.log('\n■ 説明タブと、右上の目次（ご指示・2026/11/23）
   /* ② 目次は、右上に貼り付ける */
   t(/\.tocfab\{position:fixed;right:8px/.test(css),
     '★★★目次は、右上に貼り付ける');
-  t(/\.tocfab \.tocg\{grid-template-columns:repeat\(3,1fr\)/.test(css),
-    '★★★番号は3列（123／456／789）');
+  /* ★目次は「縦長」にしました（ご指示・2026/12/08
+       「目次はこんな横長にせず、メイン画面がしっかり見えるように、
+         縦長仕様にしてください」）。 */
+  t(/\.tocfab \.tocg\{grid-template-columns:1fr/.test(css),
+    '★★★目次は1列（縦長）');
+  t(/\.tocfab\{max-width:min\(/.test(css),
+    '★★★目次の幅をおさえて、メイン画面を隠さない');
   t(/<em>' \+ \(i \+ 1\) \+ '<\/em>/.test(app) &&
     /headText\(h\)\.replace/.test(app),
     '　 番号と、見出しの名前の両方を出す');
@@ -5473,8 +5487,10 @@ console.log('\n■ ピンの場所を、自分で決める（ご指示・2026/11
     '　 【自分で決めたピン】の欄は、もう出さない');
   t(/function fixCard_\(\)/.test(app),
     '　 ただし、係は消していない（戻したくなったら呼ぶだけ）');
-  t(/placeFix\[o\.key\] \? '<em class="pmine">自分で決めた<\/em>' : ''/.test(app),
-    '　 自分で決めたものは、一覧の中でそう分かる');
+  /* ★「自分で決めた」の札は、出しません（ご指示・2026/12/08
+       「自分で決めた、とかはいらないです」）。 */
+  t(!/<em class="pmine">自分で決めた<\/em>/.test(app),
+    '　 「自分で決めた」の札は出さない');
   t(/\.psmap\{height:/.test(css), '　 その見た目もある');
 
   /* 台帳の棚と、守り（RLS）。消せるのは 本人と まーく様だけ */
@@ -6340,9 +6356,23 @@ console.log('\n■ 日報の ちかちか（2026/11/25・しくじり）');
 console.log('\n■ 走る車と、しるし（ご指示・2026/11/25）');
 {
   /* 名前は、台帳の呼び名にそろえました */
-  ['シュン', 'ジンキチ', 'マーク', 'アナル', 'カイト', 'ダイスケ'].forEach(function (n){
+  /* ★並び順と名札は、まーく様がお決めになったもの（ご指示・2026/12/08
+       「ダイスケ、シュン、カイト、アナル、ジンキチ、ポンコツ の順に」
+       「マーク表記は全て ポンコツに変えてください」）。 */
+  const ORD = ['ダイスケ', 'シュン', 'カイト', 'アナル', 'ジンキチ', 'ポンコツ'];
+  ORD.forEach(function (n){
     t((new RegExp("\\{ n: '" + n + "'")).test(app), '　 ' + n + ' の名前');
   });
+  t(!/\{ n: 'マーク'/.test(app), '★★★「マーク」の名札は残っていない');
+  {
+    const cr = app.slice(app.indexOf('const CREW = ['), app.indexOf('const CREW_ALIAS'));
+    const got = ORD.map(function (n){ return cr.indexOf("'" + n + "'"); });
+    let ok = got.every(function (v){ return v > 0; });
+    for (let i = 1; i < got.length; i++) if (got[i] < got[i - 1]) ok = false;
+    t(ok, '★★★並びは ダイスケ→シュン→カイト→アナル→ジンキチ→ポンコツ', got);
+  }
+  t(/CREW_ALIAS\[r\.n\] \|\| r\.n/.test(app),
+    '★★★前の名札（マーク）で入っている行も拾う');
   ['しゅんくん', 'かいとくん', 'しろこしくん', 'だいすけくん'].forEach(function (n){
     t(!(new RegExp("\\{ n: '" + n + "'")).test(app), '　 前の呼び名は残っていない（' + n + '）');
   });
@@ -7228,6 +7258,63 @@ console.log('\n■ 寸劇（劇画・CM風・映画の予告風）（ご指示�
     t(segs.join('\n').indexOf('.skit{display:none}') !== -1,
       '　 見た目の側でも止める（二重に止める）');
   }
+}
+
+console.log('\n■ 2026/12/08 のご指示');
+{
+  const css3 = css2();
+  /* ① 絵の中の ふきだし：余分な黒枠と、下へのずれ */
+  t(/\.bnsay\{font-size:12px/.test(css3) && !/\.bnsay\{padding:2px 12px 9px/.test(css3),
+    '★★★絵の中のふきだしに、帯の余白と地の色を付けない');
+  t(/\.bnover > #saymount\.saymount\{margin:0;padding:0/.test(css3),
+    '★★★ふきだしは、場所の札と同じ高さから始まる');
+
+  /* ② 設定の「背景」の行が、縦書きになっていた */
+  t(/\.setrow\.bgrow \.setb\{flex:1 1 100%/.test(css3),
+    '★★★札が多い行は、見出しの下に折り返す');
+  t(/\.setrow \.setb\{flex:0 1 auto/.test(css3),
+    '★★★えらぶ札は、入らなければ縮む（見出しをつぶさない）');
+
+  /* ③ 雨の札そのものを押す（【詳しく見る】の行を1つ減らした） */
+  t(/data-rain="1">' \+\s*\n?\s*esc\(bnRainLine_\(wx\)\)/.test(app) ||
+    /'<button class="bnrain" type="button" data-rain="1">'/.test(app),
+    '★★★雨の札を押すと、1時間ごとの雨が出る');
+  t(/button\.bnrain\{cursor:pointer/.test(css3), '　 押せると分かる見た目');
+
+  /* ④ 日報の言葉 */
+  t(/写真選択（複数枚可）/.test(app) && !/写真をえらぶ（何枚でも）/.test(app),
+    '★★★「写真選択（複数枚可）」と書く');
+  t(/>取込開始</.test(app) && !/nipSend[^>]*>置く</.test(app),
+    '★★★「取込開始」と書く（「置く」とは書かない）');
+
+  /* ⑤ 【?】の説明が、どのページにもある */
+  ['tro', 'set', 'sys'].forEach(function (k){
+    t((new RegExp('\\n  ' + k + ':\\{ w: \\[')).test(app), '　 ' + k + ' の説明がある');
+  });
+
+  /* ⑥ メニューの並べ替え */
+  t(/const NAV_ORD_KEY = 'tn_navord';/.test(app), '★★★並びを、その機械に覚える');
+  t(/function navApply_\(\)/.test(app), '★★★覚えた並びのとおりに置き直す');
+  t(/function navEditPop_\(\)/.test(app), '★★★並べ替えの箱がある');
+  t(/function navLongWire_\(\)/.test(app) && /}, 500\);/.test(app),
+    '★★★長押しで、その箱が出る');
+  t(/id="setNav"/.test(app), '★★★【設定】からも ひらける');
+  t(/#tabs button i\{display:none\}/.test(css3),
+    '　 上のメニューでは、そえ字を出さない（≡ へ移すと説明になる）');
+  t(/if \(!top\.length\) return def;/.test(app),
+    '★★★上のメニューを空にはしない（押す所が無くならない）');
+
+  /* ⑦ 乗り場の名前を押すと、くわしい中身が出る（行ぜんぶは地図にしない） */
+  t(/function midCalc_\(p\)/.test(app),
+    '★★★覚えていない乗り場も、その場で数える');
+  t(!/<a class="plink" href/.test(app),
+    '★★★乗り場の名前そのものを、地図のリンクにしない');
+  t(/class="pmore" type="button" data-midp=/.test(app),
+    '★★★押すと、その乗り場の くわしい中身が出る');
+
+  /* ⑧ 表の上の説明は、たたんだ状態から */
+  t(/<details class="dwrap mwrap"><summary>≡ 表の見方/.test(app),
+    '★★★乗り場ランキングの上の説明は、たたんである');
 }
 
 console.log(fail ? ('\n☓ ' + fail + '件 こけました') : '\n全テスト通過');
