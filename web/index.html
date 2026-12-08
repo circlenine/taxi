@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=20261208-6c3ed2bf">
+<link rel="stylesheet" href="style.css?v=20261208-91589681">
 </head>
 <body>
 <div id="boot" class="boot">
@@ -107,6 +107,12 @@
 
   <!-- ★「最多付け待ちの為〜」の一文は、やめました（ご指示・2026/11/24）。
          いま出ている警報・注意報があるときだけ、ここに出します。 -->
+  <!-- ★上に戻るボタン（ご指示・2026/12/08
+         「右下にトップに戻るボタンを設置してください、
+           目次とは被らないように気をつけてください」）。
+       目次のすぐ上に置きます（高さは JS が測って合わせます）。 -->
+  <button class="topfab" id="topFab" type="button" hidden aria-label="上に戻る">▲</button>
+
   <div class="topline"><span class="sub" id="sub"></span></div>
 
 
@@ -183,9 +189,9 @@
      ★消してはいません。hidden を外せば、そのまま戻ります。 -->
 <button class="fab done" id="fabAdd" hidden data-off="1"><span class="lab"><span class="k">粛清<i>きろく</i></span>完了</span></button>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="config.js?v=20261208-6c3ed2bf"></script>
-<script src="news.js?v=20261208-6c3ed2bf"></script>
-<script src="shared.js?v=20261208-6c3ed2bf"></script>
-<script src="app.js?v=20261208-6c3ed2bf"></script>
+<script src="config.js?v=20261208-91589681"></script>
+<script src="news.js?v=20261208-91589681"></script>
+<script src="shared.js?v=20261208-91589681"></script>
+<script src="app.js?v=20261208-91589681"></script>
 </body>
 </html>

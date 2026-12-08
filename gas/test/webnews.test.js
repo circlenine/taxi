@@ -5881,42 +5881,48 @@ console.log('\n■ 走る車のグレード（ご指示・2026/11/25）');
   t(/<span class="hahafx hhfx" aria-hidden="true"><i>は<\/i><i>は<\/i><i>は<\/i><\/span>/
       .test(fs.readFileSync(path.join(W, 'index.html'), 'utf8')),
     '★★★上の帯の「ははは」は、ふきだしと同じ3つの「は」');
-  /* ★★★ 顔「から」出すには、**かたまりごと**動かす必要があります
-         （ご指摘・2026/12/08「顔のアイコンから、はははが
-           フェードイン、ズームアップで出てくる状態です」）。
-       1文字ずつ縮めても、3つの「は」は離れたままで、
-       顔の上には集まりません。だから顔から出て見えませんでした。 */
-  /* ★right は JS が入れます（顔のまん中〜右はし）。
-       ちぢむ中心が「かたまりの右はし＝顔の上」なのは、変わりません。 */
-  t(/\.hface \.hhfx\{left:auto;right:13px;top:8px;transform-origin:100% 50%;opacity:0;/
-      .test(css2()),
-    '★★★ちぢむ中心を、かたまりの右はし＝顔の上にする');
-  t(/\.hface \.hhfx\.go\{animation:hhfx /.test(css2()),
-    '★★★動かすのは、かたまりごと（1文字ずつではない）');
-  t(/0%  \{opacity:0;transform:scale\(\.15\) translate\(2px,4px\)\}/.test(css2()),
-    '★★★顔の上から、小さく現れる（0.15倍）');
-  t(/24% \{opacity:1;transform:scale\(1\.12\) translate\(0,0\)\}/.test(css2()),
-    '　 ぐっと大きくなる（ズームアップ）');
-  t(/100%\{opacity:0;transform:scale\(\.94\) translate\(var\(--hfxX\),-14px\)\}/.test(css2()),
-    '★★★左上へ流れながら、ふわっと消える（フェードアウト）');
+  /* ★★★ 「ははは」は **1文字ずつ** 出します（ご指摘・2026/12/08
+         「ははは、は 1文字ずつフェードイン、ズームアップしながら
+           出てくるのです」「顔横から斜め右上に」）。
+       前は3つまとめて動かしていたので、1かたまりで出て消えるだけでした。 */
+  t(/\.hface \.hhfx\{left:auto;right:13px;top:8px;opacity:0;/.test(css2()),
+    '★★★出どころは、顔のまん中〜右はし');
   t(/\.hface \.hhfx\.go i\{animation:hhfxi /.test(css2()) &&
-    /\.hface \.hhfx\.go i:nth-child\(2\)\{animation-delay:\.12s\}/.test(css2()),
-    '　 3つの「は」が、1つずつ遅れて濃くなる');
+    /\.hface \.hhfx\.go i:nth-child\(2\)\{animation-delay:\.17s\}/.test(css2()) &&
+    /\.hface \.hhfx\.go i:nth-child\(3\)\{animation-delay:\.34s\}/.test(css2()),
+    '★★★1文字ずつ、順に出す');
+  t(!/\.hface \.hhfx\.go\{animation:hhfx /.test(css2()),
+    '★★★かたまりごとは動かさない');
+  t(/0%  \{opacity:0;transform:scale\(\.15\) translate\(-3px,5px\)\}/.test(css2()),
+    '★★★小さく現れる（0.15倍）');
+  t(/26% \{opacity:1;transform:scale\(1\.18\) translate\(0,0\)\}/.test(css2()),
+    '　 ぐっと大きくなる（ズームアップ）');
+  t(/100%\{opacity:0;transform:scale\(\.92\) translate\(var\(--hfxX\),-9px\)\}/.test(css2()),
+    '★★★斜め右上へ流れながら、ふわっと消える');
+  t(/\.hface \.hhfx i:nth-child\(2\)\{top:-4px\}/.test(css2()) &&
+    /\.hface \.hhfx i:nth-child\(3\)\{top:-8px\}/.test(css2()),
+    '★★★右へ行くほど 高い（斜め右上に昇る）');
   /* ★「出さない」のは間違いでした（ご指摘・2026/12/08）。
        いまは **入るように縮めて、必ず出します**。時計には重ねません。 */
   t(/function hFaceSay_\(el, fx\)/.test(app) &&
     /const gap = Math\.max\(0, room - HF_FX_GAP\);/.test(app),
     '★★★時計に重ねない（4pxあける）');
   t(/const HF_FX_FLOW = 11;/.test(app),
-    '　 左へ流れるぶんも、測りに入れる');
+    '　 流れるぶんも、測りに入れる');
   t(!/min-width:68px/.test(css2()),
     '　 場所取りは、もう要らない（顔から飛び出すため）');
   /* ★時計は けっして縮めません（ご指摘・2026/12/07「時刻が見切れる」） */
   t(/header#hdr \.hclock\{flex:0 0 auto;/.test(css2()),
     '★★★時計は縮めない（秒の最後から切れていた）');
-  /* ★上の帯の時計は 分まで。秒は、絵の中の時計に出ます */
-  t(/z\(d\.getHours\(\)\) \+ ':' \+ z\(d\.getMinutes\(\)\) \+ '<\/i>'/.test(app),
-    '　 上の帯の時計は、分まで');
+  /* ★★★ 上の帯の時計は、**入るときだけ秒まで**出します
+       （ご指摘・2026/12/08「上部メニューで秒数表示されてないのは何故ですか？」）。
+     分までだと1分に1回しか変わらないので、止まって見えていました。 */
+  t(/let clkSec_ = null;/.test(app) && /function clkFits_\(\)/.test(app),
+    '★★★秒を出せるかを、その場で測る');
+  t(/'<s>:' \+ z\(d\.getSeconds\(\)\) \+ '<\/s>'/.test(app),
+    '★★★入るときは、秒まで出す');
+  t(/clkSec_ = null;                 \/\* 幅が変わったら/.test(app),
+    '　 幅が変わったら、測り直す');
   t(/function bnClockTxt_\(\)/.test(app), '　 秒は、絵の中の時計に出す');
   t(/@media \(prefers-reduced-motion:reduce\)\{\n  \.hface\{transition:none\}/.test(css2()) &&
     /prefers-reduced-motion:reduce\)\{\.hahafx\{display:none\}\}/.test(css2()),
@@ -7383,10 +7389,10 @@ console.log('\n■ 上の帯の「ははは」（ご指摘・2026/12/08）');
   t(/fs = Math\.max\(HF_FX_MIN, HF_FX_MAX \* space \/ need\);/.test(app),
     '★★★それでも入らなければ、字を小さくする');
   t(/fx\.style\.setProperty\('--hfxX'/.test(app),
-    '★★★左へ流れるぶんは、空いているぶんだけ');
-  t(/100%\{opacity:0;transform:scale\(\.94\) translate\(var\(--hfxX\),-14px\)\}/.test(css5),
+    '★★★斜め右上へ流れるぶんは、空いているぶんだけ');
+  t(/100%\{opacity:0;transform:scale\(\.92\) translate\(var\(--hfxX\),-9px\)\}/.test(css5),
     '★★★流れるぶんを、見た目の側でも受け取る');
-  t(/\.hface \.hhfx i\{font-size:inherit/.test(css5),
+  t(/font-size:inherit;font-weight:900;color:#FFD86E;/.test(css5),
     '　 字の大きさは、外から変えられる');
 }
 
@@ -7441,6 +7447,43 @@ console.log('\n■ 催しの題（ご指摘・2026/12/08）');
   t(!/title: "営業時間",/.test(V), '★★★仕組みの側でも、その題を作らない');
   t(/\(r\.events\[0\]\.title \|\| r\.events\[0\]\.venue \|\| ""\)/.test(V),
     '　 読み取り状況では、会場の名前で代わりにする');
+}
+
+function ix2(){ return fs.readFileSync(path.join(W, 'index.html'), 'utf8'); }
+console.log('\n■ 2026/12/08（午後）のご指摘');
+{
+  const c = css2();
+  /* ① 名札は ﾎﾟﾝｺﾂ */
+  t(/'マーク':'ﾎﾟﾝｺﾂ', 'まーく':'ﾎﾟﾝｺﾂ', 'ポンコツ':'ﾎﾟﾝｺﾂ',/.test(app) &&
+    /'ﾏｰｸ':'ﾎﾟﾝｺﾂ', 'ﾎﾟﾝｺﾂ':'ﾎﾟﾝｺﾂ',/.test(app),
+    '★★★記録の名札は、どこでも ﾎﾟﾝｺﾂ');
+  t(/\/マーク\|まーく\|ポンコツ\|ﾏｰｸ\|ﾎﾟﾝｺﾂ\/\.test\(n\)/.test(app),
+    '　 色も、半角の名札で合う');
+  /* ② 場所の札の、余計な黒い帯 */
+  t(/\.bnwho\{display:flex;flex-direction:column;gap:2px;min-width:0;align-items:flex-start\}/.test(c),
+    '★★★場所の札は、字のぶんだけの長さ');
+  /* ③ 寸劇のスキップ */
+  t(/box\.innerHTML = inner \+ '<button class="skskip" type="button">スキップ<\/button>';/.test(app),
+    '★★★寸劇に【スキップ】を付ける');
+  t(/\.skskip\{position:absolute;right:8px;bottom:8px/.test(c), '　 右下に、いつも出す');
+  /* ④ 卍は回ってズームする */
+  t(/animation:xgleam 1\.15s ease-in-out, xgspin 1\.15s/.test(c),
+    '★★★卍は、光るだけでなく 回る');
+  t(/38% \{transform:rotate\(200deg\) scale\(\.42\)\}/.test(c), '　 回りながら 小さくなる');
+  t(/62% \{transform:rotate\(300deg\) scale\(1\.22\)\}/.test(c), '　 回りながら 大きくなって戻る');
+  /* ⑤ 上に戻るボタン */
+  t(/<button class="topfab" id="topFab"/.test(ix2()), '★★★上に戻るボタンがある');
+  t(/\.topfab\{position:fixed;right:8px/.test(c), '★★★右下に置く');
+  t(/bottom:calc\(var\(--tocH, 0px\) \+ 18px/.test(c), '★★★目次の上（重ねない）');
+  t(/function topFab_\(\)/.test(app) && /--tocH/.test(app),
+    '★★★目次の高さを測って合わせる（決め打ちにしない）');
+  /* ⑥ グラフのはみ出し */
+  t(/\.btrow \.btb\{min-width:0;overflow:hidden\}/.test(c),
+    '★★★5段階ぜんぶ出る行でも、右の「平均」を押し出さない');
+  /* ⑦ 時間帯の箱に、いつの記録かを出す */
+  t(/function mnDetRow_\(r\)/.test(app), '　 1件ずつの行を作る係がある');
+  t(/H\.push\('<p class="mdef">この時間の記録（' \+ L\.length \+ '件）<\/p>'\);/.test(app),
+    '★★★時間帯の箱に、いつの記録かを1件ずつ出す');
 }
 
 console.log(fail ? ('\n☓ ' + fail + '件 こけました') : '\n全テスト通過');

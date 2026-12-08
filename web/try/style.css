@@ -882,6 +882,25 @@ footer{color:var(--muted);font-size:11px;text-align:center;padding:26px 8px 0;li
      「全時間に戻す」が先に出ると、何の話か分からないまま読むことになります。 */
 .hrnow > .chip.rst{flex:0 0 auto;margin-left:auto;order:1}
 .hrnow b{color:#FFD86E}
+/* ★寸劇の【スキップ】（ご指摘・2026/12/08
+     「映画調のやつになる時、スキップボタンがないのですが？」）。
+   走っている最中に、数秒 待たせません。右下に、いつも出します。 */
+.skskip{position:absolute;right:8px;bottom:8px;z-index:9;
+  background:rgba(10,12,22,.78);border:1px solid rgba(255,255,255,.5);
+  color:#FFFFFF;font:inherit;font-size:12px;font-weight:700;
+  border-radius:999px;padding:5px 12px;cursor:pointer}
+/* ★上に戻るボタン。目次の すぐ上に置きます（重ねません）。
+     目次を隠しておられるときは、そのぶん下へ下がります。 */
+.topfab{position:fixed;right:8px;z-index:1140;
+  bottom:calc(var(--tocH, 0px) + 18px + env(safe-area-inset-bottom, 0px));
+  width:44px;height:44px;border-radius:50%;
+  background:rgba(10,12,22,.86);border:1px solid var(--line);
+  color:#FFFFFF;font-size:16px;line-height:1;cursor:pointer;
+  box-shadow:0 6px 18px rgba(0,0,0,.5)}
+.topfab:active{transform:scale(.94)}
+@media (prefers-reduced-motion:reduce){.topfab:active{transform:none}}
+.skskip:active{transform:scale(.96)}
+@media (prefers-reduced-motion:reduce){.skskip:active{transform:none}}
 .mrow .mband{grid-area:b;min-width:0}
 .mrow .mband .bandbar{margin:2px 0 0}
 /* 帯の下の1行。左に「何件（ロング何パーセント）」、右に「平均」 */
@@ -1730,8 +1749,21 @@ td.place{color:#FFFFFF;font-weight:700}
  *  ★大きさも位置も、1ミリも動かしません。
  *    動かすと、となりの顔とふきだしの段がずれます。
  * ============================================================ */
-h1.dn .xg{font-style:normal;display:inline-block}
-h1.dn .xg.on{animation:xgleam 1.15s ease-in-out}
+/* ★卍は、光るだけでなく **回ります**（ご指示・2026/12/08
+     「卍もただひかるだけだとかっこ悪いので、回転してズームアウトしたり、
+       回転してズームインしながら元に戻るようにしてください」）。
+   ①回りながら 小さくなる → ②回りながら 大きくなって 元に戻る。
+   ★題の並びは1pxも動きません（inline-block の中で回すだけ）。 */
+h1.dn .xg{font-style:normal;display:inline-block;
+  transform-origin:50% 50%;will-change:transform}
+h1.dn .xg.on{animation:xgleam 1.15s ease-in-out, xgspin 1.15s cubic-bezier(.5,0,.3,1)}
+@keyframes xgspin{
+  0%  {transform:rotate(0deg) scale(1)}
+  38% {transform:rotate(200deg) scale(.42)}
+  62% {transform:rotate(300deg) scale(1.22)}
+  82% {transform:rotate(355deg) scale(.96)}
+  100%{transform:rotate(360deg) scale(1)}
+}
 /* ★はじめと終わりは、題のふだんの光（0 0 20px の赤）と同じにします。
      ここを none にすると、光り終わった瞬間に ぱっと暗くなって
      見えてしまいます。 */
@@ -1748,6 +1780,7 @@ h1.dn .xg.on{animation:xgleam 1.15s ease-in-out}
 /* 動きが苦手な方の設定（iPhoneの「視差効果を減らす」）では光らせません */
 @media(prefers-reduced-motion:reduce){
   h1.dn .xg.on{animation:none}
+  h1.dn .xg{transform:none}
 }
 
 
@@ -1919,6 +1952,13 @@ input.need,textarea.need{border-color:var(--kusha)!important;
 .btlist{margin-top:6px}
 .btrow{display:grid;grid-template-columns:58px 1fr 48px 72px;align-items:center;gap:8px;
   padding:6px 4px;border-bottom:1px solid var(--ink3)}
+/* ★★★ ます目の中身に、最小の幅を残させません（ご指摘・2026/12/08
+     「グラフズレてるじゃないですか…」）。
+   ます目は、何も言わないと「中身が縮まない大きさ」を下限に持ちます。
+   色の見方（ワンメーター…超ロング）が5つ並ぶ行だけ 中身が広く、
+   その行だけ 右の「平均」が 画面の外へ押し出されていました。 */
+.btrow > *{min-width:0}
+.btrow .btb{min-width:0;overflow:hidden}
 .btrow.top{background:rgba(240,163,59,.12);border-radius:9px}
 .btrow .bth{font-family:var(--mono);font-size:14px;font-weight:700;color:#FFFFFF}
 .btrow.top .bth{color:var(--andon)}
@@ -2989,7 +3029,11 @@ button.bnwhere{pointer-events:auto;border:0;cursor:pointer;display:inline-flex;
   align-items:center;gap:4px;max-width:100%}
 button.bnwhere i{font-style:normal;font-size:10px;opacity:.85}
 .bnover .face{pointer-events:auto}
-.bnwho{display:flex;flex-direction:column;gap:2px;min-width:0}
+/* ★札は、字のぶんだけの長さにします（ご指摘・2026/12/08
+     「赤マルしてる、余計な枠は何なのですか？」）。
+   縦にならべると、中の札は 列の幅いっぱいまで引き伸ばされます。
+   そのため「今里・東成」の右に、**空っぽの黒い帯**が伸びていました。 */
+.bnwho{display:flex;flex-direction:column;gap:2px;min-width:0;align-items:flex-start}
 /* 絵の中の ふきだし。右へ寄せ、絵からはみ出さないように小さくします */
 .saymount.bnsay{justify-content:flex-end;gap:6px;min-width:0;pointer-events:none}
 /* ★★★ 顔と、顔の下の名前を 重ねません（ご指摘・2026/12/07
@@ -3655,6 +3699,9 @@ header#hdr .hclock{flex:0 0 auto;display:flex;align-items:baseline;gap:6px;
   font-size:12px;color:#FFFFFF;opacity:.95;white-space:nowrap}
 header#hdr .hclock b{font-size:13.5px;font-weight:700;letter-spacing:.02em}
 header#hdr .hclock i{font-style:normal;font-size:11px;opacity:.8}
+/* 秒は、入る機種にだけ出します（JS が測って決めます）。
+   時・分より ひとまわり小さくして、幅を取りすぎないようにします。 */
+header#hdr .hclock s{text-decoration:none;font-size:9.5px;opacity:.75}
 /* ★細い機種では、秒の最後の1けたが切れていました（320pxで実際に測りました）。
      画面の幅に合わせて、字を同じだけ小さくします。消しはしません。 */
 /* ★400pxまでを「細い機種」とします（2026/12/07）。
@@ -3664,6 +3711,7 @@ header#hdr .hclock i{font-style:normal;font-size:11px;opacity:.8}
   header#hdr .hclock{gap:4px}
   header#hdr .hclock b{font-size:12px}
   header#hdr .hclock i{font-size:10px}
+  header#hdr .hclock s{font-size:9px}
   /* ★題の字は、小さくしません（2026/12/07）。
        18px以下にすると、赤い「卍」が暗い地で読みにくくなります
        （測って 3.72倍。小さい字は 4.5倍 必要）。
@@ -3740,27 +3788,32 @@ nav#tabs.topnav button .dot{width:6px;height:6px;border-radius:50%;background:va
 /* ★字は「顔のまん中」から出ます（right は 顔の幅26pxの半分）。
      左へ流れるぶん（--hfxX）は、空いているぶんを JS が入れます。
      大きさも JS が入れるので、i は それを受け継ぎます。 */
-.hface .hhfx{left:auto;right:13px;top:8px;transform-origin:100% 50%;opacity:0;
-  font-size:11.5px;--hfxX:-11px}
-.hface .hhfx i{font-size:inherit;font-weight:900;color:#FFD86E;
-  text-shadow:0 1px 2px #000,0 0 7px rgba(0,0,0,.92);animation:none;opacity:0}
-/* かたまりごと、顔から ズームアップして流れる */
-.hface .hhfx.go{animation:hhfx 2.6s cubic-bezier(.16,1,.3,1) 1 both}
-/* 1つずつ遅れて濃くなる（顔から次々 出てくるように見せる） */
-.hface .hhfx.go i{animation:hhfxi .5s ease-out 1 both}
-.hface .hhfx.go i:nth-child(2){animation-delay:.12s}
-.hface .hhfx.go i:nth-child(3){animation-delay:.24s}
-@keyframes hhfx{
-  0%  {opacity:0;transform:scale(.15) translate(2px,4px)}
-  12% {opacity:1;transform:scale(.70) translate(1px,2px)}
-  24% {opacity:1;transform:scale(1.12) translate(0,0)}
-  36% {opacity:1;transform:scale(1) translate(calc(var(--hfxX) * .09),-2px)}
-  72% {opacity:1;transform:scale(1) translate(calc(var(--hfxX) * .45),-7px)}
-  100%{opacity:0;transform:scale(.94) translate(var(--hfxX),-14px)}
-}
+.hface .hhfx{left:auto;right:13px;top:8px;opacity:0;
+  font-size:11.5px;--hfxX:7px;
+  display:inline-flex;align-items:flex-end;gap:0;white-space:nowrap}
+.hface .hhfx.go{opacity:1}
+/* ★3つの「は」を、**斜め右上に昇る**ように ならべます
+     （ご指摘・2026/12/08「顔横から斜め右上にズームアップ、
+       フェードインで『ははは』という文字が出て来る感じ」）。
+   右へ行くほど 高くします。一番 右が、顔のすぐ横です。 */
+.hface .hhfx i{position:relative;display:inline-block;
+  font-size:inherit;font-weight:900;color:#FFD86E;
+  text-shadow:0 1px 2px #000,0 0 7px rgba(0,0,0,.92);opacity:0}
+.hface .hhfx i:nth-child(1){top:0}
+.hface .hhfx i:nth-child(2){top:-4px}
+.hface .hhfx i:nth-child(3){top:-8px}
+/* ★★★ 1文字ずつ 出します（ご指摘・2026/12/08
+     「ははは、は 1文字ずつフェードイン、ズームアップしながら出てくるのです」）。
+   前は3つまとめて動かしていたので、1かたまりで出て消えるだけでした。 */
+.hface .hhfx.go i{animation:hhfxi 1.6s cubic-bezier(.16,1,.3,1) 1 both}
+.hface .hhfx.go i:nth-child(2){animation-delay:.17s}
+.hface .hhfx.go i:nth-child(3){animation-delay:.34s}
 @keyframes hhfxi{
-  0%  {opacity:0;transform:translateY(3px)}
-  100%{opacity:1;transform:none}
+  0%  {opacity:0;transform:scale(.15) translate(-3px,5px)}
+  26% {opacity:1;transform:scale(1.18) translate(0,0)}
+  44% {opacity:1;transform:scale(1) translate(0,0)}
+  72% {opacity:.95;transform:scale(1) translate(calc(var(--hfxX) * .45),-4px)}
+  100%{opacity:0;transform:scale(.92) translate(var(--hfxX),-9px)}
 }
 /* ★動きを切っておられる画面では、動かしません。
      「ははは」は、そもそも出しません（.hahafx は display:none）。 */

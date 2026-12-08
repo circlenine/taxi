@@ -1089,6 +1089,7 @@ function bodyWire_(){
     if (ct) { shiftToggle_(ct.dataset.crewt); return; }
     if (q('#crewReset')) { shiftReset_(); return; }
     /* ほかのページへ飛ぶボタン */
+    if (q('#topFab')) { window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
     const gt = q('[data-goto]');
     if (gt) {
       grab(); tab = gt.dataset.goto; tabSave(); msg = '';
@@ -4488,7 +4489,11 @@ function bnSkit_(kind){
       '</div></div>';
     msec = 5200;
   }
-  box.innerHTML = inner;
+  /* ★★★【スキップ】を必ず付けます（ご指摘・2026/12/08
+       「映画調のやつになる時、スキップボタンがないのですが？」）。
+     押せば その場で終わります。走っている最中に、数秒 待たせません。
+     （絵のどこを押しても消えますが、押す所が見えないと分かりません） */
+  box.innerHTML = inner + '<button class="skskip" type="button">スキップ</button>';
   const im = box.querySelector('img');
   if (im && src) im.src = src;
   /*
@@ -4506,6 +4511,8 @@ function bnSkit_(kind){
   } catch (e) {}
   const away = function (){ try { box.remove(); } catch (e) {} };
   box.addEventListener('click', away);
+  const sk = box.querySelector('.skskip');
+  if (sk) sk.addEventListener('click', function (e){ e.stopPropagation(); away(); });
   setTimeout(away, msec);
 }
 
@@ -5502,9 +5509,19 @@ function hFaceSay_(el, fx){
     if (need > space) fs = Math.max(HF_FX_MIN, HF_FX_MAX * space / need);
     fx.style.fontSize = fs.toFixed(1) + 'px';
     const w = (fx.scrollWidth || w0) * HF_FX_ZOOM;
-    /* 左へ流れるぶんは、空いているぶんだけ（はみ出させない） */
-    const flow = Math.max(0, Math.min(HF_FX_FLOW, space - w));
-    fx.style.setProperty('--hfxX', (-flow).toFixed(1) + 'px');
+    /* ★字は、顔のほう（右上）へ流れて消えます（ご指摘・2026/12/08
+         「顔横から斜め右上にズームアップ、フェードインで」）。
+       段（Lv）の札には ぶつけないので、空いているぶんだけ流します。 */
+    let flow = HF_FX_FLOW;
+    try {
+      const lv = document.getElementById('lvChip');
+      if (lv && !lv.hidden) {
+        const right = eb.right - (parseFloat(fx.style.right) || 0);
+        flow = Math.max(0, Math.min(HF_FX_FLOW,
+          lv.getBoundingClientRect().left - right - HF_FX_GAP));
+      }
+    } catch (e) { flow = 0; }
+    fx.style.setProperty('--hfxX', flow.toFixed(1) + 'px');
     fx.classList.add('go');
   } catch (e) {}
 }
@@ -6425,7 +6442,12 @@ const KANA_SHORT = { 'ダイスケ':'ﾀﾞｲｽｹ', 'だいすけ':'ﾀﾞｲ
   'シュン':'ｼｭﾝ', 'しゅん':'ｼｭﾝ', '山敷':'ｼｭﾝ',
   'カイト':'ｶｲﾄ', 'かいと':'ｶｲﾄ', '海斗':'ｶｲﾄ', '山脇':'ｶｲﾄ',
   'アナル':'ｱﾅﾙ', '城越':'ｱﾅﾙ',
-  'マーク':'ﾏｰｸ', 'まーく':'ﾏｰｸ', 'ポンコツ':'ﾏｰｸ',
+  /* ★名札は「ﾎﾟﾝｺﾂ」です（ご指示・2026/12/08
+       「マーク、ﾏｰｸはポンコツ、ﾎﾟﾝｺﾂにしろといいましたよね？」）。
+     記録のもと（スプシのタブ）は ﾏｰｸ のままですが、
+     **画面に出す名札は、どこでも ﾎﾟﾝｺﾂ** にそろえます。 */
+  'マーク':'ﾎﾟﾝｺﾂ', 'まーく':'ﾎﾟﾝｺﾂ', 'ポンコツ':'ﾎﾟﾝｺﾂ',
+  'ﾏｰｸ':'ﾎﾟﾝｺﾂ', 'ﾎﾟﾝｺﾂ':'ﾎﾟﾝｺﾂ',
   'ジン':'ｼﾞﾝ', 'じん':'ｼﾞﾝ', 'ジンキチ':'ｼﾞﾝ', '宮下':'ｼﾞﾝ' };
 function kana(v){
   const t = String(v == null ? '' : v).trim();
@@ -6653,7 +6675,7 @@ function whoCls(uid){
   if (/カイト|かいと|海斗|山脇/.test(n))           return 'w-kaito';
   if (/アナル|城越/.test(n))                      return 'w-ana';
   if (/ジン|じん|宮下/.test(n))                   return 'w-jin';
-  if (/マーク|まーく|ポンコツ/.test(n))            return 'w-mark';
+  if (/マーク|まーく|ポンコツ|ﾏｰｸ|ﾎﾟﾝｺﾂ/.test(n))   return 'w-mark';
   return '';
 }
 
@@ -9983,6 +10005,19 @@ function hourPop_(h){
     });
     if (ks.length > 3) H.push('<p class="note">ほかに ' + (ks.length - 3) + 'か所あります。</p>');
   }
+  /* ★★★ いつの記録かを、1件ずつ出します（ご指摘・2026/12/08
+       「具体的な日時が分かりませんが？」）。
+     件数と平均だけでは、いつ・どこの話なのか分かりませんでした。 */
+  {
+    const L = rows.slice().sort(function (a, b){
+      return String(b.date || '').localeCompare(String(a.date || '')) ||
+             ((+b.dep || 0) - (+a.dep || 0));
+    });
+    H.push('<p class="mdef">この時間の記録（' + L.length + '件）</p>');
+    H.push('<div class="mndet">' + L.slice(0, 40).map(mnDetRow_).join('') + '</div>');
+    if (L.length > 40) H.push('<p class="note">古いほうの ' + (L.length - 40) +
+      '件は、ここには出していません。</p>');
+  }
   H.push('<p class="note">0〜6時は、その夜の続きとして数えています。</p>');
   H.push('<div class="actions">' +
     (String(hourPick) === String(h)
@@ -11380,7 +11415,12 @@ function mnDetPop_(id){
     const fb = hasFare(b) ? (+b.fare || 0) : -1;
     return fb - fa;
   });
-  const body = '<div class="mndet">' + L.map(function (r){
+  const body = '<div class="mndet">' + L.map(mnDetRow_).join('') + '</div>';
+  popBox_(o.t + '（' + L.length + '件）', body);
+}
+
+/* 記録1件ぶんの行（日付・時刻・乗り場・だれ・金額・取り方） */
+function mnDetRow_(r){
     return '<div class="mndrow">' +
       '<span class="d">' + esc(fmtD(r.date)) + '</span>' +
       '<span class="t">' + esc(showT(r.dep)) + '</span>' +
@@ -11394,8 +11434,6 @@ function mnDetPop_(id){
         ? '<span class="x">' + [isLeave_(r) ? '離脱' : '', wayOf(r), spotOf(r)]
             .filter(Boolean).map(esc).join('・') + '</span>' : '') +
       '</div>';
-  }).join('') + '</div>';
-  popBox_(o.t + '（' + L.length + '件）', body);
 }
 /** 中身を出す小さな箱（題と中身だけ。押せば閉じます） */
 function popBox_(title, html){
@@ -13006,7 +13044,31 @@ function barPad_(){
 
 /** 下へ進んだかどうか（題の行を消すか） */
 let scOn_ = false;
+/*
+ * 上に戻るボタン（ご指示・2026/12/08）。
+ *  ★目次（右下）と重ねません。目次の高さを**測って**、その上に置きます。
+ *    決め打ちにすると、目次をたたんだ・隠したときに ずれます。
+ *  ★下へ進んだときだけ出します（一番上では要りません）。
+ */
+function topFab_(){
+  try {
+    const b = document.getElementById('topFab');
+    if (!b) return;
+    /* ★貼り付けたもの（position:fixed）は offsetParent が null になるので、
+         それで「出ていない」と見なしてはいけません。
+         高さそのものを測って、出ているかを決めます。 */
+    const toc = document.querySelector('.tocfab');
+    let h = 0;
+    if (toc && !toc.hidden) {
+      const tb = toc.getBoundingClientRect();
+      if (tb.height > 1 && getComputedStyle(toc).display !== 'none') h = Math.round(tb.height) + 10;
+    }
+    document.documentElement.style.setProperty('--tocH', h + 'px');
+    b.hidden = (window.scrollY || 0) < 400;
+  } catch (e) {}
+}
 function scWatch_(){
+  try { topFab_(); } catch (e) {}
   /* ★下へ進んでも、題・時計・【?】は消しません（ご指示・2026/11/25
        「ロゴ、時間、？の部分も含めて、固定で出せるようにしてください」）。
      しるし（body.sc）だけは残します。見た目を変えたくなったときに、
@@ -13022,19 +13084,51 @@ function scWatch_(){
 
 /* ---- 日付・曜日・時刻・秒（ご指示・2026/11/24） ---- */
 const CLK_W = ['日', '月', '火', '水', '木', '金', '土'];
+/*
+ * 上の帯の時計に、秒を出すかどうか。
+ *
+ * ★一度は「分まで」にしました（ご指摘・2026/12/07
+ *   「しっかり時刻が見切れないように」）。細い機種で切れていたためです。
+ * ★ところが分までだと、1分に1回しか変わらないので
+ *   **止まって見えます**（ご指摘・2026/12/08「時間が動いてないのですが？」）。
+ * ★そこで、**入るときだけ秒を出す**形にしました。
+ *   入るかどうかは、決め打ちではなく その場で測ります。
+ *   ・上の帯が はみ出していないこと
+ *   ・時計と顔のあいだに、「ははは」の出る場所が残ること
+ */
+let clkSec_ = null;
+const CLK_SEC_ROOM = 10;      /* 「ははは」が9pxで出るのに要る空き */
+function clkFits_(){
+  try {
+    const el = document.getElementById('hclock');
+    if (!el) return false;
+    const hm = el.parentElement;
+    if (hm && hm.scrollWidth > hm.clientWidth + 0.5) return false;
+    const fc = document.getElementById('hFace');
+    if (!fc || fc.hidden) return true;
+    return (fc.getBoundingClientRect().left -
+            el.getBoundingClientRect().right) >= CLK_SEC_ROOM;
+  } catch (e) { return false; }
+}
 function clockTick_(){
   try {
     const el = document.getElementById('hclock');
     if (!el) return;
     const d = new Date();
     const z = function (n){ return ('0' + n).slice(-2); };
-    /* ★上の帯の時計は、**分まで**にしました（ご指摘・2026/12/07
-           「しっかり時刻が見切れないように調整してください」）。
-         秒まで入れると、細い機種では最後の1けたから切れていました。
-         秒は、【記録】の絵の中の時計（bnClock）に出ています。 */
-    el.innerHTML = '<b>' + (d.getMonth() + 1) + '/' + d.getDate() +
-      '(' + CLK_W[d.getDay()] + ')</b><i>' +
-      z(d.getHours()) + ':' + z(d.getMinutes()) + '</i>';
+    const draw = function (sec){
+      el.innerHTML = '<b>' + (d.getMonth() + 1) + '/' + d.getDate() +
+        '(' + CLK_W[d.getDay()] + ')</b><i>' +
+        z(d.getHours()) + ':' + z(d.getMinutes()) +
+        (sec ? '<s>:' + z(d.getSeconds()) + '</s>' : '') + '</i>';
+    };
+    if (clkSec_ === null) {
+      draw(true);
+      clkSec_ = clkFits_();
+      if (!clkSec_) draw(false);
+    } else {
+      draw(clkSec_);
+    }
   } catch (e) {}
   /* ★絵の中の時刻も、秒まで動かします（ご指示・2026/12/04）。
        画面ぜんぶを描き直さず、字だけを書きかえます（軽いため）。 */
@@ -13053,7 +13147,11 @@ function barWire_(){
     /* 背景（選んだもの・季節）を、開いたときに当てます */
     try { bgApply_(); } catch (e) {}
     window.addEventListener('scroll', scWatch_, { passive: true });
-    window.addEventListener('resize', function (){ barPad_(); }, { passive: true });
+    window.addEventListener('resize', function (){
+      barPad_();
+      clkSec_ = null;                 /* 幅が変わったら、秒を出せるか測り直します */
+      try { clockTick_(); } catch (e) {}
+    }, { passive: true });
     clockTick_();
     setInterval(clockTick_, 1000);
   }
