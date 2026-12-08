@@ -3809,14 +3809,18 @@ nav#tabs.topnav button .dot{width:6px;height:6px;border-radius:50%;background:va
 /* ★★★ 1文字ずつ 出します（ご指摘・2026/12/08
      「ははは、は 1文字ずつフェードイン、ズームアップしながら出てくるのです」）。
    前は3つまとめて動かしていたので、1かたまりで出て消えるだけでした。 */
-.hface .hhfx.go i{animation:hhfxi 1.6s cubic-bezier(.16,1,.3,1) 1 both}
-.hface .hhfx.go i:nth-child(2){animation-delay:.17s}
-.hface .hhfx.go i:nth-child(3){animation-delay:.34s}
+/* ★おくれは 0.28秒ずつ（ご指摘・2026/12/08
+     「ははは は 1文字ずつ出ると伝えたのに」）。
+   前は 0.17秒ずつで、測れば1文字ずつでも **目には一度に出て見えました**。
+   3つが そろって見えている間も作るので、消えぎわも ゆっくりにします。 */
+.hface .hhfx.go i{animation:hhfxi 1.9s cubic-bezier(.16,1,.3,1) 1 both}
+.hface .hhfx.go i:nth-child(2){animation-delay:.28s}
+.hface .hhfx.go i:nth-child(3){animation-delay:.56s}
 @keyframes hhfxi{
   0%  {opacity:0;transform:scale(.15) translate(-3px,5px)}
-  26% {opacity:1;transform:scale(1.18) translate(0,0)}
-  44% {opacity:1;transform:scale(1) translate(0,0)}
-  72% {opacity:.95;transform:scale(1) translate(calc(var(--hfxX) * .45),-4px)}
+  20% {opacity:1;transform:scale(1.18) translate(0,0)}
+  30% {opacity:1;transform:scale(1) translate(0,0)}
+  74% {opacity:1;transform:scale(1) translate(calc(var(--hfxX) * .45),-4px)}
   100%{opacity:0;transform:scale(.92) translate(var(--hfxX),-9px)}
 }
 /* ★動きを切っておられる画面では、動かしません。

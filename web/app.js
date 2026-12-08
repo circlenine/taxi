@@ -5460,10 +5460,11 @@ const HF_FX_MAX = 11.5;
 const HF_FX_MIN = 9;
 /* 時計とのあいだに、必ずあける余白 */
 const HF_FX_GAP = 4;
-/* 出るとき 一番 大きくなる倍率（CSS の hhfx の 1.12 と そろえます）。
+/* 出るとき 一番 大きくなる倍率（CSS の hhfxi の scale(1.18) と そろえます。
+   1.12 と書いて 食い違っていたので、そろえました）。
    右はしを軸に大きくなるので、**左へ 12％ ぶん広がります**。
    ここを数に入れ忘れると、一番細い機種で 時計に1px かぶります。 */
-const HF_FX_ZOOM = 1.12;
+const HF_FX_ZOOM = 1.18;
 let hFaceT_ = 0;
 function hFaceStart_(){
   const el = document.getElementById('hFace');

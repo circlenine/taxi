@@ -5888,15 +5888,21 @@ console.log('\n■ 走る車のグレード（ご指示・2026/11/25）');
   t(/\.hface \.hhfx\{left:auto;right:13px;top:8px;opacity:0;/.test(css2()),
     '★★★出どころは、顔のまん中〜右はし');
   t(/\.hface \.hhfx\.go i\{animation:hhfxi /.test(css2()) &&
-    /\.hface \.hhfx\.go i:nth-child\(2\)\{animation-delay:\.17s\}/.test(css2()) &&
-    /\.hface \.hhfx\.go i:nth-child\(3\)\{animation-delay:\.34s\}/.test(css2()),
-    '★★★1文字ずつ、順に出す');
+    /\.hface \.hhfx\.go i:nth-child\(2\)\{animation-delay:\.28s\}/.test(css2()) &&
+    /\.hface \.hhfx\.go i:nth-child\(3\)\{animation-delay:\.56s\}/.test(css2()),
+    '★★★1文字ずつ、順に出す（0.28秒ずつ ずらす）');
+  /* ★0.17秒ずつでは、測れば1文字ずつでも 目には一度に出て見えました
+       （ご指摘・2026/12/08「1文字ずつ出ると伝えたのに」）。 */
+  t(!/animation-delay:\.17s\}/.test(css2()), '　 0.17秒ずつには戻さない（見分けが付かない）');
   t(!/\.hface \.hhfx\.go\{animation:hhfx /.test(css2()),
     '★★★かたまりごとは動かさない');
   t(/0%  \{opacity:0;transform:scale\(\.15\) translate\(-3px,5px\)\}/.test(css2()),
     '★★★小さく現れる（0.15倍）');
-  t(/26% \{opacity:1;transform:scale\(1\.18\) translate\(0,0\)\}/.test(css2()),
+  t(/20% \{opacity:1;transform:scale\(1\.18\) translate\(0,0\)\}/.test(css2()),
     '　 ぐっと大きくなる（ズームアップ）');
+  /* ★大きくなる倍率は、JS の歯止めと そろえます。
+       食い違うと、一番細い機種で 時計に重なります。 */
+  t(/const HF_FX_ZOOM = 1\.18;/.test(app), '★★★大きくなる倍率は、CSSとJSで同じ');
   t(/100%\{opacity:0;transform:scale\(\.92\) translate\(var\(--hfxX\),-9px\)\}/.test(css2()),
     '★★★斜め右上へ流れながら、ふわっと消える');
   t(/\.hface \.hhfx i:nth-child\(2\)\{top:-4px\}/.test(css2()) &&
@@ -7382,7 +7388,7 @@ console.log('\n■ 上の帯の「ははは」（ご指摘・2026/12/08）');
     '★★★「場所が無ければ出さない」をやめた');
   t(/const HF_FX_MIN = 9;/.test(app), '★★★字は9pxより小さくしない');
   t(/const HF_FX_GAP = 4;/.test(app), '★★★時計とのあいだに4pxあける');
-  t(/const HF_FX_ZOOM = 1\.12;/.test(app),
+  t(/const HF_FX_ZOOM = 1\.18;/.test(app),
     '★★★大きくなる倍率も数に入れる（入れ忘れると1px かぶる）');
   t(/if \(need > space\) \{ right = 0; space = gap \+ faceW; \}/.test(app),
     '★★★狭いときは、顔の上まで使う');
