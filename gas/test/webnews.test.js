@@ -7465,6 +7465,24 @@ console.log('\n■ 2026/12/08（午後）のご指摘');
     '★★★記録の名札は、どこでも ﾎﾟﾝｺﾂ');
   t(/\/マーク\|まーく\|ポンコツ\|ﾏｰｸ\|ﾎﾟﾝｺﾂ\/\.test\(n\)/.test(app),
     '　 色も、半角の名札で合う');
+  /* ★★★記録の一覧（日べつ）も、同じ言いかえの表を通します
+       （ご指摘・2026/12/08「ここ全て、ﾏｰｸをﾎﾟﾝｺﾂにしろといったのに」）。
+     前は1文字ずつ半角にするだけだったので、**ここだけ ﾏｰｸ のまま**でした。 */
+  {
+    const hn = (app.match(/function hanName_\(v\)\{[\s\S]*?\n\}/) || [''])[0];
+    t(/KANA_SHORT\[t\]/.test(hn) && /KANA_SHORT\) if \(t\.indexOf\(k\)/.test(hn),
+      '★★★記録の一覧の名札も、言いかえの表（KANA_SHORT）を通す');
+  }
+  /* ★グラフの吹き出しも同じです */
+  t(!/\$\{esc\(r\.who\)\}/.test(app), '★★★グラフの吹き出しも、名札を そのまま出さない');
+  /* ★Googleスクリプトの画面でも、まーく様の目に触れる所は直します */
+  {
+    const G = function (n){ return fs.readFileSync(path.join(__dirname, '..', n), 'utf8'); };
+    const cd = G('001-Code.gs'), lr = G('003-LineReport.gs');
+    t(/空なら、まーく様の個人LINEに送ります/.test(cd),
+      '★★★設定タブの説明に「ﾏｰｸ」と書かない');
+    t(!/マーク個人のLINE/.test(lr), '★★★試し送りの欄に「マーク」と書かない');
+  }
   /* ② 場所の札の、余計な黒い帯 */
   t(/\.bnwho\{display:flex;flex-direction:column;gap:2px;min-width:0;align-items:flex-start\}/.test(c),
     '★★★場所の札は、字のぶんだけの長さ');

@@ -9183,7 +9183,8 @@ function tlChart(R){
     rows.forEach(r => {
       const a = sx(r.dep - (+r.wait||0)/60), b = sx(r.dep), c = sx(r.dep + (+r.ride||0)/60);
       const bd = band(r), bw = Math.max(3, c-b);
-      const tip = `${fmtD(d)} ${esc(r.place||'')}・${esc(r.who)}&#10;つけ ${showT(isUnk(r.dep)?null:r.dep-(r.wait||0)/60)} → 出 ${showT(r.dep)}（待ち${showMin(r.wait)}）&#10;乗車 ${showMin(r.ride)}・${showYen(r.fare)}・${bd[1]}`;
+      /* ★名札は、言いかえの表を通します（ﾏｰｸ → ﾎﾟﾝｺﾂ） */
+      const tip = `${fmtD(d)} ${esc(r.place||'')}・${esc(kana(r.who))}&#10;つけ ${showT(isUnk(r.dep)?null:r.dep-(r.wait||0)/60)} → 出 ${showT(r.dep)}（待ち${showMin(r.wait)}）&#10;乗車 ${showMin(r.ride)}・${showYen(r.fare)}・${bd[1]}`;
       s += `<g data-tip="${tip}">
         <rect class="gwait" x="${a}" y="${y+(slim?15:19)}" width="${Math.max(1,b-a)}" height="${slim?5:7}" rx="3.5" fill="#8FA3C4"/>
         <rect class="gride" x="${b}" y="${y+(slim?9:11)}" width="${bw}" height="${slim?17:23}" rx="5" fill="${bd[0]}"/>`;
@@ -9421,7 +9422,7 @@ function scChart(R){
     pts.forEach(r => {
       const x = sx(r.dep), y = sy(r.fare);
       /* ★丸は小さく（ご指示・2026/11/13）。押せる広さは透明の丸で別にとります */
-      s += `<g data-tip="${fmtD(d)} ${esc(r.place||'')}・${esc(r.who)}&#10;${showT(r.dep)}・${showYen(r.fare)}&#10;待ち${showMin(r.wait)}">
+      s += `<g data-tip="${fmtD(d)} ${esc(r.place||'')}・${esc(kana(r.who))}&#10;${showT(r.dep)}・${showYen(r.fare)}&#10;待ち${showMin(r.wait)}">
         <circle class="gdot" cx="${x}" cy="${y}" r="2.2" fill="${c}"/><circle cx="${x}" cy="${y}" r="11" fill="transparent"/></g>`;
       if (scOpt.label) {
         const txt = yen(r.fare), w = txt.length*5.2;
@@ -11550,8 +11551,17 @@ const HAN_KANA = {
   'ー':'ｰ','・':'･','゛':'ﾞ','゜':'ﾟ'
 };
 function hanName_(v){
+  const t = String(v || '').trim();
+  /* ★★★まず「名札の言いかえ表」を通します（ご指摘・2026/12/08
+         「ここ全て、ﾏｰｸをﾎﾟﾝｺﾂにしろといったのに、なぜ直ってないのですか？」）。
+       ここを通さず、1文字ずつ半角にするだけだったので、
+       **記録の一覧だけ「ﾏｰｸ」のまま**でした。
+       名札を出す所は、どこでも同じ1か所（KANA_SHORT）から取ります。 */
+  if (t) {
+    if (KANA_SHORT[t]) return KANA_SHORT[t];
+    for (const k in KANA_SHORT) if (t.indexOf(k) !== -1) return KANA_SHORT[k];
+  }
   let o = '';
-  const t = String(v || '');
   for (let i = 0; i < t.length; i++) o += (HAN_KANA[t[i]] || t[i]);
   return o;
 }

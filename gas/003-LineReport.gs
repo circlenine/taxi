@@ -2,7 +2,10 @@
  * ================================================================
  *  LINE画像（Flex Message）＋ まとめスプシ レポート作成
  *
- *  ★★★  L069ver  （2026/12/06）  ★★★
+ *  ★★★  L070ver  （2026/12/08）  ★★★
+ *
+ *   [L070ver]
+ *   ・画面に出す名札を「まーく様」にそろえた（試し送りのチェック欄）
  *
  *   [L069ver]
  *   ・🔇 「くそっ!!!!やられた!!!!」という返事をやめた（ご指示・2026/12/06）
@@ -867,7 +870,7 @@
  */
 
 /** このファイルのバージョン */
-const LR_VERSION = "L069ver";
+const LR_VERSION = "L070ver";
 
 
 /* ============ 鍵（コードに書かない） ============ */
@@ -1305,7 +1308,7 @@ function showReportDialog() {
       <input type="date" id="startDate"><span>～</span><input type="date" id="endDate">
     </div>
     <div class="test-box">
-      <label><input type="checkbox" id="testMode" checked> 🛠️ マーク個人のLINEのみに送信 (テスト用)</label>
+      <label><input type="checkbox" id="testMode" checked> 🛠️ まーく様の個人LINEだけに送る（試し）</label>
     </div>
     <button id="sendBtn" onclick="send()">LINEへ送信する</button>
     <div class="progress-container" id="pCont"><div class="progress-bar" id="pBar"></div></div>
