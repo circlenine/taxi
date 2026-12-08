@@ -1,5 +1,5 @@
 {
-  "id": "20261208-ledger-export",
-  "do": ["ledger-export"],
-  "go": true
+  "id": "20261208-venue-probe",
+  "do": ["venue-probe"],
+  "dump": true
 }
