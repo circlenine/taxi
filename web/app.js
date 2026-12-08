@@ -7,7 +7,7 @@ const $ = s => document.querySelector(s);
    いちど別の画面を選べば、その端末は そこを覚えます。 */
 let ME = null, records = [], names = {}, tab = 'in', form = {}, editId = null, msg = '', msgBad = false;
 let scOpt = { line: true, label: true }, onlyMine = false;
-/* ★折線グラフで、自分でえらんだ乗り場（ご指示・2026/11/13
+/* ★折線グラフで、自分で選んだ乗り場（ご指示・2026/11/13
      「その他にも好きに乗り場をカスタムできる選択肢も追加してください」）。
      押した乗り場は、次に開いたときも覚えています。 */
 const SCP_KEY = 'tn_sc_picks';
@@ -52,7 +52,7 @@ let onlyPlace = '', onlyCat = '', onlyBig = '', period = { mode: PERIOD_DEF, fro
      （ご指摘・2026/12/08）。【特定】のページのかわりです。 */
 let onlyWay = '', onlySp = '';
 const SP_NAMES = ['バラシ', '関空', 'チケット', '離脱'];
-/** その記録が、えらんだ「特定」に当たるか */
+/** その記録が、選んだ「特定」に当たるか */
 function spHit_(r, k){
   if (!k) return true;
   const no = String((r && r.note) || '') + ' ' + String((r && r.place) || '');
@@ -283,12 +283,12 @@ async function reload(){
  *    スプシ側と同じ決まりにしておかないと、
  *    同じ乗車が別の種類として数えられてしまいます。
  * ---------------------------------------------------------- */
-/* ★「付け待ち」は、えらべる種類から外しました（ご質問・2026/11/13
+/* ★「付け待ち」は、選べる種類から外しました（ご質問・2026/11/13
      「乗り場と付け待ちは、ほぼ同じ意味合いなのに、2つともあるのはなぜですか？」）。
      おっしゃるとおり、同じ乗せ方を2つの名前で持っていました。
      2つあると、同じものが別々に数えられます。
      前に「付け待ち」で入れた記録は、下の normMethod で「乗り場」にそろえます。 */
-/* ★「乗り場」は、えらべる種類から外しました（ご質問・2026/11/16
+/* ★「乗り場」は、選べる種類から外しました（ご質問・2026/11/16
      「乗車種類の、乗り場タブというのは必要なのでしょうか
        必要ないならけしてください」）。
      付け待ちで乗せたことは「待ち」の分数で分かるので、
@@ -790,7 +790,7 @@ function cycleOf(n){
   const e = new Date(s.getFullYear(), s.getMonth()+1, 15);
   return { from: ymd(s), to: ymd(e) };
 }
-/** えらべる期を、新しい順に。記録のある所までしか出しません */
+/** 選べる期を、新しい順に。記録のある所までしか出しません */
 function cycleList(){
   const ds = records.map(r => r.date).filter(Boolean).sort();
   const oldest = ds[0] || today();
@@ -826,7 +826,7 @@ function periodLabel(){
   return a + ' 〜 ' + b;
 }
 
-/** えらんだ乗り場（と分け方）に当てはまるか */
+/** 選んだ乗り場（と分け方）に当てはまるか */
 function hitPlace(r){
   const q = splitSel(onlyPlace);
   if (q.place && pkey(r.place) !== pkey(q.place)) return false;
@@ -859,7 +859,7 @@ const visible = () => records.filter(r =>
  *   区分どうしを比べる図なので、1つの区分だけに絞ると
  *   棒が1本しか立たず、何も比べられません
  *   （ご指摘・2026/12/07「Googleスクリプトと、webサイトで表示が違う」）。
- *   ほかの絞り（乗り場・期間・だれの）は、そのまま効きます。
+ *   ほかの絞り（乗り場・期間・誰の）は、そのまま効きます。
  */
 const visibleAllDay = () => records.filter(r =>
   (!onlyMine  || r.user_id === ME.user.id) &&
@@ -1118,7 +1118,7 @@ function bodyWire_(){
       } }
     /* 乗り場ランキングの【表の見方】（ご指示・2026/12/03） */
     if (q('[data-mhelp]')) { midHelpPop_(); return; }
-    /* ★乗り場の【くわしく】（ご指摘・2026/12/08）。
+    /* ★乗り場の【詳しく】（ご指摘・2026/12/08）。
          一覧から外した 5段階の内訳・ロング率・先輩データは、ここに出ます。 */
     { const b = q('[data-midp]');
       if (b) { midPlacePop_(b.getAttribute('data-midp')); return; } }
@@ -1132,7 +1132,7 @@ function bodyWire_(){
     if (ts) { troSort = ts.dataset.tsort; render(); return; }
     /* かざりのトロフィー（ご指示・2026/12/07） */
 
-    /* 背景をえらぶ（ご指示・2026/12/07） */
+    /* 背景を選ぶ（ご指示・2026/12/07） */
     const bgb = q('[data-bg]');
     if (bgb) {
       if (bgb.dataset.bg === 'photo' && !bgImgGet()) {
@@ -1159,7 +1159,7 @@ function bodyWire_(){
     if (q('#sayFold')) { foldSet_('saycl', SAY_FOLD, !document.body.classList.contains('saycl')); return; }
   });
 
-  /* 写真をえらんだとき（背景・ご指示・2026/12/07） */
+  /* 写真を選んだとき（背景・ご指示・2026/12/07） */
   document.body.addEventListener('change', function (e){
     const t = e.target;
     if (!t || t.id !== 'bgFile' || !t.files || !t.files[0]) return;
@@ -1274,7 +1274,7 @@ function render(){
    *
    *   ★前は、4つの数の下に長い1文を置いていました。
    *     走りながら読むものなので、1文が長いと ただの壁になります。
-   *     「いつの」「いくら」「だれの」を、3つに分けて並べます。
+   *     「いつの」「いくら」「誰の」を、3つに分けて並べます。
    */
   const ktop = $('#ktop');
   /* ★「過去の記録」は、記録の画面だけに出します（ご指示・2026/11/13
@@ -1291,7 +1291,7 @@ function render(){
       ? periodLabel()
       : (ds.length ? fmtD(ds[0]) + ' 〜 ' + fmtD(ds[ds.length - 1]) : '全期間');
 
-    /* ② だれの・どこの分か */
+    /* ② 誰の・どこの分か */
     const who = [];
     if (onlyPlace) {
       const q = splitSel(onlyPlace);
@@ -1329,7 +1329,7 @@ function render(){
     placeSelFill_();
     const kcl = $('#ktClear');
     if (kcl) kcl.hidden = !filtOn();
-    /* ★営業曜日。ここだけ えらべませんでした（ご指摘・2026/11/24）。
+    /* ★営業曜日。ここだけ 選べませんでした（ご指摘・2026/11/24）。
          平日と土日祝では、売上の出方がまるで違います。 */
     const kdy = $('#ktDay');
     if (kdy) {
@@ -1440,7 +1440,7 @@ function render(){
     /* ★お知らせが一番上（ご指示・2026/11/25）。ふきだしの欄は そのあとへ */
     news: () => paneNews() + paneSays(), ev:paneEv, fb:paneFb, set:paneSet,
     sys: () => (ME.profile.is_admin ? gasStatCard() : '') };
-  /* 古い押しどころで来たときは、その形をえらんだことにします */
+  /* 古い押しどころで来たときは、その形を選んだことにします */
   if (tab === 'heat' || tab === 'tl' || tab === 'sc') { gKindSet(tab); tab = 'g'; tabSave(); }
   /* バラシ・関空は、1つのメニューにまとめました（ご指示・2026/11/15） */
   if (tab === 'bara' || tab === 'kix') { tokKindSet(tab); tab = 'tok'; tabSave(); }
@@ -1666,7 +1666,7 @@ const LEADS = {
             '点の横 ＝ 乗せた時刻。25 は 翌1時です（0〜6時は、その夜の続きとして数えます）',
             '色 ＝ 人。同じ人は、どの日でも同じ色です',
             '線 ＝ その人の、その夜の並び。夜をまたいでは つなぎません'] },
-  map:{ w: ['えらんだ時間帯・金額の記録が、どのあたりに多いか',
+  map:{ w: ['選んだ時間帯・金額の記録が、どのあたりに多いか',
             '1本 乗せたあと、次をどこで拾えているか'],
         m: '自分たちの記録と、無料の地図（OpenStreetMap）',
         c: '丸の大きさは件数、色は 金額5段階の割合',
@@ -1691,9 +1691,9 @@ const LEADS = {
             '★先輩データのロング率は、基準が違います（先輩＝取り分5,000円以上・この台帳＝乗車1万円以上）'] },
   /* ★「乗り場別、何時がアツいか」を1ページ立てにしました
        （ご指示・2026/11/22「この3つを一先ず主軸にしたサイトにしたい」）。 */
-  best:{ w: ['えらんだ乗り場は、何時に着けるのがよいか',
+  best:{ w: ['選んだ乗り場は、何時に着けるのがよいか',
              'その時間の、ロング率と1本の平均'],
-        m: 'えらんだ乗り場の記録（前後1時間をふくむ）',
+        m: '選んだ乗り場の記録（前後1時間をふくむ）',
         c: 'ロング率＝¥10,000以上が、何本中 何本か',
         n: '3件に届かない時間帯は出しません',
         f: ['ロング率 ＝ ロングの本数 ÷ 金額の入った本数 × 100',
@@ -2218,7 +2218,7 @@ function troPopOffSet(on){
  *  ★画面を直したら、ここも直します。どちらか片方だけを直しません。
  * ================================================================ */
 const HOW_TXT = {
-  best: ['数えるもと … えらんだ乗り場の記録のうち、乗せた時刻の入っているものです。',
+  best: ['数えるもと … 選んだ乗り場の記録のうち、乗せた時刻の入っているものです。',
     '時間帯 … 乗せた時刻の「時台」です。0〜6時は その夜の続きとして、24〜30時と書きます。',
     'その1時間だけでは3件に届かないので、前後1時間をふくめて数えています（25時台＝24・25・26時台）。',
     '3件未満の時間帯は出しません。1件は、たまたまの1本だからです。',
@@ -2311,7 +2311,7 @@ function troPopup(got, demo){
    * ★細い帯にします（ご指示・2026/12/04「操作中の画面の邪魔にならず」）。
    *   まん中の大きな箱のままだと、上に出しても絵を覆ってしまいます。
    *   出すのは「しるし・名前・段」と、閉じる ✕ だけ。
-   *   くわしいことは【一覧を見る】で見られます。
+   *   詳しいことは【一覧を見る】で見られます。
    */
   box.innerHTML =
     /* ★段の色は、しるしの丸にだけ付けます。
@@ -2324,7 +2324,7 @@ function troPopup(got, demo){
         '<em>' + esc((TRO_TIERS[top.t] || {}).n || '') + '　' + esc(top.d || '') +
         (got.length > 1 ? '　ほか ' + (got.length - 1) + 'つ' : '') + '</em>' +
       '</span>' +
-      '<button class="trobx" id="troClose" type="button" aria-label="とじる">✕</button>' +
+      '<button class="trobx" id="troClose" type="button" aria-label="閉じる">✕</button>' +
       '<button class="troba" data-goto="tro" type="button">一覧</button>' +
       '<label class="troboff"><input type="checkbox" id="troOff">' +
         '<span>次から出さない</span></label>' +
@@ -2478,7 +2478,7 @@ function troDetail(k){
         return '<div class="trodetx"><em>つぎは</em>' + esc(nx.n) +
           (dup ? '' : '<i>' + num + '</i>') + '</div>';
       })() +
-      '<div class="modalfoot"><button class="btn" id="tdClose">とじる</button></div>' +
+      '<div class="modalfoot"><button class="btn" id="tdClose">閉じる</button></div>' +
     '</div>';
   document.body.appendChild(box);
   try { document.body.classList.add('modalon'); } catch (e) {}
@@ -2631,7 +2631,7 @@ function troNewsPush(){
      *   「マークのアンロック情報だけは通知しなくて大丈夫です
      *     それ以外のメンバーがアンロック解除したら、通知出てくる形に」）。
      *   自分が取ったことは、取ったときに その場で分かるためです。
-     * ★だれのお知らせかに合わせて、その人の顔を付けます。
+     * ★誰のお知らせかに合わせて、その人の顔を付けます。
      */
     const me = String((ME.user && ME.user.id) || '');
     const lines = (troMarks || []).filter(function (x){
@@ -2745,10 +2745,14 @@ function paneTro(){
   /* ---- まとまりごと ---- */
   const gs = [];
   all.forEach(function (x){ if (gs.indexOf(x.g) === -1) gs.push(x.g); });
-  gs.forEach(function (g){
+  /* ★2つめからは、たたんだ状態で出します（ご指示・2026/12/08
+       「できる限りスクロールせず、1画面でまとまった情報を」）。
+     13のまとまりを ぜんぶ開いて並べると、6,000pxを超えていました。
+     いちど開けば、その機械は開いたままを覚えます。 */
+  gs.forEach(function (g, gi){
     const rows = all.filter(function (x){ return x.g === g; });
     const n = rows.filter(function (x){ return x.on; }).length;
-    out += '<div class="card"><h2>' + esc(g) +
+    out += '<div class="card"' + (gi ? ' data-shut="1"' : '') + '><h2>' + esc(g) +
       '<span class="trogn">' + n + '/' + rows.length + '</span>' +
       '<button class="trogi" data-trog="' + esc(g) + '" type="button">?</button></h2>' +
       '<div class="trogrid">' + rows.map(tile).join('') + '</div></div>';
@@ -2762,7 +2766,7 @@ function paneTro(){
  *  ★ここで切り替えたものは、この機械の中だけに残ります。
  * ================================================================ */
 /* ================================================================
- *  背景を えらぶ（ご指示・2026/12/07）
+ *  背景を 選ぶ（ご指示・2026/12/07）
  *
  *  まーく様のご指示：「ヘッダー背景と背景画像も 季節によって
  *  切り替えができるように 様々なパターンのおしゃれ背景を
@@ -3083,8 +3087,8 @@ function paneSet(){
     '<div class="setrow btns">' +
       '<span><b>メニューの並べ替え</b>' +
       '<i>上のメニューに出すページと、その順番を変えられます。</i></span>' +
-      '<span class="setb"><button class="btn ghost" id="setNav">ひらく</button></span></div>' +
-    /* ★背景をえらべます（ご指示・2026/12/07）。
+      '<span class="setb"><button class="btn ghost" id="setNav">開く</button></span></div>' +
+    /* ★背景を選べます（ご指示・2026/12/07）。
          「季節で自動」にしておくと、月が変わると ひとりでに替わります。
          自分の写真は、その機械の中だけに残ります。 */
     '<div class="setrow btns bgrow">' +
@@ -3095,7 +3099,7 @@ function paneSet(){
       }).join('') + '</span></div>' +
     '<div class="setrow btns">' +
       '<span><b>写真を使う</b><i>選ぶと、背景が その写真になります。</i></span>' +
-      '<span class="setb"><label class="btn ghost" for="bgFile">写真をえらぶ</label>' +
+      '<span class="setb"><label class="btn ghost" for="bgFile">写真を選ぶ</label>' +
       '<input type="file" id="bgFile" accept="image/*" hidden>' +
       (bgImgGet() ? '<button class="btn ghost" id="bgClr">写真を消す</button>' : '') +
       '</span></div>' +
@@ -3143,7 +3147,7 @@ const TUT_STEPS = [
   { t:'in',   h:'▼ を押すと、中が開く',
     b:'欄の右はしに ▼ があるやろ。\nあれを押したら、その欄が開く。もう一回で閉じる。\n場所を取らんよう、はじめは ぜんぶ たたんである。' },
   { t:'in',   h:'【≡ 絞り込み】が、一番 大事',
-    b:'どの画面にもある【≡ 絞り込み】を押したら、\n期間・だれの記録・営業曜日・乗り場 の4つが出る。\nここを変えたら、下の数字が ぜんぶ変わるで。\n閉じてても、横に「いま何で絞ってるか」が出てる。' },
+    b:'どの画面にもある【≡ 絞り込み】を押したら、\n期間・誰の記録・営業曜日・乗り場 の4つが出る。\nここを変えたら、下の数字が ぜんぶ変わるで。\n閉じてても、横に「いま何で絞ってるか」が出てる。' },
   { t:'in',   h:'一番上は、きょうの空と出番',
     b:'天気マークと気温、それに「何時から雨か」。\n走ってる車の数は、きょう出てる人数と同じや。\n絵の中は、日替わりで変わる。たまに変なもんも出る。' },
   { t:'g',    h:'ここが【グラフ】',
@@ -3527,7 +3531,7 @@ function carSvg_(g, y, fk, nm, ride){
  * 運転席の窓から出ている顔（ご指示・2026/11/29）。
  *  ★顔の絵（4人）は、そのまま丸く切り抜いて出します。
  *    絵が無い方（マーク・カイト）は、黒い影の顔にします。
- *    よその人の顔を当てはめると、だれの車か分からなくなるためです。
+ *    よその人の顔を当てはめると、誰の車か分からなくなるためです。
  *  ★古い機種（iOS）では href が効かないので、xlink:href も一緒に書きます。
  *    片方しか読めない機種でも、どちらかで出ます。
  */
@@ -3624,7 +3628,7 @@ function crewFace_(nm){ return CREW_FACE[nm] || ''; }
  *    ご自分が金のリムジンになると、ほかの方の車まで金になります。
  *    車は「その人」を出しているので、これでは嘘になります。
  *  ★いまは、1台ずつ その人の記録から数えます。
- *    だれの記録か分からない車は、一番下の車にします（決めつけない）。
+ *    誰の記録か分からない車は、一番下の車にします（決めつけない）。
  * ---------------------------------------------------------- */
 function crewKey_(s){
   return String(s == null ? '' : s).replace(/[\s　・]/g, '');
@@ -4218,7 +4222,7 @@ function bnHapStop_(){
 function bnHapStart_(){
   /*
    * ★★★ すでに動いているなら、そのまま待ちます（2026/12/03）。
-   *   前は ここで毎回 立て直していました。画面は えらび直すたびに
+   *   前は ここで毎回 立て直していました。画面は 選び直すたびに
    *   描き直されるので、25〜55秒の数えが **いつも0に戻り**、
    *   爆発もロケランも、ほとんど出ませんでした。
    */
@@ -5603,7 +5607,7 @@ function paneInNew(){
         ${f.place && !placeKnown(f.place) ? `<div class="pnew">
           はじめての乗り場です。<b>📍 地図</b>を開いて、場所を確かめてください。
           <a class="chip on" id="f_mappin" href="${esc(mapUrl(f.place))}"
-             target="_blank" rel="noopener">📍 地図でひらく</a></div>` : ''}
+             target="_blank" rel="noopener">📍 地図で開く</a></div>` : ''}
       </div>
       <div class="f w2"><label>発車時間<em class="req">＊必須</em></label>
         <input id="f_dep" inputmode="numeric" placeholder="0330" value="${esc(f.dep || '')}">
@@ -5693,7 +5697,7 @@ function paneInNew(){
  *  記録の表（ご指示・2026/11/16「直近の記録は非表示にしてください」）
  *
  *  ★前は「直近の記録」という別の欄にしていました。
- *    その欄の中に、乗り場えらび・さがす欄・絞り込みが もう一組あり、
+ *    その欄の中に、乗り場選び・探す欄・絞り込みが もう一組あり、
  *    すぐ上の「過去の記録」と まったく同じものが2つ並んでいました。
  *  ★欄をなくして、表だけを「過去の記録」の中に置きます。
  *    操作は1か所になり、記録を直す・消すは そのまま使えます。
@@ -5941,9 +5945,9 @@ function placeGeo(p){
   return { key: hit[0], lat: hit[1][0], lon: hit[1][1] };
 }
 
-/* えらんだものは「分け方＋乗り場」で覚えます */
+/* 選んだものは「分け方＋乗り場」で覚えます */
 const CATSEP = '\u0001';
-/* 大きなまとまり（北・南・他）をえらんだ印。乗り場の名前と見分けるため */
+/* 大きなまとまり（北・南・他）を選んだ印。乗り場の名前と見分けるため */
 const BIGSEL = '\u0002';
 const splitSel = v => {
   const t = String(v || '');
@@ -6032,7 +6036,7 @@ function placeOptions(){
   });
   const sel = String(onlyPlace || '');
   let out = '<option value="">乗り場：すべて</option>';
-  /* ★大きなまとまり（北・南・他）でも えらべるようにします
+  /* ★大きなまとまり（北・南・他）でも 選べるようにします
        （ご指摘・2026/11/13「中カテゴリーの 北、南、他の選択が出来ませんが」）。
      タグを押さなくても、このプルダウン1つで切り替えられます。 */
   const bn = {};
@@ -6062,7 +6066,7 @@ function placeOptions(){
 }
 
 /**
- * 期間のえらび。
+ * 期間の選び。
  * ★「今期」「前期」のような言い方はやめ、日付だけを出します
  *   （ご指示・2026/11/13「今期、前期～とかいりません 日付だけを載せる形にして」）。
  * ★いま進んでいる期の終わりは、期の最後の日ではなく
@@ -6146,7 +6150,7 @@ const fOpt = (v, now, label) =>
  *     最後まで文字が見える形にしてください」）。
  *   「10/16(金) 〜 11/15(日)」は長く、細い機種で切れていました。
  *   曜日と空白を落として「10/16〜11/15」にします。
- *   くわしい形は、開いた中の【期間】にそのまま出ています。
+ *   詳しい形は、開いた中の【期間】にそのまま出ています。
  */
 function periodShort_(){
   const t = periodLabel();
@@ -6170,7 +6174,7 @@ const filtNowText = () => [
 let filtOpen = false;
 function filtOpenSet(v){ filtOpen = !!v; }
 
-/* ★extra … この画面だけの絞り（グラフの「乗り場」「さがす」）を、
+/* ★extra … この画面だけの絞り（グラフの「乗り場」「探す」）を、
      同じ ≡ の中に入れます（ご指示・2026/12/07
      「これも三か何か適切な形で折りたたんでください」）。
      別の箱で外に出していたので、たたんでも5つのうち2つが残っていました。 */
@@ -6183,7 +6187,7 @@ const filterChips = (full, extra) => `<div class="filt${filtOpen ? '' : ' shut'}
   </div>
   <div class="fbody">
   ${extra || ''}
-  <div class="frow"><label>だれの記録</label>
+  <div class="frow"><label>誰の記録</label>
     <select class="fsel ${onlyMine?'on':''}" data-fs="mine">
       ${fOpt('0', onlyMine?'1':'0', '全員')}${fOpt('1', onlyMine?'1':'0', '自分だけ')}
     </select></div>
@@ -6232,7 +6236,7 @@ const filterChips = (full, extra) => `<div class="filt${filtOpen ? '' : ' shut'}
 </div>`;
 
 /*
- * 場所の名前は、押すと その乗り場の くわしい中身が出ます
+ * 場所の名前は、押すと その乗り場の 詳しい中身が出ます
  * （ご指示・2026/12/08「データ系は対象をタップしたら
  *   具体的な詳細データが出るようになってるのか見返してください」）。
  * ★地図へは、同じ行の【📍 地図】の札から行きます。
@@ -6575,7 +6579,7 @@ function subFit(el){
  *      ユーザー別に統一した色変えにしてください」
  *
  *  ★日付ごとに色を変えていたので、同じ人でも日によって色が変わり、
- *    「だれの点か」をたどれませんでした。
+ *    「誰の点か」をたどれませんでした。
  *  ★表の色（td.w-◯◯）と同じ人に、同じ色あいを当てます。
  *    表は地の色なので暗く、グラフは点なので明るくしてあります。
  * ---------------------------------------------------------- */
@@ -6786,7 +6790,7 @@ function heatSvg(rows, pls, hrs, mx, sumLabel){
  *
  *  前は、形ごとに1ページあり、その中で エリアごとに何枚も表を出していました。
  *  同じような表が並ぶと、どれを見ればよいのか分からなくなります。
- *  いまは「形をえらぶ」「絞り込む」で、**1枚だけ**を出します。
+ *  いまは「形を選ぶ」「絞り込む」で、**1枚だけ**を出します。
  * ---------------------------------------------------------- */
 /* ★名前と並びは、まーく様のご指示のとおりです（2026/11/15）。
      「線グラフ 棒グラフ 表グラフ という表記にして
@@ -6825,7 +6829,7 @@ const G_NOTE = {
   heat: '時間帯ごとに、どの乗り場が強いかを並べた表です。マスの数字は1本の平均金額、下は件数です。',
   tl:   '1件ずつを、時刻の線の上に並べた図です。細い線が待ち時間、太い帯が乗せていた時間です。',
   sc:   '横は乗せた時刻（25＝翌1時）、縦は金額です。色は、人ごとに分けています。' };
-/* えらぶところ（メニューの形）。押すと、その形の1枚に切り替わります */
+/* 選ぶところ（メニューの形）。押すと、その形の1枚に切り替わります */
 const gMenu = (list, now, attr) => '<div class="gmenu">' + list.map(x =>
   '<button class="gm' + (now === x.k ? ' on' : '') + '" ' + attr + '="' + x.k + '">' +
   '<b>' + esc(x.n) + '</b><i>' + esc(x.s) + '</i></button>').join('') + '</div>';
@@ -6834,7 +6838,7 @@ function paneG(){
   const kind = gKind;
   /* 図に置けない記録は外します（折線グラフは、金額も要ります） */
   let R = visible().filter(kind === 'sc' ? (r => hasDep(r) && hasFare(r)) : hasDep);
-  /* 乗り場のえらびは、絞る前の中身から作ります（えらぶと消えてしまうため） */
+  /* 乗り場の選びは、絞る前の中身から作ります（選ぶと消えてしまうため） */
   const pls0 = sortPlaces([...new Set(R.map(r => r.place).filter(Boolean))]
     .map(p => ({ p: p, n: R.filter(r => r.place === p).length })));
   if (scPicks.length) R = R.filter(r => scPicks.indexOf(r.place) !== -1);
@@ -6847,14 +6851,14 @@ function paneG(){
       <button class="chip ${scOpt.line ? 'on' : ''}" data-opt="line">線でつなぐ</button>
       <button class="chip ${scOpt.label ? 'on' : ''}" data-opt="label">金額を出す</button>
     </div>` : ''}
-    <!-- ★乗り場・さがすも、同じ ≡ の中に入れます（ご指示・2026/12/07）。
+    <!-- ★乗り場・探すも、同じ ≡ の中に入れます（ご指示・2026/12/07）。
            外に出したままだと、たたんでも2つ残って見えていました。 -->
     ${filterChips(true, `<div class="frow"><label>乗り場</label>
         <select class="fsel ${scPicks.length ? 'on' : ''}" id="scpSel">
           <option value=""${scPicks.length ? '' : ' selected'}>すべて</option>
           ${pls0.map(x => `<option value="${esc(x.p)}"${scPicks.indexOf(x.p) !== -1 ? ' selected' : ''}>${esc(x.p)}（${x.n}件）</option>`).join('')}
         </select></div>
-      <div class="frow"><label>さがす</label>
+      <div class="frow"><label>探す</label>
         <input class="ja" data-filt-sel="scpSel" placeholder="例：梅田"></div>`)}
     </div>`;
   if (!R.length) return head + emptyCard('該当データがありません');
@@ -6868,7 +6872,7 @@ function paneG(){
     mnMove_(visible());
 }
 
-/** えらんだ形で、1枚だけ描きます */
+/** 選んだ形で、1枚だけ描きます */
 function gChart(kind, R){
   if (kind === 'tl') return tlChart(R);
   if (kind === 'sc') return scChart(R);
@@ -7178,7 +7182,7 @@ function nextCard(R){
   if (!L.length) return '';
   return '<div class="card"><h2>1本のあと、次に拾えた乗り場</h2>' +
     '<p class="note">次の1本を、どこで・何分後に拾えているか（' +
-    HOT_MIN_N + '件以上）。乗り場を押すと、くわしい中身が出ます。</p>' +
+    HOT_MIN_N + '件以上）。乗り場を押すと、詳しい中身が出ます。</p>' +
     '<div class="scroll"><table><thead><tr><th>この乗り場のあと</th><th>次に拾えた所</th>' +
     '<th class="n">件</th><th class="n">何分後</th><th class="n">次の1本</th></tr></thead><tbody>' +
     L.slice(0, 12).map(function (o){
@@ -7295,7 +7299,7 @@ function paneMap(){
     <!-- ★「すべて」が2つ並んでいて、どちらの「すべて」か分かりませんでした
            （ご指摘・2026/11/16「なぜ、すべてのタブが2つあるのですか？」）。
          時間帯のぶんと金額のぶんなので、それぞれに名前を付けます。 -->
-    <!-- ★えらぶものは、タグではなく プルダウンにします
+    <!-- ★選ぶものは、タグではなく プルダウンにします
            （ご指示・2026/11/23「基本的に、選択系はプルダウンにしてほしくて」）。
          時間帯は10個ちかく並ぶので、タグだと2〜3段になって
          肝心の地図が下へ追いやられていました。 -->
@@ -7321,7 +7325,7 @@ function paneMap(){
     mfn === 'すべて' ? '金額すべて' : mfn}</h2>
     <!-- ★いつの記録なのかを、はっきり出します（ご指摘・2026/12/07
            「これもっと、具体的な日時を書いてもらわないとまるで意味がわかりません」）。
-         件数だけでは、どの期間の・だれの・どの曜日の話か分かりませんでした。 -->
+         件数だけでは、どの期間の・誰の・どの曜日の話か分かりませんでした。 -->
     ${dataWhat_(R, mapHour, G.hit.length)}
     <p class="note">ピンは、乗り場のあるあたりです。</p>
     ${(function(){ const t = myTopPlace_(R); return t
@@ -7358,7 +7362,7 @@ function paneMap(){
    */
   const top = G.hit.slice()
     .sort(function (a, b){ return b.rows.length - a.rows.length; });
-  const list = top.length ? '<div class="card"><h2>マップ一覧（地図のピン）</h2>' +
+  const list = top.length ? '<div class="card" data-shut="1"><h2>マップ一覧（地図のピン）</h2>' +
     '<p class="note">いま地図に立っているピンです。件数の多い順。' +
     '【ピンを修正】で、場所を直せます。</p>' +
     '<div class="tblwrap"><div class="scroll tbl fit"><table><thead><tr>' +
@@ -7367,7 +7371,7 @@ function paneMap(){
     top.map(function (o){
       const a = agg(o.rows);
       /* ★行ぜんぶを地図のリンクにしません（CLAUDE.md の決まり）。
-           名前を押すと、その乗り場の くわしい中身が出ます
+           名前を押すと、その乗り場の 詳しい中身が出ます
            （ご指示・2026/12/08「データ系はタップしたら詳細が出るように」）。
            地図へは、その箱の中の【📍 地図】から行きます。 */
       return '<tr><td class="pcol"><button class="pmore" type="button" data-midp="' +
@@ -7380,7 +7384,7 @@ function paneMap(){
     }).join('') + '</tbody></table></div></div></div>' : '';
 
   /* 場所の分からない乗り場は、黙って落とさずに名前を出します */
-  const missCard = missNames.length ? `<div class="card"><h2>地図に出せていない乗り場</h2>
+  const missCard = missNames.length ? `<div class="card" data-shut="1"><h2>地図に出せていない乗り場</h2>
     <p class="note">場所が分からないので、ピンを打っていません。
       下の【場所を決める】から、1分で決められます。</p>
     <div class="howto">
@@ -7447,7 +7451,7 @@ function psFindWire_(box){
   const show = function (t){ if (msg) msg.textContent = t || ''; };
   const run = async function (){
     const w = String(q.value || '').trim();
-    if (!w) { show('さがす言葉を入れてください'); return; }
+    if (!w) { show('探す言葉を入れてください'); return; }
     if (Date.now() - psFindAt_ < 2000) { show('少し待ってから、もう一度 押してください'); return; }
     psFindAt_ = Date.now();
     show('さがしています…');
@@ -7505,9 +7509,9 @@ function pinSetOpen(name){
        指でなぞって探すのは、遠い場所だと いつまでも着きません。
        ★使うのは OpenStreetMap の検索（無料・鍵なし・課金の設定なし）。 */
     '<div class="psfind">' +
-      '<input class="ja" id="psQ" placeholder="場所をさがす（例：新大阪駅）" ' +
+      '<input class="ja" id="psQ" placeholder="場所を探す（例：新大阪駅）" ' +
         'autocomplete="off" enterkeyhint="search">' +
-      '<button class="mini" id="psGo" type="button">さがす</button>' +
+      '<button class="mini" id="psGo" type="button">探す</button>' +
       '<div class="psmsg" id="psMsg"></div>' +
       '<div class="fsug" id="psSug"></div>' +
     '</div>' +
@@ -7526,7 +7530,7 @@ function pinSetOpen(name){
     try { document.body.classList.remove('modalon'); } catch (e) {}
   };
   box.querySelector('#psCancel').onclick = close;
-  /* ★さがす（地名 → 地図を動かす）。押しても、Enterでも動きます。 */
+  /* ★探す（地名 → 地図を動かす）。押しても、Enterでも動きます。 */
   try { psFindWire_(box); } catch (e) {}
   box.querySelector('#psOk').onclick = function (){ pinSetSave(close); };
   const at = box.querySelector('#psAt');
@@ -8147,7 +8151,7 @@ function wxLine(wx){
                   : '　→ 雨の見込みは薄いです。足で稼ぐ日になります。');
 }
 
-/** 場所の名前で地図をさがす（番地まで当てないので「さがす」と書きます） */
+/** 場所の名前で地図を探す（番地まで当てないので「探す」と書きます） */
 function hotMap(place){
   return 'https://www.google.com/maps/search/?api=1&query=' +
          encodeURIComponent('大阪 ' + String(place || ''));
@@ -8172,7 +8176,7 @@ function wcIcon(c){
   return { e: '🌡', n: '不明' };
 }
 
-/** 気象庁の日本語の天気から、記号をえらぶ（Open-Meteo が読めないとき用） */
+/** 気象庁の日本語の天気から、記号を選ぶ（Open-Meteo が読めないとき用） */
 function jpIcon(t){
   const v = String(t || '');
   if (/雷/.test(v)) return '⛈';
@@ -8648,7 +8652,7 @@ function radarBoot(){
  *      非表示に切り替えてください」）
  *
  *  ★出すのは「いま行くとよい所」の3つだけです。
- *    くわしい表（いまの時間帯に強い乗り場・時間帯ごとの狙い目）は
+ *    詳しい表（いまの時間帯に強い乗り場・時間帯ごとの狙い目）は
  *    出しません。走る前に見るものなので、短くします。
  *  ★**出せないときは、見出しごと出しません。**
  *    「記録が足りません」とだけ書いた箱が残ると、
@@ -9007,7 +9011,7 @@ async function loadWx(){
  * ============================================================= */
 
 /* ---- 一夜の流れ ---- */
-/** 1枚ぶんの横棒グラフを作ります（えらんだ記録だけで描きます） */
+/** 1枚ぶんの横棒グラフを作ります（選んだ記録だけで描きます） */
 function tlChart(R){
   /*
    * ★夜の数を 14 に戻しました（ご指示・2026/11/17）。
@@ -9175,10 +9179,10 @@ function tlChart(R){
  *
  *  ★1枚に全部の乗り場を重ねていたので、点と字が重なって読めませんでした。
  *    中分類（北7・北4…）ごとに、1枚ずつ分けて出します。
- *    さらに、乗り場を自分でえらんで1枚にすることもできます。
+ *    さらに、乗り場を自分で選んで1枚にすることもできます。
  * ---------------------------------------------------------- */
 
-/** 1枚ぶんの図を作ります（えらんだ記録だけで描きます） */
+/** 1枚ぶんの図を作ります（選んだ記録だけで描きます） */
 /* ------------------------------------------------------------
  *  グラフの下の「色の見方」（ご指示・2026/11/25）
  *    「表のした部分、名前しか書かれてませんが 色＝名前
@@ -9651,7 +9655,7 @@ function bandAvg(rs){
  *   どの行にも「平均金額」と「件数」を付けます。
  *   割合だけだと、1件で100%の乗り場が一番上に来てしまうためです。
  */
-/* ★えらんだ時間帯（ご指示・2026/11/12）
+/* ★選んだ時間帯（ご指示・2026/11/12）
      「ロングが出やすい乗り場と時間帯はリンクさせてほしいです」
      棒を押すと、その時間帯の乗り場だけになります。空なら全時間です。 */
 let hourPick = '';
@@ -9701,7 +9705,7 @@ function longRank(rs){
  */
 /*
  * ★3件以上そろった時間帯が1つでもある乗り場を、数えて返します（2026/11/22）。
- *   えらんだ乗り場に出すものが無いとき、行き止まりにしないためです。
+ *   選んだ乗り場に出すものが無いとき、行き止まりにしないためです。
  *   「ここなら出せます」と、そのまま押せる形で並べます。
  */
 function bestReady_(D, cnt){
@@ -9724,13 +9728,13 @@ function bestTimeCard(D, noFilt){
        すぐ下の「過去の記録」に、同じ4つのプルダウンが並んでいるので、
        2か所に同じものが出ると、どちらを触ったのか分からなくなります。 */
   const fch = noFilt ? '' : filterChips(true);
-  /* 乗り場ごとの件数。多い順にえらべるようにします */
+  /* 乗り場ごとの件数。多い順に選べるようにします */
   const cnt = {};
   D.forEach(function (r){ const p = r.place; if (p) cnt[p] = (cnt[p] || 0) + 1; });
   const list = Object.keys(cnt).sort((a2, b2) => cnt[b2] - cnt[a2] || (a2 < b2 ? -1 : 1));
   if (!list.length) return '';
   /* ★はじめに出す乗り場は「中身が出せる所」にします（2026/11/22）。
-       ただ件数の多い所をえらぶと、その乗り場に3件そろった時間帯が
+       ただ件数の多い所を選ぶと、その乗り場に3件そろった時間帯が
        無いときに、開いた瞬間が空っぽになっていました。
        ご自分でえらばれた乗り場は、空でもそのまま出します
        （勝手に別の乗り場へ移ると、何を見ているのか分からなくなるため）。 */
@@ -9753,10 +9757,10 @@ function bestTimeCard(D, noFilt){
       esc(p) + '（' + cnt[p] + '件）</option>').join('') + '</select>' +
     '<div class="ktfind"><input class="ja" id="bestFind" data-pick="bestSug"' +
     /* ★字数を切り詰めます（ご指摘・2026/12/06）。
-         「乗り場をさがす（例：梅田）」では、細い機種で
+         「乗り場を探す（例：梅田）」では、細い機種で
          「乗り場をさが」までしか出ず、言葉が途中で切れていました。
-         すぐ左のプルダウンが乗り場なので、「さがす」だけで通じます。 */
-    ' placeholder="さがす">' +
+         すぐ左のプルダウンが乗り場なので、「探す」だけで通じます。 */
+    ' placeholder="探す">' +
     '<div class="fsug" id="bestSug"></div></div>';
 
   if (!rows.length) {
@@ -9815,7 +9819,7 @@ function bestTimeCard(D, noFilt){
      */
     '<div class="bestbig">' +
       /* ★「おすすめの乗り場」とは書きません（ご指示・2026/12/07）。
-             ここは、えらんでいる乗り場の中身を出す所です。 */
+             ここは、選んでいる乗り場の中身を出す所です。 */
       '<b class="bbp">' + esc(pick) + '</b>' +
       '<span class="bbt">' + top.h + '時台</span>' +
       '<span class="bbm">ロング ' + top.L + 'パーセント／平均 ' + yen(top.avg) +
@@ -9891,14 +9895,14 @@ function longNote(rank){
  *    それを「100パーセント」と並べると、走る先を間違えます。
  * ================================================================ */
 /*
- * 乗り場を押したときの、くわしい中身（ご指摘・2026/12/08）。
+ * 乗り場を押したときの、詳しい中身（ご指摘・2026/12/08）。
  *  ★一覧から外したものは、ぜんぶ ここに入れてあります。
  *    5段階の内訳／ロング率／1本の平均／先輩データ／乗せられた割合。
  *  ★一覧に出す数と、ここで出す数は **同じ係**で出します。
  *    別々に数えると、押す前と後で数字が食い違います。
  */
 /*
- * 時間帯の棒を押したときの、くわしい中身（ご指示・2026/12/08
+ * 時間帯の棒を押したときの、詳しい中身（ご指示・2026/12/08
  *   「これも同じく、タップしたら各データが具体的な詳細が分かる
  *     ポップアップが出るようにしてください」）。
  * ★一覧（棒）に出している数と、ここで出す数は **同じ係**で出します。
@@ -10030,7 +10034,7 @@ function midRank(rs){
  *    しっかり分かるようにして、どういうデータなのか分かるように」）。
  *
  *  ★走る前に見るものなので、長い1文にしません。
- *    「いつの」「どの曜日の」「何時の」「だれの」「何件」を、分けて並べます。
+ *    「いつの」「どの曜日の」「何時の」「誰の」「何件」を、分けて並べます。
  *  ★数えた件数は、**金額の入った記録のぶん**です。
  *    「不明」が何件あって、数えていないのかも、その場に書きます。
  * ---------------------------------------------------------------- */
@@ -10055,7 +10059,7 @@ function dataWhat_(rs, hr, shown){
   if (ds.length) o2 += li('記録のある日', fmtD(ds[0]) + '〜' + fmtD(ds[ds.length - 1]));
   o2 += li('営業曜日', day);
   o2 += li('時間帯', (hr === '' || hr == null) ? 'すべての時間' : (hr + '時台'));
-  o2 += li('だれの記録', onlyMine ? '自分だけ' : '全員');
+  o2 += li('誰の記録', onlyMine ? '自分だけ' : '全員');
   if (onlyPlace) o2 += li('乗り場', splitSel(onlyPlace).place || onlyPlace);
   if (onlyBig || onlyCat) o2 += li('エリア', [onlyBig, onlyCat].filter(Boolean).join('／'));
   /* ★「乗り場 17か所」とだけ書くと、並んでいるのが5行のときに
@@ -10162,7 +10166,7 @@ function midRankCard(rs, n, filt){
           (x.wn ? '<b>' + Math.round(x.wmed) + '分</b>（まん中の値・' + x.wn + '件）'
                 : '<b>不明</b>') + '</span>' +
         '<button class="mmore" type="button" data-midp="' + esc(x.p) +
-          '">くわしく</button>' +
+          '">詳しく</button>' +
         '</div>';
     }).join('');
   };
@@ -10180,7 +10184,7 @@ function midRankCard(rs, n, filt){
     body += rk.length
       ? '<div class="mrank">' + rowsOf(rk) + '</div>'
       /* ★黙って飛ばしません。「まだ足りないだけ」と分かるようにします。 */
-      : '<p class="note">3件以上たまった乗り場が、まだありません。</p>';
+      : '<p class="note">3件以上 記録のある乗り場が、まだありません。</p>';
   });
 
   const head = '<div class="card"><h2>乗り場ランキング（ミドル以上）</h2>' +
@@ -10204,11 +10208,11 @@ function midRankCard(rs, n, filt){
     BANDS.map(function (bd){
       return '<span><i style="background:' + bd.c + '"></i>' + bd.n + '</span>';
     }).join('') +
-    '<button class="mhelp" type="button" data-mhelp="1">くわしい見方</button></p>' +
+    '<button class="mhelp" type="button" data-mhelp="1">詳しい見方</button></p>' +
     '</details>';
   if (!body) {
     return head + note +
-      '<p class="note">3件以上たまった乗り場が、まだありません。</p></div>';
+      '<p class="note">3件以上 記録のある乗り場が、まだありません。</p></div>';
   }
   /* 一番高い所・一番低い所を、箱の中で1行にして出すために覚えておきます */
   midRankCard.last = all;
@@ -10246,13 +10250,13 @@ function midHelpPop_(){
   L.push('― 注意 ―');
   L.push('「待てば、この割合で当たる」という意味ではありません。');
   L.push('乗せた中の割合なので、時間帯や曜日の違いが混ざります。絞り込みで狭めると、より近い数字になります。');
-  L.push('みなさんの記録を合わせた割合です。【だれの記録】を「自分だけ」にすると、自分の割合になります。');
+  L.push('みなさんの記録を合わせた割合です。【誰の記録】を「自分だけ」にすると、自分の割合になります。');
   L.push('金額が「不明」の記録は、1件も数えていません。0円として数えると、割合が低く出て嘘になるためです。');
   calcPopup('乗り場ランキング', L, '　表の見方');
 }
 
 function longRows(rank, n){
-  if (!rank.length) return '<div class="note">3件以上たまった乗り場が、まだありません。</div>';
+  if (!rank.length) return '<div class="note">3件以上 記録のある乗り場が、まだありません。</div>';
   /* ★ロングが1本も出ていないときは、0％の行を並べません（2026/11/22）。
        「ロングが出やすい乗り場」という題の下に 0％ が並ぶと、
        どこも同じに見えて、走る前に何も決められません。
@@ -10341,7 +10345,7 @@ function paneRatio(){
     emptyCard('金額の入った記録が、まだありません。');
 
   const D = R.filter(hasDep);
-  /* えらんだ時間帯の記録が無くなっていたら、全時間に戻します */
+  /* 選んだ時間帯の記録が無くなっていたら、全時間に戻します */
   if (hourPick !== '' && !D.some(r => Math.floor(r.dep) === +hourPick)) hourPick = '';
   const pickRs = (hourPick === '') ? R : D.filter(r => Math.floor(r.dep) === +hourPick);
 
@@ -10774,7 +10778,7 @@ function gasWakeBar(){
   const st = gasStat || {};
   if (st.budMin != null && st.budStop && st.budMin >= st.budStop) {
     /* ★読む字は、ここまで減らします（ご指示・2026/11/24）。
-         くわしい話は【お知らせ】にあります。 */
+         詳しい話は【お知らせ】にあります。 */
     return '<div class="restbar">' +
       '<b><span class="onlyme" title="まーく様だけに出ています">＊</span>イベントだけ お休み中（夕方5時すぎに戻ります）</b>' +
       '<span>きょう ' + st.budMin + '分／90分。記録は ふだんどおり入ります。</span>' +
@@ -10809,7 +10813,7 @@ function gasWakeBar(){
 }
 
 /* ============================================================
- *  バラシ・関空の くわしい表（ご指示・2026/11/13）
+ *  バラシ・関空の 詳しい表（ご指示・2026/11/13）
  *
  *  ★まーく様のご指示
  *    「バラシと、関空についての詳細データページが作られていません。
@@ -11087,7 +11091,7 @@ const TOK_KINDS = [
   /* ★「再現」も、ここの1つにまとめました（ご指示・2026/11/23
        「再現も、特定のGOとかの中に、一緒に入れて、ひとまとめにしてください」
        「カテゴリーのひとつ（Go、Uber…）として、入れて欲しい」）。
-     押しどころが1つ減り、同じ「えらんで見る」形にそろいます。 */
+     押しどころが1つ減り、同じ「選んで見る」形にそろいます。 */
   { k:'rep',   n:'再現',     s:'くり返しの印' }
 ];
 const TOK_KEY = 'tsukemachi.tok';
@@ -11194,7 +11198,7 @@ function paneSenpai(){
     '</ul>' +
     '<p class="note">この台帳の数字とは、<b>ロングの決まりが違います</b>' +
       '（台帳は 10,000円以上）。並べて比べないでください。' +
-      '<button class="howbtn" type="button" data-how="senpai">くわしく</button></p>' +
+      '<button class="howbtn" type="button" data-how="senpai">詳しく</button></p>' +
     '<div class="mrank">' + rows + '</div>' +
     '<p class="note">向きの違う乗り場（東向き／西向き）は、別の乗り場として数えています。</p>' +
     '</div>';
@@ -11256,19 +11260,19 @@ function mnKpi_(l, v, u, sub){
  *
  * ★ご指摘・2026/12/04「この表示がよく分からないので、もっと分かりやすく
  *   なんのデータなのか、端的にわかりやすく表示してください」
- *   数字だけが3つ並んでいて、いつの・だれの・どこの記録なのかが
+ *   数字だけが3つ並んでいて、いつの・誰の・どこの記録なのかが
  *   どこにも書いてありませんでした。
  */
 /*
  * 何で絞っているかを、札にして並べます（ご指摘・2026/12/08）。
  *  ★1本の長い文にすると、走りながらでは読み飛ばされます。
- *    「いつの」「だれの」「どの曜日」「どの乗り場」を、分けて並べます。
+ *    「いつの」「誰の」「どの曜日」「どの乗り場」を、分けて並べます。
  *  ★字は真っ白。図より先に目に入る大きさにします。
  */
 function condChips_(){
   const day = (DAY_CHIPS.filter(function (d){ return d.k === onlyDay; })[0] || {}).n || 'すべての曜日';
   const pl  = onlyPlace ? (splitSel(onlyPlace).place || onlyPlace) : 'すべての乗り場';
-  return [['期間', periodShort_()], ['だれの', onlyMine ? '自分だけ' : '全員'],
+  return [['期間', periodShort_()], ['誰の', onlyMine ? '自分だけ' : '全員'],
           ['営業曜日', day], ['乗り場', pl]]
     .concat(onlyWay ? [['取り方', onlyWay]] : [])
     .concat(onlySp  ? [['特定', onlySp]]   : [])
@@ -11335,7 +11339,7 @@ function popBox_(title, html){
   const box = document.createElement('div');
   box.className = 'modal';
   box.innerHTML = '<div class="modalbox"><h2>' + esc(title) + '</h2>' + html +
-    '<div class="modalfoot"><button class="btn" id="pbClose">とじる</button></div></div>';
+    '<div class="modalfoot"><button class="btn" id="pbClose">閉じる</button></div></div>';
   document.body.appendChild(box);
   try { document.body.classList.add('modalon'); } catch (e) {}
   const close = function (){
@@ -11497,7 +11501,7 @@ function mnRides_(R){
     }
     const b = fareBand(r.fare);
     H.push('<div class="mnride b' + (b || 'X') + '">' +
-      /* ★だれの記録かを、一番左に 半角カタカナで出します
+      /* ★誰の記録かを、一番左に 半角カタカナで出します
              （ご指示・2026/12/07）。幅は ぎりぎりまで詰めてあります。 */
       '<span class="w" style="color:' + ucol(r.who) + '">' +
         esc(hanName_(r.who)) + '</span>' +
@@ -11539,9 +11543,9 @@ function paneMina(){
   /*
    * ★絞り込みも、この画面に出します（ご指示・2026/12/03
    *   「UIもほぼ同じにしてください」）。
-   *   Googleスクリプトの画面には 期間・だれの・営業曜日が 並んでいました。
+   *   Googleスクリプトの画面には 期間・誰の・営業曜日が 並んでいました。
    *   こちらには それが無く、変えるには ほかの画面へ戻る必要がありました。
-   *   出すのは、どの画面でも同じ4つ（乗り場／営業曜日／期間／だれの）です。
+   *   出すのは、どの画面でも同じ4つ（乗り場／営業曜日／期間／誰の）です。
    */
   const head = leadCard('mina') +
     '<div class="card"><h2>みんなの記録</h2>' +
@@ -11729,19 +11733,20 @@ function repBody(){
  *  ★見られるのは、置いた本人と まーく様だけです（台帳の側でも止めています）。
  * ---------------------------------------------------------- */
 let nippos = [];          /* 置いた写真の一覧（写真そのものは持ちません） */
-let nippoPick = {};       /* 画面でえらんだ行 */
+let nippoPick = {};       /* 画面で選んだ行 */
 let nippoBusy = '';
 /*
- * ★えらんだ写真は、ここに控えます（ご指摘・2026/11/16
+ * ★選んだ写真は、ここに控えます（ご指摘・2026/11/16
  *     「写真選択したのに、読み込みできてないですし、複数選択ができません」）。
  *   画面を作り直すと <input type="file"> も作り直されるので、
- *   えらんだ写真が ひとりでに消えていました。
+ *   選んだ写真が ひとりでに消えていました。
  *   控えておけば、画面が作り直されても消えません。
  */
 let nippoFiles = [];
 /* ★「もう読んだか」の札。これが無いと、写真が0枚のときに
      読み直しが止まらず、画面が ちかちかします（2026/11/25）。 */
 let nippoRead = false;
+let nippoPoll_ = null;    /* 読み終わるまで、自分で見に行く仕掛け */
 
 async function nippoLoad(){
   try {
@@ -11783,13 +11788,13 @@ function nippoShrink(file){
 }
 
 /**
- * えらんだ写真を、まとめて置きます（ご指摘・2026/11/16「複数選択ができません」）。
+ * 選んだ写真を、まとめて置きます（ご指摘・2026/11/16「複数選択ができません」）。
  * ★1枚ずつ置きます。1枚しくじっても、残りは置きます。
  * ★どこまで進んだかを出します（写真は小さくするのに時間がかかります）。
  */
 async function nippoSend(files, date){
   const L = (files || []).filter(Boolean);
-  if (!L.length) { bad('写真をえらんでください'); return; }
+  if (!L.length) { bad('写真を選んでください'); return; }
   let done = 0; const ng = [];
   for (let i = 0; i < L.length; i++) {
     nippoBusy = (L.length > 1 ? (i + 1) + '枚目／' + L.length + '枚　' : '') +
@@ -11819,7 +11824,7 @@ async function nippoSend(files, date){
   render();
 }
 
-/** えらんだ行を、記録に足します */
+/** 選んだ行を、記録に足します */
 async function nippoAdd(id){
   const x = nippos.filter(function (y){ return y.id === id; })[0];
   if (!x) return;
@@ -11835,7 +11840,7 @@ async function nippoAdd(id){
       fare: Number(r.fare),
       method: '', note: r.ticket ? 'チケット' : '' });
   });
-  if (!put.length) { bad('足す行をえらんでください'); return; }
+  if (!put.length) { bad('足す行を選んでください'); return; }
   try {
     const { error } = await db.from('rides').insert(put);
     if (error) { bad(jaError(error)); return; }
@@ -11874,7 +11879,7 @@ function nippoRowsHTML(x){
         '</td></tr>';
     }).join('') + '</tbody></table></div>' +
     (can ? '<div class="actions">' +
-      '<button class="btn" data-nipadd="' + esc(x.id) + '">えらんだ分を記録に足す</button>' +
+      '<button class="btn" data-nipadd="' + esc(x.id) + '">選んだ分を記録に足す</button>' +
       '</div>' : '');
 }
 
@@ -11886,24 +11891,28 @@ function paneNippo(){
     <!-- ★営業日の欄は、まるごと なくしました（ご指摘・2026/11/17
            「だから、営業日の選択が残ってるのは何故ですか？」）。
          おっしゃるとおりでした。写真から読む形にしたのに、
-         えらぶ欄だけ残っていては、何を入れればよいのか分かりません。
+         選ぶ欄だけ残っていては、何を入れればよいのか分かりません。
          写真に日付が無いときは、置いた日を受け皿にします（中で持ちます）。 -->
-    <p class="note">営業日は、<b>写真から読みます</b>。えらぶ所はありません。</p>
-    <!-- ★複数えらべます。えらんだ写真は控えてあるので、
+    <p class="note">営業日は、<b>写真から読みます</b>。選ぶ所はありません。</p>
+    <!-- ★複数選べます。選んだ写真は控えてあるので、
            画面が作り直されても消えません（ご指摘・2026/11/16）。 -->
     <div class="nippick">
       <label class="btn nipbtn" for="nipFile">写真選択（複数枚可）</label>
       <input type="file" id="nipFile" accept="image/*" multiple>
       <div class="nipsel">${nippoFiles.length
-        ? esc(nippoFiles.length + '枚 えらびました：' +
+        ? esc(nippoFiles.length + '枚 選びました：' +
             nippoFiles.map(f => f.name || '写真').join('、').slice(0, 60))
-        : 'まだ えらんでいません'}</div>
+        : 'まだ 選んでいません'}</div>
     </div>
     <div class="actions"><button class="btn" id="nipSend"${nippoBusy ? ' disabled' : ''}>取込開始</button>
-      ${nippoFiles.length ? '<button class="btn sub" id="nipClear">えらび直す</button>' : ''}
+      ${nippoFiles.length ? '<button class="btn sub" id="nipClear">選び直す</button>' : ''}
       ${nippoBusy ? '<span class="msg">' + esc(nippoBusy) + '</span>' : ''}</div>
-    <p class="note">取込を始めてから、読み終わるまで3分ほどかかります。
-      このページを開き直すと、読めたものが出ます。</p>
+    <!-- ★読み終わるまでの時間を、実際に合わせました（ご指摘・2026/12/08）。
+           仕組みが見にいくのは10分おきです。「3分ほど」と書いてあると、
+           3分で出ないだけで「動いていない」と思えてしまいます。
+         ★読んでいる間は、このページが自分で見に行きます（開き直し不要）。 -->
+    <p class="note">取込を始めると、10分ほどで読み終わります。
+      読んでいる間は、このページが自動で新しくなります。</p>
     ${msgHTML('msgnip')}</div>`;
   if (!nippos.length) return head + emptyCard('まだ、取り込んだ写真はありません。');
   return head + nippos.map(function (x){
@@ -12033,7 +12042,7 @@ function paneFaceFx(){
   return `<div class="card" id="faceCard"><h2>顔から出る字を変える</h2>
     <p class="note">顔のまわりに、ふわっと出る字です。
       変えると、みんなの画面も同じ字になります。</p>
-    <div class="frow"><label>だれの</label>
+    <div class="frow"><label>誰の</label>
       <select class="fsel" id="faceWho">
         ${F.map(x => '<option value="' + esc(x.k) + '"' +
           (x.k === who ? ' selected' : '') + '>' + esc(x.n) + '</option>').join('')}
@@ -12061,7 +12070,7 @@ async function faceSave(){
   const k = String(($('#faceWho') || {}).value || '').trim();
   const t = String(($('#faceNew') || {}).value || '').trim();
   const F = (typeof FACES !== 'undefined') ? FACES : [];
-  if (!k || !F.some(x => x.k === k)) { bad('だれの字かを、えらんでください', 'msgface'); return; }
+  if (!k || !F.some(x => x.k === k)) { bad('誰の字かを、選んでください', 'msgface'); return; }
   if (!t) { bad('字を入れてください', 'msgface'); return; }
   if ([...t].length > max) { bad(max + '文字までです', 'msgface'); return; }
   try {
@@ -12539,7 +12548,7 @@ const CALC_HELP = {
      'それより前に1件でもあれば、新しいとは見ません。',
      CALC_MIN],
   '乗り場別オススメ時間帯':
-    ['えらんだ乗り場の記録を、出発の時刻で分けています。',
+    ['選んだ乗り場の記録を、出発の時刻で分けています。',
      '乗り場ごとでは件数が少ないので、前後1時間をふくめて数えます。',
      'ロング率 … ロング（¥10,000以上）の本数 ÷ 金額の分かった本数。',
      '平均 … 金額の分かっている記録の平均です。',
@@ -12567,7 +12576,7 @@ const CALC_HELP = {
      '合計の行は、そのエリアの記録をぜんぶ合わせたものです。',
      CALC_MIN, CALC_UNK],
   '前の期間と比べる':
-    ['いまえらんでいる期間と、その1つ前の同じ長さの期間を比べます。',
+    ['いま選んでいる期間と、その1つ前の同じ長さの期間を比べます。',
      '売上の合計 … 金額の分かっている記録の合計です。',
      '1日当たり … 合計 ÷ 記録のある日数です。',
      '　（記録のある日だけを数えます。走っていない日は入れません）',
@@ -12591,7 +12600,7 @@ const CALC_HELP = {
      '場所の分からない乗り場は、地図の下に名前を並べています。',
      CALC_UNK],
   '過去の記録':
-    ['期間 … 上の期間のえらびに合わせています。',
+    ['期間 … 上の期間の選びに合わせています。',
      '合計 … 金額の分かっている記録の合計です。',
      '1日当たりの数ではありません。',
      CALC_UNK]
@@ -12676,7 +12685,11 @@ function foldWire(){
        *   いちど開けば、その端末は開いたままを覚えます
        *   （開いた印を FOLD_OPEN に入れます）。
        */
-      const def = (FOLD_SHUT.indexOf(k) !== -1) && foldOpen.indexOf(k) === -1;
+      /* ★はじめから たたんでおく欄（ご指示・2026/12/08）。
+           名前で決めるほかに、作った側が data-shut="1" を付けても たたみます
+           （トロフィーのまとまりのように、名前が増えていくもののため）。 */
+      const shut = (FOLD_SHUT.indexOf(k) !== -1) || card.dataset.shut === '1';
+      const def = shut && foldOpen.indexOf(k) === -1;
       card.classList.toggle('fold', def || foldSet.indexOf(k) !== -1);
       h.style.cursor = 'pointer';
       h.onclick = function () {
@@ -12686,7 +12699,7 @@ function foldWire(){
         if (on && i2 === -1) foldSet.push(k);
         if (!on && i2 !== -1) foldSet.splice(i2, 1);
         /* はじめから たたんである欄は、開いたことも覚えます */
-        if (FOLD_SHUT.indexOf(k) !== -1) {
+        if (shut) {
           const i3 = foldOpen.indexOf(k);
           if (!on && i3 === -1) foldOpen.push(k);
           if (on && i3 !== -1) foldOpen.splice(i3, 1);
@@ -12974,7 +12987,7 @@ function barWire_(){
   if (typeof window !== 'undefined' && window.addEventListener && !barWire_.done) {
     barWire_.done = true;
     foldLoad_();
-    /* 背景（えらんだもの・季節）を、開いたときに当てます */
+    /* 背景（選んだもの・季節）を、開いたときに当てます */
     try { bgApply_(); } catch (e) {}
     window.addEventListener('scroll', scWatch_, { passive: true });
     window.addEventListener('resize', function (){ barPad_(); }, { passive: true });
@@ -13010,10 +13023,10 @@ function wire(){
     document.body.classList.toggle('modalon', !!document.querySelector('.modal'));
   } catch (e) {}
   fabWire();
-  /* 「乗り場別 オススメ時間帯」の乗り場えらび */
+  /* 「乗り場別 オススメ時間帯」の乗り場選び */
   const bps = document.getElementById('bestPlaceSel');
   if (bps) bps.onchange = function () { bestPlace = bps.value; render(); };
-  /* ★時間帯の棒を押すと、まず くわしい中身が出ます（ご指示・2026/12/08）。
+  /* ★時間帯の棒を押すと、まず 詳しい中身が出ます（ご指示・2026/12/08）。
        「その時間だけで並べる」は、その箱の中のボタンです。 */
   document.querySelectorAll('[data-hr]').forEach(function (b) {
     b.onclick = function () {
@@ -13045,6 +13058,26 @@ function wire(){
     nippoLoad().then(render);
   }
   if (tab !== 'nippo') nippoRead = false;   /* 開き直したら、また読みます */
+  /*
+   * ★読んでいる間は、このページが自分で見に行きます（ご指摘・2026/12/08
+   *     「日報画像取り込みも…本当に正常に機能するのか」）。
+   *   前は「開き直すと出ます」としか書いておらず、
+   *   開き直さないかぎり「読んでいます…」のままでした。
+   *   仕組みが見にいくのは10分おきなので、こちらは45秒ごとに確かめます。
+   *   読み終わっているものしか無ければ、止めます（ずっとは見にいきません）。
+   */
+  try {
+    const waiting = (tab === 'nippo') &&
+      nippos.some(function (x){ return x && x.state === 'new'; });
+    if (nippoPoll_) { clearTimeout(nippoPoll_); nippoPoll_ = null; }
+    if (waiting) {
+      nippoPoll_ = setTimeout(function (){
+        nippoPoll_ = null;
+        if (tab !== 'nippo') return;
+        nippoLoad().then(render);
+      }, 45000);
+    }
+  } catch (e) {}
   const dep = $('#f_dep');
   const upd = () => {
     const d = parseT(dep ? dep.value : '');
@@ -13091,30 +13124,30 @@ function wire(){
     render();
   });
   document.querySelectorAll('[data-opt]').forEach(b => b.onclick = () => { scOpt[b.dataset.opt] = !scOpt[b.dataset.opt]; render(); });
-  /* ★折線グラフで、乗り場を自分でえらぶ（ご指示・2026/11/13） */
-  /* 地図の 時間帯と金額のえらび */
+  /* ★折線グラフで、乗り場を自分で選ぶ（ご指示・2026/11/13） */
+  /* 地図の 時間帯と金額の選び */
   document.querySelectorAll('[data-mh]').forEach(function (b) {
     b.onclick = function () { mapHour = b.dataset.mh; mapStop(); render(); };
   });
   document.querySelectorAll('[data-mf]').forEach(function (b) {
     b.onclick = function () { mapMin = +b.dataset.mf; mapStop(); render(); };
   });
-  /* ★えらぶものは プルダウンにしました（ご指示・2026/11/23） */
+  /* ★選ぶものは プルダウンにしました（ご指示・2026/11/23） */
   document.querySelectorAll('[data-mhsel]').forEach(function (b) {
     b.onchange = function () { mapHour = b.value; mapStop(); render(); };
   });
   document.querySelectorAll('[data-mfsel]').forEach(function (b) {
     b.onchange = function () { mapMin = +b.value; mapStop(); render(); };
   });
-  /* グラフの形のえらび（表／横棒／折線）。1ページにまとめたので、ここで切り替えます */
+  /* グラフの形の選び（表／横棒／折線）。1ページにまとめたので、ここで切り替えます */
   if ($('#spotBtn')) $('#spotBtn').onclick = function (){
     spotSet(!spotOn); mapStop(); render();
   };
   document.querySelectorAll('[data-gk]').forEach(function (b) {
     b.onclick = function () { gKindSet(b.dataset.gk); render(); };
   });
-  /* ★えらんだ写真を、すぐ控えます。
-       画面が作り直されても、えらんだものが消えないようにするためです。 */
+  /* ★選んだ写真を、すぐ控えます。
+       画面が作り直されても、選んだものが消えないようにするためです。 */
   /* ★表の見出しを押すと、その欄で並べ直します（ご指示・2026/11/16） */
   document.querySelectorAll('[data-sort]').forEach(function (b){
     b.onclick = function (){ tblSortSet(b.dataset.sort); render(); };
@@ -13158,7 +13191,7 @@ function wire(){
     render();
   };
   if ($('#nipSend')) $('#nipSend').onclick = function (){
-    /* 控えが空でも、えらんだ直後なら input から拾えます（取りこぼしを防ぎます） */
+    /* 控えが空でも、選んだ直後なら input から拾えます（取りこぼしを防ぎます） */
     const el = $('#nipFile');
     const L = nippoFiles.length ? nippoFiles : [...((el && el.files) || [])];
     /* ★営業日は写真から読みます。読めなかったときの受け皿として、
@@ -13192,8 +13225,8 @@ function wire(){
     grab(); onlyMine = b.dataset.mine === '1'; filtSave(); render(); });
   /*
    * ★絞り込みは、ぜんぶプルダウンになりました（ご指示・2026/11/17）。
-   *   えらんだ瞬間に、画面ぜんたいが そのぶんだけになります。
-   * ★エリアをえらんだら、中分類と乗り場の指定は外します。
+   *   選んだ瞬間に、画面ぜんたいが そのぶんだけになります。
+   * ★エリアを選んだら、中分類と乗り場の指定は外します。
    *   どちらも効かせると、どちらで絞ったのか分からなくなるためです。
    */
   document.querySelectorAll('[data-fs]').forEach(function (el) {
@@ -13222,7 +13255,7 @@ function wire(){
       if (k === 'period') {
         period.mode = v;
         if (v === 'free' && !period.from && !period.to) {
-          /* はじめて「自分で決める」をえらんだときは、今期を入れておきます。
+          /* はじめて「自分で決める」を選んだときは、今期を入れておきます。
              空のままだと、何も絞られず「ぜんぶ」と同じに見えてしまいます。 */
           const c = cycleOf(0); period.from = c.from; period.to = c.to;
         }
@@ -13244,7 +13277,7 @@ function wire(){
       grab();
       const v = String(kpl.value || '');
       if (v.indexOf(BIGSEL) === 0) {
-        /* 「北エリア」などをえらんだとき */
+        /* 「北エリア」などを選んだとき */
         onlyBig = v.slice(1); onlyPlace = ''; onlyCat = '';
       } else {
         onlyPlace = v; onlyBig = ''; onlyCat = '';
@@ -13313,14 +13346,14 @@ function wire(){
       });
     });
   });
-  /* ★「乗り場をえらぶ」のタグを、字でしぼります（ご指示・2026/11/13）。
+  /* ★「乗り場を選ぶ」のタグを、字でしぼります（ご指示・2026/11/13）。
        画面を作り直すと打っている途中で指が離れるので、
        タグを隠したり出したりするだけにします。 */
   /*
-   * ★さがす欄は、プルダウンの中身をしぼります（ご指示・2026/11/17）。
+   * ★探す欄は、プルダウンの中身をしぼります（ご指示・2026/11/17）。
    *   タグを隠していたころと同じ考え方です。打った字が入っている
    *   乗り場だけが、プルダウンに残ります。
-   *   ★いまえらんでいるものは、字に合わなくても残します
+   *   ★いま選んでいるものは、字に合わなくても残します
    *     （消えると、何でしぼっているのか分からなくなるため）。
    */
   document.querySelectorAll('[data-filt-sel]').forEach(function (inp) {
@@ -13365,7 +13398,7 @@ function wire(){
       window.scrollTo({ top: 0, behavior: 'smooth' });
     };
   });
-  /* ★営業曜日と「だれの」を、ここでも切り替えられるようにします
+  /* ★営業曜日と「誰の」を、ここでも切り替えられるようにします
        （ご指摘・2026/11/24「選択できなければいけない部分が抜けていたり」）。 */
   {
     const kdy = document.getElementById('ktDay');
@@ -13422,7 +13455,7 @@ function wire(){
       setTimeout(function (){ msg = ''; render(); }, 0);
     });
   });
-  /* ★えらんだものを、その欄だけ 空に戻します
+  /* ★選んだものを、その欄だけ 空に戻します
        （ご指示・2026/11/13「各選択項目で、リセットボタンも追加してください」）。 */
   /* ★乗車金額は、押すたびに うしろへ足していきます（ご指示・2026/11/13） */
   const padWire = function (attr, fld, max, inpId) {
@@ -13810,7 +13843,7 @@ function parseImport(){
     if (w === null || rd === null) { impNg.push({ ln, raw, why:'待ち／乗車の分数が読めない' }); continue; }
 
     /*
-     * ★だれの記録かを、CSVの「営（記録者）」から決めます。
+     * ★誰の記録かを、CSVの「営（記録者）」から決めます。
      *   名前が見つからないときは、取り込んだ人のものにします。
      *   ★名義を変えられるのは管理者だけです（守りは schema.sql の RLS）。
      */
@@ -13983,7 +14016,7 @@ function paneNews(){
     '<p class="note">いま動いているのは <b>' +
     esc(typeof APP_VERSION !== 'undefined' ? APP_VERSION : '') + '</b> です。</p>' +
     (news || '<div class="note">まだありません。</div>') + '</div>' +
-    '<div class="card"><h2>使い方</h2>' +
+    '<div class="card" data-shut="1"><h2>使い方</h2>' +
     '<p class="note">知りたい所だけ読めば大丈夫です。</p>' +
     '<div class="gwrap">' + cards + '</div>' +
     '<div class="actions">' +
@@ -14201,7 +14234,7 @@ function evArtHTML(x){
   const who = (al[0] && al[0].l === 'name') ? al[0].n : '';
   const links = al.filter(y => y && y.u);
   if (!links.length) return '';
-  /* ★行を分けず、下の【くわしく見る】【地図】と同じ1行に並べます
+  /* ★行を分けず、下の【詳しく見る】【地図】と同じ1行に並べます
        （ご指摘・2026/11/14「高さの隙間が広すぎる」）。
        1件につき1行 減るので、1画面に入る件数が増えます。 */
   return (who ? '<span class="evwho">🎤 ' + esc(who) + '</span>' : '') +
@@ -14267,7 +14300,7 @@ function evRows(day, slim){
   return out + evHidNote(sp.hid);
 }
 
-/** 1件ずつの札（slim のときは、くわしいこととリンクを出しません） */
+/** 1件ずつの札（slim のときは、詳しいこととリンクを出しません） */
 function evCards(list, slim){
   return list.map(x => `<div class="evrow">
     <!-- ★種類は、上の大きな見出しに出しています（ご指示・2026/11/13）。
@@ -14278,14 +14311,14 @@ function evCards(list, slim){
     ${x.r ? `<div class="evsub">${esc(x.r)}</div>` : ''}
     ${slim ? '' : evDetail(x) + `<div class="evlinks evart">
       ${evArtHTML(x)}
-      ${x.u ? `<a class="mini" href="${esc(x.u)}" target="_blank" rel="noopener">くわしく見る</a>` : ''}
+      ${x.u ? `<a class="mini" href="${esc(x.u)}" target="_blank" rel="noopener">詳しく見る</a>` : ''}
       <a class="mini" href="${esc(mapUrl(x.v || ''))}" target="_blank" rel="noopener">📍 地図</a>
     </div>`}
   </div>`).join('');
 }
 
 /* ------------------------------------------------------------
- *  1件ずつの くわしいこと（ご依頼・2026/11/16）
+ *  1件ずつの 詳しいこと（ご依頼・2026/11/16）
  *
  *  ★まーく様のご依頼
  *    「イベント情報ですが、ポップアップではなく、ページ内であれば
@@ -14386,7 +14419,10 @@ function evNextCard(d){
   const i = evData.days.indexOf(d);
   const nx = (i >= 0) ? evData.days[i + 1] : null;
   if (!nx || !nx.d || (d.d && nx.d === d.d)) return '';
-  return '<div class="card"><h2>' + evTitleHTML(nx) + '</h2>' +
+  /* ★あすのぶんは、たたんだ状態で出します（ご指示・2026/12/08
+       「できる限りスクロールせず、1画面でまとまった情報を」）。
+     きょうのぶんと2枚そろうと、3,000pxを超えていました。 */
+  return '<div class="card" data-shut="1"><h2>' + evTitleHTML(nx) + '</h2>' +
     '<div class="actions">' + evLineBtn('tomorrow') + '</div>' +
     evRows(nx) + '</div>';
 }
@@ -14419,7 +14455,7 @@ function paneFb(){
       <button class="btn" id="fbSend">送る</button>
       ${msgHTML('msg')}
     </div>
-    <p class="note">※ 書いた人の名前も一緒に残ります（だれの困りごとか分からないと、直せないため）。</p>
+    <p class="note">※ 書いた人の名前も一緒に残ります（誰の困りごとか分からないと、直せないため）。</p>
   </div>`;
 }
 
@@ -14503,7 +14539,7 @@ function evPopup(d){
     <h2>${evTitleHTML(d)}</h2>
     ${evStale(d) ? `<p class="note evold">${esc(evStale(d))}</p>` : ''}
     <div class="modalbody">${evRows(d, true)}</div>
-    <p class="note">くわしいことは【イベント】の画面で見られます。</p>
+    <p class="note">詳しいことは【イベント】の画面で見られます。</p>
     <div class="modalfoot">
       <label class="mchk"><input type="checkbox" id="evHide"> 今日はもう表示しない</label>
       <button class="btn" id="evClose">閉じる</button>

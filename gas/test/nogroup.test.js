@@ -131,7 +131,7 @@ console.log('■ 新しいお守りの知らせを足したときの、取りこ
   files.forEach(f => {
     const t = fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
     marks.forEach(mk => {
-      // 「"🔎 …」のように、その目じるしで始まる文をさがす
+      // 「"🔎 …」のように、その目じるしで始まる文を探す
       const re = new RegExp('["\'`](' + mk + '[^"\'`\n]{0,40})', 'g');
       let m;
       while ((m = re.exec(t)) !== null) {

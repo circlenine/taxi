@@ -848,7 +848,7 @@ console.log('\n■ どっさり取り込めたときだけ、ひとこと足す'
   ok(few.indexOf('面白ォオー') === -1, '少ないときは言わない（毎回だとくどい）');
 }
 
-console.log('\n■ 控えらん（説明タブ I列）の読み書き');
+console.log('\n■ 控選ん（説明タブ I列）の読み書き');
 {
   const V = F('infoValue_'), I = F('infoIdOf_'), T = F('isLineTarget_');
 
@@ -992,7 +992,7 @@ console.log('\n■ 【いいえ】は、その写真のぶんだけ取り消す'
   F('opHandlePostback_')({ postback: { data: 'op=ng&m=MID9&u=Uowner' },
                            source: { userId: 'Uec8443d00bcec9f0463fd47775a41909' },
                            replyToken: 'rt' });
-  ok(TABS['北4'].length === 0, 'まーく様なら、だれの写真でも取り消せる');
+  ok(TABS['北4'].length === 0, 'まーく様なら、誰の写真でも取り消せる');
   ok(F('opHandlePostback_')({ message: { text: 'あ' } }) === false, 'ボタン以外でも落ちない');
 }
 

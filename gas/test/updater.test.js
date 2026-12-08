@@ -616,7 +616,7 @@ ctx.UrlFetchApp = { fetch: (url, opt) => {
 }};
 function ok(o) { return { getResponseCode: () => 200, getContentText: () => JSON.stringify(o) }; }
 
-// 001-Code.gs の「説明タブの控えらん（I列）」の写し。
+// 001-Code.gs の「説明タブの控選ん（I列）」の写し。
 // このテストは 005-Updater.gs しか読み込まないので、ここだけ用意する
 vm.runInContext(`
   var INFO_COL = 9;
@@ -1380,7 +1380,7 @@ has(alerts[alerts.length - 1].b, '18個のボタンを足しました', '何個�
 has(alerts[alerts.length - 1].b, 'レポートの期間', '入力らんも置いたと伝える');
 
 console.log('\n■ そろっていれば何も足さない');
-// 控えらん（I列＝9列目）は毎回書かれるので、ボタンの部分だけを比べる
+// 控選ん（I列＝9列目）は毎回書かれるので、ボタンの部分だけを比べる
 const grid = () => JSON.stringify(Object.keys(panel._cells)
   .filter(k => /^\d+,\d+$/.test(k) && k.split(',')[1] !== '9').sort()
   .map(k => k + '=' + panel._cells[k]));
@@ -1473,7 +1473,7 @@ console.log('\n■ 重複していたら、直し方を知らせる（勝手に�
 realLayout();
 const snap = grid();
 F('menuMakePanel')();
-t(grid() === snap, 'セルを一切さわらない（控えらんのI列は別）');
+t(grid() === snap, 'セルを一切さわらない（控選んのI列は別）');
 has(alerts[alerts.length - 1].t, '並びを直してください', 'そう伝える');
 has(alerts[alerts.length - 1].b, '40行目', '重複している行を教える');
 has(alerts[alerts.length - 1].b, 'ページのURLをLINEに送る', '足りないものを教える');
@@ -2907,7 +2907,7 @@ console.log('\n■ 右下の知らせ（トースト）は、みじかくする'
   t(T('1行目\n2行目\n3行目\n4行目').split('\n').length === 2,
     '★1行＋案内の2行だけ（2行入れると、機種によっては まだ見切れる）');
   t(T('あ'.repeat(80)).split('\n')[0].length <= 34, '  1行が長すぎるときは、そこも切る');
-  has(T('1行目\n2行目\n3行目\n4行目'), '結果らん', '  くわしくはどこを見ればよいか書く');
+  has(T('1行目\n2行目\n3行目\n4行目'), '結果らん', '  詳しくはどこを見ればよいか書く');
   t(T('みじかい1行').indexOf('ほか') === -1, '  みじかければ、そのまま');
   t(T('あ'.repeat(500)).length <= 120, '★長くても、上限で切る');
   t(T('') === '', '空でも落ちない');
@@ -3394,8 +3394,8 @@ console.log('\n■ 僕以外が合言葉を打ったとき');
   const L = F('updFunLink_');
   const got = {};
   for (let i = 0; i < 40; i++) { const u = L(); got[u] = 1; if (!/^https:\/\/(www\.youtube\.com|www\.tiktok\.com|x\.com)\//.test(u)) { ng++; console.log('  NG  リンクの形', u); } }
-  t(true, '40回えらんでも、すべて YouTube・TikTok・X のどれかのリンク');
-  t(Object.keys(got).length > 1, '  毎回おなじではない（ランダムにえらぶ）');
+  t(true, '40回選んでも、すべて YouTube・TikTok・X のどれかのリンク');
+  t(Object.keys(got).length > 1, '  毎回おなじではない（ランダムに選ぶ）');
 }
 
 
@@ -3945,7 +3945,7 @@ console.log('\n■ 📮 おつかい（クロちゃんに頼んだことを、�
    *     「毎回 長文のメッセージをlineに送らないでください、迷惑です」
    *   調べた結果が丸ごと流れていました（会場ぜんぶのぶん）。
    *   走りながら読むものなので、長いと ただの邪魔です。
-   *   くわしい中身は、ドライブの控えに置いてあります。
+   *   詳しい中身は、ドライブの控えに置いてあります。
    */
   {
     const SAY = F('updErrandSay_');
@@ -4131,7 +4131,7 @@ console.log('\n■ 📖 終わったときの知らせに、ひとことを添�
   t(an.length >= 100, '  アニメのほうも残してある（' + an.length + '通り）');
   t(new Set(en.map(x => x.en)).size === en.length, '★英語の名言に、同じ文が2つ入っていない');
   t(en.every(x => x.en && x.ja && x.by),
-    '★どれも「英文・日本語の意味・だれの言葉か」がそろっている');
+    '★どれも「英文・日本語の意味・誰の言葉か」がそろっている');
   t(en.every(x => /^[\x20-\x7E]+$/.test(x.en)), '★英文に、全角の字がまぎれていない');
   t(en.every(x => x.en.length <= 90), '  1文が長すぎるものは入れない');
   t(new Set(en.map(x => x.by)).size >= 40,
@@ -4142,8 +4142,8 @@ console.log('\n■ 📖 終わったときの知らせに、ひとことを添�
   t(F('updQuoteKind_')() === 'en', '★何も決めていなければ、英語');
   const q = Q();
   t(q.indexOf('"') === 0, '★英語のときは、英文から始まる');
-  t(q.split('\n').length === 3, '  英文・日本語の意味・だれの言葉か の3行');
-  t(q.indexOf('―') !== -1, '★だれの言葉かを必ず書く');
+  t(q.split('\n').length === 3, '  英文・日本語の意味・誰の言葉か の3行');
+  t(q.indexOf('―') !== -1, '★誰の言葉かを必ず書く');
 
   // アニメに切り替え
   t(F('updQuoteKindSet_')('anime') === 'anime', 'アニメに切り替えられる');
@@ -4400,12 +4400,12 @@ console.log('\n■ 自動の「とりこみ かんりょう」は、1行だけ�
     '★何が古いままなのかを言う（LINEが前のままになる原因）', w);
   t(w.split('\n').length <= 5, '★長くしない（' + w.split('\n').length + '行）', w);
 
-  // しくじったときは、これまでどおり くわしく
+  // しくじったときは、これまでどおり 詳しく
   ctx.pu.length = 0;
   T('じどう', '❌ 書き込めませんでした（400）');
   const y = String(ctx.pu[0].msgs[0].text);
   t(y.indexOf('書き込めませんでした') !== -1,
-    '★しくじったときは、くわしく出す（原因が分からないと直せない）');
+    '★しくじったときは、詳しく出す（原因が分からないと直せない）');
 
   /*
    * ★スプシのボタンから押したときも、短くすること（ご指示）。
@@ -4679,7 +4679,7 @@ console.log('\n■ 自動の知らせの2行目に、そのバージョンが出
   ctx.pu.length = 0;
   T('じどう', '❌ 書き込めませんでした（400）');
   t(String(ctx.pu[0].msgs[0].text).indexOf('書き込めませんでした') !== -1,
-    '★しくじったときは、これまでどおり くわしく');
+    '★しくじったときは、これまでどおり 詳しく');
 
   /*
    * ★バージョンの行が無いとき（古い形の文が来たとき）でも、知らせは出す。
@@ -7922,6 +7922,17 @@ console.log('\n■ 「版が満杯」かどうかを、確かめられること�
     '★★★LINEの受け口が動かしている版を、報告の紙に出す');
   t(/ep\.webApp\.url === mine/.test(u),
     '　 受け口の住所と同じ公開を さがして、その版を出す');
+}
+
+console.log('\n■ 日報の写真（ご指摘・2026/12/08）');
+{
+  const u = fs.readFileSync(path.join(__dirname, '..', '005-Updater.gs'), 'utf8');
+  /* ★1回に1枚だと、3枚置かれたとき 読み終わるまで30分かかり、
+       画面には「読んでいます…」が出たままで「動いていない」と見えた。 */
+  t(/function nippoOne_\(\)/.test(u), '★★★1枚ずつ読む係を分けた');
+  t(/for \(let pass = 0; pass < 3; pass\+\+\)/.test(u), '★★★1回に3枚まで読む');
+  t(/\(Date\.now\(\) - t0\) > 100000/.test(u),
+    '★★★100秒をこえたら その回はやめる（6分で切られないため）');
 }
 
 console.log(ng ? '\n✗ ' + ng + '件 失敗\n' : '\n✓ すべて通りました\n');

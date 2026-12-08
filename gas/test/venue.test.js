@@ -1976,7 +1976,7 @@ console.log('\n■ ワントゥワンは、詳細まで開いて「徹夜」を�
   const today = new Date();
   const md = (today.getMonth() + 1) + '月' + today.getDate() + '日';
   const listing = '<html><p>' + md + '</p><p>バラシ 22:00</p>' +
-                  '<a href="https://onetoone-jp.com/detail.php?id=1">くわしく</a>' +
+                  '<a href="https://onetoone-jp.com/detail.php?id=1">詳しく</a>' +
                   '<p>' + 'あ'.repeat(600) + '</p></html>';
   const detail = '<html><p>' + md + '</p><p>公演名：ＢＡＢＹＭＯＮＳＴＥＲ</p>' +
                  '<p>作業：搬出　徹夜作業となります</p><p>2日目／3日間</p>' +
@@ -3493,7 +3493,7 @@ console.log('\n■ 📈🎪 絵文字ひとつで、選んでから出す（ご�
   // 🎪 の画面
   const evm = JSON.stringify(ctx.vnEvPickMsg_());
   has(evm, '🎪 イベント通知（確認用）', '★「🎪」で、日付を選ぶ画面が出る');
-  has(evm, '"type":"datetimepicker"', '★LINEの日付えらび（カレンダー）を出す');
+  has(evm, '"type":"datetimepicker"', '★LINEの日付選び（カレンダー）を出す');
   has(evm, '"mode":"date"', '  日付だけを選ぶ形');
   eq(/"max":"\d{4}-\d{2}-\d{2}"/.test(evm), true, '★1ヶ月先までしか選べないようにする');
 
@@ -4289,7 +4289,7 @@ console.log('\n■ いま、調べられている場所（ご依頼・2026/11/15
   ok(ctx2.vnBuzzSum_(null) === null, '　 読めなければ null');
 }
 
-console.log('\n■ イベントの くわしいこと（ご依頼・2026/11/16）');
+console.log('\n■ イベントの 詳しいこと（ご依頼・2026/11/16）');
 {
   const ok = (v, msg, more) => eq(!!v, true, msg + (more ? '　→ ' + more : ''));
   const src = fs.readFileSync(path.join(__dirname, '..', '006-Venue.gs'), 'utf8');
@@ -4350,9 +4350,9 @@ console.log('■ USJ の閉園時刻');
     ] }] };
 
   eq(ctx.vnUsjPick_(real, '2026-11-16'), { open: '09:00', close: '22:00' },
-     '★★★その日の開園・閉園を、正しくえらぶ');
+     '★★★その日の開園・閉園を、正しく選ぶ');
   eq(ctx.vnUsjPick_(real, '2026-11-20'), { open: '08:30', close: '19:00' },
-     '★★★日によって時刻が違っても、その日のぶんをえらぶ');
+     '★★★日によって時刻が違っても、その日のぶんを選ぶ');
   eq(ctx.vnUsjPick_(real, '2026-12-25'), null,
      '★★★載っていない日は、出さない（勝手に決めない）');
   eq(ctx.vnUsjPick_(null, '2026-11-16'), null, '　 中身が無くても落ちない');

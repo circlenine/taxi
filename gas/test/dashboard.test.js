@@ -25,7 +25,7 @@ let cfgVals = {}, infoVals = {}, opened = [], created = 0;
 vm.runInContext('function cfg_(k){ return cfgGet(k); }', ctx);
 ctx.cfgGet = k => (k in cfgVals ? cfgVals[k] : '');
 
-// 001-Code.gs の「控えらん」の写し（このテストは 003 しか読み込まないため）
+// 001-Code.gs の「控選ん」の写し（このテストは 003 しか読み込まないため）
 vm.runInContext(`
   var INFO_COL = 9;
   var INFO_ROW = { GROUP:1, DASHBOARD:2, WEBAPP:3, DIAG:4, UPDATE:5, AUTO:6, EVENT:7, READ:8, NEWIDS:9 };
@@ -356,9 +356,9 @@ console.log('\n■ 乗り場名を押すと、Googleマップへ飛ぶ');
   ctx.lrMapLinkOn_ = function () { return true; };
   const u = U('新地4');
   eq(u.indexOf('https://www.google.com/maps/search/') === 0, true,
-     '★Googleマップの「さがす」ページへ飛ばす');
+     '★Googleマップの「探す」ページへ飛ばす');
   eq(u.indexOf(encodeURIComponent('新地4 大阪')) !== -1, true,
-     '★さがす言葉に「大阪」を足す（同じ名前が全国にあるため）');
+     '★探す言葉に「大阪」を足す（同じ名前が全国にあるため）');
   eq(u.indexOf('@') === -1, true, '★こちらで勝手に、地図の点（緯度経度）を決めない');
   eq(U(''), '', '名前が無ければ、飛び先も作らない');
   eq(U('   '), '', '空白だけでも、作らない');

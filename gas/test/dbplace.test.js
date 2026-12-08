@@ -151,16 +151,16 @@ console.log('■ 登録があるものだけ、リンクを張る');
   ctx.dbPlace_(r2, '梅田');
   ok(r2.rich && r2.rich.text === '梅田', '未登録でも、名前は必ず残る', r2);
   ok(linkOf(r2).indexOf('https://www.google.com/maps/search/') === 0,
-     '★未登録 → その名前で「さがす」ページへ飛ばす', linkOf(r2));
+     '★未登録 → その名前で「探す」ページへ飛ばす', linkOf(r2));
 
   const r3 = fakeRange();
   ctx.dbPlace_(r3, 'ｺﾅﾝ像');
   ok(r3.rich && r3.rich.text === 'ｺﾅﾝ像', '表にすら無い乗り場も、名前は必ず残る', r3);
   ok(linkOf(r3).indexOf('https://www.google.com/maps/search/') === 0,
-     '  そちらも「さがす」ページへ飛ばす', linkOf(r3));
+     '  そちらも「探す」ページへ飛ばす', linkOf(r3));
 }
 
-console.log('■ 自動でさがした「住所」は、絶対にリンクにしない（さがす形なら張る）');
+console.log('■ 自動でさがした「住所」は、絶対にリンクにしない（探す形なら張る）');
 {
   /*
    * ★ここは決まりが変わりました（まーく様のご指示）。
@@ -176,17 +176,17 @@ console.log('■ 自動でさがした「住所」は、絶対にリンクにし
    */
   const ctx = makeCtx();
   ctx.mapLoadRegistry_(fakeSS([]));            // 登録表が無い状態
-  ok(typeof ctx.mapUrlFor_ === 'function', '前提：自動でさがす仕掛けは動く状態にある');
+  ok(typeof ctx.mapUrlFor_ === 'function', '前提：自動で探す仕掛けは動く状態にある');
   const r = fakeRange();
   ctx.dbPlace_(r, '新地4');
   const link = r.rich && r.rich.links && r.rich.links[0] ? r.rich.links[0][2] : '';
   ok(r.rich && r.rich.text === '新地4', '★登録が無くても、名前は必ず残る', r);
   ok(link.indexOf('https://www.google.com/maps/search/') === 0,
-     '★登録が無ければ、その名前で「さがす」ページへ飛ばす', link);
+     '★登録が無ければ、その名前で「探す」ページへ飛ばす', link);
   ok(link.indexOf('@') === -1,
      '★こちらで勝手に、地図の点（緯度経度）を決めない', link);
   ok(link.indexOf(encodeURIComponent('大阪')) !== -1,
-     '  さがす言葉に「大阪」を足す（同じ名前が全国にあるため）', link);
+     '  探す言葉に「大阪」を足す（同じ名前が全国にあるため）', link);
 }
 
 console.log('■ 名前のゆれを吸収する');
@@ -327,7 +327,7 @@ console.log('\n■ いまは、乗り場名にリンクを付けない（ご指�
   ctx.lrMapLinkOn_ = function () { return vm.runInContext('LR_MAP_LINK_USE', ctx) === true; };
   ok(vm.runInContext('LR_MAP_LINK_USE', ctx) === false,
      '★既定は「リンクを付けない」（おかしいものが多かったため）');
-  ok(ctx.mapSearchUrl_('新地4') === '', '★さがすリンクも作らない');
+  ok(ctx.mapSearchUrl_('新地4') === '', '★探すリンクも作らない');
   ok(ctx.mapRegisteredUrl_('新地4') === '', '★登録してあるものも、いまは使わない');
   const r = fakeRange();
   ctx.dbPlace_(r, '新地4', {});

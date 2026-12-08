@@ -296,11 +296,11 @@ console.log('■ 天気が取れなくても、ほかはそのまま出る');
   ok(html.indexOf('A</b>') !== -1, '天気が読めなくても、場所は出る');
 }
 
-console.log('■ 地図は「さがす」形（番地まで当てない）');
+console.log('■ 地図は「探す」形（番地まで当てない）');
 {
   const u = H.hotMap('新地7');
   ok(u.indexOf('https://www.google.com/maps/search/?api=1&query=') === 0, '検索の形', u);
-  ok(u.indexOf(encodeURIComponent('大阪 新地7')) !== -1, '大阪を付けてさがす', u);
+  ok(u.indexOf(encodeURIComponent('大阪 新地7')) !== -1, '大阪を付けて探す', u);
 }
 
 console.log('■ 画面への組み込み（押すところ・描くところ）');
