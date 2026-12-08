@@ -1,5 +1,5 @@
 {
- "at": "2026-12-08 14:08",
+ "at": "2026-12-08 14:53",
  "ver": "U204ver / V139ver",
  "sync": {
   "at": "12-08 09:38",
@@ -44,10 +44,10 @@
   }
  ],
  "web": true,
- "beat": "12-08 14:01",
- "beatMin": 7,
+ "beat": "12-08 14:51",
+ "beatMin": 2,
  "stop": false,
- "budMin": 42,
+ "budMin": 43,
  "budMax": 90,
  "budStop": 60,
  "verNo": 396,
