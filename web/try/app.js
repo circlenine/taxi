@@ -5415,8 +5415,18 @@ function bannerCard(){
  *  ★時計と同じで、**1つの時計だけ**を動かします（画面を作り直しても
  *    立て直しません）。立て直すと、どんどん速くなります。
  * ================================================================ */
-/* 「ははは」が左へ流れるぶん（CSS の hhfx の -11px と そろえます） */
+/* 「ははは」が左へ流れるぶん（一番 広いとき） */
 const HF_FX_FLOW = 11;
+/* 字の大きさ。入らないときは小さくしますが、9pxより下げません
+   （暗い車内で読めなくなるため・2026/11/15 の決まり） */
+const HF_FX_MAX = 11.5;
+const HF_FX_MIN = 9;
+/* 時計とのあいだに、必ずあける余白 */
+const HF_FX_GAP = 4;
+/* 出るとき 一番 大きくなる倍率（CSS の hhfx の 1.12 と そろえます）。
+   右はしを軸に大きくなるので、**左へ 12％ ぶん広がります**。
+   ここを数に入れ忘れると、一番細い機種で 時計に1px かぶります。 */
+const HF_FX_ZOOM = 1.12;
 let hFaceT_ = 0;
 function hFaceStart_(){
   const el = document.getElementById('hFace');
@@ -5472,14 +5482,45 @@ function hFaceSay_(el, fx){
     fx.classList.remove('go');
     /* いちど外してから付け直すと、またはじめから出ます */
     void fx.offsetWidth;
-    /* 字の幅（＋左へ流れるぶん 11px）が入るかを測ります */
-    const w = (fx.scrollWidth || 0) + HF_FX_FLOW;
-    if (!w) return;
+    /*
+     * ★★★ 入らないからといって、出さないのは間違いでした
+     *   （ご指摘・2026/12/08「はははの処理はどうしたんですか…」）。
+     *   「時計に重ねない」ことだけを見て、**細い機種では1回も
+     *   出していません**でした。出ないものは、直したことになりません。
+     *
+     *   いまは **入るように縮めて、必ず出します**。
+     *   ・字は顔のまん中から出るので、顔に重なるぶんは使ってよい
+     *   ・それでも狭ければ、字を小さくする（9pxが下限）
+     *   ・左へ流れるぶんも、空いているぶんだけにする
+     */
     const cl = document.getElementById('hclock');
+    const eb = el.getBoundingClientRect();
+    const faceW = eb.width || 26;
     const room = cl
-      ? (el.getBoundingClientRect().left - cl.getBoundingClientRect().right)
+      ? (eb.left - cl.getBoundingClientRect().right)
       : 0;
-    if (room >= w) fx.classList.add('go');
+    /* 時計には、4pxの余白をあけて 絶対に重ねません */
+    const gap = Math.max(0, room - HF_FX_GAP);
+    fx.style.fontSize = '';
+    fx.style.right = '';
+    const w0 = fx.scrollWidth || 0;
+    if (!w0) return;
+    /* ①まず顔のまん中から出します。②入らなければ、顔の右はしまで下げます
+         （顔の上に重ねるぶんには、誰の邪魔にもなりません） */
+    let right = Math.round(faceW / 2);
+    let space = gap + (faceW - right);
+    const need = w0 * HF_FX_ZOOM;              /* 大きくなったときの幅 */
+    if (need > space) { right = 0; space = gap + faceW; }
+    fx.style.right = right + 'px';
+    /* ③それでも入らなければ、字を小さくします（9pxが下限） */
+    let fs = HF_FX_MAX;
+    if (need > space) fs = Math.max(HF_FX_MIN, HF_FX_MAX * space / need);
+    fx.style.fontSize = fs.toFixed(1) + 'px';
+    const w = (fx.scrollWidth || w0) * HF_FX_ZOOM;
+    /* 左へ流れるぶんは、空いているぶんだけ（はみ出させない） */
+    const flow = Math.max(0, Math.min(HF_FX_FLOW, space - w));
+    fx.style.setProperty('--hfxX', (-flow).toFixed(1) + 'px');
+    fx.classList.add('go');
   } catch (e) {}
 }
 

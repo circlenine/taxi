@@ -5883,7 +5883,9 @@ console.log('\n■ 走る車のグレード（ご指示・2026/11/25）');
            フェードイン、ズームアップで出てくる状態です」）。
        1文字ずつ縮めても、3つの「は」は離れたままで、
        顔の上には集まりません。だから顔から出て見えませんでした。 */
-  t(/\.hface \.hhfx\{left:auto;right:17px;top:8px;transform-origin:100% 50%;opacity:0\}/
+  /* ★right は JS が入れます（顔のまん中〜右はし）。
+       ちぢむ中心が「かたまりの右はし＝顔の上」なのは、変わりません。 */
+  t(/\.hface \.hhfx\{left:auto;right:13px;top:8px;transform-origin:100% 50%;opacity:0;/
       .test(css2()),
     '★★★ちぢむ中心を、かたまりの右はし＝顔の上にする');
   t(/\.hface \.hhfx\.go\{animation:hhfx /.test(css2()),
@@ -5892,14 +5894,16 @@ console.log('\n■ 走る車のグレード（ご指示・2026/11/25）');
     '★★★顔の上から、小さく現れる（0.15倍）');
   t(/24% \{opacity:1;transform:scale\(1\.12\) translate\(0,0\)\}/.test(css2()),
     '　 ぐっと大きくなる（ズームアップ）');
-  t(/100%\{opacity:0;transform:scale\(\.94\) translate\(-11px,-14px\)\}/.test(css2()),
+  t(/100%\{opacity:0;transform:scale\(\.94\) translate\(var\(--hfxX\),-14px\)\}/.test(css2()),
     '★★★左上へ流れながら、ふわっと消える（フェードアウト）');
   t(/\.hface \.hhfx\.go i\{animation:hhfxi /.test(css2()) &&
     /\.hface \.hhfx\.go i:nth-child\(2\)\{animation-delay:\.12s\}/.test(css2()),
     '　 3つの「は」が、1つずつ遅れて濃くなる');
+  /* ★「出さない」のは間違いでした（ご指摘・2026/12/08）。
+       いまは **入るように縮めて、必ず出します**。時計には重ねません。 */
   t(/function hFaceSay_\(el, fx\)/.test(app) &&
-    /if \(room >= w\) fx\.classList\.add\('go'\);/.test(app),
-    '★★★入る場所が無ければ、出さない（時計に重ねない）');
+    /const gap = Math\.max\(0, room - HF_FX_GAP\);/.test(app),
+    '★★★時計に重ねない（4pxあける）');
   t(/const HF_FX_FLOW = 11;/.test(app),
     '　 左へ流れるぶんも、測りに入れる');
   t(!/min-width:68px/.test(css2()),
@@ -7349,6 +7353,29 @@ console.log('\n■ 1画面に収める（ご指示・2026/12/08）');
     '★★★お知らせの「使い方」は たたんである');
   t(/'<div class="card" data-shut="1"><h2>マップ一覧/.test(app),
     '★★★地図の「マップ一覧」は たたんである');
+}
+
+console.log('\n■ 上の帯の「ははは」（ご指摘・2026/12/08）');
+{
+  const css5 = css2();
+  /* ★入らないからといって「出さない」のは間違いだった。
+       細い機種（320〜375px）では、1回も出ていなかった。 */
+  t(!/if \(room >= w\) fx\.classList\.add\('go'\);/.test(app),
+    '★★★「場所が無ければ出さない」をやめた');
+  t(/const HF_FX_MIN = 9;/.test(app), '★★★字は9pxより小さくしない');
+  t(/const HF_FX_GAP = 4;/.test(app), '★★★時計とのあいだに4pxあける');
+  t(/const HF_FX_ZOOM = 1\.12;/.test(app),
+    '★★★大きくなる倍率も数に入れる（入れ忘れると1px かぶる）');
+  t(/if \(need > space\) \{ right = 0; space = gap \+ faceW; \}/.test(app),
+    '★★★狭いときは、顔の上まで使う');
+  t(/fs = Math\.max\(HF_FX_MIN, HF_FX_MAX \* space \/ need\);/.test(app),
+    '★★★それでも入らなければ、字を小さくする');
+  t(/fx\.style\.setProperty\('--hfxX'/.test(app),
+    '★★★左へ流れるぶんは、空いているぶんだけ');
+  t(/100%\{opacity:0;transform:scale\(\.94\) translate\(var\(--hfxX\),-14px\)\}/.test(css5),
+    '★★★流れるぶんを、見た目の側でも受け取る');
+  t(/\.hface \.hhfx i\{font-size:inherit/.test(css5),
+    '　 字の大きさは、外から変えられる');
 }
 
 console.log(fail ? ('\n☓ ' + fail + '件 こけました') : '\n全テスト通過');
