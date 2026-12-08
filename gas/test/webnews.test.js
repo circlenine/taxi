@@ -7428,5 +7428,20 @@ console.log('\n■「この時間だけで並べる」（ご指摘・2026/12/08�
     '★★★字が先、【全時間に戻す】は右はし');
 }
 
+console.log('\n■ 催しの題（ご指摘・2026/12/08）');
+{
+  /* ★USJに「営業時間」とだけ出ていた。会場の名前と、すぐ上の
+       「09:00 開園 ／ 閉園 20:30」で、言うことは全部 出ている。 */
+  t(/const EV_T_NG = \['営業時間', '営業', '開園時間', '開館時間'\];/.test(app),
+    '★★★何も分からない題は、出さない');
+  t(/function evTitleTxt_\(x\)\{/.test(app), '　 その見分けをする係がある');
+  t(/\$\{evTitleTxt_\(x\) \? `<div class="evt">/.test(app),
+    '★★★題が無いときは、空の行も出さない');
+  const V = fs.readFileSync(path.join(__dirname, '..', '006-Venue.gs'), 'utf8');
+  t(!/title: "営業時間",/.test(V), '★★★仕組みの側でも、その題を作らない');
+  t(/\(r\.events\[0\]\.title \|\| r\.events\[0\]\.venue \|\| ""\)/.test(V),
+    '　 読み取り状況では、会場の名前で代わりにする');
+}
+
 console.log(fail ? ('\n☓ ' + fail + '件 こけました') : '\n全テスト通過');
 process.exit(fail ? 1 : 0);

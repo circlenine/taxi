@@ -14363,6 +14363,21 @@ function evRows(day, slim){
   return out + evHidNote(sp.hid);
 }
 
+/*
+ * 催しの題。何も分かることが増えない題は、出しません
+ * （ご指摘・2026/12/08「USJの、この営業時間、とだけ書かれてるのなんですか？」）。
+ * ★会場の名前と、すぐ上の時刻で言い切っているものを、もう一度 書かない。
+ * ★仕組みの側でも出さないように直しましたが、すでに置かれた
+ *   イベントの紙には残っているので、画面の側でも落とします。
+ */
+const EV_T_NG = ['営業時間', '営業', '開園時間', '開館時間'];
+function evTitleTxt_(x){
+  const t = String((x && x.t) || '').trim();
+  if (!t) return '';
+  if (EV_T_NG.indexOf(t) !== -1) return '';
+  return t;
+}
+
 /** 1件ずつの札（slim のときは、詳しいこととリンクを出しません） */
 function evCards(list, slim){
   return list.map(x => `<div class="evrow">
@@ -14370,7 +14385,9 @@ function evCards(list, slim){
            ここでくり返すと、字が増えるだけです。 -->
     <div class="evhead">${esc(x.v || '')}</div>
     ${evTimeLine(x)}
-    <div class="evt">${esc(x.t || '')}</div>
+    <!-- ★題の無い催し（USJなど）では、空の行を出しません
+           （ご指摘・2026/12/08）。空の行でも、その分の余白は空きます。 -->
+    ${evTitleTxt_(x) ? `<div class="evt">${esc(evTitleTxt_(x))}</div>` : ''}
     ${x.r ? `<div class="evsub">${esc(x.r)}</div>` : ''}
     ${slim ? '' : evDetail(x) + `<div class="evlinks evart">
       ${evArtHTML(x)}

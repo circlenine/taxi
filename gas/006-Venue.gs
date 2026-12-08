@@ -2,7 +2,11 @@
  * ================================================================
  *  会場・イベント情報あつめ（006-Venue.gs）
  *
- *  ★★★  V138ver  （2026/12/08）  ★★★
+ *  ★★★  V139ver  （2026/12/08）  ★★★
+ *
+ *  [V139ver]
+ *  ・🎢 USJ の「営業時間」という題を、出さないようにした
+ *    ★会場の名前と、開園・閉園の時刻で、言うことは全部 出ている。
  *
  *  [V138ver]
  *  ・公式LINEに 🎪 と送ると、その場でイベントが返るようにした
@@ -1971,7 +1975,7 @@
  */
 
 /** このファイルのバージョン */
-const VN_VERSION = "V138ver";
+const VN_VERSION = "V139ver";
 
 /*
  * ★催しの名前ではなく「ページの名前」だと分かる言葉
@@ -4434,7 +4438,9 @@ function vnProbeOne_(src, now) {
       if (!r) continue;
       if (r.note && !note) note = r.note;
       if (r.events.length) {
-        if (n < 3) L.push("　" + vnDateLabel_(d) + "　" + r.events[0].title);
+        /* 題の無い催し（USJなど）は、会場の名前で代わりにします */
+        if (n < 3) L.push("　" + vnDateLabel_(d) + "　" +
+          (r.events[0].title || r.events[0].venue || ""));
         n += r.events.length;
       }
     }
@@ -9325,9 +9331,12 @@ function vnScrapeUsj_(src, day) {
   const nm = src.venue || src.name;
   out.events.push({
     venue: nm, kind: "event", icon: "🎢",
-    /* ★題は短くします（2026/11/17）。
-         時刻は すぐ上の行に出るので、題にも書くと同じことが2回ならびます。 */
-    title: "営業時間",
+    /* ★題は出しません（ご指摘・2026/12/08
+         「USJの、この営業時間、とだけ書かれてるのなんですか？」）。
+       会場の名前（ユニバーサル・スタジオ・ジャパン）と、
+       すぐ上の「09:00 開園 ／ 閉園 20:30」で、言うことは全部 出ています。
+       そこに「営業時間」と足しても、何も分かることが増えません。 */
+    title: "",
     artist: "",
     dinner: false,
     /* ★開園は、根拠として残すだけです。車を着けるのは閉園のほうです。 */
