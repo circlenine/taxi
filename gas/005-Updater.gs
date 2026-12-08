@@ -2,7 +2,11 @@
  * ================================================================
  *  コードの自動更新（005-Updater.gs）
  *
- *  ★★★  U205ver  （2026/12/08）  ★★★
+ *  ★★★  U206ver  （2026/12/08）  ★★★
+ *
+ *  [U206ver]
+ *  ・会場の読み取り状況を、こちらから書き直せるようにした（venue-probe）
+ *    ★夜中に1回だけだと、紙が古いままかを こちらから確かめられない。
  *
  *  [U205ver]
  *  ・報告の紙に「会場の紙を、最後に書き直した日」を出した
@@ -2177,7 +2181,7 @@
  * ================================================================
  */
 
-const UPD_VERSION = "U205ver";
+const UPD_VERSION = "U206ver";
 
 /** ドライブ上の置き場所（GitHubを使わないときの読み元） */
 const UPD_FOLDER  = "taxi-gas";
@@ -13956,6 +13960,16 @@ const UPD_ERRAND_OK = {
    */
   "ledger-export": "スプシの記録を書き出して、ドライブに置く",
   "web-events":  "イベント情報を、TAXI NOTE（ウェブ）に渡す",
+  /*
+   * ★会場の紙（読み取り状況・中身）を、いま書き直します。
+   *   ふだんは夜中（2〜5時台）に ひとりでに書き直しますが、
+   *   古いままかどうかを こちらから確かめたいことがあります。
+   *   ★外へ聞きにいくので、持ち時間を使います。ふだんは頼みません。
+   *   ★使い方（errand.json）
+   *     { "do": ["venue-probe"] }                … 読み取り状況だけ
+   *     { "do": ["venue-probe"], "dump": true }  … 中身も作り直す
+   */
+  "venue-probe": "会場の読み取り状況を、いま書き直す",
   "web-sync-try": "スプシ→台帳の下見（入れずに、件数だけ数える）",
   "web-sync-go":  "スプシ→台帳へ、ほんとうに移す",
   /*
@@ -14535,6 +14549,25 @@ function updErrandTick_() {
         out = vnFeedPush_(true) ? "📡 イベント情報を台帳へ渡しました。"
                             : "📡 渡せませんでした（控えを見てください）。";
       } else out = "イベント情報を渡す係が、まだ入っていません。";
+    } else if (task === "venue-probe") {
+      /*
+       * ★紙が古いままだと、それを見て「読めています」と言ってしまい、
+       *   嘘を配ることになります。だから、こちらから書き直せる道を
+       *   1つ残しておきます（ふだんは夜中に ひとりでに書き直します）。
+       */
+      if (typeof vnProbeAll === "function") {
+        vnProbeAll();
+        out = "🔎 会場の読み取り状況を 書き直しました。";
+        if (j && j.dump && typeof vnDumpAll === "function") {
+          vnDumpAll();
+          out += " 中身も作り直しました。";
+        }
+        /* 夜中のぶんを、二度やらないようにします */
+        try {
+          const d2 = Utilities.formatDate(new Date(), "Asia/Tokyo", "yyyy-MM-dd");
+          PropertiesService.getScriptProperties().setProperty("VN_PROBE_DONE", d2);
+        } catch (e9) {}
+      } else out = "会場を調べる係が、まだ入っていません。";
     } else if (task === "ledger-export") {
       /*
        * ★スプシの記録を、台帳に貼れる形で書き出します。
