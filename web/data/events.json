@@ -1,88 +1,6 @@
 {
- "at": "2026-12-09 00:08",
+ "at": "2026-12-09 15:08",
  "days": [
-  {
-   "d": "2026-12-08",
-   "list": [
-    {
-     "v": "京セラドーム大阪",
-     "t": "藤井風（搬入（初日））　📅 公演は 12/10 から4日間［コンサート］",
-     "k": "hanyu",
-     "s": "",
-     "e": "",
-     "g": false,
-     "sk": "",
-     "ek": "",
-     "a": "",
-     "r": "",
-     "u": "https://onetoone-jp.com/schedule.php",
-     "al": [
-      {
-       "l": "name",
-       "u": "",
-       "n": "藤井風"
-      },
-      {
-       "l": "公式サイト",
-       "u": "https://fujiikaze.com/"
-      },
-      {
-       "l": "X",
-       "u": "https://x.com/FujiiKaze"
-      },
-      {
-       "l": "Instagram",
-       "u": "https://www.instagram.com/fujiikaze/"
-      },
-      {
-       "l": "YouTube",
-       "u": "https://www.youtube.com/channel/UCNIy6zQyP7SuLEIaiwymfUA"
-      }
-     ],
-     "au": "20代～40代の女性が中心。熱心なファンが多く、幅広い年齢層から支持されている。",
-     "kn": "今回のツアーは「Best of Fujii Kaze」というタイトルで、初のベスト盤を携えた内容です。",
-     "av": "",
-     "cap": 36000
-    },
-    {
-     "v": "SkyシアターMBS",
-     "t": "ミュージカル『RENT』（搬入（初日））　📅 公演は 12/11 から4日間［舞台］",
-     "k": "hanyu",
-     "s": "",
-     "e": "",
-     "g": false,
-     "sk": "",
-     "ek": "",
-     "a": "",
-     "r": "",
-     "u": "https://onetoone-jp.com/schedule.php",
-     "al": [],
-     "au": "20代から40代が中心。女性比率が7割から8割と非常に高い。",
-     "kn": "今回の日本版キャストは総入れ替えに近い大規模な刷新で、ファンの間でも非常に期待が高まっています。",
-     "av": "",
-     "cap": 0
-    },
-    {
-     "v": "フェスティバルホール",
-     "t": "松任谷由実 THE WORMHOLE TOUR 2025-26",
-     "k": "event",
-     "s": "18:30",
-     "e": "21:00",
-     "g": true,
-     "sk": "開演",
-     "ek": "",
-     "a": "",
-     "r": "📅 2日中の初日",
-     "u": "https://www.festivalhall.jp/events/list/2026/12/",
-     "al": [],
-     "au": "40代から60代が中心。男女比は4対6で女性ファンがやや多め。",
-     "kn": "今回のツアーは50年を超えるキャリアの集大成的な演出が話題で…",
-     "av": "",
-     "cap": 2700
-    }
-   ],
-   "last": true
-  },
   {
    "d": "2026-12-09",
    "list": [
@@ -98,64 +16,6 @@
      "a": "",
      "r": "",
      "u": "https://suitacityfootballstadium.jp/schedule/",
-     "al": [],
-     "au": "",
-     "kn": "",
-     "av": "",
-     "cap": 0
-    },
-    {
-     "v": "京セラドーム大阪",
-     "t": "藤井風（搬入（初日））　📅 公演は 12/10 から4日間［コンサート］",
-     "k": "hanyu",
-     "s": "",
-     "e": "",
-     "g": false,
-     "sk": "",
-     "ek": "",
-     "a": "",
-     "r": "",
-     "u": "https://onetoone-jp.com/schedule.php",
-     "al": [
-      {
-       "l": "name",
-       "u": "",
-       "n": "藤井風"
-      },
-      {
-       "l": "公式サイト",
-       "u": "https://fujiikaze.com/"
-      },
-      {
-       "l": "X",
-       "u": "https://x.com/FujiiKaze"
-      },
-      {
-       "l": "Instagram",
-       "u": "https://www.instagram.com/fujiikaze/"
-      },
-      {
-       "l": "YouTube",
-       "u": "https://www.youtube.com/channel/UCNIy6zQyP7SuLEIaiwymfUA"
-      }
-     ],
-     "au": "",
-     "kn": "",
-     "av": "",
-     "cap": 36000
-    },
-    {
-     "v": "ユニバーサル・スタジオ・ジャパン",
-     "t": "",
-     "k": "event",
-     "s": "09:00",
-     "e": "21:00",
-     "g": false,
-     "sk": "開園",
-     "ek": "閉園",
-     "a": "20:45 に着ける（終演 21:00 の15分前）",
-     "r": "",
-     "u": "https://www.usj.co.jp/web/ja/jp",
      "al": [],
      "au": "",
      "kn": "",
@@ -179,6 +39,82 @@
      "kn": "今回のツアーは50年を超えるキャリアの集大成的な演出が話題で…",
      "av": "",
      "cap": 2700
+    },
+    {
+     "v": "京セラドーム大阪",
+     "t": "藤井風（搬入（初日））　📅 公演は 12/10 から4日間［コンサート］",
+     "k": "hanyu",
+     "s": "",
+     "e": "",
+     "g": false,
+     "sk": "",
+     "ek": "",
+     "a": "",
+     "r": "",
+     "u": "https://onetoone-jp.com/schedule.php",
+     "al": [
+      {
+       "l": "name",
+       "u": "",
+       "n": "藤井風"
+      },
+      {
+       "l": "公式サイト",
+       "u": "https://fujiikaze.com/"
+      },
+      {
+       "l": "X",
+       "u": "https://x.com/FujiiKaze"
+      },
+      {
+       "l": "Instagram",
+       "u": "https://www.instagram.com/fujiikaze/"
+      },
+      {
+       "l": "YouTube",
+       "u": "https://www.youtube.com/channel/UCNIy6zQyP7SuLEIaiwymfUA"
+      }
+     ],
+     "au": "",
+     "kn": "",
+     "av": "",
+     "cap": 36000
+    },
+    {
+     "v": "SkyシアターMBS",
+     "t": "ミュージカル『RENT』（搬入（初日））　📅 公演は 12/11 から4日間［舞台］",
+     "k": "hanyu",
+     "s": "",
+     "e": "",
+     "g": false,
+     "sk": "",
+     "ek": "",
+     "a": "",
+     "r": "",
+     "u": "https://onetoone-jp.com/schedule.php",
+     "al": [],
+     "au": "20代から40代が中心。女性比率が7割から8割と非常に高い。",
+     "kn": "今回の日本版キャストは総入れ替えに近い大規模な刷新で、ファンの間でも非常に期待が高まっています。",
+     "av": "",
+     "cap": 0
+    },
+    {
+     "v": "ユニバーサル・スタジオ・ジャパン",
+     "t": "",
+     "k": "event",
+     "s": "09:00",
+     "e": "21:00",
+     "g": false,
+     "sk": "開園",
+     "ek": "閉園",
+     "a": "20:45 に着ける（終演 21:00 の15分前）",
+     "r": "",
+     "u": "https://www.usj.co.jp/web/ja/jp",
+     "al": [],
+     "au": "",
+     "kn": "",
+     "av": "",
+     "cap": 0
     },
     {
      "v": "BIGCAT",
@@ -236,6 +172,24 @@
      "al": [],
      "au": "",
      "kn": "",
+     "av": "",
+     "cap": 0
+    },
+    {
+     "v": "SkyシアターMBS",
+     "t": "ミュージカル『RENT』（搬入（初日））　📅 公演は 12/11 から4日間［舞台］",
+     "k": "hanyu",
+     "s": "",
+     "e": "",
+     "g": false,
+     "sk": "",
+     "ek": "",
+     "a": "",
+     "r": "",
+     "u": "https://onetoone-jp.com/schedule.php",
+     "al": [],
+     "au": "20代から40代が中心。女性比率が7割から8割と非常に高い。",
+     "kn": "今回の日本版キャストは総入れ替えに近い大規模な刷新で、ファンの間でも非常に期待が高まっています。",
      "av": "",
      "cap": 0
     },
