@@ -7540,7 +7540,7 @@ console.log('\n■ ログイン前には使い方の本文をその場で読め�
   t(focusReturned, '閉じた後は元の全文ボタンに戻る');
 
   const fields = {};
-  for (const id of ['email','pw','go','msg','toForgot']) fields[id] = new EventTarget();
+  for (const id of ['email','pw','go','msg']) fields[id] = new EventTarget();
   const markup = '<section id="loginGuide"></section>';
   const loginDom = {
     body:{innerHTML:markup},

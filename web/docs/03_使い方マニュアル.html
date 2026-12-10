@@ -135,19 +135,21 @@ footer{margin-top:60px;padding-top:18px;border-top:1px solid var(--line);
 <table>
 <tr><th style="width:26%">やりたいこと</th><th>やり方</th></tr>
 <tr><td><b>表示名を変える</b></td><td>「自分の設定」の表示名を書き換えて保存。台帳の「記録者」欄に出る名前です。</td></tr>
-<tr><td><b>パスワードを変える</b></td><td>「パスワードを変える」に2回入力して保存。<b>仮パスワードのままにしないこと。</b></td></tr>
 <tr><td><b>誰がどれだけ記録しているか見る</b><span style="font-size:12px;color:#78859B">（管理者のみ）</span></td><td>「使っている人」の表。件数・売上・1本の平均金額・最後の記録日が出ます。</td></tr>
 <tr><td><b>全員のデータを書き出す</b><span style="font-size:12px;color:#78859B">（管理者のみ）</span></td><td>「全部CSVで書き出す」。月末の集計や、控えを残すときに。</td></tr>
 </table>
 
-<h3>新しいドライバーを増やす</h3>
-<p>安全のため、台帳の画面からはアカウントを作れません。Supabaseで作ります（1分）。</p>
+<h3>ログイン情報の変更</h3>
+<p>登録メールアドレスやパスワードを変更したい場合は、管理者に個別にご連絡ください。サイト所有者の承認後、管理者がSupabaseの管理用の経路で対応します。</p>
+
+<h3>新しいドライバーを追加する（管理者向け）</h3>
+<p>サイト所有者が利用を承認した方のアカウントを、管理者がSupabaseで作成します。</p>
 <ol class="steps">
   <li>Supabase → <span class="btnname">Authentication</span> → <span class="btnname">Users</span></li>
   <li>右上 <span class="btnname">Add user</span> → <span class="btnname">Create new user</span></li>
-  <li>メールアドレスと仮パスワードを入れ、<b>Auto Confirm User にチェック</b></li>
+  <li>本人に確認したメールアドレスと、その方専用のパスワードを入力し、<b>Auto Confirm User にチェック</b></li>
   <li><span class="btnname">Create user</span> を押す</li>
-  <li>本人に「公開URL・メールアドレス・仮パスワード」を伝え、<b>初回ログイン後すぐに管理画面でパスワードを変えてもらう</b></li>
+  <li>ログイン先と認証情報を本人に個別に案内する</li>
 </ol>
 
 <h3>辞めた人を消す</h3>

@@ -9,7 +9,7 @@ let ME = null;
   $('#me').textContent = s.profile.title || s.profile.display_name || s.user.email;
   $('#dname').value  = s.profile.display_name || '';
   $('#dtitle').value = s.profile.title || '';
-  $('#email').value = s.user.email || '';
+  $('#email').textContent = s.user.email || '未登録';
   $('#out').addEventListener('click', signOut);
   if (s.profile.is_admin) {
     $('#meBadge').hidden = false; $('#adminOnly').hidden = false;
@@ -37,17 +37,6 @@ $('#saveName').addEventListener('click', async () => {
   ME.profile.title = title;
   $('#me').textContent = title || name;
   say('#m1', 'プロフィールを保存しました。');
-});
-
-/* パスワード */
-$('#savePw').addEventListener('click', async () => {
-  const a = $('#pw1').value, b = $('#pw2').value;
-  if (a.length < 6)  return say('#m2', 'パスワードは6文字以上にしてください。', true);
-  if (a !== b)       return say('#m2', '確認欄にも同じパスワードを入力してください。', true);
-  const { error } = await db.auth.updateUser({ password: a });
-  if (error) return say('#m2', jaError(error), true);
-  $('#pw1').value = $('#pw2').value = '';
-  say('#m2', 'パスワードを変更しました。次回は新しいパスワードでログインしてください。');
 });
 
 /* Read until the end, including projects with a lower PostgREST row limit. */

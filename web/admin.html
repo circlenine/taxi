@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=20261211-df0a33ce">
+<link rel="stylesheet" href="style.css?v=20261211-b625bedc">
 </head>
 <body>
 <div id="boot" class="boot">
@@ -33,7 +33,7 @@
     <div id="saymount" class="saymount"></div>
     <div class="subline">
       <span class="ver" id="ver"></span>
-      <span class="sub">プロフィールとパスワードの設定</span>
+      <span class="sub">プロフィールの設定</span>
     </div>
     <!-- ★台帳の画面と同じ（称号だけ左、ボタンは右） -->
     <div class="who">
@@ -52,19 +52,9 @@
     <div class="grid">
       <div class="f w3"><label for="dname">短い名前（必須・20文字まで）</label><input class="ja" id="dname" placeholder="例：マーク"></div>
       <div class="f w3"><label for="dtitle">称号（任意・20文字まで）</label><input class="ja" id="dtitle" placeholder="例：夜勤班"></div>
-      <div class="f w3"><label for="email">登録メールアドレス（表示のみ）</label><input class="ja" id="email" disabled></div>
     </div>
+    <p class="note">登録メールアドレス　<span id="email">—</span></p>
     <div class="actions"><button class="btn" id="saveName">プロフィールを保存</button><span class="msg" id="m1" role="status"></span></div>
-  </div>
-
-  <div class="card">
-    <h2>パスワードを変更</h2>
-    <p class="note">6文字以上。変更後もログイン状態は維持されます。</p>
-    <div class="grid">
-      <div class="f w3"><label for="pw1">新しいパスワード</label><input id="pw1" type="password" autocomplete="new-password"></div>
-      <div class="f w3"><label for="pw2">新しいパスワード（確認）</label><input id="pw2" type="password" autocomplete="new-password"></div>
-    </div>
-    <div class="actions"><button class="btn ghost" id="savePw">パスワードを変更</button><span class="msg" id="m2" role="status"></span></div>
   </div>
 
   <!-- ★ここから下は まーく様だけ。＊を付けて、そうと分かるようにします
@@ -87,13 +77,13 @@
 
     <div class="card">
       <h2><span class="onlyme">＊</span>新しいドライバーを追加する</h2>
-      <p class="note">アカウントの作成はSupabaseの管理画面で行います。</p>
+      <p class="note">サイト所有者の承認後、管理者がSupabaseの管理画面でアカウントを作成します。登録メールアドレスやパスワードの変更も同じ管理経路で行います。</p>
       <ol style="font-size:13px;line-height:2;color:var(--paper);margin:0;padding-left:1.3em">
         <li>Supabase → 左メニュー <b>Authentication</b> → <b>Users</b></li>
         <li>右上の <b>Add user</b> → <b>Create new user</b></li>
-        <li>メールアドレスと仮のパスワードを入れ、<b>Auto Confirm User</b> に必ずチェック</li>
+        <li>本人に確認したメールアドレスと、その方専用のパスワードを入力し、<b>Auto Confirm User</b> にチェック</li>
         <li><b>Create user</b> を押す</li>
-        <li>本人に「このURL・このメール・この仮パスワード」を伝え、初回ログイン後にこの画面でパスワードを変えてもらう</li>
+        <li>ログイン先と認証情報を、本人に個別に案内する</li>
       </ol>
       <p class="note" style="margin-top:12px">退会時は同じ Users 画面でアカウントを削除します。<b>その方の乗務記録も削除されます。</b>記録を保管する場合は、削除する前にCSVを書き出してください。</p>
     </div>
@@ -110,9 +100,9 @@
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="config.js?v=20261211-df0a33ce"></script>
-<script src="news.js?v=20261211-df0a33ce"></script>
-<script src="shared.js?v=20261211-df0a33ce"></script>
-<script src="admin.js?v=20261211-df0a33ce"></script>
+<script src="config.js?v=20261211-b625bedc"></script>
+<script src="news.js?v=20261211-b625bedc"></script>
+<script src="shared.js?v=20261211-b625bedc"></script>
+<script src="admin.js?v=20261211-b625bedc"></script>
 </body>
 </html>

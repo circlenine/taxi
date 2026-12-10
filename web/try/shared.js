@@ -1,9 +1,32 @@
 /* 共通処理：Supabase接続・ログイン確認・書式 */
 
+// この台帳はパスワードでログインする。以前のメールから届いた認証情報を履歴に残さない。
+const rejectedAuthLink = (() => {
+  if (typeof location === 'undefined' || !location.href) return false;
+  const url = new URL(location.href);
+  const fragment = new URLSearchParams(url.hash.slice(1));
+  const fields = ['access_token', 'refresh_token', 'token_hash', 'code', 'error_code', 'error_description'];
+  const authTypes = ['recovery', 'signup', 'invite', 'magiclink', 'email', 'email_change'];
+  function isAuth(params) {
+    return fields.some(key => params.has(key)) || authTypes.includes(params.get('type'));
+  }
+  const inQuery = isAuth(url.searchParams);
+  const inHash = isAuth(fragment);
+  if (!inQuery && !inHash) return false;
+  if (inQuery) {
+    for (const key of [...fields, 'type', 'token', 'token_type', 'expires_at', 'expires_in', 'error']) {
+      url.searchParams.delete(key);
+    }
+  }
+  if (inHash) url.hash = '';
+  history.replaceState(history.state, '', url.pathname + url.search + url.hash);
+  return true;
+})();
+
 const db = (() => {
   try {
     return window.supabase.createClient(window.SUPABASE_URL, window.SUPABASE_ANON_KEY, {
-      auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
+      auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false }
     });
   } catch (error) {
     if (document.getElementById('loginGuide')) return null;

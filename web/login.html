@@ -8,8 +8,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=20261211-df0a33ce">
-<link rel="stylesheet" href="login-guide.css?v=20261211-df0a33ce">
+<link rel="stylesheet" href="style.css?v=20261211-b625bedc">
+<link rel="stylesheet" href="login-guide.css?v=20261211-b625bedc">
 </head>
 <body class="login-page">
 <div class="login">
@@ -36,34 +36,6 @@
       <div class="actions" style="flex-direction:column;align-items:stretch">
         <button class="btn" id="go">ログイン</button>
         <span class="msg" id="msg" role="status" aria-live="polite"></span>
-      </div>
-    </div>
-
-    <!-- パスワード再設定メールの送信 -->
-    <div class="card" id="forgot" hidden>
-      <h2>パスワードの再設定</h2>
-      <p class="note">登録メールアドレスに再設定用のリンクを送ります。届かないときは、迷惑メールフォルダをご確認ください。</p>
-      <div class="f">
-        <label for="remail">メールアドレス</label>
-        <input class="ja" id="remail" type="email" inputmode="email" placeholder="you@example.com">
-      </div>
-      <div class="actions" style="flex-direction:column;align-items:stretch">
-        <button class="btn" id="send">再設定リンクを送る</button>
-        <span class="msg" id="msg2" role="status" aria-live="polite"></span>
-      </div>
-    </div>
-
-    <!-- メールのリンクから来たとき -->
-    <div class="card" id="reset" hidden>
-      <h2>新しいパスワードを決める</h2>
-      <p class="note">6文字以上のパスワードを入力してください。</p>
-      <div class="f">
-        <label for="np">新しいパスワード</label>
-        <input id="np" type="password" autocomplete="new-password">
-      </div>
-      <div class="actions" style="flex-direction:column;align-items:stretch">
-        <button class="btn" id="save">このパスワードにする</button>
-        <span class="msg" id="msg3" role="status" aria-live="polite"></span>
       </div>
     </div>
 
@@ -100,17 +72,16 @@
     </dialog>
 
     <div class="foot" id="foot">
-      <a href="#" id="toForgot">パスワードを忘れた</a><a href="#" id="toSignIn" hidden>ログインに戻る</a><br>
-      利用登録をご希望の方は、管理者にご連絡ください。
+      管理者が登録したメールアドレスでログインしてください。
       <div class="copy">©ibakuzo!!!!!! Gevanni!!!!!! ~1night done~</div>
     </div>
   </div>
 </div>
 
-<script src="login-guide.js?v=20261211-df0a33ce"></script>
+<script src="login-guide.js?v=20261211-b625bedc"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="config.js?v=20261211-df0a33ce"></script>
-<script src="shared.js?v=20261211-df0a33ce"></script>
-<script src="login.js?v=20261211-df0a33ce"></script>
+<script src="config.js?v=20261211-b625bedc"></script>
+<script src="shared.js?v=20261211-b625bedc"></script>
+<script src="login.js?v=20261211-b625bedc"></script>
 </body>
 </html>
