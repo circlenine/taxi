@@ -5432,10 +5432,20 @@ async function readShiftFare_(owner, date){
     after = last;
   }
 }
-function shiftFareText_({sum, known, missing}){
-  if (!known && !missing) return '乗車記録なし';
-  if (!known) return '合計未確定（運賃未入力 ' + missing + '本）';
-  return yen(sum) + '（運賃入力済み ' + known + '本' + (missing ? '・未入力 ' + missing + '本' : '') + '）';
+function shiftFareParts_({sum, known, missing}){
+  if (!known && !missing) return ['乗車記録なし'];
+  if (!known) return ['合計未確定', '（運賃未入力 ' + missing + '本）'];
+  return [yen(sum), '（運賃入力済み ' + known + '本' + (missing ? '・' : '）'),
+    ...(missing ? ['未入力 ' + missing + '本）'] : [])];
+}
+function showShiftFare_(out, date, parts){
+  const chunks = [fmtD(date) + '営業分・', '自分の記録済み運賃　', ...parts];
+  out.replaceChildren(...chunks.map(function (text){
+    const phrase = document.createElement('span');
+    phrase.className = 'wrap-unit';
+    phrase.textContent = text;
+    return phrase;
+  }));
 }
 async function refreshShiftFare_(){
   const out = document.getElementById('shiftFareSummary');
@@ -5443,23 +5453,22 @@ async function refreshShiftFare_(){
   const owner = ME?.user?.id;
   if (!out || !owner) return;
   if (!date){ shiftFareRequest = null; out.textContent = '自分の記録済み運賃　営業日を選んでください。'; return; }
-  const label = fmtD(date) + '営業分・自分の記録済み運賃　';
   if (shiftFareRequest?.owner === owner && shiftFareRequest.date === date && shiftFareRequest.source === records){
-    out.textContent = label + shiftFareRequest.text;
+    showShiftFare_(out, date, shiftFareRequest.parts);
     return;
   }
-  const request = {owner, date, source:records, text:'集計中…'};
+  const request = {owner, date, source:records, parts:['集計中…']};
   shiftFareRequest = request;
-  out.textContent = label + request.text;
+  showShiftFare_(out, date, request.parts);
   try {
-    request.text = shiftFareText_(await readShiftFare_(owner, date));
+    request.parts = shiftFareParts_(await readShiftFare_(owner, date));
   } catch (error) {
-    request.text = '取得できませんでした';
+    request.parts = ['取得できませんでした'];
   }
   if (request !== shiftFareRequest) return;
   const current = document.getElementById('shiftFareSummary');
-  if (current) current.textContent = label + request.text;
-  if (request.text === '取得できませんでした') shiftFareRequest = null;
+  if (current) showShiftFare_(current, date, request.parts);
+  if (request.parts[0] === '取得できませんでした') shiftFareRequest = null;
 }
 
 function paneInNew(){
@@ -6069,7 +6078,8 @@ function filtOpenSet(v){ filtOpen = !!v; }
 const filterChips = (full, extra) => `<div class="filt${filtOpen ? '' : ' shut'}">
   <div class="fhrow">
     <button class="fhead" id="fHead" type="button">
-      <b>≡ 絞り込み</b><i>${esc(filtOn() ? filtNowText() : 'すべての記録')}</i>
+      <b>≡ 絞り込み</b><i>${(filtOn() ? filtNowText() : 'すべての記録').split('／')
+        .map((part, i, parts) => '<span class="wrap-unit">' + esc(part) + (i < parts.length - 1 ? '／' : '') + '</span>').join('')}</i>
       <span class="fmark">▼</span></button>
     ${filtOn() ? '<button class="chip warn rst" id="fClear2">絞り込みを解除</button>' : ''}
   </div>
@@ -7238,7 +7248,7 @@ function paneMap(){
       <!-- ★ここは「1本の平均」と書いていましたが、いま塗っているのは
              **金額帯の割合**です。画面に書いたことと、出ているものを
              食い違わせないよう、書き直しました（2026/12/06）。 -->
-      <div class="pl1"><b>ピンの中の塗り</b>＝金額帯の割合（内訳 そのまま）</div>
+      <div class="pl1"><b>ピンの中の塗り</b>＝金額帯の割合<span class="wrap-unit">（内訳 そのまま）</span></div>
       <div class="pl1"><b>ピンの枠線の色</b>＝一番多い金額帯</div>
       <div class="legend">
         ${BANDS.map(b => `<span><i style="background:${b.c}"></i>${b.n}（${b.d}）</span>`).join('')}
@@ -8737,22 +8747,23 @@ function hotNowCard_(now, detailed = false){
           '" data-hotorder="' + key + '" aria-pressed="' + (hotOrder === key) + '">' +
           label + '</button>').join('') + '</div>'
       : '';
+    const unit = text => '<span class="wrap-unit">' + esc(text) + '</span>';
     const cards = ranked.slice(0, 3).map(function (x, i){
       const fare = yen(x.avg);
       const wait = x.wn ? Math.round(x.wmed) + '分' : UNK;
       const detail = waitFirst
-        ? '待ちあり ' + x.wn + '件・平均 ' + fare + '（金額あり' + x.fn + '件）'
-        : '金額あり ' + x.fn + '件／' + x.n + '件・待ち ' + wait + (x.wn ? '（' + x.wn + '件）' : '');
+        ? unit('待ちあり ' + x.wn + '件・') + unit('平均 ' + fare) + unit('（金額あり' + x.fn + '件）')
+        : unit('金額あり ' + x.fn + '件／' + x.n + '件・') + unit('待ち ' + wait) + (x.wn ? unit('（' + x.wn + '件）') : '');
       return '<a class="hotc' + (i === 0 ? ' top' : '') + '" href="' + hotMap(x.p) +
         '" target="_blank" rel="noopener">' +
         '<small>' + (i + 1) + '位</small><b>' + esc(x.p) + '</b>' +
         '<div class="hv"><i>' + (waitFirst ? '待ち中央値' : '1本の平均') + '</i>' +
-          (waitFirst ? wait : fare) + '</div><div class="hs"><strong>並び始め ' +
-          hotClock_(x.startMinute) + 'ごろ</strong> → 乗車 ' + hotClock_(x.pickupMinute) + 'ごろ<br>' + detail +
-          '<br>運賃中央値 ' + yen(x.fareMedian) + '・' + x.nights + '営業日の実績' +
-          (detailed ? '（最終 ' + esc(x.latest.replace(/-/g, '/')) + '）' : '') +
-          (x.got == null ? '' : '<br>並んで乗せられた ' + x.got + '%（' +
-              x.n + '／' + x.wait_n + '回）') + '</div>' +
+          (waitFirst ? wait : fare) + '</div><div class="hs"><strong class="wrap-unit">並び始め ' +
+          hotClock_(x.startMinute) + 'ごろ</strong> ' + unit('→ 乗車 ' + hotClock_(x.pickupMinute) + 'ごろ') + '<br>' + detail +
+          '<br>' + unit('運賃中央値 ' + yen(x.fareMedian) + '・') + unit(x.nights + '営業日の実績') +
+          (detailed ? unit('（最終 ' + x.latest.replace(/-/g, '/') + '）') : '') +
+          (x.got == null ? '' : '<br>並んで乗せられた ' + unit(x.got + '%') + unit('（' +
+              x.n + '／' + x.wait_n + '回）')) + '</div>' +
         '<span class="mini">📍 地図</span></a>';
     }).join('');
     const later = slots[1];
@@ -8760,10 +8771,10 @@ function hotNowCard_(now, detailed = false){
     return '<div class="card"><h2>これから並ぶと良い所</h2>' +
       '<p><b>並び始め ' + hotWindowLabel_(got) + '</b></p>' +
       order + '<div class="hot">' + cards + '</div>' +
-      (next ? '<p class="note">次の候補　<b>' + hotWindowLabel_(later) + ' ' +
-        '<a href="' + esc(hotMap(next.p)) + '" target="_blank" rel="noopener">' + esc(next.p) + '</a></b>' +
-        '（' + (waitFirst ? '待ち中央値 ' + Math.round(next.wmed) + '分／' + next.wn + '件' :
-          '平均 ' + yen(next.avg) + '／金額あり' + next.fn + '件') + '）</p>' : '') +
+      (next ? '<p class="note">次の候補　<b><span class="wrap-unit">' + hotWindowLabel_(later) + '</span> ' +
+        '<a class="wrap-unit" href="' + esc(hotMap(next.p)) + '" target="_blank" rel="noopener">' + esc(next.p) + '</a></b>' +
+        '<span class="wrap-unit">（' + (waitFirst ? '待ち中央値 ' + Math.round(next.wmed) + '分' : '平均 ' + yen(next.avg)) +
+        '／</span><span class="wrap-unit">' + (waitFirst ? next.wn + '件' : '金額あり' + next.fn + '件') + '）</span></p>' : '') +
       '<p class="note">' + esc(fmtD(c.date)) + '営業分。' + esc(day) + '・' + esc(when) +
       '。並び始め・乗車の目安は、同じ過去の乗車3件以上から求めた各時刻の中央値です。' +
       '待ち不明は除外。待ちは離脱も含む中央値です。</p>' +
@@ -8905,7 +8916,7 @@ function hotPlanCard(plan, early, nowH){
   /* ★記録の足りない時間は、まるごと出しません（ご指示・2026/11/16）。
        「記録が足りない」ばかりが並ぶと、見るところが分からなくなります。 */
   const nh = (nowH == null) ? -1 : Math.floor(nowH);
-  return '<div class="card"><h2>時間帯ごとの狙い目（夜ぜんたい）</h2>' +
+  return '<div class="card"><h2><span>時間帯ごとの狙い目<span class="wrap-unit">（夜ぜんたい）</span></span></h2>' +
     '<div class="plan">' + plan.map(function (s){
       if (!s.top) return '';
       /* いまの時間だけ「いま」と出して、目で追えるようにします */
@@ -9905,7 +9916,7 @@ function bestTimeCard(D, noFilt){
     '</div>' +
     '<div class="btlist">' + body + '</div>' +
     '<p class="note">並び始めた時間帯の順。待ち不明は乗車時刻で集計。数字はロング率です。' +
-      '前後1時間をふくめて数え、3件未満は出しません。' +
+      '<span class="wrap-unit">前後1時間をふくめて数え、</span><span class="wrap-unit">3件未満は出しません。</span>' +
       '<button class="howbtn" type="button" data-how="best">計算方法</button></p>' +
     '<div class="legend">' + BANDS.map(bd => '<span><i style="background:' + bd.c + '"></i>' + bd.n + '</span>').join('') + '</div></div>';
 }
@@ -10581,8 +10592,8 @@ function paneRatio(){
     /* ★「いまは〇時台だけ」は、上のランキングの頭に出しています。
          同じものを2つ出さないので、ここには出しません。 */
     out += '<div class="card"><h2>ロングが出やすい時間帯</h2>' +
-      (bestH ? '<p class="note">一番は <b>' + bestH.h + '時台</b>（ロング ' +
-        bandPctL(bestH.o) + '%・平均 ' + yen(bestH.avg) + '・' + bestH.o.n + '件）です。' +
+      (bestH ? '<p class="note">一番は <b class="wrap-unit">' + bestH.h + '時台</b><span class="wrap-unit">（ロング ' +
+        bandPctL(bestH.o) + '%・</span><span class="wrap-unit">平均 ' + yen(bestH.avg) + '・</span><span class="wrap-unit">' + bestH.o.n + '件）です。</span>' +
         '棒の下は乗り場（黄色＝ロングが出た所）。押すとその時間だけになります。</p>' : '') +
         '<div class="snote">← 横にスクロールできます（横画面推奨）</div>' +
       '<div class="scroll fb">' + g + '</div>' +
@@ -11515,9 +11526,9 @@ function mnBar_(title, sub, items, orange, extra){
     '<div class="mncond">' + condChips_() + '</div>' +
     '<div class="mnbars">' + bars + '</div>' +
     '<div class="mnx">' + items.map(i => '<span>' + esc(i.k) + '</span>').join('') + '</div>' +
-    '<p class="note">棒＝1本の平均金額（千円）・' +
-    items.reduce((a, b) => a + b.n, 0) + '件です。' +
-    '<b>棒を押すと、その中身（乗り場と金額）が出ます。</b>' +
+    '<p class="note"><span class="wrap-unit">棒＝1本の平均金額（千円）・</span>' +
+    '<span class="wrap-unit">' + items.reduce((a, b) => a + b.n, 0) + '件です。</span><br>' +
+    '<b><span class="wrap-unit">棒を押すと、</span><span class="wrap-unit">その中身（乗り場と金額）が出ます。</span></b>' +
     (extra ? '<br>' + esc(extra) : '') + '</p></div>';
 }
 
@@ -12142,14 +12153,14 @@ function nippoRowsHTML(x){
 
 function paneNippo(){
   const head = leadCard('nippo') + `<div class="card"><h2>日報の写真を読み込む</h2>
-    <p class="note">写真から乗車時刻・乗り場・金額を読み取り、登録済みの記録と照合します。
-      読み取り後に内容を確認し、<b>追加したい行だけ</b>を選んでください。</p>
+    <p class="note"><span class="wrap-unit">写真から乗車時刻・乗り場・金額を</span><span class="wrap-unit">読み取り、</span><span class="wrap-unit">登録済みの記録と照合します。</span>
+      <span class="wrap-unit">読み取り後に内容を確認し、</span><span class="wrap-unit"><b>追加したい行だけ</b>を選んでください。</span></p>
     <!-- ★営業日の欄は、まるごと なくしました（ご指摘・2026/11/17
            「だから、営業日の選択が残ってるのは何故ですか？」）。
          おっしゃるとおりでした。写真から読む形にしたのに、
          選ぶ欄だけ残っていては、何を入れればよいのか分かりません。
          写真に日付が無いときは、置いた日を受け皿にします（中で持ちます）。 -->
-    <p class="note">営業日は写真の日付を使用します。日付を読み取れない場合は取込時の営業日を使用します。</p>
+    <p class="note"><span class="wrap-unit">営業日は写真の日付を使用します。</span><br><span class="wrap-unit">日付を読み取れない場合は</span><span class="wrap-unit">取込時の営業日を使用します。</span></p>
     <!-- ★複数選べます。選んだ写真は控えてあるので、
            画面が作り直されても消えません（ご指摘・2026/11/16）。 -->
     <div class="nippick">
@@ -12167,7 +12178,7 @@ function paneNippo(){
            仕組みが見にいくのは10分おきです。「3分ほど」と書いてあると、
            3分で出ないだけで「動いていない」と思えてしまいます。
          ★読んでいる間は、このページが自分で見に行きます（開き直し不要）。 -->
-    <p class="note">読み取りは順番に行います。受付後はこのページが45秒ごとに履歴を確認します。</p>
+    <p class="note"><span class="wrap-unit">読み取りは順番に行います。</span><span class="wrap-unit">受付後はこのページが</span><span class="wrap-unit">45秒ごとに</span><span class="wrap-unit">履歴を確認します。</span></p>
     ${msgHTML('msgnip')}</div>`;
   const loading = nippoState === 'loading' || nippoState === 'idle';
   const history = '<div class="card niphistory"><h2>取込履歴</h2><div class="map-state">' +

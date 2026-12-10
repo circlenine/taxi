@@ -257,7 +257,7 @@ console.log('■ 夜勤の営業判断に使う時刻と、平均の根拠');
   ok(plan.length && plan.every(slot => slot.top.fn === 3), '時間別候補の件数も金額ありの件数');
 
   set(mixed);
-  const nearHome = H.hotNowCard_(new Date(2026, 9, 28, 23, 0));
+  const nearHome = H.hotNowCard_(new Date(2026, 9, 28, 23, 0)).replace(/<[^>]+>/g, '');
   ok(nearHome.includes('金額あり 3件／4件') && nearHome.includes('待ち 40分（5件）'),
      '先頭カードに運賃が分かる本数と待ちが分かる件数を別々に表示');
   set(mixed.map(r => ({ ...r, date: '2026-06-02' })));
@@ -347,7 +347,7 @@ console.log('■ 出せる時間が3つそろうまで、見出しごと出さ�
      '★★★2つしか無ければ、まだ出さない');
   ok(H.hotPlanCard([{ h:18, top:tp('A') }, { h:19, top:tp('B') },
                     { h:20, top:tp('C') }, { h:21, top:null }], false)
-       .indexOf('時間帯ごとの狙い目（夜ぜんたい）') !== -1,
+       .replace(/<[^>]+>/g, '').includes('時間帯ごとの狙い目（夜ぜんたい）'),
      '★★★3つそろえば、出す');
 }
 

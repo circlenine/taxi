@@ -686,7 +686,7 @@ console.log('■ 分からない欄は「不明」（ご指示・2026/11/11）')
   t(/空欄の数値は0として保存されます/.test(app),
     '★★★そのときは、0で入ったと必ず伝える（黙って0にしない）');
 
-  const login = fs.readFileSync(path.join(W, 'login.html'), 'utf8');
+  const login = fs.readFileSync(path.join(W, 'login.html'), 'utf8').replace(/<wbr>/g, '');
   t(login.indexOf('不明点は抜かしてもよい') !== -1, '★★★使い方にも、そう書いてある');
   t(login.includes('午前0時から午前6時までは、前夜の続き'),
     '午前0〜6時を前夜の営業日に含めることがわかる');
@@ -1173,8 +1173,10 @@ console.log('■ 乗り場と期間でしぼる（ご指示・2026/11/12）');
        下にもう一度 同じものを出していたので、1つにまとめました。 */
   /* ★「三」でしまう形にしました（ご指示・2026/12/07
        「こういう具体的な設定は『三』などにして省略」）。 */
-  t(/<b>≡ 絞り込み<\/b><i>\$\{esc\(filtOn\(\) \? filtNowText\(\) : 'すべての記録'\)\}<\/i>/
-    .test(app), '★★★何で絞っているかを、見出しの行に出す');
+  const filterSummary = app.match(/<b>≡ 絞り込み<\/b><i>([\s\S]*?)<\/i>/)?.[1] || '';
+  t(/filtOn\(\) \? filtNowText\(\) : 'すべての記録'/.test(filterSummary) &&
+    filterSummary.includes("split('／')") && filterSummary.includes('esc(part)'),
+    '★★★何で絞っているかを、見出しで条件ごとに安全に表示する');
   t(/const filtNowText = \(\) =>/.test(app), '　 その中身を作る係がある');
   /* ★開いたときは、必ず たたんだ状態から始めます（ご指示・2026/12/06）。
        前は「開いたまま」を機械に覚えさせていたので、いちど開くと
@@ -7501,6 +7503,9 @@ console.log('\n■ ログイン前には使い方の本文をその場で読め�
   const bilingual = [...list.matchAll(/<li\b[^>]*>\s*<span\b[^>]*lang="en"[^>]*>([^<]+)<\/span>([\s\S]*?)<\/li>/g)];
   t(bilingual.length === 6 && bilingual.every(row => /[a-z]/i.test(row[1]) && /[ぁ-ん一-龥]/.test(row[2])),
     '6項目とも英語の条文の次に日本語がある');
+  t(bilingual.every(row => row[2].includes('<wbr>')), '各条文に意味のまとまりで折り返せる場所がある');
+  t(['平均運賃', '待ち時間', '乗車時間', '午前0時', '午前6時', '「25:30」は、', '泣く（作者が）']
+    .every(term => list.includes(term)), '用語・時刻・かっこの途中に改行を入れない');
   const original = ['運賃を記した乗車', '不明点は抜かしてもよい', '25:30', '消せるのは自分の記録だけ',
     '運賃の分かる乗車が3件', '泣く（作者が）'];
   t(/<span lang="en">How to use it<\/span>\s*<span[^>]+class="book-chapter"[^>]*>I<\/span>/.test(heading),

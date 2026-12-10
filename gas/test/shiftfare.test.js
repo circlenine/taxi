@@ -39,8 +39,8 @@ const db = {from(table){
   };
   return q;
 }};
-const input={value:day}, out={textContent:''}, formFields={f_date:input,f_place:{value:'テスト乗り場'},f_dep:{value:'2400'},f_fare:{value:'1600'}};
-const doc={getElementById:k=>k==='shiftFareSummary'?out:formFields[k]};
+const input={value:day}, out={textContent:'',replaceChildren(...nodes){this.textContent=nodes.map(node=>node.textContent).join('');}}, formFields={f_date:input,f_place:{value:'テスト乗り場'},f_dep:{value:'2400'},f_fare:{value:'1600'}};
+const doc={createElement:()=>({}),getElementById:k=>k==='shiftFareSummary'?out:formFields[k]};
 const ctx=vm.createContext({db, document:doc, records:[], ME:{user:{id:owner}}, console,
   fmtD:s=>s, yen:n=>'¥'+n.toLocaleString('ja-JP'), isUnk:v=>v==null||v==='',
   confirm:()=>true, showT:String, showYen:String, jaError:e=>String(e), placeAskOk:{}, placeSuggest:()=>'', normMethod:v=>v,

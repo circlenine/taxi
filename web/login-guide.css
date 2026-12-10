@@ -57,7 +57,10 @@ body.login-page{min-height:100dvh}
 }
 .rulebook .howlist li{margin:0;padding:5px 0 5px 3px;border-bottom:1px solid #a396841f}
 .rulebook .howlist li::marker{font:600 .9em var(--goth);color:#e2cbb2}
-.rule-en{display:block;color:#d1bfb2;font:italic 12px/1.15 Georgia,serif;letter-spacing:.012em}
+.rule-en{display:block;color:#d1bfb2;font:italic 12px/1.15 Georgia,serif;letter-spacing:.012em;word-break:normal;text-wrap:balance}
+/* 短い文節の境目を優先し、拡大表示で文節が枠より長いときだけ内部で折り返す。 */
+.rule-ja,.login-instruction{display:block;word-break:keep-all;line-break:strict;overflow-wrap:anywhere;text-wrap:balance}
+.rule-ja .clock-example{display:inline-block;max-inline-size:100%}
 .rulebook .howlist b{color:#fff;font-weight:700}
 .rulebook .howlist li.joke{margin:0;padding:6px 0 0 3px;border:0;color:#e7d5cf}
 .rulebook .howlist li.joke b{color:#fff}
