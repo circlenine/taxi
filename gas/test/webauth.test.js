@@ -26,7 +26,7 @@ function page(route, {user = null, verifyPassword} = {}) {
     }
   };
   const sessions = [];
-  const options = [];
+  const initializations = [];
   const attempts = [];
   let signedOut = 0;
   const auth = {
@@ -38,7 +38,7 @@ function page(route, {user = null, verifyPassword} = {}) {
     async signOut() { signedOut++; }
   };
   const sdk = {createClient(_, __, config) {
-    options.push(config.auth);
+    initializations.push({options:config.auth, href:location.href});
     return {auth, from() { return {select() { return this; }, eq() { return this; },
       async maybeSingle() { return {data:{id:user.id, display_name:'見本', is_admin:false}}; }}; }};
   }};
@@ -48,7 +48,7 @@ function page(route, {user = null, verifyPassword} = {}) {
   });
   vm.runInContext(shared, context);
   return {
-    fields, location, redirects, sessions, options, attempts,
+    fields, location, redirects, sessions, initializations, attempts,
     startLogin() { vm.runInContext(login, context); },
     requireLogin() { return vm.runInContext('requireLogin()', context); },
     signOut() { return vm.runInContext('signOut()', context); },
@@ -68,7 +68,9 @@ test('以前のメールのリンクは認証に使わず、通常のログイ�
     await tick();
     assert.equal(p.location.search, '?view=night');
     assert.equal(p.location.hash, ordinaryHash);
-    assert.equal(p.options[0].detectSessionInUrl, false);
+    assert.equal(p.initializations.length, 1);
+    assert.equal(p.initializations[0].options.detectSessionInUrl, false);
+    assert.equal(p.initializations[0].href, p.location.href);
     assert.deepEqual(p.redirects, []);
     assert.deepEqual(p.attempts, []);
     assert.equal(p.signedOut, 0);
@@ -100,7 +102,7 @@ test('有効なセッションは保ち、未ログインの保護ページは�
   const signedOut = page('/admin?code=sample');
   assert.equal(await signedOut.requireLogin(), null);
   assert.deepEqual(signedOut.redirects, ['/login']);
-  assert.equal(signedOut.options[0].detectSessionInUrl, false);
+  assert.equal(signedOut.initializations[0].options.detectSessionInUrl, false);
   await p.signOut();
   assert.equal(p.signedOut, 1);
   assert.equal(p.redirects.at(-1), '/login');
