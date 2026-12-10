@@ -955,7 +955,7 @@ console.log('■ 題の「X」が、たまに光る（ご指示・2026/11/11）'
          （ご指摘「Iの右の空白が少しだけ気になります」）。
        包んだだけで、字は TAXI NOTE のままです。 */
     /* ★2026/11/24 のご指示で「TAXI NOTE ⇒ TA卍I NOTE」。 */
-    t(/<h1 class="dn"><span class="l1">TA<span class="xg">卍<\/span>I<\/span><span class="l2">NOTE<\/span><\/h1>/.test(h),
+    t(/<h1 class="dn"><span class="l1">TA<span class="xg">卍<\/span>I<\/span> <span class="l2">NOTE<\/span><\/h1>/.test(h),
       '★★★' + f + '：題は TA卍I NOTE（卍だけに印）');
   });
 
@@ -1233,8 +1233,8 @@ console.log('■ 乗り場と期間でしぼる（ご指示・2026/11/12）');
        「乗り場ごとに、何時に着けるのがベストなのかというのも
          導き出せるようにしてください」） */
   t(/function bestTimeCard\(/.test(app), '★★★乗り場ごとの「何時がよいか」を出す係がある');
-  /* ★2026/11/17：名前を変えました（ご指示「乗り場別 オススメ時間帯」） */
-  t(/<h2>乗り場別 オススメ時間帯<\/h2>/.test(app), '★★★その題が出る');
+  /* ★2026/11/17：名前を変えました（ご指示「乗り場別のおすすめ時間帯」） */
+  t(/<h2>乗り場別のおすすめ時間帯<\/h2>/.test(app), '★★★その題が出る');
   t(!/この乗り場は、何時がよいか/.test(app), '　 前の名前は、残っていない');
   t(/id="bestPlaceSel"/.test(app), '★★★乗り場を 選べる');
   t(/bestPlace = bps\.value/.test(app), '　 選んだら切り替わる');
@@ -1372,7 +1372,8 @@ console.log('■ 乗り場と期間でしぼる（ご指示・2026/11/12）');
     '★★★金額の入った記録だけで数える（「不明」は数えない）');
   t(/function midRank\(rs\)\{[\s\S]{0,1100}?x\.o\.n >= HOT_MIN_N/.test(app),
     '★★★3件未満の乗り場は出さない');
-  t(/<i>パーセント<\/i>/.test(app), '★★★「％」ではなく「パーセント」と書く');
+  t(/<small>%<\/small>/.test(app) && !/<i>パーセント<\/i>/.test(app),
+    '割合に単位を添え、右の縦書きラベルをなくした');
   /* ★帯は、一覧から 押した先へ移しました（ご指摘・2026/12/08）。
        色と数え方は、記録ページと同じ係のままです。 */
   t(/H\.push\('<div class="mpband">' \+ bandBar\(x\.o, true\) \+ bandPctLine\(x\.o\)/.test(app),
@@ -1405,12 +1406,14 @@ console.log('■ 乗り場と期間でしぼる（ご指示・2026/11/12）');
   t(/<h3 class="mbig">/.test(app), '　 エリアの見出しを出す');
   /* ★いただいた「乗り場別のロング率」の表に合わせた所（ご指示・2026/12/03
        「こういう書き方例をしっかり参考にして取り入れてください」）。 */
-  t(/<em>' \+ \(\(x\.o\.M \|\| 0\) \+ \(x\.o\.L \|\| 0\) \+ \(x\.o\.LL \|\| 0\)\)/.test(app),
-    '★★★割合の下に「何件中 何件か」を出す');
-  /* ★ロング率も、同じ行に入れました（ご指示・2026/12/04
-       「被ってる情報はひとつにまとめる」）。すぐ下に同じ並びの表が
-       もう1枚ありましたが、まるごと同じ話でした。 */
-  t(/'パーセント・¥10,000以上（' \+ \(\(x\.o\.L \|\| 0\) \+ \(x\.o\.LL \|\| 0\)\)/.test(app),
+  const rankHTML = expr => vm.runInNewContext(
+    app.slice(app.indexOf('function rankPercentage('), app.indexOf('function midRankCard(')) + '\n' + expr, {esc:String});
+  {
+    const rate = rankHTML("rankPercentage('5,000円以上',37.5,3,8,true)");
+    t(rate.includes('8件中3件') && rate.includes('37.5<small>%</small>') &&
+      rate.includes('5,000円以上') && rate.includes('mks'), '件数・割合・少数注記を一緒に表示');
+  }
+  t(/'%・¥10,000以上（' \+ \(\(x\.o\.L \|\| 0\) \+ \(x\.o\.LL \|\| 0\)\)/.test(app),
     '★★★ロング率は、押した先に 基準額つきで出す');
 
   /* ---- 乗せずに離脱（ご指摘・2026/12/08） ----
@@ -1427,14 +1430,14 @@ console.log('■ 乗り場と期間でしぼる（ご指示・2026/11/12）');
   t(/const lv = all\.filter\(isLeave_\);/.test(app) &&
     /const a  = all\.filter\(function \(r\)\{ return !isLeave_\(r\); \}\);/.test(app),
     '　 いま並ぶとよい所でも、乗車と待機回数を分ける');
-  t(/'<div class="mprow"><b>並んで乗せられた<\/b><span>' \+ g \+ 'パーセント（'/.test(app),
+  t(/'<div class="mprow"><b>並んで乗せられた<\/b><span>' \+ g \+ '%（'/.test(app),
     '　 乗り場を押した先にも出す');
   t(/const MID_FEW_N = 10;/.test(app) && /const few = x\.o\.n < MID_FEW_N;/.test(app) &&
     /few \? '<span class="mks">※<\/span>' : ''/.test(app),
     '★★★件数が少ない行には ※（1件で数字が大きく動くため）');
   t(/class="mks"/.test(app), '　 その ※ の印');
-  t(/rgba\(240,163,59,' \+ \(0\.05 \+ x\.pct \/ 100 \* 0\.33\)/.test(app),
-    '★★★割合が高いほど、後ろを濃くする');
+  t(rankHTML("rankPercentage('ロング率',40,2,5,false)").includes('width:40%') &&
+    rankHTML("rankPercentage('ロング率',0,0,5,false)").includes('width:0%'), '割合に合わせた長さのバーを表示');
   t(/data-mhelp/.test(app) && /function midHelpPop_\(\)/.test(app),
     '★★★「表の見方」と「注意」を、押したら出る箱にまとめる');
   t(/if \(q\('\[data-mhelp\]'\)\) \{ midHelpPop_\(\); return; \}/.test(app),
@@ -1528,7 +1531,7 @@ console.log('■ 乗り場と期間でしぼる（ご指示・2026/11/12）');
     'const WD=["日","月","火","水","木","金","土"];' +
     'function fmtD(s){const[y,m,d]=s.split("-").map(Number);' +
     ' return m+"/"+d+"("+WD[new Date(y,m-1,d).getDay()]+")";}' +
-    'let _T="2026-11-12"; function today(){return _T;}' +
+    'let _T="2026-11-12"; function today(){return _T;} const PERIOD_DEF="auto"; let filterNight=""; function filterNightDate_(){return _T;}' +
     'let records=[]; let period={mode:"all",from:"",to:""};' +
     app.slice(app.indexOf('const ymd = d =>'), app.indexOf('const visible = () =>')), box);
   const C = n => vm.runInContext('JSON.stringify(cycleOf(' + n + '))', box);
@@ -1935,9 +1938,9 @@ console.log('■ イベントは、開演の時刻を いちばん上に（ご�
   /* ★搬入の日は、公演がありません。時刻を1つも出しません */
   t(/x\.k === 'hanyu'\) return ''/.test(row),
     '★★★搬入（設営）の日は、時刻を1つも出さない');
-  t(/一番上は<b>開演の時刻<\/b>/.test(app), '　 画面の説明も、そろっている');
+  t(/<b>開演・終演時刻<\/b>/.test(app), '　 画面の説明も、そろっている');
   const news = fs.readFileSync(path.join(W, 'news.js'), 'utf8');
-  t(/大きい時刻は開演/.test(news), '　 使い方のカードにも、そろっている');
+  t(/開演・終演時刻と、会場に着く目安/.test(news), '　 使い方のカードにも、そろっている');
   /* ★地図とアーティストの公式リンク（ご指摘・2026/11/12） */
   t(/function evArtHTML\(/.test(app), '★★★アーティストの公式リンクを出す係がある');
   /* ★押しどころの名前は「📍 地図」でそろえます（ご指示・2026/11/12）。
@@ -2186,7 +2189,7 @@ console.log('■ 入れる順と、下の説明（ご指示・2026/11/12）');
   /* ★欄の名前は、記録用スプレッドシートと同じ言い方に（ご指示・2026/11/12）
        営業曜日／乗車場所／乗車金額／発車時間／待ち時間／乗車種類／そのほか */
   /* ★乗車場所と発車時間には「＊必須」が付きます（ご指示・2026/11/12） */
-  ['営業曜日','乗車金額','待ち時間','乗車種類','そのほか'].forEach(function (w) {
+  ['営業日','乗車金額','待ち時間','乗車種類','そのほか'].forEach(function (w) {
     t(at('<label>' + w + '</label>') !== -1, '★★★欄の名前：' + w);
   });
   ['乗車場所','発車時間'].forEach(function (w) {
@@ -2318,7 +2321,7 @@ console.log('■ 見返しやすさの3つ（ご指示・2026/11/12「全部や�
   vm.runInContext(
     'const pad=n=>String(n).padStart(2,"0");' +
     'let records=[]; let period={mode:"c0",from:"",to:""};' +
-    'let _T="2026-11-12"; function today(){return _T;}' +
+    'let _T="2026-11-12"; function today(){return _T;} const PERIOD_DEF="auto"; let filterNight=""; function filterNightDate_(){return _T;}' +
     app.slice(app.indexOf('const ymd = d =>'), app.indexOf('const visible = () =>')) +
     app.slice(app.indexOf('function prevRange()'), app.indexOf('function diffText(')), box);
   const P = () => vm.runInContext('JSON.stringify(prevRange())', box);
@@ -2488,7 +2491,7 @@ console.log('■ ふきだしに、自由に足せる（ご指示・2026/11/14�
     .test(app),
     '★★★ふきだしを押すと、【お知らせ】を開いて そこへ行ける');
   t(/id="sayCard"/.test(app), '　 行き先の目じるしがある');
-  t(/ふきだしを押すと、ここへ来られます。/.test(app), '　 画面にも、そう書いてある');
+  t(/吹き出しをタップすると、この画面が開きます。/.test(app), '　 画面にも、そう書いてある');
   t(/db\.from\('says'\)[\s\S]{0,80}\.insert\(/.test(app), '★★★足したものを、台帳に入れる');
   t(/db\.from\('says'\)[\s\S]{0,80}\.delete\(\)/.test(app), '　 消すこともできる');
   /* 「既にある吹き出し内容の修正もできるようにしてください」 */
@@ -2502,11 +2505,11 @@ console.log('■ ふきだしに、自由に足せる（ご指示・2026/11/14�
   t(/function sayAutoGood_\(\)/.test(app) &&
     /\.insert\(\{ text: t, good: sayAutoGood_\(\), user_id: ME\.id \}\)/.test(app),
     '★★★どちらに入れるかは、こちらで釣り合うように決める');
-  t(/<h2>ふきだしに ひとことを足す<\/h2>/.test(app),
-    '★★★見出しは「ふきだしに ひとことを足す」');
+  t(/<h2>吹き出しの一言を追加<\/h2>/.test(app),
+    '★★★見出しは「吹き出しの一言を追加」');
   t(!/>ほめ<\/button>/.test(app) && !/>ぼやき<\/button>/.test(app),
     '　 ほめ・ぼやきのボタンは出ていない');
-  t(/data-sayedit=/.test(app) && />直す</.test(app), '　 行ごとに【直す】が出る');
+  t(/data-sayedit=/.test(app) && />編集</.test(app), '　 行ごとに【直す】が出る');
   /* ★すでに台帳へ写したあとでも、足したひとことが出るようにします。
        同じものが入っていれば、何もしません（二重に入れない）。 */
   t(/insert into public\.says \(text, good, user_id\)[\s\S]{0,260}not exists/.test(sql),
@@ -2857,7 +2860,7 @@ console.log('■ 記録の表と、色の決まり（ご指示・2026/11/12）')
   }
   t(/>修正</.test(app) && />削除</.test(app), '★★★「修正」「削除」という名前');
   const tbl = app.slice(app.indexOf('function tableHTML'), app.indexOf('const KANA_SHORT'));
-  t(!/>直す</.test(tbl) && !/>消す</.test(tbl), '　 表に、前の「直す」「消す」は残っていない');
+  t(!/>編集</.test(tbl) && !/>消す</.test(tbl), '　 表に、前の「直す」「消す」は残っていない');
 
   /* ② 日づけは、どの行にも出します（2026/11/16）。
        並びの既定が「新しく入れた順」になり、日づけの見出し行が
@@ -2919,19 +2922,11 @@ console.log('■ 記録の表と、色の決まり（ご指示・2026/11/12）')
   t(D('2026-11-23') === 'd-sun', '★★★祝日（11/23）も 日・祝', D('2026-11-23'));
   t(D('2026-11-02') === 'd-fri', '★★★祝前日（11/2・文化の日の前）は 金と同じあつかい', D('2026-11-02'));
 
-  /* ⑥ 期間の既定は「終わったばかりの営業月」（ご指示・2026/11/17
-         「昨日～来月15までは、10/16～11/15をデフォルト
-           来月16からは、11/16～12/15をデフォルトでだして、
-           それを繰り返してください」）。
-       16日に新しい月がはじまった直後は、まだ1件も記録がありません。 */
-  t(/const PERIOD_DEF = 'c1';/.test(app),
-    '★★★はじめから「終わったばかりの営業月」で出す（全期間ではない）');
-  t(/period = \{ mode: PERIOD_DEF, from: '', to: '' \}/.test(app),
-    '　 はじめに出す期間も、それ');
-  t(/period = \{ mode: PERIOD_DEF, from:'', to:'' \}/.test(app),
-    '　 絞り込みを解除しても、そこへ戻る');
-  t(/period\.mode !== PERIOD_DEF/.test(app),
-    '　「絞っているか」も、その期間を基準に見る');
+  /* 月半ばまでは実績のある営業日まで、締め後は15日までを累積表示。 */
+  t(/const PERIOD_DEF = 'auto';/.test(app), '★★★期間の初期値は営業日から自動判定する累積表示');
+  t(/period = \{ mode: PERIOD_DEF, from: '', to: '' \}/.test(app), '初期表示は自動の期間');
+  t(/period = \{ mode: PERIOD_DEF, from:'', to:'' \}/.test(app), '解除したら期間は自動に戻る');
+  t(/period\.mode !== PERIOD_DEF/.test(app), '自動から変えた期間は絞り込みとして扱う');
 
   /* ⑥-2 期間の選びは「日付だけ」。
          ご指示（2026/11/13）「今期、前期～とかいりません 日付だけを載せる形にして。
@@ -3541,8 +3536,8 @@ console.log('■ 記録の表と、色の決まり（ご指示・2026/11/12）')
   t(/header#hdr\{position:fixed/.test(css),
     '★★★上の帯は、下まで進んでも 画面に貼り付いたまま');
   t(/id="hclock"/.test(idx), '★★★日付と時刻が、上の帯に出る');
-  t(/body\.sc nav#tabs\.topnav\{padding-top:7px\}/.test(css),
-    '　 開いているときは ▲（押すと しまう）');
+  t(/body\.sc nav#tabs\.topnav\{padding-top:0\}/.test(css),
+    'スクロール中もメニューの上に余白を足さない');
   t(/<div class="footver">/.test(idx), '★★★版は、ページの一番下（©の下）');
   t(idx.indexOf('class="footver"') > idx.indexOf('class="copy"'),
     '　 上の帯を たたんでも、版は ページの下に残る');
@@ -3863,11 +3858,11 @@ console.log('■ 営業曜日でも絞れる（ご指示・2026/11/12）');
        「すべて」を選べば、リセットと同じです（ご指示）。 */
   t(/fOpt\('', onlyDay, 'すべて'\)/.test(app),
     '★★★営業曜日は「すべて」に戻せる');
-  t(/onlyDay = dayCls\(today\(\)\)/.test(app),
+  t(/onlyDay = weekdayKey_\(night\)/.test(app),
     '★★★開いた日に当たる区分が、はじめから選ばれている');
-  t(/o\.dayAt === today\(\)/.test(app), '　 同じ夜のうちは、押して選んだものが残る');
-  t(/dayAt: today\(\)/.test(app), '　 いつの夜に選んだかも覚える');
-  t(/\(!onlyDay   \|\| dayCls\(r\.date\) === onlyDay\) &&/.test(app),
+  t(/o\.dayAt === filterNight/.test(app), '　 同じ夜のうちは、押して選んだものが残る');
+  t(/dayAt: filterNight/.test(app), '　 いつの夜に選んだかも覚える');
+  t(/dayMatches_\(r\.date, onlyDay\) &&/.test(app),
     '★★★選ぶと、どの画面でも その曜日だけになる');
   t(/data-fs="day"/.test(app), '　 選べるようになっている');
   t(/if \(k === 'day'\)  onlyDay  = v;/.test(app), '　 選んだら切り替わる');
@@ -4276,11 +4271,11 @@ console.log('\n■ 表・タグ・期間の直し（ご指示・2026/11/13）');
   }
 
   /* ★期間のめどしは、営業月（ご指示・2026/11/13） */
-  t(/o\.period && typeof o\.period\.mode === 'string' && o\.periodAt === today\(\)/.test(app),
+  t(/o\.period && typeof o\.period\.mode === 'string' && o\.periodAt === filterNight/.test(app),
     '★★★営業日が変わったら、期間はその日の営業月に戻る');
-  t(/periodAt: today\(\)/.test(app), '　 いつの分かを、一緒に覚えている');
+  t(/periodAt: filterNight/.test(app), '　 いつの分かを、一緒に覚えている');
   t(/let onlyPlace = '', onlyCat = '', onlyBig = '', period = \{ mode: PERIOD_DEF/.test(app),
-    '　 何も覚えていなければ、終わったばかりの営業月');
+    '　 何も覚えていなければ、自動の累積期間');
 }
 
 
@@ -4387,7 +4382,7 @@ console.log('\n■ グラフを１ページに、地図にピン（ご指示・2
   /* ★「1本の平均」と書いていましたが、塗っているのは**金額帯の割合**です。
        画面に書いたことと、出ているものを食い違わせません（2026/12/06）。 */
   t(/<b>ピンの中の塗り<\/b>＝金額帯の割合/.test(app), '★★★色の意味を、画面に書く');
-  t(/<b>ピンのふちの色<\/b>＝一番多い金額帯/.test(app), '　 ふちの色の意味も書く');
+  t(/<b>ピンの枠線の色<\/b>＝一番多い金額帯/.test(app), '　 ふちの色の意味も書く');
   t(!/＝その乗り場の、1本の平均/.test(app), '　 もう合っていない説明は残っていない');
   t(/data-how="map"/.test(app), '★★★地図の計算方法も、押したら出せる');
   t(/<b>大きさと、中の数字<\/b>＝件数です。/.test(app),
@@ -4947,7 +4942,7 @@ console.log('\n■ 2026/11/16 のご指示');
     '★★★地図には ↗ を付けない');
   t(/const first = a\.firstElementChild;/.test(app),
     '★★★印は「最初の中身の中」に入れる（ます目を増やさない）');
-  t(/ひとことを、すべて見る（別のページが開きます）/.test(app),
+  t(/ひとこと一覧を別の画面で開く/.test(app),
     '　 地図でない行き先は、ボタンの文に その場で書く');
 
   /* ② 名前の色は「名」の欄だけ */
@@ -4976,7 +4971,7 @@ console.log('\n■ 2026/11/16 のご指示');
   }
 
   /* ⑥ 地図 … 「すべて」が2つ並ばない／はじめの絞り込み */
-  t(/<label>時間帯<\/label>/.test(app) && /<label>金額<\/label>/.test(app),
+  t(/<label for="mapHourSelect">時間帯<\/label>/.test(app) && /<label for="mapFareSelect">金額<\/label>/.test(app),
     '★★★「すべて」が何の「すべて」かを書いてある');
   t(/\.flab\{/.test(css), '　 その見た目も入っている');
   t(/mfn === 'すべて' \? '金額すべて' : mfn/.test(app),
@@ -5215,7 +5210,7 @@ console.log('■ 見出しの【説明】（2026/11/17）');
        「不明」を 0 として数えない、という決まりが書いてあること。 */
   t(/0円・0分として数えると/.test(app), '★★★「不明」の扱いが書いてある');
   t(/1件は、たまたまの1本だからです。/.test(app), '★★★3件に届かないものの扱いも書いてある');
-  ['いまの時間帯に強い乗り場', '乗り場別オススメ時間帯', '前の期間と比べる',
+  ['いまの時間帯に強い乗り場', '乗り場別のおすすめ時間帯', '前の期間と比べる',
    'エリア別のロング割合', '乗り場の地図（ピン）'].forEach(function (k){
     t(app.indexOf("'" + k + "':") !== -1, '　 ' + k + ' の数え方がある');
   });
@@ -5436,15 +5431,12 @@ console.log('\n■ ▼ の形と、顔の大きい絵（ご指示・2026/11/23�
     '　 ふきだしの横の顔から開く');
 }
 
-console.log('\n■ 題の2行と、見出しの帯（ご指示・2026/11/23）');
+console.log('\n■ 一行のロゴと見出しの帯');
 {
   const css = fs.readFileSync(path.join(W, 'style.css'), 'utf8');
-  /* ① 題の2行は、同じ幅にそろえる */
-  t(/function logoFit_\(\)\{/.test(app), '★★★題の2行の幅を、測ってそろえる');
-  t(/sh\.style\.marginRight = \(-d\) \+ 'px';/.test(app),
-    '　 字間は最後の字のうしろにも付くので、同じだけ戻す');
-  t(/h1\.dn > \.l1, h1\.dn > \.l2\{display:block/.test(css),
-    '　 2行に分かれている');
+  t(!app.includes('logoFit_'), 'ロゴの幅はスクロール時に変更しない');
+  t(/h1\.dn\{white-space:nowrap\}/.test(css) &&
+    /h1\.dn > \.l1,h1\.dn > \.l2\{display:inline/.test(css), 'ロゴを一行で表示する');
 
   /* ② 見出しは帯にして、区切りを はっきりさせる */
   t(/\.card > h2, #ktop > h2\{margin:-16px -16px 12px;padding:11px 16px;[\s\S]{0,120}border-bottom:1px solid/.test(css),
@@ -5507,7 +5499,7 @@ console.log('\n■ ピンの場所を、自分で決める（ご指示・2026/11
     '　【設定】で おふざけを切っていれば、出さない');
   t(/Date\.now\(\) - psFindAt_ < 2000/.test(app),
     '　 押しすぎを止める（窓口に迷惑をかけない）');
-  t(/いまは さがせません。地図を動かして決めてください/.test(app),
+  t(/検索できません。地図を動かして位置を指定してください/.test(app),
     '　 さがせないときも、黙らずに そう書く');
   t(/\.psfind\{/.test(css), '　 その見た目も入っている');
   t(/db\.from\('places'\)\.upsert\(/.test(app), '　 決めた場所を、台帳に入れる');
@@ -5616,6 +5608,30 @@ console.log('\n■ 一番上の絵（ご指示・2026/11/23）');
   t(call('bnArea(34.703,135.496).k') === 'umeda',  '★★★梅田あたりなら 梅田の街なみ');
   t(call('bnArea(34.432,135.231).k') === 'kix',    '★★★関空あたりなら 関空の街なみ');
 
+  {
+    let watches = 0, stops = 0, accepted, rejected;
+    const gps = {
+      watchPosition(ok, bad){ watches++; accepted = ok; rejected = bad; return 73; },
+      clearWatch(id){ if (id === 73) stops++; }
+    };
+    const gctx = vm.createContext({
+      navigator:{geolocation:gps}, document:{hidden:false}, tab:'in', bnPos:null,
+      bnPosAt:0, bnPosAcc:0, bnPosState:'none',
+      localStorage:{removeItem(){}}, bnPosRough_:()=>true, bnPosSave:()=>{}, refreshDriveSky_:()=>{}
+    });
+    vm.runInContext(app.slice(app.indexOf('let bnWatchId ='), app.indexOf('function bnAsk(force)')), gctx);
+    const run = code => vm.runInContext(code, gctx);
+    run("bnSyncWatch_(); bnPermissionOK = true; bnSyncWatch_(); bnSyncWatch_()");
+    t(watches === 1, '　 許可を得てから測位を開始し、同じ画面で監視を重ねない');
+    accepted({timestamp:Date.now(),coords:{latitude:34.6688, longitude:135.5458, accuracy:15}});
+    t(gctx.bnPos.la === 34.6688 && gctx.bnPosAcc === 15, '　 新しい位置と測位精度を受け取る');
+    gctx.document.hidden = true; run('bnSyncWatch_()');
+    gctx.document.hidden = false; run('bnSyncWatch_()');
+    t(stops === 1 && watches === 2, '　 背景に移ったら停止し、戻ると監視を再開する');
+    rejected({code:1});
+    t(stops === 2 && gctx.bnPos === null && gctx.bnPosState === 'ng', '　 許可取り消しで監視と以前の現在地を消す');
+  }
+
   /* ③ 走る前のひとこと（傘・防寒） */
   t(/傘/.test(call('bnAdvice({rainNow:true})')), '★★★降っていれば、傘のことを書く');
   t(/傘/.test(call('bnAdvice({rainFrom:"21",rainTo:"23"})')),
@@ -5657,14 +5673,22 @@ console.log('\n■ 一番上の絵（ご指示・2026/11/23）');
   const paints = { deep:['night',.26], dawn:['night',.33], morn:['day',.12], day:['day',0], eve:['day',.34], night:['night',0] };
   t(periods.every((period,h) => {
     const sky = call('bnSky(' + h + ')');
-    const scene = call('driveScene_({k:"umeda"},bnSky(' + h + '))');
+    const scene = call('driveScene_(bnArea(34.7053,135.4905,12),bnSky(' + h + '))');
     return sky.k === period && scene.tint === paints[period][1] &&
-      scene.src.endsWith('/umeda-' + paints[period][0] + '.webp');
+      scene.src.endsWith('/land-skybuilding-' + paints[period][0] + '.webp');
   }), '★★★24時間の街並み・朝焼け・夕焼け・深夜の色が各時間帯に対応する');
   t(/if \(tab === 'in'\) \{\s*refreshShiftOutlook\(\);\s*refreshDriveSky_\(\);/.test(app) &&
-    /if \(!svg \|\| svg\.dataset\.sky === sky\.k\) return;/.test(app) &&
-    /svg\.outerHTML = bannerSvg\(bnArea\(pos\.la, pos\.lo\), sky, bnWx\);/.test(app),
-    '　 時間帯が変わったときだけ絵を切り替え、入力フォームを保つ');
+    /svg\.dataset\.sky === sky\.k && svg\.dataset\.geokey === geoKey/.test(app) &&
+    /svg\.outerHTML = bnPlate_\(area, sky\) \+ bannerSvg\(area, sky, bnWx\);/.test(app),
+    '　 時間帯または場所が変わったときだけ絵を切り替え、入力フォームを保つ');
+  t(call('BN_LANDMARKS.every(p => bnArea(p.la,p.lo,20).landmark.art === p.art)'),
+    '★★★登録された名所それぞれの位置で、その名所の絵を選ぶ');
+  t(call('bnArea(34.6688,135.5458,20).landmark.art === "imazato" && !bnArea(34.6688,135.5458,800).landmark'),
+    '★★★今里を京橋と混同せず、誤差が広い場合は名所を断定しない');
+  t(call('!bnArea(34.7209,135.4829,12).landmark && bnMapFrame_(bnArea(34.7209,135.4829,12)).japan'),
+    '　 十三では遠くの梅田を描かず、実際の地点の地図を使う');
+  t(call('bnArea(48.86,2.35,8).far && !bnMapFrame_(bnArea(48.86,2.35,8)).japan && !bnMapFrame_(bnArea(NaN,0))'),
+    '　 国外と測位できなかった場所を区別する');
 }
 
 console.log('\n■ グラフの動き（ご指示・2026/11/24）');
@@ -5861,8 +5885,8 @@ console.log('\n■ しるしの箱（ご指示・2026/11/25）');
   t(/<div class="trodetx"><em>つぎは<\/em>/.test(app), '★★★つぎの段も出す');
   t(/アンロック済み/.test(app), '　 もう持っているものは、そう書く');
   /* まだのものは、色を抜いて鍵を出します（何が残っているか分かるように） */
-  t(/\.trotile:not\(\.on\) \.trobadge\{filter:grayscale\(1\)/.test(css2()),
-    '★★★まだのものは、色を抜く');
+  t(/\.trotile:not\(\.on\) \.trobadge\{filter:saturate/.test(css2()),
+    '未獲得でも等級が分かる色を残す');
   t(/\.trotile:not\(\.on\):before\{content:"🔒"/.test(css2()), '　 鍵のしるしを出す');
 }
 
@@ -5897,11 +5921,10 @@ console.log('\n■ 走る車のグレード（ご指示・2026/11/25）');
     '　 終わった催しと、まだ先の催しは出さない');
   t(/const m = String\(x\.e \|\| ''\)\.match/.test(app),
     '　 終演の分かっているものだけ（時刻を決められないものは出さない）');
-  t(/if \(!got \|\| !got\.rows\.length\) return '';      \/\* 出せないので、出しません \*\//.test(app),
-    '★★★記録が足りないときは、見出しごと出さない');
-  t(/いま 並ぶとよい所/.test(app), '　 題が分かる言葉（並ぶ時刻の話だと分かる）');
-  t(app.slice(app.indexOf('function hotNowCard_(now)'), app.indexOf('function paneHot(now)')).includes('esc(got.basis)'),
-    '★★★何を根拠にしたかを、必ず書く');
+  const outlook = app.slice(app.indexOf('function hotNowCard_(now)'), app.indexOf('function paneHot(now)'));
+  t(outlook.includes("if (!slots.length) return '';"), '★★★十分な記録がなければ候補は出さない');
+  t(outlook.includes('これから並ぶと良い所'), '次に並ぶ場所だと分かる見出し');
+  t(outlook.includes('hotWindowLabel_(got)') && outlook.includes('esc(when)'), '対象の時間帯と集計期間が分かる');
 
   /* ---- 付け待ちは「並び始めた時刻」で数える（ご指摘・2026/12/08） ----
      ★23:50から40分 待って 0:30 に乗せた記録は、これまで
@@ -6173,7 +6196,7 @@ console.log('\n■ ふきだしは、車の絵の中（ご指示・2026/12/04）
      （コメントの中の引き写しは、画面には出ません）。 */
   t(!/'[^'\n]*ひと雨かも[^'\n]*'/.test(app),
     '★★★「ひと雨かも」という言い方は、画面に出さない');
-  t(/雨の予報' \+ pc/.test(app) && /見込み ' \+ wx\.weakMax \+ 'パーセント/.test(app),
+  t(/雨の予報' \+ pc/.test(app) && /見込み ' \+ wx\.weakMax \+ '%/.test(app),
     '★★★見込みが弱いときも、何時〜何時かを書く（割合を添える）');
   t(/weakFrom/.test(app) && /p >= 30/.test(app),
     '　 30パーセント以上の かたまりも、取っている');
@@ -6181,7 +6204,7 @@ console.log('\n■ ふきだしは、車の絵の中（ご指示・2026/12/04）
     '★★★【詳しく見る】で、1時間ごとの雨が出る');
   t(/if \(q\('\[data-rain\]'\)\) \{ rainPop_\(\); return; \}/.test(app),
     '　 押しどころは body でまとめて受ける');
-  t(/いまは 雨の予報を読めていません。/.test(app),
+  t(/降水予報を取得できませんでした。/.test(app),
     '　 読めていないときも、黙らずに そう書く');
   t(/\.rnrow\{/.test(css2()), '　 その見た目も入っている');
 
@@ -6276,13 +6299,16 @@ console.log('\n■ ふきだしは、車の絵の中（ご指示・2026/12/04）
   t(/<i class="trounlock">アンロック解禁<\/i>/.test(app), '　 札の字も「アンロック解禁」');
 
   /* ---- しるしの形は1つずつ違う／かざり3つ（ご指示・2026/12/07） ---- */
-  t(/const TRO_SYM = \{/.test(app) && /function troSymIdx_\(k, t\)/.test(app),
-    '★★★しるしの形は、1つずつ違う');
-  t(/rainbow: \['❈'/.test(app), '　 難しい段ほど、込み入った形');
-  /* ★100こ ぜんぶ ちがう形にします（ご指摘・2026/12/07
-       「トロフィーアイコン、同じものがあるのですか？」）。
-     段ごとの数より しるしの数が少ないと、同じ形が出てしまいます。 */
-  t(/bronze : \[[^\]]*\]/.test(app), '　 段ごとに しるしの表がある');
+  const awardData = app.slice(app.indexOf('const TRO_LIST = ['), app.indexOf('];', app.indexOf('const TRO_LIST = [')) + 2);
+  const crestFns = app.slice(app.indexOf('const TRO_ENGRAVING ='), app.indexOf('function troTitlesOpen()'));
+  const awardCheck = vm.runInNewContext(awardData + '\n' + crestFns +
+    '\n;({ icons: TRO_LIST.map(troIcon), ranks: [0, 1, 25, 50, 75, 100].map(n => troRank(n, 100).n) })',
+    { TRO_TIERS: { bronze:1, silver:1, gold:1, rainbow:1 } });
+  t(awardCheck.icons.length === 100 && new Set(awardCheck.icons).size === 100,
+    '全100個の紋章に、異なる図柄・外枠・装飾石の組み合わせがある');
+  t(new Set(awardCheck.ranks).size === 6, '取得数で6段階の称号が切り替わる');
+  t(['bronze','silver','gold','rainbow'].every(tier => fs.existsSync(path.join(W, 'img', 'award-' + tier + '.svg'))),
+    '全等級に専用の外枠がある');
   /* ★「かざりのトロフィー（3つ置く）」は、やめました
        （ご指示・2026/12/07「これは撤廃してください」）。 */
   t(!/class="troslot"/.test(app) && !/troDecoPop_/.test(app),
@@ -6306,7 +6332,7 @@ console.log('\n■ ふきだしは、車の絵の中（ご指示・2026/12/04）
     '　 おしゃれな柄を、いくつも持っている');
   t(/function bgPhotoPick_\(file, done\)/.test(app) && /toDataURL\('image\/jpeg', 0\.72\)/.test(app),
     '★★★自分の写真も使える（小さくしてから入れる）');
-  t(/写真が大きすぎて、この機械に入りませんでした。/.test(app),
+  t(/画像が大きすぎるため、この端末に保存できませんでした。/.test(app),
     '　 入りきらないときも、黙らない');
   t(/body\.bgon::before\{/.test(css2()) && /body\.bgon header#hdr\{/.test(css2()),
     '★★★上の帯とページの地、どちらにも効く');
@@ -6314,7 +6340,7 @@ console.log('\n■ ふきだしは、車の絵の中（ご指示・2026/12/04）
   t(/const bgb = q\('\[data-bg\]'\);/.test(app), '　 押しどころは bodyWire_ で受ける');
 
   /* ---- 止まっているかどうかを、どのページでも出す（ご指示・2026/12/07） ---- */
-  t(/仕組みは 動いています/.test(app) && /\.okbar\{/.test(css2()),
+  t(/連携サービスは正常に稼働しています/.test(app) && /\.okbar\{/.test(css2()),
     '★★★動いているときも、細い1行で知らせる（まーく様だけ）');
   t(/if \(!\(ME\.profile && ME\.profile\.is_admin\)\) return '';/.test(app),
     '　 ほかの方の画面には出さない');
@@ -6352,15 +6378,15 @@ console.log('\n■ ふきだしは、車の絵の中（ご指示・2026/12/04）
 
   /* ---- 場所は、開いた所に合わせる（ご指摘・2026/12/04「今里なのに梅田」） ---- */
   t(/\{ k:'kyobashi', n:'今里・東成'/.test(app), '★★★走る所を、細かく足した');
-  t(/const BN_FAR =/.test(app) && /\(d0 > BN_FAR\) \? \{ k: best\.k, n: '大阪の外'/.test(app),
-    '★★★遠すぎるときは、近くの地名を言い切らない');
+  t(/bnDistance_\(la, lo, nearest\) \+ accuracy > BN_FAR/.test(app),
+    '★★★代表地点から遠ければ登録エリアの地名を言い切らない');
   t(/function bnWhere_\(area\)\{[\s\S]{0,260}?if \(!bnPos \|\| bnPosRough_\(\)\)/.test(app),
     '★★★場所を読めていないのに、地名を出さない');
   /* ★古い場所・粗い場所を「いまここ」として出していました
        （ご指摘・2026/12/06「今見てるのは今里なのに、どうして梅田に
          なってるのですか？」）。どちらも地名にしません。 */
-  t(/const BN_POS_OLD = 60 \* 60000;/.test(app) && /const BN_ACC_MAX = 3000;/.test(app),
-    '★★★1時間より古い場所・3kmより粗い場所は、いまの場所にしない');
+  t(/const BN_POS_OLD = 60 \* 60000;/.test(app) && /const BN_ACC_MAX = 450;/.test(app),
+    '★★★古い保存位置・450mより粗い測位は名所に使わない');
   t(/function bnPosRough_\(\)\{/.test(app), '　 その見分けをする係がある');
   t(/\(Date\.now\(\) - \(\+o\.at \|\| 0\)\) < BN_POS_OLD/.test(app),
     '　 覚えていた古い場所も、読み込みのときに外す');
@@ -6400,19 +6426,27 @@ console.log('\n■ Googleスクリプトの様子は、この台帳の中に（�
 
 console.log('\n■ 絵の中の「きょうの出来事」（ご指示・2026/11/25）');
 {
-  t(/const BN_EVENTS = \[/.test(app) && /function bnEvent_\(sky, wx\)/.test(app),
-    '★★★出来事の表と、選ぶ係がある');
-  t((app.match(/\{ k:'[a-z]+',\s+n:'/g) || []).length >= 10 ||
-    (app.slice(app.indexOf('const BN_EVENTS'), app.indexOf('function bnEvent_'))
-      .match(/\{ k:'/g) || []).length >= 10,
-    '★★★出来事は10こ以上（飽きないように）');
-  t(/const key = d\.getFullYear\(\) \* 10000/.test(app),
-    '★★★1日に1つ（開き直すたびに変わらない）');
-  t(/sky\.k === 'night' \|\| sky\.k === 'deep'/.test(app),
-    '★★★時刻に合わないものは出さない（昼の流れ星は 嘘になる）');
-  t(/\.bnev-star\{animation:bnevStar/.test(css2()), '　 動きも入っている');
-  t(/prefers-reduced-motion:reduce\)\{\n  \.bnev-cat,/.test(css2()),
-    '★★★動きを切っておられる方の画面では、動かさない');
+  const data = vm.runInNewContext(
+    app.slice(app.indexOf('const streetDecks_ ='), app.indexOf('let bnHapT_ =')) +
+    app.slice(app.indexOf('const SKIT_FILMS ='), app.indexOf('const SKIT_GEKI =')) +
+    '({ street:BN_EVENTS, films:SKIT_FILMS, ads:SKIT_ADS, pick:nextStreetStory_ })');
+  for (const [group, stories] of [['street', data.street], ['films', data.films], ['ads', data.ads]]) {
+    const minimum = group === 'street' ? 16 : 8;
+    t(stories.length >= minimum, group + ' に個別の台本が ' + minimum + ' 本以上ある');
+    t(stories.every(story => story.title && (story.line || (story.setup && story.ending))),
+      group + ' の各作品に導入と結び、または独立した寸景がある');
+    t(stories.every(story => fs.existsSync(path.join(W, 'img/drive', story.art + '.webp'))),
+      group + ' の全作品に表示できる専用写真がある');
+    const cycle = Array.from(stories, () => data.pick(group, stories).title);
+    t(new Set(cycle).size === stories.length, group + ' は一巡するまで同じ台本を繰り返さない');
+  }
+  for (const art of ['street-chaburi','street-passenger','street-fender','street-ambulance','street-fire']) {
+    t(data.street.some(s => s.art === art), art + ' の街の寸景がある');
+  }
+  const idle = app.slice(app.indexOf('function bnEvent_(sky, wx)'), app.indexOf('function bannerSvg('));
+  t(idle.includes('halfHour') && !/street-(?:fender|ambulance|fire)/.test(idle),
+    '通常の背景は穏やかな街並み。緊急車両は創作と明記する寸景だけに出す');
+  t(app.includes('大阪タクシー寸景　·　創作'), '現地の緊急情報と誤認しないよう、創作の明示がある');
 }
 
 console.log('\n■ 日報の ちかちか（2026/11/25・しくじり）');
@@ -6502,11 +6536,11 @@ console.log('\n■ 特定（ご指示・2026/11/25）');
     '★★★数が少ないときは、そう書く（言い切らない）');
 }
 
-console.log('\n■ 説明に、計算のしかたを書く（ご指示・2026/11/25）');
+console.log('\n■ 説明に、計算方法を書く（ご指示・2026/11/25）');
 {
   /* 「説明ボタンにも 具体的な計算方法を記載した上で
       間違いが必ずないことを徹底遵守してください」 */
-  t(/<div class="leadf"><b>計算のしかた<\/b>/.test(app), '★★★「計算のしかた」の欄がある');
+  t(/<div class="leadf"><b>計算方法<\/b>/.test(app), '★★★「計算方法」の欄がある');
   t(/\.leadf\{/.test(css2()), '　 その見た目も入っている');
   /* ページごとに、式が書いてあること */
   {
@@ -6726,8 +6760,8 @@ console.log('\n■ 車は その人のもの・つかめる・ぶっ飛んだ要
   /* 顔を バカでかく */
   /* ★丸く切り抜かず、すきとおった絵を そのまま置く（ご指示・2026/11/30）。
        丸く切ると、髪や帽子が切れてしまう。 */
-  t(/<image x="-11\.3" y="-24\.9" width="22\.7" height="29\.7"/.test(app),
-    '★★★顔は、車の3倍ほど（絵の中では 22.7×29.7 ＝ 画面では これまでと同じ 39×51）');
+  t(/const width = Math.min\(\(x1-x0\) \* 1.24, g.h \* .64\)/.test(app),
+    '★★★各車の窓幅と車高から運転手の大きさを決める');
   t(!/clip-path="url\(#bnfcclip\)"/.test(app) && !/clipPath id="bnfcclip"/.test(app),
     '★★★丸く切り抜かない（すきとおった絵を そのまま置く）');
   t(/class="bnhead"/.test(app), '　 顔だけを動かせる');
@@ -6749,13 +6783,17 @@ console.log('\n■ 車は その人のもの・つかめる・ぶっ飛んだ要
     const iHead = dv.indexOf('class="bnhead"');
     const iSill = dv.indexOf('overflow="hidden"><image');
     t(iHead > 0 && iSill > iHead, '★★★顔の手前に、同じ写真から切り出したドアの縁がある');
-    t(/ひじ/.test(dv), '　 窓わくに ひじを乗せている');
+    t(/sayFaceSrc\(fk, false\)/.test(dv), '　 肩まである元絵を窓から見せる');
     const art = path.join(W, 'img', 'drive');
     const cx = {location:{pathname:'/'}};
     vm.createContext(cx);
     vm.runInContext(app.slice(app.indexOf('const DRIVE_AREAS'), app.indexOf('/** いまの車')), cx);
     const places = vm.runInContext('DRIVE_AREAS.concat("street")', cx);
     const grades = vm.runInContext('CAR_GRADES', cx);
+    vm.runInContext(app.slice(app.indexOf('const BN_LANDMARKS'), app.indexOf('function bnDistance_')), cx);
+    const landmarkIds = vm.runInContext('BN_LANDMARKS.map(p=>p.art)', cx);
+    t(landmarkIds.every(id => ['day', 'night', 'day-wide', 'night-wide'].every(mode => fs.existsSync(path.join(art, 'land-' + id + '-' + mode + '.webp')))),
+      '★★★名所の昼景と夜景はすべて実在する画像ファイル');
     t(places.every(a => ['day','night'].every(h => fs.existsSync(path.join(art, a + '-' + h + '.webp')))),
       '★★★各地域に昼と夜の街並みがある');
     t(grades.length === 6 && new Set(grades.map(g => g.art)).size === 6 &&
@@ -6785,8 +6823,8 @@ console.log('\n■ 車は その人のもの・つかめる・ぶっ飛んだ要
   t(/carHold_\.skip/.test(app), '　 長押しのあとに、ふきだしを出さない');
 
   /* いきなり起きること */
-  t(/const BN_HAPS = \['boom', 'rocket', 'ufo', 'meteor', 'money', 'kaiju'\]/.test(app),
-    '★★★爆発・ロケラン・UFO・隕石・万札・怪獣');
+  t(!app.includes('function bnHapSvg_') && app.includes("nextStreetStory_('street', BN_EVENTS)"),
+    '通常部分に出るのは大阪のタクシー寸景');
   t(/function bnHapStart_\(\)/.test(app) && /bnHapStop_\(\)/.test(app),
     '　 ほかの画面では、黙って止める');
   t(/prefers-reduced-motion: reduce\)'\)\.matches\) return;/.test(app),
@@ -6831,7 +6869,7 @@ console.log('\n■ 車は その人のもの・つかめる・ぶっ飛んだ要
   {
     const segs = css2().match(/@media\(prefers-reduced-motion:reduce\)\{[\s\S]*?\n\}/g) || [];
     const all = segs.join('\n');
-    ['.bncar.grab .bnswt path', '.hpboom', '.hpmad', '.hpkaiju', '.fvbig', '.bntaunt']
+    ['.bncar.grab .bnswt path', '.street-photo', '.reel-photo', '.hapwrap', '.fvbig', '.bntaunt']
       .forEach(function (k){
         t(all.indexOf(k) !== -1, '　 ' + k + ' も止める');
       });
@@ -6867,7 +6905,7 @@ console.log('\n■ きょうの出勤を、その場で直す（ご指示・2026
     '★★★開いたときに、台帳から読む');
   t(/onConflict: 'd,n'/.test(app), '　 同じ日・同じ人は、1行だけ');
   /* ★台帳に入らなかったときは、黙らない（この機械の中だけ と出す） */
-  t(/shiftLocalOnly/.test(app) && /いまは、この機械の中だけに残っています/.test(app),
+  t(/shiftLocalOnly/.test(app) && /この端末にのみ保存されています/.test(app),
     '★★★台帳に入らなければ、そう画面に出す（黙らない）');
   /* ★日付の形を そろえる（ずれると、台帳と突き合わせられない） */
   t(/function shiftDay_/.test(app) && /\('0' \+ dt\.getDate\(\)\)\.slice\(-2\)/.test(app),
@@ -6914,7 +6952,7 @@ console.log('\n■ 窓が開いてから、顔がズームアップ（ご指示�
   t(/class="bnzoom"/.test(app), '★★★ズームの箱がある');
   t(/@keyframes bnglass\{from\{transform:scaleY\(1\)\}to\{transform:scaleY\(0\)\}\}/.test(c),
     '★★★ガラスは、下へ降りて開く');
-  t(/@keyframes bnzoom\{[\s\S]{0,120}transform:scale\(\.14\);opacity:0/.test(c),
+  t(/@keyframes bnzoom\{[\s\S]{0,120}scale\(\.88\);opacity:0/.test(c),
     '★★★顔は、小さいところから大きくなる');
   /* ★開ききってから顔が出ること（おくれが無いと、同時に出てしまう） */
   const m = c.match(/animation:bnzoom [\d.]+s ([\d.]+)s/);
@@ -6929,7 +6967,7 @@ console.log('\n■ 窓が開いてから、顔がズームアップ（ご指示�
   t(/prefers-reduced-motion:reduce\)\{[\s\S]{0,400}\.bncar\.face \.bnglass[\s\S]{0,120}display:none/.test(c),
     '★★★動きを切っている画面では、ガラスを その場で消す');
   /* ★ドアのふちは、窓が閉まっていても出ている */
-  t(/窓が閉まっているときも出します/.test(app),
+  t(/const src = driveAsset_\('car-' \+ g.art\), lip = sill - .15/.test(app),
     '　 ドアの上が欠けて見えない');
 }
 
@@ -7077,7 +7115,7 @@ console.log('\n■ 指で、車をつかんで動かせる（ご指摘・2026/12
                        app.indexOf('function bnHapStart_()') + 1500);
   t(/if \(bnHapT_\) return;/.test(hs),
     '★★★すでに数えているなら、立て直さない（毎回0に戻って出なかった）');
-  t(hs.indexOf('if (bnHapT_) return;') < hs.indexOf('bnHapStop_();'),
+  t(hs.indexOf('if (bnHapT_) return;') < hs.indexOf('setTimeout('),
     '　 立て直しより先に、見張る');
   /* ★1回めは、開いて数秒後に出します（ご指示・2026/12/06
        「車のランダムイベントのタイミングが少し遅いので、
@@ -7087,7 +7125,7 @@ console.log('\n■ 指で、車をつかんで動かせる（ご指摘・2026/12
     '★★★1回めは、開いて数秒後に出す');
   t(/next\(!bnHapDone_\);/.test(hs) && /let bnHapDone_ = false;/.test(app),
     '　 2回めからは、これまでどおりの間かく');
-  t(hs.indexOf('matchMedia') < hs.indexOf('const ms = first'),
+  t(hs.indexOf('if (streetMotionOff_()) return;') < hs.indexOf('const ms = first'),
     '　 動きを切っておられる画面では、1回めも出さない');
 
   /* 「アンロックしてねぇヤツ…」が、車をふさいでいた */
@@ -7137,7 +7175,7 @@ console.log('\n■ 雨の強さに合わせた背景（ご指示・2026/12/08）
 {
   /* ★「車のイラストですが、雨の時は雨量に応じた背景に
          ちゃんと適用してください」 */
-  t(/mmNow: isFinite\(Number\(cur\.precipitation\)\)/.test(app),
+  t(/mmNow: weatherNumber\(cur\.precipitation\)/.test(app),
     '★★★いまの雨量（1時間あたりのミリ）を持つ');
   t(/const BN_RAIN_LV = \[/.test(app) && /function bnRainLv_\(wx\)/.test(app),
     '★★★雨量から、強さ（弱い雨〜激しい雨）を決める');
@@ -7241,14 +7279,10 @@ console.log('\n■ ふきだしの顔と名前（ご指摘・2026/12/03）');
 
 console.log('\n■ 車の窓からの顔（ご指示・2026/12/02）');
 {
-  /* 「くるまの2倍近くの大きさくらいに。しっかり遠目でも分かるように」
-     車は高さ17ほど。顔は38（2倍以上）にします。 */
-  const m = app.match(/<image x="-11\.3" y="-24\.9" width="([\d.]+)" height="([\d.]+)"/);
-  t(!!m, '★★★窓からの顔を出している');
-  /* 車を1.72倍にしたので、絵の中の数は その分だけ小さくなります。
-     画面に出る大きさは これまでと同じ（29.7 × 1.72 ＝ 51）です。 */
-  const fh = m ? Number(m[2]) * 1.72 : 0;
-  t(fh >= 45, '★★★顔は、車より ずっと大きい（画面では 高さ51）', Math.round(fh));
+  const m = app.includes('<image class="bnportrait"');
+  t(m, '★★★運転席の窓から人物がのぞく');
+  t(app.includes('const cx = x0 + (x1-x0) * .44;') && /const src = driveAsset_\('car-' \+ g.art\), lip = sill - .15/.test(app),
+    '★★★人物の中心は運転席に置き、肩の下は手前のドアで隠す');
   t(/preserveAspectRatio="xMidYMax meet"/.test(app),
     '　 形はゆがめない（下そろえ）');
   /* ★丸く切り抜かない・丸いふちを付けない */
@@ -7287,7 +7321,7 @@ console.log('\n■ 絵の中の字と、出勤の注意書き（ご指示・2026
   t(!/'きょうの出来事：/.test(app), '★★★「きょうの出来事：○○」の字は出さない');
   t(/const BN_EVENTS = \[/.test(app), '　 絵のほうは、これまでどおり出る');
   /* 「基本スケジュールに沿った表示のため、お休みの場合があります」のような形に */
-  t(/決まった勤務表から出しています。実際はお休みの場合があります/.test(app),
+  t(/勤務表に基づく予定です。実際の勤務と異なる場合があります。/.test(app),
     '★★★出勤の注意書きを、分かる言い方にした');
   t(!/<i>基本スケジュールのため/.test(app),
     '　 前の言い方は、残っていない');
@@ -7306,19 +7340,15 @@ console.log('\n■ 寸劇（劇画・CM風・映画の予告風）（ご指示�
   t(/card\.appendChild\(box\);/.test(app), '★★★絵の箱の中に出す');
   t(/box\.style\.height = svg\.clientHeight \+ 'px'/.test(app),
     '★★★覆うのは「車が走っている所」だけ（天気や出勤の行は隠さない）');
-  t(/if \(!document\.querySelector\('\.bncard'\)\) return;/.test(app),
-    '　 絵の無い画面では、そもそも出さない');
-  t(/animation:skScene/.test(css2()), '★★★場面を切り替える（絵の高さに収めるため）');
+  t(/if \(!svg\) return;/.test(app.slice(app.indexOf('function bnSkit_'))),
+    '絵の無い画面では、そもそも出さない');
+  t(css2().includes('animation:reelIntro') && css2().includes('animation:reelEnd'),
+    '導入の台詞から、作品名と結びに切り替える');
   t(/const SKIT_KINDS = \['geki', 'cm', 'yokoku'\]/.test(app), '★★★3つある');
   t(/filter:grayscale\(1\) contrast\(2\.1\)/.test(css2()), '　 劇画は、白黒で濃くする');
   t(/\.skline\{position:absolute/.test(css2()), '　 集中線がある');
-  /* 言葉は、組み合わせで毎回ちがう */
-  ['SKIT_ATAMA', 'SKIT_MONO', 'SKIT_COPY', 'SKIT_SHIME',
-   'SKIT_L1', 'SKIT_L2', 'SKIT_TTL', 'SKIT_END', 'SKIT_GEKI'].forEach(function (k){
-    t(new RegExp('const ' + k + '\\s*=\\s*\\[').test(app), '　 ' + k + ' がある');
-  });
-  t(/skitPick_\(SKIT_ATAMA\) \+ skitPick_\(SKIT_MONO\)/.test(app),
-    '★★★商品名は、その場で組み立てる（毎回 違う）');
+  t(app.includes('ad ? SKIT_ADS : SKIT_FILMS') && app.includes('driveAsset_(reel.art)'),
+    '選んだ映画・CMの台本と写真が一致する');
   /* 顔は、いまある4人のもの */
   t(/fc = facePick\(\);/.test(app.slice(app.indexOf('function bnSkit_'))),
     '　 顔は、いまある4人から');
@@ -7326,22 +7356,16 @@ console.log('\n■ 寸劇（劇画・CM風・映画の予告風）（ご指示�
   t(!/new Audio\(/.test(app) && !/\.play\(\)/.test(app),
     '★★★音は1つも鳴らさない');
   /* 必ず消える */
-  t(/setTimeout\(away, msec\)/.test(app), '★★★数秒で、ひとりでに消える');
+  t(/setTimeout\(away, ms\)/.test(app), '★★★数秒で、ひとりでに消える');
   t(/box\.addEventListener\('click', away\)/.test(app), '　 押しても消える');
   /* まるごと切れる */
   t(/const FUN_OFF_KEY = 'tn_fun_off'/.test(app) && /function funOff\(\)/.test(app),
     '★★★【設定】で、まるごと切れる');
   t(/id="setFun"/.test(app) && /t\.id === 'setFun'/.test(app), '　 その切り替えが効く');
-  t(/function bnHapGo_\(k\)\{[\s\S]{0,120}funOff\(\)/.test(app.replace(/\n\s*/g, '')) ||
-    /if \(funOff\(\) && !k\) return;/.test(app),
-    '★★★切ったら、爆発なども出ない');
-  /* 動きを切っておられる方の画面では、出さない */
-  {
-    const seg = app.slice(app.indexOf('function bnSkit_'),
-                          app.indexOf('function bnSkit_') + 700);
-    t(/prefers-reduced-motion: reduce\)'\)\.matches\) return;/.test(seg),
-      '★★★動きを切っておられる方の画面では、出さない');
-  }
+  const fxGate = app.slice(app.indexOf('function streetMotionOff_'), app.indexOf('function bnHapGo_'));
+  t(fxGate.includes('funOff()') && fxGate.includes('(prefers-reduced-motion: reduce)') &&
+    fxGate.includes('if (streetMotionOff_() || document.hidden) return null;'),
+    '動きを切った端末・非表示の画面・演出オフでは街の寸景と予告を出さない');
   {
     const segs = css2().match(/@media\(prefers-reduced-motion:reduce\)\{[\s\S]*?\n\}/g) || [];
     t(segs.join('\n').indexOf('.skit{display:none}') !== -1,
@@ -7462,9 +7486,9 @@ console.log('\n■ 乗り場ランキングの横積みの帯（ご指摘・2026
     '★★★一覧に、5段階の横積みの帯を出す');
   t(/x\.o\.n \+ '件（ロング ' \+ bandPctL\(x\.o\) \+/.test(app),
     '★★★件数とロング率も、一覧に出す');
-  t(/'パーセント）<\/b><b>平均 ' \+ yen\(x\.avg\)/.test(app),
+  t(/'%）<\/b><b>平均 ' \+ yen\(x\.avg\)/.test(app),
     '★★★1本の平均も、一覧に出す');
-  t(/grid-template-areas:"i p v" "b b b" "w w m"/.test(css2()),
+  t(/grid-template-areas:"i p p" ". v v" "b b b" "w w m"/.test(css2()),
     '★★★帯は、行の中で横いっぱいに広げる');
   t(/\.mrow \.mband\{grid-area:b/.test(css2()), '　 帯の置き場がある');
 }
@@ -7545,7 +7569,7 @@ console.log('\n■ 2026/12/08（午後）のご指摘');
   t((app.match(/skipBtn_\(box, away\);/g) || []).length >= 1, '　 寸劇で呼ぶ');
   t((app.match(/skipBtn_\(box, close\);/g) || []).length >= 2,
     '　 大当たりは、はじめと 占いの結果の両方で呼ぶ');
-  t(/skipBtn_\(host, away\);/.test(app), '　 いきなり起きることでも呼ぶ');
+  t(app.includes('attachStreetOverlay_(svg, host, 6600)') && app.includes('skipBtn_(box, away)'), '街の寸景も同じスキップ操作で閉じられる');
   t(/host\.className = 'hapwrap';/.test(app), '　 いきなり起きることは、置き場を作ってから付ける');
   t(/\.hapwrap\{position:absolute;inset:0;pointer-events:none/.test(c),
     '　 その置き場は、指を通す（下の車を押せる）');

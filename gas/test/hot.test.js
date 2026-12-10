@@ -12,6 +12,7 @@
  *   それを見て走った人の1日の売上が変わります。
  *   だから「3件未満は出さない」を、テストで押さえます。
  */
+process.env.TZ = 'Asia/Tokyo';
 const fs = require('fs'), path = require('path'), vm = require('vm');
 
 const WEB = path.join(__dirname, '..', '..', 'web');
@@ -50,7 +51,9 @@ vm.runInContext(`
   /* 「このページを見てわかること」は、ここでは中身を見ないので置きかえます */
   function leadCard(){ return '<!--lead-->'; }
 `, ctx);
-vm.runInContext(hotSrc, ctx);
+vm.runInContext(appSrc.slice(appSrc.indexOf('function filterNightDate_('), appSrc.indexOf('function syncFilterNight_(')) +
+  appSrc.slice(appSrc.indexOf('const DAY_CHIPS ='), appSrc.indexOf('/* 期間の切り替え', appSrc.indexOf('const DAY_CHIPS ='))) +
+  "let onlyDay = '';" + hotSrc, ctx);
 
 const H = ctx;
 const set = rs => { ctx.REC = rs; };
@@ -157,8 +160,8 @@ console.log('■ 3件未満は「平均」として出さない（いちばん�
   /* ★2026/11/16：「読むときの注意」の欄は、
        「このページを見てわかること」にまとめました（ご指示）。
        中身は LEADS に移したので、そちらで確かめます。 */
-  ok(appSrc.indexOf("n: '催しのある夜は、記録より催しが先です'") !== -1,
-     '催しのある夜は催しが先、と書いてある');
+  ok(appSrc.indexOf("n: '近くで催しがある日は、開演・終演時刻も確認できます。'") !== -1,
+     '催しの時刻も確認できると案内する');
   ok(appSrc.indexOf("c: '車を着ける目安は、終演の15分前'") !== -1,
      '★★★車を着けるのは終演の15分前、と【イベント】に書いてある');
   ok(appSrc.indexOf('function hotNoteCard') === -1,
@@ -262,7 +265,7 @@ console.log('■ 夜勤の営業判断に使う時刻と、平均の根拠');
      '古い実績を使っても選択した範囲を全期間と取り違えない');
   ok(!historyHome.includes('data-hotorder'), '比較できる候補がひとつなら切り替えを出さない');
 
-  const makeStand = (place, fare, waits) => waits.map(wait => ({ ...base, place, fare, wait, dep: 24 }));
+  const makeStand = (place, fare, waits) => waits.map(wait => ({ ...base, place, fare, wait, dep: 23.75 + (wait || 0)/60 }));
   set([...makeStand('遠方乗車の多い乗り場', 12000, [30, 35, 70]),
     ...makeStand('待ちの短い乗り場', 4000, [0, 5, 8]),
     ...makeStand('待ち不明が多い乗り場', 5500, [0, null, null])]);
@@ -281,6 +284,23 @@ console.log('■ 夜勤の営業判断に使う時刻と、平均の根拠');
   ok(!H.hotNowCard_(at).includes('data-hotorder') && H.hotNowCard_(at).includes('1本の平均'),
     '絞り込みで候補が減ったら平均表示に戻る');
   vm.runInContext("hotOrder = 'fare';", ctx);
+
+  const queue = (minute, place, fare = 7000) =>
+    ({ ...base, place, fare, dep: minute / 60 + 0.25, wait: 15 });
+  const early = Array(3).fill(queue(22 * 60, '過ぎた所'));
+  const upcoming = [1435, 1445, 1455].map(m => queue(m, '夜中の所'));
+  const later = [1540, 1545, 1555].map(m => queue(m, '次の所'));
+  const noWait = upcoming.map(r => ({...r, place:'時刻不明', wait:null}));
+  const futureRows = upcoming.map(r => ({...r, place:'未来', date:'2026-10-29'}));
+  set([...early, ...upcoming, ...later, ...noWait, ...futureRows]);
+  const h = H.hotNowCard_(new Date(2026, 9, 28, 23, 45));
+  ok(h.includes('23:45〜翌00:45') && h.includes('並び始め 翌00:05ごろ') &&
+    h.includes('次の所') && !h.includes('過ぎた所') && !h.includes('時刻不明') && !h.includes('未来'),
+    '現在からの範囲・乗り場の中央値・次の時間帯を出し、過去や乗車時刻しか分からない資料を使わない', h);
+  const after = H.hotNowCard_(new Date(2026, 9, 29, 0, 46));
+  ok(after.includes('次の所') && !after.includes('夜中の所'), '午前0時以降も同じ営業夜のこれからの候補だけを出す');
+  set([...early, ...upcoming.slice(0,2), ...noWait, ...futureRows]);
+  ok(!H.hotNowCard_(new Date(2026, 9, 28, 23, 45)), '金額・並び時刻とも既知の過去実績が3件未満なら候補を出さない');
 
 }
 
@@ -329,7 +349,8 @@ console.log('■ 天気（気象庁の公開データ）');
   ok(w.ok === true && w.rain === true, '「雨」の字があれば雨と見る', w);
   ok(w.pop === 60, 'いまの時間帯の降水確率を取る', w.pop);
   ok(w.text.indexOf('　') === -1, '全角の空きは詰める', w.text);
-  ok(H.wxLine(w).indexOf('雨') !== -1, '雨のときは、ひとこと出す');
+  ok(H.wxLine(w).includes('大阪府') && H.wxLine(w).includes('降水確率 60%') && !H.wxLine(w).includes('人が乗ります'),
+     '予報の対象地域と降水確率を表示し、雨だけで乗車需要を断定しない');
 
   const j2 = JSON.parse(JSON.stringify(j));
   j2[0].timeSeries[0].areas[0].weathers = ['晴れ'];
@@ -338,9 +359,9 @@ console.log('■ 天気（気象庁の公開データ）');
   ok(w2.rain === false, '晴れ・降水10%なら雨にしない', w2);
 
   ok(H.wxRead({}).ok === false, '形がちがっても落ちない');
-  ok(H.wxLine({ ok: false }).indexOf('取れませんでした') !== -1,
+  ok(H.wxLine({ ok: false }).indexOf('取得できませんでした') !== -1,
      '読めなかったときは、黙らずに「取れなかった」と出す');
-  ok(H.wxLine(null).indexOf('読んでいます') !== -1, '読み込み中も、何か出す');
+  ok(H.wxLine(null).indexOf('読み込んでいます') !== -1, '読み込み中も、何か出す');
 }
 
 console.log('■ 天気が取れなくても、ほかはそのまま出る');
@@ -585,7 +606,9 @@ console.log('■ 雨雲レーダーを、画面の中に出す（ご指示・202
   ok(!/api_key|apikey=|token=/i.test(appSrc.slice(appSrc.indexOf('function radarBoot'),
      appSrc.indexOf('function radarBoot') + 2200)), '★★★鍵は、どこにも書いていない');
   ok(/地図が読めませんでした/.test(appSrc), '★★★読めなくても、止まらずに知らせる');
-  ok(/leaflet\/1\.9\.4/.test(appSrc), '　 地図の道具は、版を決めて読む');
+  ok(/mapAsset\('leaflet\/leaflet\.js'\)/.test(appSrc) &&
+    /Leaflet 1\.9\.4/.test(fs.readFileSync(path.join(WEB, 'vendor/leaflet/leaflet.js'), 'utf8')),
+    '　 地図の道具は同じサイトに収録した指定バージョンを使う');
 
   /* ★天気の下のボタンは【更新】です（ご質問・2026/11/13
        「この画像にある、雨雲レーダーというタブは更新タブで合ってますか？

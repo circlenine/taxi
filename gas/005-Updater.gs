@@ -13378,6 +13378,7 @@ function nippoDate_(rows, fallback) {
     /* 先の日づけになりすぎたら、1年 戻します（年またぎのため） */
     if (new Date(y, m - 1, d).getTime() - base.getTime() > 180 * 86400000) y -= 1;
   }
+  if (new Date(y, m - 1, d).getDate() !== d) return "";
   const p = function (n){ return ("0" + n).slice(-2); };
   return y + "-" + p(m) + "-" + p(d);
 }
@@ -13385,7 +13386,7 @@ function nippoDate_(rows, fallback) {
 /** 「20:35」を、記録と同じ数え方の小数の「時」にする（翌1時＝25.0） */
 function nippoDep_(hm) {
   const m = String(hm || "").match(/(\d{1,2})\D(\d{2})/);
-  if (!m) return null;
+  if (!m || Number(m[2]) > 59) return null;
   let v = Number(m[1]) + Number(m[2]) / 60;
   if (v <= 6) v += 24;                 /* 0〜6時は、その夜の続き */
   if (v >= 36) return null;
@@ -13413,7 +13414,7 @@ function nippoRead_(b64, mime) {
     text = JSON.parse(out.getContentText()).candidates[0].content.parts[0].text;
   } catch (e) { throw new Error("AIの返事を読めませんでした"); }
   const m = text.match(/\[[\s\S]*\]/);
-  if (!m) return [];
+  if (!m) throw new Error("読み取り結果の形式を確認できません。再度読み取りをお試しください");
   let arr;
   try { arr = JSON.parse(m[0]); } catch (e) { throw new Error("AIの返事がJSONではありませんでした"); }
   return Array.isArray(arr) ? arr : [];
@@ -13457,8 +13458,7 @@ function nippoOne_() {
     const it = list[0];
     const raw = String(it.img || "");
     if (!raw) {
-      sbPatch_("nippo_scan?id=eq." + it.id, { state: "read", note: "写真が入っていません" });
-      return true;
+      return sbPatch_("nippo_scan?id=eq." + it.id, { state: "read", note: "写真が入っていません" });
     }
     /* data:image/jpeg;base64,xxxx の形で入っています */
     const mm = raw.match(/^data:([^;]+);base64,(.*)$/);
@@ -13469,9 +13469,8 @@ function nippoOne_() {
     try {
       rows = nippoRead_(b64, mime);
     } catch (e) {
-      sbPatch_("nippo_scan?id=eq." + it.id,
+      return sbPatch_("nippo_scan?id=eq." + it.id,
         { state: "read", note: String((e && e.message) || e).slice(0, 180) });
-      return true;
     }
 
     /*
@@ -13514,6 +13513,7 @@ function nippoOne_() {
     const d = dPic || String(it.work_date || "");
     const have = d
       ? (sbGet_("rides?work_date=eq." + encodeURIComponent(d) +
+                "&user_id=eq." + encodeURIComponent(it.user_id) +
                 "&select=dep,fare,place,user_id&limit=2000") || [])
       : [];
     const out = rows.map(function (x){
@@ -13536,7 +13536,7 @@ function nippoOne_() {
                ticket: !!(x && x.ticket), dup: dup };
     });
     const nd = out.filter(function (x){ return !x.dup; }).length;
-    sbPatch_("nippo_scan?id=eq." + it.id, {
+    const saved = sbPatch_("nippo_scan?id=eq." + it.id, {
       state: "read",
       /* 写真から読めた営業日は、ここで書きかえます（画面に出ます） */
       work_date: d,
@@ -13544,6 +13544,7 @@ function nippoOne_() {
       note: (dPic ? "営業日は写真から読みました。" : "営業日は、置いたときの日づけのままです。") +
         out.length + "行 読みました（まだ入っていないもの " + nd + "行）"
     });
+    if (!saved) return false;
     try { updErrandLog_("📄 日報を1枚 読みました：" + out.length + "行／新しいもの " + nd + "行"); } catch (e) {}
     return true;
   } catch (e) {

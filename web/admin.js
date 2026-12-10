@@ -124,14 +124,14 @@ async function loadFb(){
   if (error) {
     const m = String((error && error.message) || error);
     box.innerHTML = /relation|does not exist|schema cache/i.test(m)
-      ? '<p class="note">フィードバックの置き場が、まだ台帳にありません。' +
+      ? '<p class="note">フィードバックの保存先が設定されていません。' +
         '<br>作り方は <b>web/supabase/schema.sql</b> の「7.」です（1回だけ）。</p>'
-      : '<p class="note">読めませんでした：' + esc(m) + '</p>';
+      : '<p class="note">読み込めませんでした：' + esc(m) + '</p>';
     return;
   }
   if (!data || !data.length) { box.innerHTML = '<p class="note">まだ届いていません。</p>'; return; }
   box.innerHTML = '<div class="scroll"><table><thead><tr>' +
-    '<th>いつ</th><th>だれ</th><th>中身</th><th></th></tr></thead><tbody>' +
+    '<th>投稿日時</th><th>投稿者</th><th>内容</th><th></th></tr></thead><tbody>' +
     data.map(function (r) {
       return '<tr' + (r.done ? ' style="opacity:.5"' : '') + '>' +
         '<td>' + esc(String(r.created_at || '').slice(0, 16).replace('T', ' ')) + '</td>' +
