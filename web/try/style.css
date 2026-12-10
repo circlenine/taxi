@@ -752,6 +752,7 @@ body.login-page{padding:0}
 .wx{font-size:12.5px;line-height:1.7;color:var(--paper);background:#0C1422;
     border:1px solid var(--line);border-radius:7px;padding:9px 11px;margin:0 0 12px}
 .hot{display:grid;grid-template-columns:repeat(3,1fr);gap:9px}
+#shiftFareSummary{margin:5px 2px 7px;font-size:13px;line-height:1.5;color:var(--paper);font-variant-numeric:tabular-nums}
 .hotorder{margin:3px 0 6px}
 .hotorder .chip{min-height:32px;padding:4px 10px;font-size:12px}
 .hotc{background:#0C1422;border:1px solid var(--line);border-radius:9px;padding:11px 12px;
@@ -4805,3 +4806,32 @@ button.mnrow{border:0;background:none;width:100%;text-align:left;cursor:pointer;
 .bnwx .bnweatherlabel{display:inline-flex;align-items:baseline;gap:5px;flex-wrap:wrap;line-height:1.2}
 .bnweatherlabel small{color:#d6dfeb;font-size:11px}
 .bnwx [data-wx-retry]{min-height:28px}
+
+/* よく使う4画面とメニュー。並べ替え後の長いページ名も折り返す。 */
+nav#tabs.topnav{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}
+nav#tabs.topnav button{min-height:40px;white-space:normal;padding:4px 2px;text-align:center}
+nav#tabs.topnav button b{display:block;line-height:1.22;overflow-wrap:anywhere}
+nav#tabs.topnav button[aria-current=page],.fabsheet .msrow[aria-current=page]{
+  background:var(--andonink);border-color:var(--andonink);color:white}
+nav#tabs.topnav button[aria-current=page] b{text-decoration:underline;text-underline-offset:3px}
+nav#tabs.topnav #fabMenu b::before{content:none}
+nav#tabs.topnav #fabMenu:has(em:not(:empty)){flex-direction:column;gap:1px}
+nav#tabs.topnav #fabMenu:has(em:not(:empty)) b{font-size:9px}
+nav#tabs.topnav #fabMenu em:not(:empty){line-height:1.15;font-size:11px;white-space:normal;overflow-wrap:anywhere}
+nav#tabs.topnav #fabMenu.dotted:after{width:4px;height:4px;right:3px;top:3px}
+#tabs button:focus-visible,.fabsheet :is(button,a):focus-visible{outline:2px solid var(--gold);outline-offset:-3px}
+#fabSheet.fabsheet{overflow-y:auto;overscroll-behavior:contain}
+#fabSheet.fabsheet .msgrid{flex:1 0 auto;grid-auto-rows:minmax(44px,1fr)}
+@media(max-width:480px){
+  .recommend-filter .filt{margin:0}
+  .recommend-filter .fhrow{margin:0}
+  .recommend-filter .fhead{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 6px;padding:5px 8px}
+  .recommend-filter .fhead b{grid-area:1/1}
+  .recommend-filter .fhead .fmark{grid-area:1/2}
+  .recommend-filter .fhead i{grid-area:2/1/3/3;line-height:1.3}
+}
+
+/* 長い一覧は本文だけをスクロールし、操作ボタンは枠内に残す。 */
+.modalbox.popbox{overflow:hidden;max-height:min(86vh,calc(100dvh - 36px))}
+.modalbox.popbox > .modalbody{min-height:0;overflow:auto;overscroll-behavior:contain}
+.modalbox.popbox > :is(h2,.modalfoot){flex:0 0 auto}

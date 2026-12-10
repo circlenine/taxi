@@ -683,13 +683,13 @@ console.log('■ 分からない欄は「不明」（ご指示・2026/11/11）')
   /* ★台帳のひと手間がまだのあいだも、記録が残せること（止めない） */
   t(/not-null/.test(app) && /fellBack/.test(app),
     '★★★台帳がまだ空欄を受け取れなくても、記録は残せる（走っている最中に止めない）');
-  t(/空の欄は、いまは 0 で入りました/.test(app),
+  t(/空欄の数値は0として保存されます/.test(app),
     '★★★そのときは、0で入ったと必ず伝える（黙って0にしない）');
 
   const login = fs.readFileSync(path.join(W, 'login.html'), 'utf8');
   t(login.indexOf('不明点は抜かしてもよい') !== -1, '★★★使い方にも、そう書いてある');
-  t(login.indexOf('前日の夜（営業曜日）の続き') !== -1,
-    '★★★「前日の夜（営業曜日）の続き」と書いてある');
+  t(login.includes('午前0時から午前6時までは、前夜の続き'),
+    '午前0〜6時を前夜の営業日に含めることがわかる');
 }
 
 console.log('■ 記録を直せるのは、本人と まーく様だけ');
@@ -1660,7 +1660,7 @@ console.log('■ 名前と、画面のちがい（ご指示・2026/11/12）');
       t(/family=Cinzel/.test(h7), '　 ' + n + ' は Cinzel だけ読む');
     });
     const lg = fs.readFileSync(path.join(W, 'login.html'), 'utf8');
-    t(/HOW TO USE IT/.test(lg), '　 HOW TO USE IT は残っている');
+    t(/<span lang="en">How to use it<\/span>/.test(lg), '　 案内に正式な表題を表示する');
     t(/\.howhead\{font-family:var\(--goth\)/.test(cs), '　 その字も、前のまま');
   }
 
@@ -1756,16 +1756,16 @@ console.log('■ 名前と、画面のちがい（ご指示・2026/11/12）');
       /* ★2026/12/07：【みんな】のページは やめました（ご指示）。
            日べつの記録は【記録】へ、立ち回りは【グラフ】へ移しています。 */
       const n6 = (navH.match(/data-t="/g) || []).length;
-      t(n6 === 4, '★★★上の帯は4つ（記録・グラフ・パーセント・地図）＋メニュー', n6);
+      t(n6 === 4, '★★★上の帯は4つ（記録・乗り場候補・地図・日報）＋メニュー', n6);
       t(navH.indexOf('data-t="hot"') === -1, '★★★【いま】は、上の帯に出さない');
-      t(/<button id="fabMenu" type="button"><b>メニュー<\/b><em id="nowPg"><\/em><\/button>/
+      t(/<button id="fabMenu" type="button" aria-controls="fabSheet" aria-expanded="false"><b>メニュー<\/b><em id="nowPg"><\/em><\/button>/
         .test(navH), '　 【メニュー】も、その行にある');
       const mo = h3.slice(h3.indexOf('<nav id="more"'), h3.indexOf('</nav>', h3.indexOf('<nav id="more"')));
       /* ★【いま】と【先輩データ】は、ページとしては出しません
            （ご指示・2026/12/07）。 */
       /* ★【特定】は、ページとしては出しません（ご指摘・2026/12/08）。
            絞り込みの中の「取り方」「特定」で選べます。 */
-      ['ev','tro','nippo','news','fb','set'].forEach(function (k){
+      ['g','ratio','ev','tro','news','fb','set'].forEach(function (k){
         t(mo.indexOf('data-t="' + k + '"') !== -1, '　 ' + k + ' は【メニュー】の中');
       });
       t(/const inTop = document\.querySelector\('#tabs \[data-t=/.test(app),
@@ -1785,8 +1785,8 @@ console.log('■ 名前と、画面のちがい（ご指示・2026/11/12）');
     /* ★「いま」＝いま どこへ行くとよいか。ドライバーが一番 知りたいものを
          2番目に置きます（ご指摘・2026/11/24「タクシードライバーであれば
          知りたい要素について、どう操作したら良いのか全く分かりません」）。 */
-    t(ord.join(',') === 'in,g,ratio,map',
-      '★★★並びは 記録→グラフ→パーセント→地図（＋メニュー）', ord.join(','));
+    t(ord.join(',') === 'in,recommend,map,nippo',
+      '★★★並びは 記録→乗り場候補→地図→日報（＋メニュー）', ord.join(','));
     /* ★【天気】は、押しどころの行から外しました（ご指示・2026/11/23
          「天気ページは一旦やめて 記録ページの1番上に…」）。
        雨雲レーダーだけは、一番上の絵と ≡ から いつでも開けます。 */
@@ -1940,7 +1940,8 @@ console.log('■ イベントは、開演の時刻を いちばん上に（ご�
     '★★★搬入（設営）の日は、時刻を1つも出さない');
   t(/<b>開演・終演時刻<\/b>/.test(app), '　 画面の説明も、そろっている');
   const news = fs.readFileSync(path.join(W, 'news.js'), 'utf8');
-  t(/開演・終演時刻と、会場に着く目安/.test(news), '　 使い方のカードにも、そろっている');
+  t(/会場と公演時刻を確認できます/.test(news) && /終演時刻に「予想」とある場合は目安/.test(news),
+    '使い方にも会場・時刻と、終演予想の読み方がある');
   /* ★地図とアーティストの公式リンク（ご指摘・2026/11/12） */
   t(/function evArtHTML\(/.test(app), '★★★アーティストの公式リンクを出す係がある');
   /* ★押しどころの名前は「📍 地図」でそろえます（ご指示・2026/11/12）。
@@ -2019,7 +2020,7 @@ console.log('■ 4つの数の出し方と、ことばづかい（ご指示・20
      ★そのさらに上に、固定ボタンの左右を切り替える所を置きます。 */
   /* ★2026/11/24：ページの行き先は、画面の下の帯へ移しました。
        利き手の切り替えは、≡ の中と【設定】にあります。 */
-  t(/<nav id="tabs" class="topnav">/.test(html),
+  t(/<nav id="tabs" class="topnav"[^>]*>/.test(html),
     '★★★ページの行き先は、上の帯にある');
   t(/data-hand="l"/.test(html) && /data-hand="r"/.test(html),
     '★★★利き手の切り替えは、≡ の中にある');
@@ -2110,12 +2111,12 @@ console.log('■ 似ている乗り場に気づく・説明を短く（ご指示
   t(S('京橋', L) === '',        '★★★似ていない新しい名前は、そのまま通す', S('京橋', L));
 
   /* ---- 説明は短く ---- */
-  t(/<p class="note">空の欄は「不明」。平均には数えません。<\/p>/.test(app),
+  t(/<p class="note">乗車場所と発車時間を入力してください。[^<\n]+空欄で保存できます。<\/p>/.test(app),
     '★★★記録する画面の説明は、1行だけ');
   t(!/この4つだけで、時間単価が出ます/.test(app), '　 長い説明は、残っていない');
 
   /* ---- タブの名前は短く ---- */
-  const tabs = (html.match(/<button data-t="[^"]+"[^>]*><b>([^<]*)/g) || [])
+  const tabs = (html.match(/<button[^>]* data-t="[^"]+"[^>]*><b>([^<]*)/g) || [])
     .map(x => x.replace(/^[\s\S]*<b>/, '').trim());
   /* ★タブの名前は、ご指示で付け替えました（2026/11/12）。
        つけ待ち→表グラフ／一日の流れ→横棒グラフ／時間×金額→折れ線グラフ／
@@ -2156,7 +2157,7 @@ console.log('■ 入力欄と、タグの言い方（ご指示・2026/11/12）')
   t(!/placeholder="25:30"/.test(app), '　 前の「25:30」は残っていない');
   t(/placeholder="1500"/.test(app), '★★★金額の見本は「1500」');
   /* ★入力欄の幅は、ぜんぶ同じ */
-  const form = app.slice(app.indexOf('<h2>新規の記録</h2>'), app.indexOf('<button class="btn" id="add">'));
+  const form = app.slice(app.indexOf('<h2>新規の記録</h2>'), app.indexOf('<button class="btn" id="add"'));
   const ws = (form.match(/class="f w\d/g) || []).map(x => x.slice(-1));
   t(ws.length >= 7 && ws.every(x => x === '2'),
     '★★★入力欄の幅が、ぜんぶそろっている', ws.join('/'));
@@ -2184,16 +2185,16 @@ console.log('■ 入れる順と、下の説明（ご指示・2026/11/12）');
    */
   const app  = fs.readFileSync(path.join(W, 'app.js'), 'utf8');
   const html = fs.readFileSync(path.join(W, 'index.html'), 'utf8');
-  const form = app.slice(app.indexOf('<h2>新規の記録</h2>'), app.indexOf('<button class="btn" id="add">'));
+  const form = app.slice(app.indexOf('<h2>新規の記録</h2>'), app.indexOf('<button class="btn" id="add"'));
   const at = w => form.indexOf(w);
   /* ★欄の名前は、記録用スプレッドシートと同じ言い方に（ご指示・2026/11/12）
        営業曜日／乗車場所／乗車金額／発車時間／待ち時間／乗車種類／そのほか */
   /* ★乗車場所と発車時間には「＊必須」が付きます（ご指示・2026/11/12） */
-  ['営業日','乗車金額','待ち時間','乗車種類','そのほか'].forEach(function (w) {
-    t(at('<label>' + w + '</label>') !== -1, '★★★欄の名前：' + w);
+  [['f_date','営業日'],['f_fare','乗車金額（円）'],['f_wait','待ち時間（分）'],['f_method','乗車種類'],['f_note','そのほか']].forEach(function ([id,w]) {
+    t(at('<label for="' + id + '">' + w + '</label>') !== -1, '★★★欄の名前：' + w);
   });
-  ['乗車場所','発車時間'].forEach(function (w) {
-    t(at('<label>' + w + '<em class="req">＊必須</em></label>') !== -1,
+  [['f_place','乗車場所'],['f_dep','発車時間']].forEach(function ([id,w]) {
+    t(at('<label for="' + id + '">' + w + '<em class="req">＊必須</em></label>') !== -1,
       '★★★必ず要る欄：' + w);
   });
   t(/function needField\(/.test(app),
@@ -2205,13 +2206,13 @@ console.log('■ 入れる順と、下の説明（ご指示・2026/11/12）');
     t(at('<label>' + w + '</label>') === -1, '　 前の書き方は残っていない：' + w);
   });
   /* ★LINEに書く順と同じにします（ご指示・2026/11/12） */
-  t(at('<label>乗車場所<em') < at('<label>発車時間<em'),
+  t(at('for="f_place"') < at('for="f_dep"'),
     '★★★乗車場所 → 発車時間 の順');
-  t(at('<label>発車時間<em') < at('<label>乗車金額</label>'),
+  t(at('for="f_dep"') < at('for="f_fare"'),
     '★★★発車時間 → 乗車金額 の順（LINEと同じ）');
-  t(at('<label>乗車金額</label>') < at('<label>待ち時間</label>'),
+  t(at('for="f_fare"') < at('for="f_wait"'),
     '★★★乗車金額 → 待ち時間 の順');
-  t(at('<label>待ち時間</label>') < at('<label>乗車種類</label>'),
+  t(at('for="f_wait"') < at('for="f_method"'),
     '★★★待ち時間 → 乗車種類 の順');
 
   /* ---- 下の説明は、短く ---- */
@@ -2965,7 +2966,7 @@ console.log('■ 記録の表と、色の決まり（ご指示・2026/11/12）')
     '★★★中身は、ページの中のメニューから作る（元は1つ）');
   /* ★2026/11/24：行き先は、画面の下の帯ひとつにしました
        （同じものを2つ出さないため）。 */
-  t(/<nav id="tabs" class="topnav">/.test(h3b), '★★★行き先は、上の帯にある');
+  t(/<nav id="tabs" class="topnav"[^>]*>/.test(h3b), '★★★行き先は、上の帯にある');
   t(!/<nav id="htabs">/.test(h3b), '　 上の帯には、同じ一覧を置かない');
   t(/getElementById\('acctBox'\)[\s\S]{0,1600}sheet\.appendChild\(box\)/.test(app),
     '★★★【もっと】の中に、アカウントのことを移してきている');
@@ -3096,7 +3097,8 @@ console.log('■ 記録の表と、色の決まり（ご指示・2026/11/12）')
       t(shown2.indexOf('時間単価') === -1, '　 ' + f + ' に「時間単価」と出さない');
   });
   var ad = fs.readFileSync(path.join(W, 'admin.js'), 'utf8');
-  t(/yen\(r\.sum \/ r\.n\)/.test(ad), '★★★管理の画面も「1本の平均」に入れ替わっている');
+  t(/>平均運賃<\/th>/.test(ad) && /r\.fares \? yen\(r\.sum \/ r\.fares\)/.test(ad),
+    '管理の平均運賃は、運賃の入った乗車の件数を分母にする');
   t(ad.indexOf('金額,時間単価,記録者') === -1, '　 書き出しの列からも外した');
 
   /* ⑥-12 横棒グラフ：左の日付を短く、表の中身を広く。
@@ -3605,7 +3607,7 @@ console.log('■ 記録の表と、色の決まり（ご指示・2026/11/12）')
   t(/\.wfew\{/.test(css), '　 その見た目がある');
   t(/記録がたまるほど、当たるようになります。/.test(app),
     '★★★いま何件から出しているかを、必ず書く');
-  t(/まだ数が足りない/.test(app), '　 足りない所も、件数だけは出す（黙って消さない）');
+  t(app.includes("集計対象外（' + HOT_MIN_N + '件未満）"), '　 足りない所も、件数だけは出す（黙って消さない）');
   t(/\.wbar\{/.test(css) && /\.wcell\{/.test(css), '　 時間帯の帯の見た目がある');
 
   /* ⑥-19 止まったときに、まーく様の手をお借りしない仕組み
@@ -4776,7 +4778,7 @@ console.log('\n■ 仕組みの様子を、台帳にも出す（ご質問・2026
     t(/vnStatusPush_\(true\)/.test(wa),
       '★★★【仕掛けを起こす】を押すと、紙が新しくなる');
     /* 画面の側 */
-    t(/最後に動いた/.test(app) && /見張りの顔ぶれ/.test(app),
+    t(/最終実行　/.test(app) && /定期処理一覧<\/h3>/.test(app),
       '★★★画面でも、同じものが見られる');
   }
 }
@@ -4792,8 +4794,8 @@ console.log('\n■ 日報（写真）読み込み（ご指示・2026/11/15）');
   t(/data-t="nippo"[^>]*><b>日報</.test(ix), '★★★【日報】の押しどころがある');
   t(/function paneNippo\(\)/.test(app) && /nippo:paneNippo/.test(app), '★★★その画面がある');
   /* ★読んだだけでは、記録に入れません */
-  t(/<b>読んだだけでは記録に入りません。<\/b>/.test(app),
-    '★★★「読んだだけでは記録に入りません」と、画面に書いてある');
+  t(/<b>追加したい行だけ<\/b>を選んでください。/.test(app),
+    '★★★追加する行を本人が選ぶことを画面で案内する');
   t(/data-nipadd/.test(app) && /function nippoAdd\(id\)/.test(app),
     '★★★選んだ行だけを、押してから足す');
   t(/if \(r\.dep == null \|\| r\.fare == null\) return;/
@@ -4942,7 +4944,7 @@ console.log('\n■ 2026/11/16 のご指示');
     '★★★地図には ↗ を付けない');
   t(/const first = a\.firstElementChild;/.test(app),
     '★★★印は「最初の中身の中」に入れる（ます目を増やさない）');
-  t(/ひとこと一覧を別の画面で開く/.test(app),
+  t(/href="\/say"(?![^>]*target="_blank")/.test(app) && /ひとこと一覧を開く/.test(app),
     '　 地図でない行き先は、ボタンの文に その場で書く');
 
   /* ② 名前の色は「名」の欄だけ */
@@ -5111,7 +5113,7 @@ console.log('■ 最初に出るのは【天気】（2026/11/17）');
   const idx = fs.readFileSync(path.join(W, 'index.html'), 'utf8');
   t(/let ME = null, records = \[\], names = \{\}, tab = 'in'/.test(app),
     '★★★はじめの行き先は【記録】');
-  t(/if \(!PANES\[tab\]\) tab = 'in';/.test(app), '　 知らない行き先でも【記録】に戻る');
+  t(app.includes("!Object.hasOwn(PANES, tab)") && app.includes("tab = 'in';"), '　 知らない行き先でも【記録】に戻る');
   t(/const TAB_HOLD_MIN = 30;/.test(app), '★★★30分あいたら、覚えているタブは使わない');
   t(/if \(!at \|\| \(Date\.now\(\) - at\) > TAB_HOLD_MIN \* 60000\) return;/.test(app),
     '★★★そのときは【天気】のまま');
@@ -5119,8 +5121,29 @@ console.log('■ 最初に出るのは【天気】（2026/11/17）');
     '★★★見ているあいだは、足あとを新しくする（更新しても戻らない）');
   /* ★2026/12/06：上の帯から行き先を外したので、押した形の札はありません。
        いま開いているページの名前は【メニュー】の中に出します。 */
-  t(/<button data-t="in" aria-selected="true">/.test(idx),
+  t(/<button type="button" data-t="in" aria-current="page">/.test(idx),
     '★★★はじめから【記録】を押した形にしておく');
+  const nav = vm.createContext({
+    localStorage: (() => { const m = new Map(); return { getItem:k=>m.get(k)??null,
+      setItem:(k,v)=>m.set(k,v), removeItem:k=>m.delete(k) }; })(),
+    history:{ state:null, pushed:0, replaceState(v){this.state=v;}, pushState(v){this.pushed++;this.state=v;} }
+  });
+  vm.runInContext("let ME={user:{id:'a'}},tab='in',form={};const TAB_KEY='tab',TAB_AT_KEY='at',FORM_KEY='form',TAB_HOLD_MIN=30;" +
+    app.slice(app.indexOf('function accountKey_'), app.indexOf('function handLoad()')), nav);
+  const routeTest = x => vm.runInContext(x, nav);
+  routeTest("localStorage.setItem('form', JSON.stringify({place:'旧下書き'}));localStorage.setItem('tab','g');localStorage.setItem('at',String(Date.now()));migrateAccountRoute_();tabLoad();formLoad();");
+  t(routeTest("!form.place && localStorage.getItem('form.a')===null && JSON.parse(localStorage.getItem('form')).place==='旧下書き'"),
+    '所有者の記録がない旧下書きは、自動表示・移行せず元のキーに残す');
+  t(routeTest("tab==='g' && localStorage.getItem('tab')===null"), '旧タブの選択は引き継ぐ');
+  routeTest("form={place:'自分の下書き'};formSave();migrateAccountRoute_();");
+  routeTest("routeHistory_(true);tab='recommend';tabSave();tabSave();");
+  t(routeTest("history.pushed===1 && history.state.taxiRoute.page==='recommend'"), '同じ行き先を続けて押してもブラウザ履歴を増やさない');
+  routeTest("ME.user.id='b';tab='in';form={};migrateAccountRoute_();tabLoad();formLoad();");
+  t(routeTest("tab==='in' && !form.place"), '別のアカウントは前の利用者のタブ・下書きを開かない');
+  t(routeTest("JSON.parse(localStorage.getItem('form')).place==='旧下書き' && localStorage.getItem('form.b')===null"),
+    '別アカウントに切り替えても所有者不明の下書きには触れない');
+  routeTest("routeHistory_(true);ME.user.id='a';tabLoad();formLoad();");
+  t(routeTest("tab==='recommend' && form.place==='自分の下書き'"), '元のアカウントでタブと下書きが復元される');
   t(/<em id="nowPg"><\/em>/.test(idx),
     '★★★上の帯に無いページ（いま）の名前を出す場所がある');
   t(/const src = document\.querySelector\('#more \[data-t="' \+ litTab/.test(app),
@@ -5149,7 +5172,7 @@ console.log('■ 顔から出る字を変える（2026/11/22）');
     '★★★開いたときに、台帳から読む');
   t(/function faceFxSet\(rows\)/.test(sh), '　 読んだ字を、顔の係に渡す');
   t(/const FACE_MAX = 20;/.test(sh), '★★★打てる字数に上限がある');
-  t(/字の置き場が、まだ台帳にありません/.test(app),
+  t(/文字の保存先が設定されていません/.test(app),
     '★★★棚がまだ無くても、何が起きたか分かるように書く');
   t(/create table if not exists public\.faces/.test(sql), '★★★台帳の棚を足す文がある');
   t(/alter table public\.faces enable row level security/.test(sql),
@@ -5910,7 +5933,7 @@ console.log('\n■ 走る車のグレード（ご指示・2026/11/25）');
 
   /* ---- 【記録】にも「いま」を出す（ご指示・2026/12/07） ---- */
   /* ★出せないとき（記録が足りないとき）は、見出しごと出しません。 */
-  t(/function hotNowCard_\(now\)/.test(app), '★★★【記録】に「いま」の中身を出す');
+  t(/function hotNowCard_\(now, detailed = false\)/.test(app), '★★★【記録】に「いま」の中身を出す');
   t(/id="shiftOutlook"[^\n]*hotNowCard_\(\)[^\n]*evSoonCard_\(\)[\s\S]{0,100}leadCard\('in'\)/.test(app),
     '　 【記録】の、絵のすぐ下に出す');
   /* ★終演の情報も、1画面目に出します（ご指摘・2026/12/08
@@ -5921,8 +5944,8 @@ console.log('\n■ 走る車のグレード（ご指示・2026/11/25）');
     '　 終わった催しと、まだ先の催しは出さない');
   t(/const m = String\(x\.e \|\| ''\)\.match/.test(app),
     '　 終演の分かっているものだけ（時刻を決められないものは出さない）');
-  const outlook = app.slice(app.indexOf('function hotNowCard_(now)'), app.indexOf('function paneHot(now)'));
-  t(outlook.includes("if (!slots.length) return '';"), '★★★十分な記録がなければ候補は出さない');
+  const outlook = app.slice(app.indexOf('function hotNowCard_('), app.indexOf('function paneHot(now)'));
+  t(outlook.includes("if (!detailed) return '';"), '★★★十分な記録がなければ候補は出さない');
   t(outlook.includes('これから並ぶと良い所'), '次に並ぶ場所だと分かる見出し');
   t(outlook.includes('hotWindowLabel_(got)') && outlook.includes('esc(when)'), '対象の時間帯と集計期間が分かる');
 
@@ -7408,6 +7431,9 @@ console.log('\n■ 2026/12/08 のご指示');
   /* ⑥ メニューの並べ替え */
   t(/const NAV_ORD_KEY = 'tn_navord';/.test(app), '★★★並びを、その機械に覚える');
   t(/function navApply_\(\)/.test(app), '★★★覚えた並びのとおりに置き直す');
+  const popBox = app.slice(app.indexOf('function popBox_('), app.indexOf('function mnBar_('));
+  t(popBox.includes(`class="modalbody">' + html + '</div>`) && popBox.indexOf('class="modalbody"') < popBox.indexOf('class="modalfoot"') &&
+    css3.includes('.modalbox.popbox > .modalbody{min-height:0;overflow:auto'), '狭い画面では並べ替えの項目だけをスクロールし、閉じるボタンを枠内に保つ');
   t(/function navEditPop_\(\)/.test(app), '★★★並べ替えの箱がある');
   t(/function navLongWire_\(\)/.test(app) && /}, 500\);/.test(app),
     '★★★長押しで、その箱が出る');
@@ -7472,9 +7498,14 @@ console.log('\n■ ログイン前には使い方の本文をその場で読め�
   const list = (section.match(/<ol\b[^>]*class="[^"]*howlist[^"]*"[^>]*>([\s\S]*?)<\/ol>/) || [])[1] || '';
   const rules = [...list.matchAll(/<li\b[^>]*>([\s\S]*?)<\/li>/g)]
     .map(m => m[1].replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim());
-  const original = ['平均が暴かれる', '不明点は抜かしてもよい', '25:30', '消せるのは自分の記録だけ',
-    '1件は、たまたまの1本', '泣く（作者が）'];
-  t(/HOW TO USE IT/i.test(heading.replace(/<[^>]+>/g, '')), 'ログイン前から一覧に見出しがある');
+  const bilingual = [...list.matchAll(/<li\b[^>]*>\s*<span\b[^>]*lang="en"[^>]*>([^<]+)<\/span>([\s\S]*?)<\/li>/g)];
+  t(bilingual.length === 6 && bilingual.every(row => /[a-z]/i.test(row[1]) && /[ぁ-ん一-龥]/.test(row[2])),
+    '6項目とも英語の条文の次に日本語がある');
+  const original = ['運賃を記した乗車', '不明点は抜かしてもよい', '25:30', '消せるのは自分の記録だけ',
+    '運賃の分かる乗車が3件', '泣く（作者が）'];
+  t(/<span lang="en">How to use it<\/span>\s*<span[^>]+class="book-chapter"[^>]*>I<\/span>/.test(heading),
+    'ログイン前から正式な見出しと章番号Iを続けて表示する');
+  t(/id="guideOpen"[^>]*>文字を拡大<\/button>/.test(section), '拡大操作の目的がわかるボタン名を表示する');
   t(rules.length === original.length && original.every((part,i) => rules[i].includes(part)),
     '6つの使い方を元の順序で表示し、JavaScriptがなくても本文を読める');
   t(!/<(?:section|ol)\b[^>]*\bhidden\b/.test(section) && /id="guideScroll"/.test(section),
@@ -7507,6 +7538,24 @@ console.log('\n■ ログイン前には使い方の本文をその場で読め�
     dialogList.rules.join('\n') === rules.join('\n'), '全文を開くと、同じ6項目を先頭から読める');
   dialog.dispatchEvent(new Event('close'));
   t(focusReturned, '閉じた後は元の全文ボタンに戻る');
+
+  const fields = {};
+  for (const id of ['email','pw','go','msg','toForgot']) fields[id] = new EventTarget();
+  const markup = '<section id="loginGuide"></section>';
+  const loginDom = {
+    body:{innerHTML:markup},
+    getElementById:id => id === 'loginGuide' ? {} : fields[id],
+    querySelector:selector => fields[selector.slice(1)]
+  };
+  const shared = fs.readFileSync(path.join(W, 'shared.js'), 'utf8');
+  const connection = shared.slice(0, shared.indexOf('async function requireLogin'));
+  let retried = false;
+  vm.runInNewContext(connection + '\n' + loginScript, {window:{}, document:loginDom,
+    location:{reload(){ retried = true; }}});
+  fields.go.dispatchEvent(new Event('click'));
+  t(loginDom.body.innerHTML === markup && fields.email.disabled && fields.pw.disabled &&
+    fields.go.textContent === '再読み込み' && retried,
+    '認証SDKが読み込めなくても案内を残し、認証情報の入力を止めて再読み込みできる');
 }
 
 console.log('\n■ 乗り場ランキングの横積みの帯（ご指摘・2026/12/08）');

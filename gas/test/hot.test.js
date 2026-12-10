@@ -42,7 +42,8 @@ ctx.location = { replace: () => {} };
 vm.createContext(ctx);
 vm.runInContext(sharedSrc, ctx);           // yen / fmtT / fmtD / pad / WD / rate / esc
 vm.runInContext(`
-  var REC = [], tab = 'hot', drawn = 0;
+  var REC = [], tab = 'hot', drawn = 0, placeFix = {};
+  const pkey = p => p;
   function visible(){ return REC; }
   function render(){ drawn++; }
   function filterChips(){ return '<!--chips-->'; }
@@ -301,6 +302,39 @@ console.log('■ 夜勤の営業判断に使う時刻と、平均の根拠');
   ok(after.includes('次の所') && !after.includes('夜中の所'), '午前0時以降も同じ営業夜のこれからの候補だけを出す');
   set([...early, ...upcoming.slice(0,2), ...noWait, ...futureRows]);
   ok(!H.hotNowCard_(new Date(2026, 9, 28, 23, 45)), '金額・並び時刻とも既知の過去実績が3件未満なら候補を出さない');
+
+  const explanation = H.hotNowCard_(new Date(2026, 9, 28, 23, 45), true);
+  ok(explanation.includes('運賃・乗車時刻・待ち時間') && explanation.includes('曜日や期間を変えて') &&
+    explanation.includes('https://www.osaka-tc.or.jp/take_place.html') && !explanation.includes('class="hotc'), '専用ページでは候補がない理由と条件を変更する方法を明記');
+  const midnight = new Date(2026, 9, 28, 23, 40);
+  const evidence = [
+    { ...base, date:'2026-10-20', dep:24.5, wait:40, fare:3000 },
+    { ...base, date:'2026-10-20', dep:24.25, wait:15, fare:0 },
+    { ...base, date:'2026-10-27', dep:24.5, wait:30, fare:30000 },
+    { ...base, date:'2026-10-26', dep:24, wait:5, fare:0, note:'離脱' }
+  ];
+  set(evidence);
+  const detail = H.hotNowCard_(midnight, true);
+  ok(detail.includes('並び始め 翌00:00ごろ') && detail.includes('乗車 翌00:30ごろ') &&
+    detail.includes('運賃中央値 ¥3,000') && detail.includes('¥11,000') &&
+    detail.includes('2営業日') && detail.includes('2026/10/27'),
+    '乗車目安は乗せた同じ3件の実時刻。実績の日数と最新日は離脱を除き、0円の乗車を平均・中央値に含む');
+  set(evidence.map(r => ({...r, date:'2026-10-20'})));
+  ok(H.hotNowCard_(midnight, true).includes('1営業日の実績'), '同じ夜に複数件あっても営業日数を水増ししない');
+  ctx.placeFix['新地7'] = {lat:34.70, lon:135.49};
+  ok(new URL(H.hotMap('新地7')).searchParams.get('query') === '34.7,135.49', '確認して登録した乗り場は名称検索よりピンを優先');
+  ctx.placeFix['新地7'] = {lat:91, lon:135};
+  ok(new URL(H.hotMap('新地7')).searchParams.get('query') === '大阪 新地7', '無効な座標なら安全に名称検索');
+  delete ctx.placeFix['新地7'];
+  const futurePlaces = [75,80,85].flatMap(delta => [
+    {...base,place:'短時間候補',fare:2000,wait:1,dep:(1440+delta+1)/60},
+    {...base,place:'高単価候補',fare:9000,wait:35,dep:(1440+delta+35)/60}
+  ]);
+  set([...evidence, ...evidence.map(r => ({...r, place:'すぐ乗車',wait:1,dep:24.05,fare:1500})), ...futurePlaces]);
+  vm.runInContext("hotOrder='wait'",ctx);
+  const nextShort = H.hotNowCard_(midnight,true).split('次の候補')[1] || '';
+  ok(nextShort.includes('短時間候補') && nextShort.includes('待ち中央値 1分'), '次の時間帯にも選択中の待ち順を適用');
+  vm.runInContext("hotOrder='fare'",ctx);
 
 }
 

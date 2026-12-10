@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=20261211-6c0c319c">
+<link rel="stylesheet" href="style.css?v=20261211-df0a33ce">
 </head>
 <body>
 <div id="boot" class="boot">
@@ -33,7 +33,7 @@
     <div id="saymount" class="saymount"></div>
     <div class="subline">
       <span class="ver" id="ver"></span>
-      <span class="sub">自分の設定と、利用者一覧の一覧</span>
+      <span class="sub">プロフィールとパスワードの設定</span>
     </div>
     <!-- ★台帳の画面と同じ（称号だけ左、ボタンは右） -->
     <div class="who">
@@ -48,25 +48,23 @@
 
   <div class="card" style="margin-top:16px">
     <h2>自分の設定</h2>
-    <p class="note">名前は2つあります。どちらも、いつでも自分で変えられます。<br>
-      <b>短い名前</b>… 記録の「記録者」欄や、一覧に出る名前。<br>
-      <b>称号</b>… この画面の右上、自分の名前のところに出るもの。空でもかまいません。</p>
+    <p class="note">短い名前は、乗務記録の「記録者」欄に表示されます。称号を設定すると、この画面の上部に表示されます。</p>
     <div class="grid">
-      <div class="f w3"><label>短い名前（一覧に出る）</label><input class="ja" id="dname" placeholder="マーク"></div>
-      <div class="f w3"><label>称号（右上に出る）</label><input class="ja" id="dtitle" placeholder="ポンコツ"></div>
-      <div class="f w3"><label>メールアドレス（変更はできません）</label><input class="ja" id="email" disabled></div>
+      <div class="f w3"><label for="dname">短い名前（必須・20文字まで）</label><input class="ja" id="dname" placeholder="例：マーク"></div>
+      <div class="f w3"><label for="dtitle">称号（任意・20文字まで）</label><input class="ja" id="dtitle" placeholder="例：夜勤班"></div>
+      <div class="f w3"><label for="email">登録メールアドレス（表示のみ）</label><input class="ja" id="email" disabled></div>
     </div>
-    <div class="actions"><button class="btn" id="saveName">名前を保存</button><span class="msg" id="m1"></span></div>
+    <div class="actions"><button class="btn" id="saveName">プロフィールを保存</button><span class="msg" id="m1" role="status"></span></div>
   </div>
 
   <div class="card">
     <h2>パスワードを変更</h2>
     <p class="note">6文字以上。変更後もログイン状態は維持されます。</p>
     <div class="grid">
-      <div class="f w3"><label>新しいパスワード</label><input id="pw1" type="password" autocomplete="new-password"></div>
-      <div class="f w3"><label>もう一度</label><input id="pw2" type="password" autocomplete="new-password"></div>
+      <div class="f w3"><label for="pw1">新しいパスワード</label><input id="pw1" type="password" autocomplete="new-password"></div>
+      <div class="f w3"><label for="pw2">新しいパスワード（確認）</label><input id="pw2" type="password" autocomplete="new-password"></div>
     </div>
-    <div class="actions"><button class="btn ghost" id="savePw">パスワードを変更</button><span class="msg" id="m2"></span></div>
+    <div class="actions"><button class="btn ghost" id="savePw">パスワードを変更</button><span class="msg" id="m2" role="status"></span></div>
   </div>
 
   <!-- ★ここから下は まーく様だけ。＊を付けて、そうと分かるようにします
@@ -74,8 +72,8 @@
   <div id="adminOnly" hidden>
     <div class="card">
       <h2><span class="onlyme">＊</span>利用者一覧</h2>
-      <p class="note onlynote">＊の付いた欄は、まーく様だけに出ています。</p>
-      <p class="note">記録の件数と売上は、各利用者が登録した分を集計します。</p>
+      <p class="note onlynote">＊は管理者だけが閲覧できる項目です。</p>
+      <p class="note">乗務員ごとの登録件数と、記録された運賃を集計します。平均運賃は金額が入力された乗車が対象です。</p>
       <div id="members"></div>
     </div>
 
@@ -83,13 +81,13 @@
     <div class="card">
       <h2><span class="onlyme">＊</span>フィードバック</h2>
       <p class="note">利用者から届いたフィードバックを新しい順に表示します。
-        対応が完了したら「済み」を押してください。対応済みの投稿は一覧の末尾に移動します。</p>
+        対応が終わった投稿は「対応済みにする」で一覧の末尾に移動します。</p>
       <div id="fbList">読み込んでいます…</div>
     </div>
 
     <div class="card">
       <h2><span class="onlyme">＊</span>新しいドライバーを追加する</h2>
-      <p class="note">安全のため、この画面からはアカウントを作れません。Supabaseの管理画面で作ります（1分）。</p>
+      <p class="note">アカウントの作成はSupabaseの管理画面で行います。</p>
       <ol style="font-size:13px;line-height:2;color:var(--paper);margin:0;padding-left:1.3em">
         <li>Supabase → 左メニュー <b>Authentication</b> → <b>Users</b></li>
         <li>右上の <b>Add user</b> → <b>Create new user</b></li>
@@ -97,24 +95,24 @@
         <li><b>Create user</b> を押す</li>
         <li>本人に「このURL・このメール・この仮パスワード」を伝え、初回ログイン後にこの画面でパスワードを変えてもらう</li>
       </ol>
-      <p class="note" style="margin-top:12px">退会者のアカウントを削除するには、同じ Users の画面でその行を削除します。<b>その人の記録もまとめて消えます</b>。残したいなら先に台帳からCSVを書き出してください。</p>
+      <p class="note" style="margin-top:12px">退会時は同じ Users 画面でアカウントを削除します。<b>その方の乗務記録も削除されます。</b>記録を保管する場合は、削除する前にCSVを書き出してください。</p>
     </div>
 
     <div class="card">
-      <h2><span class="onlyme">＊</span>全データの書き出し</h2>
+      <h2><span class="onlyme">＊</span>全員の乗務記録を書き出す</h2>
       <p class="note">全員の乗務記録をCSV形式で保存できます。</p>
-      <div class="actions"><button class="btn ghost" id="dump">全件をCSVで保存</button><span class="msg" id="m3"></span></div>
+      <div class="actions"><button class="btn ghost" id="dump">全件をCSVで保存</button><span class="msg" id="m3" role="status"></span></div>
     </div>
   </div>
 
-  <footer>アカウントの追加・削除は Supabase の管理画面から。この台帳からは操作できません。
+  <footer>
     <div class="copy">©ibakuzo!!!!!! Gevanni!!!!!! ~1night done~</div></footer>
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="config.js?v=20261211-6c0c319c"></script>
-<script src="news.js?v=20261211-6c0c319c"></script>
-<script src="shared.js?v=20261211-6c0c319c"></script>
-<script src="admin.js"></script>
+<script src="config.js?v=20261211-df0a33ce"></script>
+<script src="news.js?v=20261211-df0a33ce"></script>
+<script src="shared.js?v=20261211-df0a33ce"></script>
+<script src="admin.js?v=20261211-df0a33ce"></script>
 </body>
 </html>

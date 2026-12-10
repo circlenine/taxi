@@ -72,25 +72,64 @@ let hand = 'r';
      30分あいたら、乗務のはじめに開き直したとみなして【天気】から。 */
 const TAB_AT_KEY   = TAB_KEY + '.at';
 const TAB_HOLD_MIN = 30;
-function tabTouch(){
+// 端末を共用しても、前の利用者の画面・書きかけの乗務記録を開かない。
+function accountKey_(key){
+  return key + '.' + ME.user.id;
+}
+function migrateAccountRoute_(){
+  // 旧版の表示設定のみを移行する。所有者を保存していない旧下書きは端末に残す。
   try {
-    const at = Number(localStorage.getItem(TAB_AT_KEY) || 0);
-    if (Date.now() - at > 20000) localStorage.setItem(TAB_AT_KEY, String(Date.now()));
+    for (const key of [TAB_KEY, TAB_AT_KEY]) {
+      const value = localStorage.getItem(key);
+      if (value === null) continue;
+      if (localStorage.getItem(accountKey_(key)) === null) localStorage.setItem(accountKey_(key), value);
+      localStorage.removeItem(key);
+    }
   } catch (e) {}
 }
-function tabSave(){
+function tabTouch(){
   try {
-    localStorage.setItem(TAB_KEY, tab);
-    localStorage.setItem(TAB_AT_KEY, String(Date.now()));
+    const key = accountKey_(TAB_AT_KEY);
+    const at = Number(localStorage.getItem(key) || 0);
+    if (Date.now() - at > 20000) localStorage.setItem(key, String(Date.now()));
   } catch (e) {}
+}
+function routeHistory_(replace){
+  try {
+    const current = history.state?.taxiRoute;
+    if (current?.user === ME.user.id && current.page === tab) return;
+    const state = { ...history.state, taxiRoute:{ user:ME.user.id, page:tab } };
+    if (replace || current?.user !== ME.user.id) history.replaceState(state, '');
+    else history.pushState(state, '');
+  } catch (e) {}
+}
+function tabSave(replace = false){
+  try {
+    localStorage.setItem(accountKey_(TAB_KEY), tab);
+    localStorage.setItem(accountKey_(TAB_AT_KEY), String(Date.now()));
+  } catch (e) {}
+  routeHistory_(replace);
 }
 function tabLoad(){
   try {
-    const at = Number(localStorage.getItem(TAB_AT_KEY) || 0);
-    /* 30分あいていたら、覚えているタブは使いません（【記録】のまま） */
+    const at = Number(localStorage.getItem(accountKey_(TAB_AT_KEY)) || 0);
     if (!at || (Date.now() - at) > TAB_HOLD_MIN * 60000) return;
-  } catch (e) { return; }
-  try { const v = localStorage.getItem(TAB_KEY); if (v) tab = v; } catch (e) {}
+    const current = history.state?.taxiRoute;
+    tab = (current?.user === ME.user.id ? current.page : localStorage.getItem(accountKey_(TAB_KEY))) || 'in';
+  } catch (e) {}
+}
+function onRouteBack_(event){
+  if (!ME) return;
+  const route = event.state?.taxiRoute;
+  grab();
+  tab = route?.user === ME.user.id ? route.page : 'in';
+  msg = '';
+  render();
+  tabSave(true);
+  const sheet = document.getElementById('fabSheet');
+  if (sheet && !sheet.hidden) document.getElementById('fabMenu').click();
+  window.scrollTo(0, 0);
+  (document.querySelector('#tabs [aria-current="page"]') || document.getElementById('fabMenu'))?.focus({preventScroll:true});
 }
 /** 書きかけが1つでもあるか（日付だけなら、書きかけとは見なしません） */
 function formDirty(){
@@ -100,13 +139,13 @@ function formDirty(){
 }
 function formSave(){
   try {
-    if (formDirty()) localStorage.setItem(FORM_KEY, JSON.stringify(form));
-    else localStorage.removeItem(FORM_KEY);
+    if (formDirty()) localStorage.setItem(accountKey_(FORM_KEY), JSON.stringify(form));
+    else localStorage.removeItem(accountKey_(FORM_KEY));
   } catch (e) {}
 }
 function formLoad(){
   try {
-    const o = JSON.parse(localStorage.getItem(FORM_KEY) || 'null');
+    const o = JSON.parse(localStorage.getItem(accountKey_(FORM_KEY)) || 'null');
     if (o && typeof o === 'object') form = Object.assign({}, form, o);
   } catch (e) {}
 }
@@ -208,7 +247,10 @@ const filtOn = () => !!onlyPlace || !!onlyCat || !!onlyBig || !!onlyDay ||
     window.scrollTo(0, 0);
   });
   filtLoad();                      /* 前に絞ったままの形を思い出す */
-  tabLoad();                       /* 前に開いていたタブに戻す */
+  migrateAccountRoute_();
+  tabLoad();
+  routeHistory_(true);
+  window.addEventListener('popstate', onRouteBack_);
   formLoad();                      /* 書きかけの記録を取り戻す */
   handLoad();                      /* 固定ボタンの位置（右利き／左利き） */
   $('#boot').hidden = true; $('#app').hidden = false;
@@ -253,7 +295,8 @@ const filtOn = () => !!onlyPlace || !!onlyCat || !!onlyBig || !!onlyDay ||
     if (tab === 'in') {
       refreshShiftOutlook();
       refreshDriveSky_();
-    } else if (tab === 'hot' || tab === 'ratio') render();
+    } else if (tab === 'recommend') refreshShiftOutlook();
+    else if (tab === 'hot' || tab === 'ratio') render();
   }, 60 * 1000);
   setInterval(loadWx, 30 * 60 * 1000);
 })();
@@ -1224,6 +1267,12 @@ function setHtml_(sel, v){
 
 // 時間が変わっても、入力中の欄・キーボード・車の再生位置をそのまま保つ。
 function refreshShiftOutlook(){
+  const candidate = document.getElementById('recommendPage');
+  if (candidate) {
+    candidate.innerHTML = hotNowCard_(undefined, true);
+    foldWire(candidate);
+    return;
+  }
   const section = document.getElementById('shiftOutlook');
   if (!section) return;
   section.innerHTML = hotNowCard_() + evSoonCard_();
@@ -1390,8 +1439,7 @@ function render(){
   /* ★【乗り場別】は【％】の中の見方なので、押しどころは【％】を光らせます */
   /* ★【みんな】は やめたので、古い行き先で来たら【記録】に送ります */
   if (tab === 'mina') { tab = 'in'; try { tabSave(); } catch (e) {} }
-  const litTab = (tab === 'best') ? 'ratio' : tab;
-  document.querySelectorAll('[data-t]').forEach(b => b.setAttribute('aria-selected', b.dataset.t === litTab));
+
   /* ★顔と、顔から出る字を、上の帯に出します（ご指示・2026/12/07）。
        10秒ごとに、ふわっと入れ替わります（hFaceTick_）。 */
   try { hFaceStart_(); } catch (e) {}
@@ -1404,17 +1452,6 @@ function render(){
       lc.textContent = 'Lv.' + troLv(g).lv;
       lc.hidden = false;
     }
-  } catch (e) {}
-  /* ★いま開いているページの名前を、【メニュー】の中に出します
-       （ご指示・2026/12/06で、行き先の7つを外したため）。
-     これが無いと、どのページを見ているのかが どこにも出ません。 */
-  try {
-    const np = document.getElementById('nowPg');
-    /* ★上のメニューに出ているページは、そこが光るので書きません。
-         【いま】のように外したページのときだけ、名前を出します。 */
-    const inTop = document.querySelector('#tabs [data-t="' + litTab + '"]');
-    const src = document.querySelector('#more [data-t="' + litTab + '"] b');
-    if (np) np.textContent = (!inTop && src) ? src.textContent : '';
   } catch (e) {}
   htabsFill();
   try { hdrDupe_(); } catch (e) {}
@@ -1453,6 +1490,8 @@ function render(){
   /* ★ひとことを足す欄は、【お知らせ】の一番上に移しました
        （ご指示・2026/11/17「これは、お知らせのページに移動してください」）。 */
   const PANES = { in: () => '', hot:paneHot,
+    recommend: () => '<div class="card recommend-filter">' + filterChips(true) +
+      '</div><div id="recommendPage">' + hotNowCard_(undefined, true) + '</div>',
     g:paneG, heat:paneG, tl:paneG, sc:paneG, map:paneMap,
     ratio:paneRatio, best:paneBest, tok:paneTok, rep:paneRep, nippo:paneNippo,
     senpai:paneSenpai,
@@ -1469,7 +1508,11 @@ function render(){
   if (tab === 'heat' || tab === 'tl' || tab === 'sc') { gKindSet(tab); tab = 'g'; tabSave(); }
   /* バラシ・関空は、1つのメニューにまとめました（ご指示・2026/11/15） */
   if (tab === 'bara' || tab === 'kix') { tokKindSet(tab); tab = 'tok'; tabSave(); }
-  if (!PANES[tab]) tab = 'in';
+  if (!Object.hasOwn(PANES, tab) || (tab === 'sys' && !ME.profile.is_admin)) {
+    tab = 'in';
+    tabSave(true);
+  }
+  navLit_();
   $('#panes').innerHTML = PANES[tab]();
   /* ★いきなり起きること（街の寸景など）は、絵のある画面だけ。
        ほかの画面では、黙って止めます（ご指示・2026/11/30）。 */
@@ -1505,6 +1548,7 @@ function render(){
   if (pt) pt.innerHTML =
     ((tab === 'in')
       ? (bannerCard() +
+         '<p id="shiftFareSummary" class="note" role="status"></p>' +
          /* ★「いま 行くとよい所」を【記録】にも出します
               （ご指示・2026/12/07）。出せないときは、見出しごと出しません。 */
          '<div id="shiftOutlook">' + hotNowCard_() + evSoonCard_() + '</div>' +
@@ -1642,6 +1686,9 @@ const emptyCard = t => `<div class="card"><div class="empty">${t}</div></div>`;
  *    w … わかること（2〜3つ）／m … もと／c … 数え方／n … 注意
  * ---------------------------------------------------------- */
 const LEADS = {
+  recommend: { w:['今の時刻から並べる乗り場候補を比較できます。'],
+    m:'乗車時刻と運賃を入力した乗務記録', c:'選んだ曜日・期間の記録を時間帯ごとに集計',
+    n:'過去の実績を表示します。' },
   in: { w: ['乗り場・乗車時刻・運賃を記録できます。',
             '乗り場ごとに、並び始める時間帯を確認できます。',
             '今日の天気と出勤予定人数'],
@@ -2393,54 +2440,18 @@ function troPopup(got, demo){
  *    しるしごとに 変わります（並びで決まるので、毎回は変わりません）。
  * ================================================================ */
 const TRO_FUN = {
-  '本数':   ['1本ずつが、そのまま ここに積まれます。',
-             'この数は、走った夜の数でもあります。',
-             'だれかに見せるためではなく、自分のための数です。',
-             'ここまで来ると、もう癖になっています。'],
-  '売上':   ['その日の走りが、そのまま数になりました。',
-             'よく粘った夜の記録です。',
-             'いい日は、ちゃんと残しておきましょう。',
-             'この金額を見返す日が、きっと来ます。'],
-  'ロング': ['長いのが来た夜は、忘れないものです。',
-             '待った時間ぶん、ちゃんと返ってきました。',
-             'ロングは、狙って取れるようになります。',
-             'この数だけ、遠くまで走りました。'],
-  'ミドル': ['手堅い1本の積み重ねです。',
-             'ミドルが続く夜は、気持ちが楽です。',
-             '派手ではないけれど、効いています。',
-             'ここが安定すると、1日が変わります。'],
-  '乗り場': ['知っている乗り場が、増えました。',
-             '行き先の引き出しが増えています。',
-             '同じ所ばかりでは、こうはなりません。',
-             '街の広さが、そのまま数になりました。'],
-  '日数':   ['続けた日の数です。これが一番 効きます。',
-             '書く手間を、ちゃんと続けています。',
-             'あとから効いてくるのは、この数です。',
-             '記録は、続けた人のところに貯まります。'],
-  'ていねい':['欄をぜんぶ埋めた記録です。あとで効きます。',
-             'ていねいな記録は、来月の自分を助けます。',
-             'ここまで書いてあると、数字が嘘になりません。',
-             '手間のぶんだけ、あとで見えるものが増えます。'],
-  '種類':   ['取り方の幅が、広がっています。',
-             'いろいろな取り方を試した証です。',
-             '同じ取り方だけでは、こうはなりません。',
-             '引き出しが、また1つ増えました。'],
-  '特定':   ['狙って取りにいった1本です。',
-             'ここを押さえられると、強いです。',
-             '知っている人だけが取れる1本です。',
-             '下調べが、そのまま形になりました。'],
-  '時間':   ['その時間に走っていた証です。',
-             '時間帯の癖が、見えてきています。',
-             '夜の深いところまで、よく走りました。',
-             'この時間を知っていると、変わります。'],
-  '待ち':   ['待ち方も、立派な腕です。',
-             '粘った時間が、ここに残ります。',
-             '待つ場所を選べるようになりました。',
-             '待ちの読みが、当たってきています。'],
-  '曜日':   ['曜日ごとの顔つきが、見えてきました。',
-             'その曜日を、よく走りました。',
-             '曜日で走り方を変えられると、強いです。',
-             '曜日の癖は、記録からしか分かりません。']
+  '本数': ['最初の1本が、振り返りの出発点です。', '同じ営業日の記録は、時刻順に見返せます。'],
+  '売上': ['その日の運賃を、乗った場所や時刻と一緒に振り返れます。', '月の合計を比べるときは、記録した営業日数も参考になります。'],
+  'ロング': ['ロングの記録から、乗車場所と時間帯を振り返れます。', '同じ乗り場のほかの運賃帯も、場所選びの参考になります。'],
+  'ミドル': ['運賃帯ごとに、よく利用された乗り場を見返せます。'],
+  '乗り場': ['いつもの乗り場にも、時間帯ごとの違いがあります。'],
+  '日数': ['間が空いても、これまでの営業日の記録は残ります。'],
+  'ていねい': ['乗った場所や待ち時間が残っていると、あとで状況を思い出せます。'],
+  '種類': ['配車アプリや手上げなど、お客様と出会ったきっかけを振り返れます。'],
+  '特定': ['備考に残した言葉が、その乗車を探す手がかりになります。'],
+  '時間': ['同じ時間帯の乗車を並べると、営業日ごとの違いを見返せます。'],
+  '待ち': ['待ち時間は、次に同じ乗り場を選ぶときの目安になります。'],
+  '曜日': ['同じ曜日の記録を比べると、次の乗務の参考になります。']
 };
 /** そのしるしの ひとこと（同じまとまりの中でも、しるしごとに変わります） */
 function troFun_(x){
@@ -2579,12 +2590,12 @@ function troIcon(x){
 }
 
 const TRO_TITLES = [
-  {n:'これから', t:'bronze', p:0, engraving:'m31 43 9-11 9 11m-14 0h10'},
-  {n:'新人', t:'bronze', p:null, engraving:'m31 37 9-7 9 7m-18 6 9-7 9 7'},
-  {n:'駆け出し', t:'silver', p:.25, engraving:'M30 43v-9l7 5 3-11 3 11 7-5v9H30Z'},
-  {n:'一人前', t:'silver', p:.5, engraving:'m40 27 9 7-2 9-7 5-7-5-2-9Zm-4 11 3 3 5-7'},
-  {n:'ベテラン', t:'gold', p:.75, engraving:'m40 27 3 7 8 1-6 5 2 8-7-4-7 4 2-8-6-5 8-1Z'},
-  {n:'全部そろえた人', t:'rainbow', p:1, engraving:'m29 33 7 5 4-10 4 10 7-5-3 12H32Zm5 15h12'}
+  {n:'収集開始', t:'bronze', p:0, engraving:'m31 43 9-11 9 11m-14 0h10'},
+  {n:'初獲得', t:'bronze', p:null, engraving:'m31 37 9-7 9 7m-18 6 9-7 9 7'},
+  {n:'25%達成', t:'silver', p:.25, engraving:'M30 43v-9l7 5 3-11 3 11 7-5v9H30Z'},
+  {n:'50%達成', t:'silver', p:.5, engraving:'m40 27 9 7-2 9-7 5-7-5-2-9Zm-4 11 3 3 5-7'},
+  {n:'75%達成', t:'gold', p:.75, engraving:'m40 27 3 7 8 1-6 5 2 8-7-4-7 4 2-8-6-5 8-1Z'},
+  {n:'全種達成', t:'rainbow', p:1, engraving:'m29 33 7 5 4-10 4 10 7-5-3 12H32Zm5 15h12'}
 ];
 function troTitleNeed(title, total) {
   return title.p === null ? 1 : Math.ceil(total * title.p);
@@ -2875,8 +2886,9 @@ function navOrd_(){
       seen[k] = 1; return true;
     });
   };
-  const top = keep(st.top).slice(0, NAV_TOP_MAX);
-  const more = keep(st.more);
+  const ordered = keep(st.top);
+  const top = ordered.slice(0, NAV_TOP_MAX);
+  const more = ordered.slice(NAV_TOP_MAX).concat(keep(st.more));
   /* 覚えていないものは、落とさずに それぞれの元の居場所へ戻します */
   cat.forEach(function (x){
     if (seen[x.k]) return;
@@ -2908,10 +2920,19 @@ function navApply_(){
 
 /** いま開いているページに、色を付け直します（置き直すと外れるため） */
 function navLit_(){
-  const lit = (tab === 'best') ? 'ratio' : tab;
-  [].forEach.call(document.querySelectorAll('#tabs button[data-t]'), function (b){
-    b.setAttribute('aria-selected', b.dataset.t === lit ? 'true' : 'false');
+  const litTab = (tab === 'best') ? 'ratio' : tab;
+  document.querySelectorAll('#tabs [data-t], #more [data-t], #fabSheet [data-t]').forEach(function (button){
+    if (button.dataset.t === litTab) button.setAttribute('aria-current', 'page');
+    else button.removeAttribute('aria-current');
   });
+  const inTop = document.querySelector('#tabs [data-t="' + litTab + '"]');
+  const src = document.querySelector('#more [data-t="' + litTab + '"] b');
+  const pageName = (inTop?.querySelector('b') || src)?.textContent.trim() || '';
+  const label = document.getElementById('nowPg');
+  const menu = document.getElementById('fabMenu');
+  if (label) label.textContent = (!inTop && src) ? pageName : '';
+  if (menu) menu.setAttribute('aria-label', (!inTop && src) ? 'メニュー。現在のページは' + pageName : 'メニュー');
+  if (pageName) document.title = pageName + ' | TA卍I NOTE';
 }
 
 /** 並べ替えの箱（長押しからも、【設定】からも、ここへ来ます） */
@@ -5388,6 +5409,59 @@ async function bnTick(force){
   if (tab === 'in') refreshDriveSky_();
 }
 
+/* 一覧の取得件数や共有フィルターにかかわらず、選択した本人の営業日だけを集計。 */
+let shiftFareRequest = null;
+async function readShiftFare_(owner, date){
+  const result = {sum:0, known:0, missing:0};
+  let after = null;
+  for (;;){
+    let query = db.from('rides').select('id,fare,note', {count:'exact'})
+      .eq('user_id', owner).eq('work_date', date).order('id', {ascending:true});
+    if (after !== null) query = query.gt('id', after);
+    const {data, count, error} = await query.limit(100);
+    if (error || !Array.isArray(data)) throw new Error('乗務記録を取得できません');
+    for (const ride of data){
+      if (isLeave_(ride)) continue;
+      if (isUnk(ride.fare) || !Number.isFinite(Number(ride.fare))) { result.missing++; continue; }
+      result.known++;
+      result.sum += Number(ride.fare);
+    }
+    if (!data.length || (count == null ? data.length < 100 : data.length >= count)) return result;
+    const last = data[data.length - 1].id;
+    if (!last || last === after) throw new Error('続きの乗務記録を取得できません');
+    after = last;
+  }
+}
+function shiftFareText_({sum, known, missing}){
+  if (!known && !missing) return '乗車記録なし';
+  if (!known) return '合計未確定（運賃未入力 ' + missing + '本）';
+  return yen(sum) + '（運賃入力済み ' + known + '本' + (missing ? '・未入力 ' + missing + '本' : '') + '）';
+}
+async function refreshShiftFare_(){
+  const out = document.getElementById('shiftFareSummary');
+  const date = document.getElementById('f_date')?.value;
+  const owner = ME?.user?.id;
+  if (!out || !owner) return;
+  if (!date){ shiftFareRequest = null; out.textContent = '自分の記録済み運賃　営業日を選んでください。'; return; }
+  const label = fmtD(date) + '営業分・自分の記録済み運賃　';
+  if (shiftFareRequest?.owner === owner && shiftFareRequest.date === date && shiftFareRequest.source === records){
+    out.textContent = label + shiftFareRequest.text;
+    return;
+  }
+  const request = {owner, date, source:records, text:'集計中…'};
+  shiftFareRequest = request;
+  out.textContent = label + request.text;
+  try {
+    request.text = shiftFareText_(await readShiftFare_(owner, date));
+  } catch (error) {
+    request.text = '取得できませんでした';
+  }
+  if (request !== shiftFareRequest) return;
+  const current = document.getElementById('shiftFareSummary');
+  if (current) current.textContent = label + request.text;
+  if (request.text === '取得できませんでした') shiftFareRequest = null;
+}
+
 function paneInNew(){
   const f = form, pl = myPlaces();
   const chip = (v,cur,fld,suf='') => `<button class="chip ${String(cur)===String(v)?'on':''}" data-set="${fld}" data-val="${v}">${v}${suf}</button>`;
@@ -5396,17 +5470,17 @@ function paneInNew(){
     <!-- ★見出しは「乗車データ」（ご指示・2026/11/12）。
          前は所要時間を出していましたが、消すようご指示をいただきました。 -->
     <h2>新規の記録</h2>
-    <p class="note">空の欄は「不明」。平均には数えません。</p>
+    <p class="note">乗車場所と発車時間を入力してください。運賃や待ち時間が不明な場合は、空欄で保存できます。</p>
     <div class="grid">
-      <div class="f w2 fdate"><label>営業日</label>
+      <div class="f w2 fdate"><label for="f_date">営業日</label>
         <input type="date" id="f_date" value="${f.date || today()}"></div>
-      <div class="f w2"><label>乗車場所<em class="req">＊必須</em></label>
+      <div class="f w2"><label for="f_place">乗車場所<em class="req">＊必須</em></label>
         <input class="ja" id="f_place" list="pls" placeholder="新地7" value="${esc(f.place || '')}">
         <datalist id="pls">${pl.map(p => `<option value="${esc(p)}">`).join('')}</datalist>
         ${(() => { const sug = placeAskOk[f.place] ? '' : placeSuggest(f.place);
-          return sug ? `<div class="psug">もしかして、<b>${esc(sug)}</b> と同じですか？
+          return sug ? `<div class="psug">登録名が近い乗り場があります。<b>${esc(sug)}</b> と同じ場所ですか？
             <button class="chip on" data-psug="${esc(sug)}">${esc(sug)} にする</button>
-            <button class="chip" data-pkeep="1">このままでよい</button></div>` : ''; })()}
+            <button class="chip" data-pkeep="1">入力した名前を使う</button></div>` : ''; })()}
         <div class="chips">${pl.map(p => `<button class="chip ${f.place===p?'on':''}" data-set="place" data-val="${esc(p)}">${esc(p)}</button>`).join('')}</div>
         <div class="chips">
           <a class="chip ${f.place ? '' : 'off'}" id="f_map"
@@ -5418,7 +5492,7 @@ function paneInNew(){
           <a class="chip on" id="f_mappin" href="${esc(mapUrl(f.place))}"
              target="_blank" rel="noopener">📍 地図で開く</a></div>` : ''}
       </div>
-      <div class="f w2"><label>発車時間<em class="req">＊必須</em></label>
+      <div class="f w2"><label for="f_dep">発車時間<em class="req">＊必須</em></label>
         <input id="f_dep" inputmode="numeric" placeholder="0330" value="${esc(f.dep || '')}">
         <!-- ★時と分を、押すだけで入れられるようにします（ご指示・2026/11/12）。
                走りながら打つので、字を打たせない形にします。 -->
@@ -5428,7 +5502,7 @@ function paneInNew(){
           `<button class="chip ${depPart(f.dep).m===m?'on':''}" data-dm="${m}">${m}</button>`).join('')}</div>
         <div class="chips"><button class="chip rst" data-clr="dep">リセット</button></div>
         <div class="hint" id="depHint"></div></div>
-      <div class="f w2"><label>乗車金額</label>
+      <div class="f w2"><label for="f_fare">乗車金額（円）</label>
         <input id="f_fare" inputmode="numeric" placeholder="1500" value="${f.fare ?? ''}">
         <!-- ★よく出る金額は、押すだけで入れられるようにします
                （ご指示・2026/11/12）。これより大きい額は、打ち込みます。 -->
@@ -5462,7 +5536,7 @@ function paneInNew(){
              時間になるので、こちらで自動で出します。
              その夜の最後の1本だけは、次が無いので「不明」です。 -->
       <datalist id="mins">${MIN_ALL.map(v => `<option value="${v}">`).join('')}</datalist>
-      <div class="f w2"><label>待ち時間</label>
+      <div class="f w2"><label for="f_wait">待ち時間（分）</label>
         <input id="f_wait" inputmode="numeric" list="mins" placeholder="15" value="${f.wait ?? ''}">
         <!-- ★待ち時間も、数字を足していく形にします（ご指示・2026/11/13）
                「待ち時間のタブも 1、2、3、4、5、6、7、8、9、0 にしてください」 -->
@@ -5478,13 +5552,13 @@ function paneInNew(){
           <button class="chip rst" data-clr="wait">リセット</button></div></div>
 
       <!-- ★記録用スプレッドシートの「種」と「他」に合わせた欄（2026/10/26 追加） -->
-      <div class="f w2"><label>乗車種類</label>
+      <div class="f w2"><label for="f_method">乗車種類</label>
         <input class="ja" id="f_method" list="mts" placeholder="GO" value="${esc(f.method || '')}">
         <datalist id="mts">${METHODS.map(m => `<option value="${esc(m)}">`).join('')}</datalist>
         <div class="chips">${METHOD_CHIPS.map(m => chip(m, f.method, 'method')).join('')}
           <button class="chip rst" data-clr="method">リセット</button></div>
       </div>
-      <div class="f w2"><label>そのほか</label>
+      <div class="f w2"><label for="f_note">そのほか</label>
         <input class="ja" id="f_note" placeholder="行先：新金岡駅（堺市）" value="${esc(f.note || '')}">
         <div class="chips">${NOTE_CHIPS.map(n => chip(n, f.note, 'note')).join('')}
           <button class="chip rst" data-clr="note">リセット</button></div></div>
@@ -5492,9 +5566,9 @@ function paneInNew(){
     <div class="actions">
       <!-- ★右下の固定ボタンと、同じ言い方にそろえます（ご指示・2026/11/16
              「記録するも きろく／粛清完了 に合わせてください」） -->
-      <button class="btn" id="add">${editId ? '書きかえる'
+      <button class="btn" id="add" aria-label="${editId ? '変更を保存' : '乗務記録を保存'}">${editId ? '変更を保存'
         : '<span class="lab"><span class="k">粛清<i>きろく</i></span>完了</span>'}</button>
-      ${editId ? `<button class="btn ghost" id="cancel">やめる</button>` : ''}
+      ${editId ? `<button class="btn ghost" id="cancel">編集を取り消す</button>` : ''}
       ${msgHTML('msg')}
     </div>
   </div>
@@ -5513,8 +5587,10 @@ function paneInNew(){
  * ---------------------------------------------------------- */
 function paneInRecent(){
   const L = tableSort(tblFilter(visible()));
-  if (!visible().length) return '<div class="empty">該当データがありません。</div>';
-  if (!L.length) return tableHTML([]) + '<div class="empty">絞り込みに当てはまる記録がありません。</div>';
+  if (!visible().length) return '<div class="empty">' + (records.length
+    ? '現在の表示条件に該当する乗務記録はありません。期間や乗り場を変えて確認できます。'
+    : '表示できる乗務記録はまだありません。新規の記録から登録できます。') + '</div>';
+  if (!L.length) return tableHTML([]) + '<div class="empty">表の検索条件に一致する記録はありません。検索条件を変更してください。</div>';
   return tableHTML(L.slice(0, 10));
 }
 /* ------------------------------------------------------------
@@ -8079,8 +8155,11 @@ function wxLine(wx){
 
 /** 場所の名前で地図を探す（番地まで当てないので「探す」と書きます） */
 function hotMap(place){
-  return 'https://www.google.com/maps/search/?api=1&query=' +
-         encodeURIComponent('大阪 ' + String(place || ''));
+  const pin = placeFix[pkey(place)];
+  const confirmed = pin && Number.isFinite(pin.lat) && Number.isFinite(pin.lon) &&
+    Math.abs(pin.lat) <= 90 && Math.abs(pin.lon) <= 180 && (pin.lat !== 0 || pin.lon !== 0);
+  const query = confirmed ? pin.lat + ',' + pin.lon : '大阪 ' + String(place || '');
+  return 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(query);
 }
 
 /* ---- 画面 ---- */
@@ -8595,6 +8674,11 @@ function hotUpcoming_(c, rows){
       for (const x of group){
         const starts = observed.filter(({r}) => r.place.trim() === x.p && !isLeave_(r) && hasFare(r));
         x.startMinute = Math.round(medOf_(starts.map(item => item.minute)));
+        x.pickupMinute = Math.round(medOf_(starts.map(item => item.minute + Number(item.r.wait))));
+        x.fareMedian = medOf_(starts.map(item => Number(item.r.fare)));
+        const dates = new Set(starts.map(item => item.r.date));
+        x.nights = dates.size;
+        x.latest = [...dates].sort().pop();
       }
       slots.push({ from, to, rows: group });
       from = to;
@@ -8611,23 +8695,41 @@ function hotClock_(minute){
   return (minute >= 1440 ? '翌' : '') + fmtT((minute % 1440) / 60);
 }
 
+function hotRankRows_(rows, waitFirst){
+  if (!waitFirst) return rows;
+  return rows.filter(x => x.wn >= HOT_MIN_N)
+    .sort((a, b) => a.wmed - b.wmed || b.wn - a.wn || b.avg - a.avg);
+}
+
+function hotStandSources_(){
+  return '<p class="note">乗り場の現在の待機台数は取得していません。大阪タクシーセンターの公式案内で乗場の位置を確認できます。</p><div class="actions">' +
+    '<a class="mini" href="https://www.osaka-tc.or.jp/take_place.html" target="_blank" rel="noopener">北新地・南地の乗場規制図</a>' +
+    '<a class="mini" href="https://www.osaka-tc.or.jp/chief_stand.html" target="_blank" rel="noopener">主要ターミナルの乗場案内</a></div>';
+}
+
 /* 記録の先頭に、これから並べる時間帯と上位3か所を出す。 */
-function hotNowCard_(now){
+function hotNowCard_(now, detailed = false){
   /* ★now は、検査のときだけ渡します（ふだんは「いま」） */
   try {
     const c = hotNow(now);
     let slots = hotUpcoming_(c, hotSeason(now));
     const near = slots.length > 0;
     if (!near) slots = hotUpcoming_(c, visible());
-    if (!slots.length) return '';
+    const day = (DAY_CHIPS.find(d => d.k === onlyDay) || {}).n || '全曜日';
+    if (!slots.length){
+      if (!detailed) return '';
+      return '<div class="card"><h2>これから並ぶと良い所</h2><p>' +
+        esc(day) + '・' + esc(periodLabel()) + 'には、今夜の残り時間帯で候補を出せる実績がありません。</p>' +
+        '<p class="note">乗り場ごとに、同じ1時間帯に並び始めた過去の乗車が3件以上必要です。' +
+        '運賃・乗車時刻・待ち時間が分かる記録を使います。上の絞り込みで曜日や期間を変えて確認できます。</p>' +
+        hotStandSources_() + '</div>';
+    }
     const got = slots[0];
     const when = near ? periodLabel() + 'のうち直近45日・前年同月' : periodLabel();
     const waitRows = got.rows.filter(x => x.wn >= HOT_MIN_N);
     const canCompare = waitRows.some(x => x.wmed !== waitRows[0].wmed);
     const waitFirst = canCompare && hotOrder === 'wait';
-    const ranked = waitFirst
-      ? waitRows.sort((a, b) => a.wmed - b.wmed || b.wn - a.wn || b.avg - a.avg)
-      : got.rows;
+    const ranked = hotRankRows_(got.rows, waitFirst);
     const order = canCompare
       ? '<div class="chips hotorder" role="group" aria-label="候補の並び順">' +
         [['fare', '平均運賃が高い順'], ['wait', '待ちが短い順']].map(([key, label]) =>
@@ -8646,22 +8748,26 @@ function hotNowCard_(now){
         '<small>' + (i + 1) + '位</small><b>' + esc(x.p) + '</b>' +
         '<div class="hv"><i>' + (waitFirst ? '待ち中央値' : '1本の平均') + '</i>' +
           (waitFirst ? wait : fare) + '</div><div class="hs"><strong>並び始め ' +
-          hotClock_(x.startMinute) + 'ごろ</strong><br>' + detail +
+          hotClock_(x.startMinute) + 'ごろ</strong> → 乗車 ' + hotClock_(x.pickupMinute) + 'ごろ<br>' + detail +
+          '<br>運賃中央値 ' + yen(x.fareMedian) + '・' + x.nights + '営業日の実績' +
+          (detailed ? '（最終 ' + esc(x.latest.replace(/-/g, '/')) + '）' : '') +
           (x.got == null ? '' : '<br>並んで乗せられた ' + x.got + '%（' +
               x.n + '／' + x.wait_n + '回）') + '</div>' +
         '<span class="mini">📍 地図</span></a>';
     }).join('');
-    const day = (DAY_CHIPS.find(d => d.k === onlyDay) || {}).n || '全曜日';
     const later = slots[1];
+    const next = later && hotRankRows_(later.rows, waitFirst)[0];
     return '<div class="card"><h2>これから並ぶと良い所</h2>' +
       '<p><b>並び始め ' + hotWindowLabel_(got) + '</b></p>' +
       order + '<div class="hot">' + cards + '</div>' +
-      (later ? '<p class="note">次の候補　<b>' + hotWindowLabel_(later) + ' ' +
-        esc(later.rows[0].p) + '</b>（平均 ' + yen(later.rows[0].avg) + '／金額あり' +
-        later.rows[0].fn + '件）</p>' : '') +
+      (next ? '<p class="note">次の候補　<b>' + hotWindowLabel_(later) + ' ' +
+        '<a href="' + esc(hotMap(next.p)) + '" target="_blank" rel="noopener">' + esc(next.p) + '</a></b>' +
+        '（' + (waitFirst ? '待ち中央値 ' + Math.round(next.wmed) + '分／' + next.wn + '件' :
+          '平均 ' + yen(next.avg) + '／金額あり' + next.fn + '件') + '）</p>' : '') +
       '<p class="note">' + esc(fmtD(c.date)) + '営業分。' + esc(day) + '・' + esc(when) +
-      '。並び始めの目安は、表示した時間帯で運賃が分かる乗車3件以上の中央値です。' +
-      '待ち不明は除外。待ちは離脱も含む中央値です。</p></div>';
+      '。並び始め・乗車の目安は、同じ過去の乗車3件以上から求めた各時刻の中央値です。' +
+      '待ち不明は除外。待ちは離脱も含む中央値です。</p>' +
+      (detailed ? hotStandSources_() : '') + '</div>';
   } catch (e) { return ''; }
 }
 
@@ -10213,7 +10319,7 @@ function midRankCard(rs, n, filt, hourNote){
   const note = '<details class="dwrap mwrap"><summary>≡ 表の見方' +
     '<i>ミドル以上＝¥5,000以上</i></summary>' +
     '<p class="mdef">ミドル以上＝¥5,000以上（ミドル＋ロング）</p>' +
-    '<p class="note">3件未満の乗り場は出していません。' +
+    '<p class="note">対象は運賃の記録が3件以上ある乗り場です。' +
     (few ? '※は' + MID_FEW_N + '件未満です。' : '') + '</p>' +
     /* ★色の見方も、記録ページと同じ5段階にそろえます */
     '<p class="mleg">' +
@@ -10224,7 +10330,7 @@ function midRankCard(rs, n, filt, hourNote){
     '</details>';
   if (!body) {
     return head + note +
-      '<p class="note">3件以上 記録のある乗り場が、まだありません。</p></div>';
+      '<p class="note">この条件で、運賃の記録が3件以上ある乗り場はありません。</p></div>';
   }
   /* ★その時間だけにすると、どの乗り場も3件に届かないことがあります。
        そのまま空の表を出すと「押しても何も起きない」ようにしか見えません。
@@ -10361,10 +10467,10 @@ function paneRatio(){
    *   **消していません**。戻したくなったら、呼ぶだけです。
    */
   const R = visible();
-  if (!R.length) return midRankCard([], null, true) + emptyCard('該当データがありません');
+  if (!R.length) return midRankCard([], null, true) + emptyCard('この条件に該当する乗務記録はありません。期間や乗り場を変えて確認できます。');
   const all = bandCount(R);
   if (!all.n) return midRankCard([], null, true) +
-    emptyCard('金額の入った記録が、まだありません。');
+    emptyCard('この条件では、運賃が入力された乗務記録はありません。');
 
   const D = R.filter(hasDep);
   /* 選んだ時間帯の記録が無くなっていたら、全時間に戻します */
@@ -10560,19 +10666,22 @@ function paneRatio(){
  * ========================================================== */
 let gasInfo = null;
 let gasStat = null;
+let gasStatusRead = false;
 async function gasLoad(){
   try {
     const r = await fetch(webAssetPath('data/gas.json'), { cache: 'no-store' });
-    if (r.ok) gasInfo = await r.json();
+    gasInfo = r.ok ? await r.json() : null;
   } catch (e) { gasInfo = null; }
   /* ★仕組みの様子（ご質問・2026/11/15
        「Googleスクリプトのページを、webサイトの方にも表示させることは
          できないのでしょうか」）。無くても、ほかは動きます。 */
   try {
     const r2 = await fetch(webAssetPath('data/status.json'), { cache: 'no-store' });
-    if (r2.ok) gasStat = await r2.json();
+    gasStat = r2.ok ? await r2.json() : null;
   } catch (e) { gasStat = null; }
+  gasStatusRead = true;
   gasPoke();
+  if (tab === 'sys' && ME) render();
 }
 
 /* ------------------------------------------------------------
@@ -10638,8 +10747,8 @@ function gasStatCard(){
   /* ① 一番 知りたいこと＝動いているか */
   const live = (s2.stop == null) ? null : !s2.stop;
   const head = '<div class="sysnow ' + (live === null ? '' : (live ? 'ok' : 'ng')) + '">' +
-    '<b>' + (live === null ? '分かりません' : (live ? '動いています' : '止まっているかもしれません')) + '</b>' +
-    '<span>最後に動いた：' + esc(un(s2.beat)) +
+    '<b>' + (live === null ? (gasStatusRead ? '稼働状況を確認できません' : '稼働状況を読み込んでいます…') : (live ? '直近の実行を確認しました' : '実行の間隔が空いています')) + '</b>' +
+    '<span>最終実行　' + esc(un(s2.beat)) +
     (s2.beatMin == null ? '' : '（' + s2.beatMin + '分前）') + '</span></div>';
 
   /* ② 見張りの顔ぶれ */
@@ -10649,7 +10758,7 @@ function gasStatCard(){
         return '<span><b>' + esc(String(j.n || '')) + '</b>' +
           (j.c > 1 ? '<i>×' + j.c + '</i>' : '') + '</span>';
       }).join('') + '</div>'
-    : '<p class="note">見張りの顔ぶれは、まだ届いていません。</p>';
+    : '<p class="note">' + (gasStatusRead ? '定期処理の一覧を確認できません。' : '定期処理の一覧を読み込んでいます…') + '</p>';
 
   /* ③ 数の表 */
   /* ★スプシから台帳へ、ひとりでに移せているか（ご指示・2026/11/16で
@@ -10659,7 +10768,7 @@ function gasStatCard(){
     '<tr><td>スプシから台帳へ</td><td>' + (sy && sy.at
       ? esc(String(sy.at)) + (sy.n == null ? '' : '　' + sy.n + '件')
       : '不明') + '</td></tr>' +
-    '<tr><td>見張りの数</td><td>' + un(s2.trig) + '</td></tr>' +
+    '<tr><td>登録済みの定期処理</td><td>' + un(s2.trig) + '</td></tr>' +
     /* ★きょう、ひとりでに動いたしかけが 何分 使ったか（2026/11/23）。
          1日90分を使い切ると、その日は ぜんぶ止まります。
          止まった理由が分からないままだったので、ここに出します。 */
@@ -10669,12 +10778,12 @@ function gasStatCard(){
       s2.budMin + '分' + (s2.budMax ? '／' + s2.budMax + '分' : '') +
       (s2.budStop && s2.budMin >= s2.budStop
         ? '　負荷の高い処理は本日停止中です' : '') + '</td></tr>') +
-    '<tr><td>受け口</td><td>' + (s2.web == null ? '不明' : ok(s2.web)) + '</td></tr>' +
-    '<tr><td>版（200で満杯）</td><td>' + un(s2.verNo) + '</td></tr>' +
-    '<tr><td>公開（' + un(s2.depMax) + 'で満杯）</td><td>' + un(s2.depN) + '</td></tr>' +
-    '<tr><td>直近のしくじり</td><td>' + (s2.errN == null ? '不明' : (s2.errN + '件')) + '</td></tr>' +
-    '<tr><td>中身の版</td><td>' + esc(String(un(s2.ver))) + '</td></tr>' +
-    '<tr><td>書いた時刻</td><td>' + esc(String(un(s2.at))) + '</td></tr>' +
+    '<tr><td>Webアプリの応答</td><td>' + (s2.web == null ? '不明' : ok(s2.web)) + '</td></tr>' +
+    '<tr><td>保存済みバージョン（上限200）</td><td>' + un(s2.verNo) + '</td></tr>' +
+    '<tr><td>デプロイ数（上限' + un(s2.depMax) + '）</td><td>' + un(s2.depN) + '</td></tr>' +
+    '<tr><td>直近のエラー</td><td>' + (s2.errN == null ? '不明' : (s2.errN + '件')) + '</td></tr>' +
+    '<tr><td>稼働中のバージョン</td><td>' + esc(String(un(s2.ver))) + '</td></tr>' +
+    '<tr><td>状態の更新日時</td><td>' + esc(String(un(s2.at))) + '</td></tr>' +
     '</tbody></table>';
 
   /* ④ しくじりは「いつ・どのあたり」だけ（中身は書いていません） */
@@ -10699,13 +10808,13 @@ function gasStatCard(){
     '<p class="note onlynote">＊は、まーく様だけに出ています。' +
     'ほかの方の画面には出ません。</p>' +
     head +
-    '<h3 class="syshd">見張り</h3>' + jobHTML +
-    '<h3 class="syshd">数</h3>' + tbl +
-    (errHTML ? '<h3 class="syshd">直近のしくじり</h3>' + errHTML : '') +
+    '<h3 class="syshd">定期処理一覧</h3>' + jobHTML +
+    '<h3 class="syshd">処理状況</h3>' + tbl +
+    (errHTML ? '<h3 class="syshd">直近のエラー</h3>' + errHTML : '') +
     (u ? '<div class="actions">' +
       '<a class="btn" href="' + esc(u) + '" target="_blank" rel="noopener">仕掛けを起こす</a>' +
       '</div>'
-      : '<p class="note">受け口の住所が、まだ届いていません。</p>') +
+      : '<p class="note">' + (gasStatusRead ? '手動実行のURLを確認できません。' : '手動実行のURLを確認しています…') + '</p>') +
     '</div>';
 }
 const WAKE_KEY = 'tn_wake_fold';
@@ -11064,8 +11173,8 @@ function whenPane(cat, title, label, lead, test, noLead){
     '</div>' + plain;
 
   if (thin.length) {
-    out += '<div class="card"><h2>まだ数が足りない' + esc(label) + '</h2>' +
-      '<p class="note">' + HOT_MIN_N + '件たまったら、上の表に出ます。</p>' +
+    out += '<div class="card"><h2>集計対象外（' + HOT_MIN_N + '件未満）　' + esc(label) + '</h2>' +
+      '<p class="note">' + HOT_MIN_N + '件以上の記録がある場所を上の表に表示します。</p>' +
       '<div class="wthin">' + thin.map(function (o){
         return '<span>' + esc(o.p) + ' <i>' + o.n + '件</i></span>';
       }).join('') + '</div></div>';
@@ -11367,8 +11476,9 @@ function mnDetRow_(r){
 function popBox_(title, html){
   const box = document.createElement('div');
   box.className = 'modal';
-  box.innerHTML = '<div class="modalbox"><h2>' + esc(title) + '</h2>' + html +
-    '<div class="modalfoot"><button class="btn" id="pbClose">閉じる</button></div></div>';
+  box.innerHTML = '<div class="modalbox popbox" role="dialog" aria-modal="true" aria-label="' + esc(title) + '">' +
+    '<h2>' + esc(title) + '</h2><div class="modalbody">' + html + '</div>' +
+    '<div class="modalfoot"><button class="btn" type="button" id="pbClose">閉じる</button></div></div>';
   document.body.appendChild(box);
   try { document.body.classList.add('modalon'); } catch (e) {}
   const close = function (){
@@ -11591,7 +11701,7 @@ function paneMina(){
     filterChips(true) + '</div>';
   const R = visible();
   if (!R.length) return head +
-    '<div class="card"><p class="note">該当データがありません</p></div>';
+    '<div class="card"><p class="note">この条件に該当する乗務記録はありません。上の絞り込みを変更できます。</p></div>';
   if (minaKind === 'b') return head + mnRides_(R);
   if (minaKind === 'c') return head + mnWait_(R);
   return head + mnMove_(R);
@@ -11713,7 +11823,7 @@ function repBody(){
     filterChips(true) + '</div>';
 
   const mk = repMarked(R);
-  if (!mk.length) return head + emptyCard('該当データがありません');
+  if (!mk.length) return head + emptyCard('この条件に該当する再現性の記録はありません。期間や備考の内容を確認してください。');
 
   let out = head;
 
@@ -11938,11 +12048,11 @@ async function nippoSend(files, date){
   let done = 0; const ng = [], remaining = [];
   for (let i = 0; i < L.length; i++) {
     nippoBusy = (L.length > 1 ? (i + 1) + '枚目／' + L.length + '枚　' : '') +
-                '写真を小さくしています…';
+                '写真を送信用に変換しています…';
     render();
     try {
       const img = await nippoWait(nippoShrink(L[i]), 25000);
-      nippoBusy = (L.length > 1 ? (i + 1) + '枚目／' + L.length + '枚　' : '') + '置いています…';
+      nippoBusy = (L.length > 1 ? (i + 1) + '枚目／' + L.length + '枚　' : '') + '写真を送信しています…';
       render();
       const id = nippoFileIds.get(L[i]) || crypto.randomUUID();
       nippoFileIds.set(L[i], id);
@@ -11952,7 +12062,7 @@ async function nippoSend(files, date){
         remaining.push(L[i]);
         const m = String(error.message || '');
         ng.push(/relation|does not exist|schema cache/i.test(m)
-          ? '日報の置き場が、まだ台帳にありません（少し待ってから、もう一度）'
+          ? '日報の保存先が設定されていません。管理者にご連絡ください。'
           : jaError(error));
       } else done++;
     } catch (e) { remaining.push(L[i]); ng.push(jaError(e)); }
@@ -11962,8 +12072,8 @@ async function nippoSend(files, date){
   const el = $('#nipFile'); if (el) { try { el.value = ''; } catch (e) {} }
   try { await nippoLoad(); } catch (e) {}
   if (done && !ng.length) ok(done + '枚を受け付けました。読み取り結果は下の履歴に表示されます。');
-  else if (done) bad(done + '枚 置きました。' + (L.length - done) + '枚は置けません（' + ng[0] + '）');
-  else bad(ng[0] || '置けませんでした');
+  else if (done) bad(done + '枚を受け付けました。残り' + (L.length - done) + '枚は未送信です。' + ng[0]);
+  else bad(ng[0] || '写真を送信できませんでした。');
   render();
 }
 
@@ -11983,7 +12093,7 @@ async function nippoAdd(id){
       fare: Number(r.fare),
       method: '', note: r.ticket ? 'チケット' : '' });
   });
-  if (!put.length) { bad('足す行を選んでください'); return; }
+  if (!put.length) { bad('乗務記録に追加する行を選択してください。'); return; }
   nippoBusy = '選んだ行を記録に追加しています…';
   render();
   try {
@@ -12005,9 +12115,9 @@ function nippoRowsHTML(x){
   if (!rows.length) return '<div class="empty">読み取れた行がありませんでした。</div>';
   const can = nippoCanImport(x);
   return '<div class="scroll niprows"><table><thead><tr>' +
-    (can ? '<th class="n">足す</th>' : '') +
+    (can ? '<th class="n">選択</th>' : '') +
     '<th class="n">時刻</th><th>乗り場</th><th class="n">金額</th>' +
-    '<th>' + (x.state === 'done' ? '取込前の照合' : 'つき合わせ') + '</th></tr></thead><tbody>' +
+    '<th>' + (x.state === 'done' ? '取込前の照合' : '照合結果') + '</th></tr></thead><tbody>' +
     rows.map(function (r, i){
       const k = x.id + ':' + i;
       const bad2 = (r.dep == null || r.fare == null);
@@ -12019,28 +12129,27 @@ function nippoRowsHTML(x){
         '<td>' + (r.place ? esc(String(r.place)) : UNK) + '</td>' +
         '<td class="n">' + (r.fare == null ? UNK : yen(r.fare)) + '</td>' +
         '<td>' + (r.dup
-          ? '<span class="nipdup">' + (x.state === 'done' ? '登録済み' : 'もう入っています') +
+          ? '<span class="nipdup">' + '登録済み' +
             (r.dup.place ? '（' + esc(r.dup.place) + '）' : '') + '</span>'
-          : (bad2 ? '<span class="nipng">読めませんでした</span>'
-                  : '<span class="nipnew">' + (x.state === 'done' ? '取込前は未登録' : 'まだ入っていません') + '</span>')) +
+          : (bad2 ? '<span class="nipng">時刻・金額を確認できません</span>'
+                  : '<span class="nipnew">' + (x.state === 'done' ? '取込前は未登録' : '追加できます') + '</span>')) +
         '</td></tr>';
     }).join('') + '</tbody></table></div>' +
     (can ? '<div class="actions">' +
-      '<button class="btn" data-nipadd="' + esc(x.id) + '"' + (nippoBusy ? ' disabled' : '') + '>選んだ分を記録に足す</button>' +
+      '<button class="btn" data-nipadd="' + esc(x.id) + '"' + (nippoBusy ? ' disabled' : '') + '>選んだ行を記録に追加</button>' +
       '</div>' : '');
 }
 
 function paneNippo(){
   const head = leadCard('nippo') + `<div class="card"><h2>日報の写真を読み込む</h2>
-    <p class="note">紙の日報を写した写真を選ぶと、1行ずつ読んで、
-      いまの記録とつき合わせます。<b>読んだだけでは記録に入りません。</b>
-      下の表で見てから【足す】を押してください。</p>
+    <p class="note">写真から乗車時刻・乗り場・金額を読み取り、登録済みの記録と照合します。
+      読み取り後に内容を確認し、<b>追加したい行だけ</b>を選んでください。</p>
     <!-- ★営業日の欄は、まるごと なくしました（ご指摘・2026/11/17
            「だから、営業日の選択が残ってるのは何故ですか？」）。
          おっしゃるとおりでした。写真から読む形にしたのに、
          選ぶ欄だけ残っていては、何を入れればよいのか分かりません。
          写真に日付が無いときは、置いた日を受け皿にします（中で持ちます）。 -->
-    <p class="note">営業日は、<b>写真から読みます</b>。選ぶ所はありません。</p>
+    <p class="note">営業日は写真の日付を使用します。日付を読み取れない場合は取込時の営業日を使用します。</p>
     <!-- ★複数選べます。選んだ写真は控えてあるので、
            画面が作り直されても消えません（ご指摘・2026/11/16）。 -->
     <div class="nippick">
@@ -12049,7 +12158,7 @@ function paneNippo(){
       <div class="nipsel">${nippoFiles.length
         ? esc(nippoFiles.length + '枚 選びました：' +
             nippoFiles.map(f => f.name || '写真').join('、').slice(0, 60))
-        : 'まだ 選んでいません'}</div>
+        : '写真は未選択です'}</div>
     </div>
     <div class="actions"><button class="btn" id="nipSend"${nippoBusy || !nippoFiles.length ? ' disabled' : ''}>取込開始</button>
       ${nippoFiles.length && !nippoBusy ? '<button class="btn sub" id="nipClear">選び直す</button>' : ''}
@@ -12164,8 +12273,7 @@ function paneSays(){
       <button class="btn mini" id="sayAdd">${sayEdit ? '直す' : '足す'}</button>
       ${sayEdit ? '<button class="chip rst" id="sayCancel">やめる</button>' : ''}
     </div>
-    <p class="note"><b id="sayLeft">${max - now}</b> 文字 入ります（${max}文字まで）。
-      これより長いと、細い画面でおしりが切れます。</p>
+    <p class="note"><b id="sayLeft">${max - now}</b> 文字入力できます（上限${max}文字）。</p>
     ${says.length ? `<div class="wlist">` + says.map(x =>
       `<div class="wli${sayEdit === x.id ? ' on' : ''}">` +
       `<span class="wp">${esc(x.text)}</span>` +
@@ -12173,7 +12281,7 @@ function paneSays(){
         ? `<button class="mini" data-sayedit="${esc(x.id)}">編集</button>` +
           `<button class="mini del" data-saydel="${esc(x.id)}">消す</button>` : '') +
       `</div>`).join('') + `</div>`
-      : '<div class="empty">まだ足されていません。</div>'}
+      : '<div class="empty">追加されたひとことはまだありません。</div>'}
     ${msgHTML('msgsay')}
   </div>` + paneFaceFx();
 }
@@ -12228,8 +12336,8 @@ async function faceSave(){
   const k = String(($('#faceWho') || {}).value || '').trim();
   const t = String(($('#faceNew') || {}).value || '').trim();
   const F = (typeof FACES !== 'undefined') ? FACES : [];
-  if (!k || !F.some(x => x.k === k)) { bad('誰の字かを、選んでください', 'msgface'); return; }
-  if (!t) { bad('字を入れてください', 'msgface'); return; }
+  if (!k || !F.some(x => x.k === k)) { bad('変更するキャラクターを選んでください。', 'msgface'); return; }
+  if (!t) { bad('表示する文字を入力してください。', 'msgface'); return; }
   if ([...t].length > max) { bad(max + '文字までです', 'msgface'); return; }
   try {
     const { error } = await db.from('faces')
@@ -12238,7 +12346,7 @@ async function faceSave(){
     if (error) {
       const m = String(error.message || '');
       bad(/relation|does not exist|schema cache/i.test(m)
-        ? '字の置き場が、まだ台帳にありません（少し待ってから、もう一度）'
+        ? '文字の保存先が設定されていません。管理者にご連絡ください。'
         : jaError(error), 'msgface');
       return;
     }
@@ -12270,11 +12378,11 @@ function sayAutoGood_(){
 async function sayAddNew(){
   const max = (typeof SAY_MAX !== 'undefined') ? SAY_MAX : 14;
   const t = String($('#sayNew') ? $('#sayNew').value : '').trim();
-  if (!t) { bad('ひとことを書いてから押してください'); return; }
+  if (!t) { bad('追加するひとことを入力してください。'); return; }
   /* ★字数は、実際に測って決めた数です（細い画面で切れない最大）。 */
-  if ([...t].length > max) { bad('長すぎます。' + max + '文字までにしてください'); return; }
+  if ([...t].length > max) { bad('ひとことは' + max + '文字以内で入力してください。'); return; }
   if (says.some(x => x.text === t && x.id !== sayEdit)) {
-    bad('同じひとことが、もう入っています'); return;
+    bad('このひとことは登録済みです。'); return;
   }
   /* 直しているときは、入れ替えます（ご指示・2026/11/14） */
   if (sayEdit) { await sayUpdate(sayEdit, t); return; }
@@ -12350,19 +12458,18 @@ function paneOut(){
        ★いまは画面に出していません（上の paneOut のコメント） ---- */
 function paneImport(){
   return `<div class="card"><h2>スプレッドシートから取り込む</h2>
-    <p class="note">シートの範囲をそのままコピーして、下に貼るだけです。見出しの行があれば、列の並びは 自動で読みます。
-    なければ「日付・場所・乗せた時刻・待ち・乗車・金額」の順とみなします。
-    <b>いきなり保存はしません</b>ので、中身を確かめてから取り込めます。取り込んだ記録は${esc(ME.profile.display_name || '自分')}の名前で入ります。</p>
+    <p class="note">シートの表を貼り付け、「取込内容を確認」で対象行を確認してください。見出しがない場合の列順は、日付・場所・発車時刻・待ち時間・乗車時間・金額です。
+    記録者を特定できない行は、${esc(ME.profile.display_name || 'ご自身')}の記録として扱います。</p>
     <div class="f">
-      <label>ここに貼る（タブ区切り・カンマ区切りどちらでも）</label>
+      <label for="csvin">取り込む表（タブ区切り・カンマ区切り）</label>
       <textarea id="csvin" rows="6" placeholder="日付	場所	時刻	待ち	乗車	金額
 5/21	新地7	22:24	25	42	10,350">${esc(importText)}</textarea>
     </div>
     <div class="actions">
-      <span style="font-size:11px;color:var(--muted)">年が書かれていない日付の年：</span>
+      <span style="font-size:11px;color:var(--muted)">年を省略した日付に使う年：</span>
       <input id="impYear" inputmode="numeric" style="width:92px" value="${impYear}">
-      <button class="btn" id="prev">中身を確かめる</button>
-      <button class="btn ghost" id="impClear">消す</button>
+      <button class="btn" id="prev">取込内容を確認</button>
+      <button class="btn ghost" id="impClear">入力をクリア</button>
       ${impMsgHTML('msg3')}
     </div>
     ${importPreview()}
@@ -12372,12 +12479,12 @@ function paneImport(){
 function importPreview(){
   if (!impDone) return '';
   const total = impOk.length + impDup.length + impNg.length;
-  if (!total) return `<div class="empty">読める行がありませんでした。見出しの行だけになっていないか、確かめてください。</div>`;
+  if (!total) return `<div class="empty">取り込める行がありません。見出しと一緒に乗務記録の行を貼り付けてください。</div>`;
   return `<div style="margin-top:18px;border-top:1px solid var(--line);padding-top:16px">
     <div style="font-size:13px;line-height:1.9;margin-bottom:12px">
-      読めた <b style="color:var(--meter);font-family:var(--mono)">${impOk.length}</b> 件
-      ${impDup.length ? `／ すでに同じ記録がある <b style="color:var(--andon);font-family:var(--mono)">${impDup.length}</b> 件（飛ばす）` : ''}
-      ${impNg.length ? `／ 読めなかった <b style="color:var(--kusha);font-family:var(--mono)">${impNg.length}</b> 件` : ''}
+      取込対象 <b style="color:var(--meter);font-family:var(--mono)">${impOk.length}</b> 件
+      ${impDup.length ? `／ 重複のため対象外 <b style="color:var(--andon);font-family:var(--mono)">${impDup.length}</b> 件` : ''}
+      ${impNg.length ? `／ 形式を確認 <b style="color:var(--kusha);font-family:var(--mono)">${impNg.length}</b> 件` : ''}
     </div>
     ${impOk.length ? `<div class="scroll"><table><thead><tr>
       <th>行</th><th>日付</th><th>場所</th><th>乗せた</th><th class="n">待ち</th><th class="n">乗車</th>
@@ -12388,7 +12495,7 @@ function importPreview(){
         </tr>`).join('')}
     </tbody></table></div>${impOk.length > 25 ? `<p class="note" style="margin:8px 0 0">ほか ${impOk.length-25} 件（省略）</p>` : ''}` : ''}
 
-    ${impNg.length ? `<div class="warn" style="margin-top:14px">読めなかった行。直して貼り直すか、このまま進めれば飛ばされる。<br>
+    ${impNg.length ? `<div class="warn" style="margin-top:14px">以下の行は取込対象外です。追加するには、該当する項目を修正して貼り直してください。<br>
       ${impNg.slice(0,8).map(b => `<span style="font-family:var(--mono)">${b.ln}行目</span>：${esc(b.why)}　<span style="color:#9E8878">${esc(b.raw.slice(0,60))}</span>`).join('<br>')}
       ${impNg.length > 8 ? `<br>ほか ${impNg.length-8} 行` : ''}</div>` : ''}
 
@@ -12412,13 +12519,22 @@ function fabWire(){
   /* ★開いている間は、【もっと】を赤いままにします（ご指摘・2026/11/24）。
        どこを押したのか分からないまま、ほかのページが隠れていました。 */
   const mOpen = function (on){
-    if (m) m.classList.toggle('open', !!on);
+    if (m) {
+      m.classList.toggle('open', !!on);
+      m.setAttribute('aria-expanded', String(!!on));
+    }
     if (sheet) sheet.hidden = !on;
   };
   if (m && sheet) {
     /* 外を押したら閉じます（閉じ方が分からないと、焦らせます） */
     if (!document.body.dataset.msWired) {
       document.body.dataset.msWired = '1';
+      document.addEventListener('keydown', function (e){
+        if (e.key === 'Escape' && !sheet.hidden) { mOpen(false); m.focus(); }
+      });
+      document.addEventListener('focusin', function (e){
+        if (!sheet.hidden && e.target !== m && !sheet.contains(e.target)) mOpen(false);
+      });
       document.addEventListener('click', function (e){
         if (sheet.hidden) return;
         if (e.target.closest && (e.target.closest('#fabSheet') ||
@@ -12459,7 +12575,7 @@ function fabWire(){
             /* いま開いているページに、色を付けます（2026/12/06） */
             const litT = (tab === 'best') ? 'ratio' : tab;
             return '<button class="msrow" data-t="' + esc(b.dataset.t) + '"' +
-              (b.dataset.t === litT ? ' aria-selected="true"' : '') + '>' +
+              (b.dataset.t === litT ? ' aria-current="page"' : '') + '>' +
               '<b>' + nd + esc(nm) + '</b><i>' + esc(sb) + '</i></button>';
           }).join('') + '</div>');
       }
@@ -12489,7 +12605,7 @@ function fabWire(){
         /* ★閉じ方を、はっきり出します（開けっぱなしだと焦らせます） */
         '<div class="msclose"><button type="button" id="msX">閉じる</button></div>');
       const mx = sheet.querySelector('#msX');
-      if (mx) mx.onclick = function (){ mOpen(false); };
+      if (mx) mx.onclick = function (){ mOpen(false); m.focus(); };
       /* 移してきた箱の中のボタンを、もう一度つなぎ直します */
       sheet.querySelectorAll('[data-hand]').forEach(function (b2) {
         b2.onclick = function () {
@@ -12508,8 +12624,9 @@ function fabWire(){
         mOpen(false); tocBuild();
       };
       mOpen(true);
+      (sheet.querySelector('[aria-current="page"]') || sheet.querySelector('button'))?.focus({ preventScroll:true });
       sheet.querySelectorAll('[data-t]').forEach(function (b) {
-        b.addEventListener('click', function (){ mOpen(false); });
+        b.addEventListener('click', function (){ mOpen(false); m.focus({ preventScroll:true }); });
       });
       sheet.querySelectorAll('[data-go]').forEach(function (b) {
         b.onclick = function () {
@@ -12691,7 +12808,8 @@ const CALC_HELP = {
     ['今夜の候補を翌6時まで調べ、並び始めの時間帯を表示します。乗務前は17時から調べます。',
      '選択中の曜日・期間のうち、直近45日と前年同月の実績を優先します。該当がなければ、選択中の期間全体を使います。',
      '並び始めは乗車時刻から待ち時間を引いて求めます。運賃と並び始めが分かる乗車が、同じ乗り場・時間帯に3件以上ある場合に表示します。',
-     '各乗り場の時刻は並び始めの中央値です。待ち時間の中央値には、乗せずに離脱した記録も含みます。'],
+     '時刻の目安は、同じ乗車を対象に並び始めと乗車の時刻をそれぞれ集計した中央値です。表示した営業日数と最終日は、その乗り場の運賃が分かる乗車の実績です。',
+     '運賃中央値は運賃を安い順に並べた中央の値です。待ち時間の中央値には、乗せずに離脱した記録も含みます。'],
   'いまの時間帯に強い乗り場':
     ['数えているもの … 並び始めがいまの前後1時間の記録です。待ち不明のときは乗車時刻を使います。',
      '曜日は、金土の夜・日曜の夜・平日の夜で分けています。',
@@ -13242,6 +13360,14 @@ function wire(){
   /* ピンの地図も、その画面にいるときだけ組み立てます */
   if (tab === 'map') mapBoot(); else mapStop();
   nippoWireLoad();
+  const dateInput = document.getElementById('f_date');
+  if (dateInput){
+    dateInput.addEventListener('change', function (){
+      form.date = dateInput.value;
+      refreshShiftFare_();
+    });
+    refreshShiftFare_();
+  }
   const dep = $('#f_dep');
   const upd = () => {
     const d = parseT(dep ? dep.value : '');
@@ -13600,7 +13726,7 @@ function wire(){
              ride: isUnk(r.ride) ? '' : r.ride,
              fare: isUnk(r.fare) ? '' : r.fare,
              method: r.method || '', note: r.note || '' };
-    editId = r.id; tab = 'in'; msg = ''; render(); window.scrollTo({ top:0, behavior:'smooth' });
+    editId = r.id; tab = 'in'; tabSave(); msg = ''; render(); window.scrollTo({ top:0, behavior:'smooth' });
   });
   /* きょうのイベントを、まん中にもう一度 出す（オフにした人も見られるように） */
   if ($('#evAgain')) $('#evAgain').onclick = () => {
@@ -13724,7 +13850,7 @@ function wire(){
   if ($('#add'))    $('#add').onclick = addRec;
   if ($('#cancel')) $('#cancel').onclick = () => { editId = null; form = {}; msg = ''; render(); };
   if ($('#csvout')) $('#csvout').onclick = () => dl(csv());
-  if ($('#copy'))   $('#copy').onclick = async () => { try { await navigator.clipboard.writeText(csv()); ok('コピーした'); } catch(e) { bad('コピーできなかった'); } };
+  if ($('#copy'))   $('#copy').onclick = async () => { try { await navigator.clipboard.writeText(csv()); ok('CSVをコピーしました。'); } catch(e) { bad('コピーできませんでした。「CSVを書き出す」から保存できます。'); } };
   const ta = $('#csvin');
   if (ta) ta.addEventListener('input', () => { importText = ta.value; });
   const yr = $('#impYear');
@@ -13757,7 +13883,7 @@ function grab(){
 const ok  = t => {
   msg = t; msgBad = false;
   /* 保存できたので、書きかけの控えは消します（次の1本を、空から書けるように） */
-  try { localStorage.removeItem(FORM_KEY); } catch (e) {}
+  try { localStorage.removeItem(accountKey_(FORM_KEY)); } catch (e) {}
   render();
 };
 const bad = t => { msg = t; msgBad = true;  render(); };
@@ -13795,18 +13921,18 @@ async function addRec(){
   const dRaw = String(form.dep || '').trim();
   const d = dRaw === '' ? null : parseT(dRaw);
   const fare = numOrUnk(form.fare, 1000000);
-  if (!form.date) return bad('営業曜日を入れてください');
+  if (!form.date) return needField('f_date', '記録する営業日を選んでください。');
   /* ★乗車場所と発車時間は必ず要ります（ご指示・2026/11/12）。
        抜けていたら、その欄まで画面を動かして、赤く知らせます。 */
-  if (!String(form.place || '').trim()) return needField('f_place', '乗車場所は必ず入れてください');
-  if (dRaw === '') return needField('f_dep', '発車時間は必ず入れてください');
+  if (!String(form.place || '').trim()) return needField('f_place', '乗車場所を入力してください。');
+  if (dRaw === '') return needField('f_dep', '発車時間を入力してください。');
   /* ★似た名前の乗り場があれば、保存の前に1度だけ聞きます（ご指示・2026/11/12）。
        同じ場所が2つの名前で入ると、どちらの数字も当てになりません。 */
   const pSug = placeAskOk[form.place] ? '' : placeSuggest(form.place);
-  if (pSug) { render(); return bad('もしかして、' + pSug + ' と同じですか？ 上で選んでください'); }
+  if (pSug) { render(); return bad('乗車場所の候補「' + pSug + '」を確認し、使う名前を選んでください。'); }
   /* ★時刻は「書いてあるのに読めない」ときだけ はじきます。
        書いていないのは「不明」として通します（ご指示・2026/11/11）。 */
-  if (dRaw !== '' && d === null) return bad('乗せた時刻が読めない（例 25:30）');
+  if (dRaw !== '' && d === null) return needField('f_dep', '発車時間は「25:30」または「2530」の形式で入力してください。');
 
   const row = {
     user_id: ME.user.id, work_date: form.date, place: (form.place || '').trim(),
@@ -13849,9 +13975,8 @@ async function addRec(){
   }
   if (error) { btn.disabled = false; return bad(jaError(error)); }
   const r = { wait: row.wait_min, ride: row.ride_min, fare: row.fare };
-  msg = editId ? '書きかえた'
-    : '記録した';
-  if (fellBack) msg += '　※空の欄は、いまは 0 で入りました（台帳のひと手間がまだです）';
+  msg = editId ? '変更を保存しました。' : '乗務記録を保存しました。';
+  if (fellBack) msg += ' 現在の台帳設定では、空欄の数値は0として保存されます。';
   msgBad = false; editId = null;
   form = { date: row.work_date, place: row.place, dep:'', wait:'', ride:'', fare:'', method:'', note:'' };
   await reload();
@@ -13871,7 +13996,7 @@ async function delRec(id){
   if (!confirm('もう一度おたずねします。\n本当に削除してよろしいですか？')) return;
   const { error } = await db.from('rides').delete().eq('id', id);
   if (error) return bad(jaError(error));
-  msg = '消した'; msgBad = false;
+  msg = '乗務記録を削除しました。'; msgBad = false;
   await reload();
 }
 
@@ -13887,7 +14012,7 @@ function dl(text){
   const b = new Blob(['\ufeff' + text], { type:'text/csv;charset=utf-8' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(b); a.download = 'tsukemachi_' + today() + '.csv'; a.click();
-  URL.revokeObjectURL(a.href); ok('書き出した');
+  URL.revokeObjectURL(a.href); ok('CSVを書き出しました。');
 }
 /* ===== 取り込み ===== */
 let importText = '', impYear = String(new Date().getFullYear());
@@ -13979,7 +14104,7 @@ function splitLine(line, delim){
 function parseImport(){
   impOk = []; impNg = []; impDup = []; impDone = true;
   const txt = importText;
-  if (!txt.trim()) { impDone = false; return ibad('先に貼り付けてください'); }
+  if (!txt.trim()) { impDone = false; return ibad('取り込む表を貼り付けてください。'); }
   const year = /^\d{4}$/.test(impYear) ? impYear : String(new Date().getFullYear());
   const lines = txt.replace(/\uFEFF/g,'').split(/\r?\n/).filter(l => l.trim() !== '');
   const delim = lines[0].includes('\t') ? '\t' : ',';
@@ -13998,13 +14123,13 @@ function parseImport(){
     if (c.every(v => v === '')) continue;
 
     const d = parseDate(get('date'), year);
-    if (!d)  { impNg.push({ ln, raw, why:'日付が読めない' }); continue; }
+    if (!d)  { impNg.push({ ln, raw, why:'日付の形式を確認してください' }); continue; }
     const t = parseTimeCell(get('dep'));
-    if (t === null) { impNg.push({ ln, raw, why:'乗せた時刻が読めない' }); continue; }
+    if (t === null) { impNg.push({ ln, raw, why:'発車時刻は「22:24」などの形式で入力してください' }); continue; }
     const f = parseNum(get('fare'));
-    if (f === null || f <= 0) { impNg.push({ ln, raw, why:'金額が読めない' }); continue; }
+    if (f === null || f <= 0) { impNg.push({ ln, raw, why:'金額は1円以上の数値で入力してください' }); continue; }
     const w = parseNum(get('wait')), rd = parseNum(get('ride'));
-    if (w === null || rd === null) { impNg.push({ ln, raw, why:'待ち／乗車の分数が読めない' }); continue; }
+    if (w === null || rd === null) { impNg.push({ ln, raw, why:'待ち時間と乗車時間は分単位の数値で入力してください' }); continue; }
 
     /*
      * ★誰の記録かを、CSVの「営（記録者）」から決めます。
@@ -14034,11 +14159,11 @@ async function commitImport(){
   const rows = impOk.map(({ _ln, ...r }) => r);
   for (let i = 0; i < rows.length; i += 200) {
     const { error } = await db.from('rides').insert(rows.slice(i, i + 200));
-    if (error) { btn.disabled = false; btn.textContent = 'もう一度'; return ibad(jaError(error)); }
+    if (error) { btn.disabled = false; btn.textContent = '再試行'; return ibad(jaError(error)); }
   }
   const n = rows.length;
   importText = ''; impOk = []; impNg = []; impDup = []; impDone = false;
-  impMsg = `${n}件を取り込んだ。上の一覧に入っている。`; impMsgBad = false;
+  impMsg = `${n}件の乗務記録を取り込みました。`; impMsgBad = false;
   await reload();
 }
 
@@ -14183,8 +14308,8 @@ function paneNews(){
     '<div class="card" data-shut="1"><h2>使い方</h2>' +
     '<div class="gwrap">' + cards + '</div>' +
     '<div class="actions">' +
-    '<a class="btn ghost" href="/say" target="_blank" rel="noopener" style="text-decoration:none">' +
-    'ひとこと一覧を別の画面で開く</a></div></div>';
+    '<a class="btn ghost" href="/say" style="text-decoration:none">' +
+    'ひとこと一覧を開く</a></div></div>';
 }
 
 /* ★ここも、画面の無いところで落ちないようにします */

@@ -1,13 +1,17 @@
 /* 共通処理：Supabase接続・ログイン確認・書式 */
 
-if (!window.supabase || !window.SUPABASE_URL) {
-  document.body.innerHTML = '<div class="boot">読み込みに失敗しました。通信状況を確かめて、ページを再読み込みしてください。</div>';
-  throw new Error('supabase-js or config missing');
-}
-
-const db = window.supabase.createClient(window.SUPABASE_URL, window.SUPABASE_ANON_KEY, {
-  auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
-});
+const db = (() => {
+  try {
+    return window.supabase.createClient(window.SUPABASE_URL, window.SUPABASE_ANON_KEY, {
+      auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
+    });
+  } catch (error) {
+    if (document.getElementById('loginGuide')) return null;
+    document.body.innerHTML = '<div class="boot">台帳を読み込めませんでした。通信状況を確認してから、もう一度お試しください。<br><button type="button" class="mini" id="retryLoad">再読み込み</button></div>';
+    document.getElementById('retryLoad').addEventListener('click', () => location.reload());
+    throw error;
+  }
+})();
 
 /* ログインしていなければログイン画面へ。戻り値は { session, profile } */
 async function requireLogin() {
@@ -163,14 +167,14 @@ const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;
 /* エラーを日本語に */
 function jaError(e){
   const m = (e && (e.message || e.error_description) || '').toLowerCase();
-  if (m.includes('invalid login credentials')) return 'メールアドレスかパスワードが違います。';
+  if (m.includes('invalid login credentials')) return 'ログインできませんでした。メールアドレスとパスワードをご確認ください。';
   if (m.includes('email not confirmed'))       return 'このアカウントはまだ有効化されていません。管理者に連絡してください。';
-  if (m.includes('rate limit') || m.includes('too many')) return '試行が多すぎます。少し時間をおいてください。';
+  if (m.includes('rate limit') || m.includes('too many')) return 'しばらく時間をおいてから、もう一度お試しください。';
   if (m.includes('signups not allowed') || m.includes('signup is disabled')) return '新規登録は受け付けていません。管理者にアカウントを作ってもらってください。';
   if (m.includes('password should be'))        return 'パスワードは6文字以上にしてください。';
-  if (m.includes('failed to fetch') || m.includes('networkerror')) return '通信できませんでした。電波を確かめて、もう一度お試しください。';
+  if (m.includes('failed to fetch') || m.includes('networkerror')) return '通信できませんでした。通信状況を確認してから、もう一度お試しください。';
   if (m.includes('new row violates row-level security')) return '保存できませんでした。一度ログインし直してください。';
-  return (e && e.message) ? e.message : 'うまくいきませんでした。もう一度お試しください。';
+  return '処理を完了できませんでした。もう一度お試しください。';
 }
 
 

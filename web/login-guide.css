@@ -32,9 +32,14 @@ body.login-page{min-height:100dvh}
   flex:none;min-height:32px;margin:0 0 5px;padding-bottom:6px;border-bottom:3px double var(--book-edge);
 }
 .rulebook .howhead{
-  margin:0;padding:0;border:0;text-align:left;color:#fff7e9;font-family:var(--goth);
+  margin:0;padding:0;border:0;text-align:center;color:#fff7e9;font-family:Georgia,"Times New Roman",serif;
+  font-style:italic;
   font-size:clamp(19px,5vw,26px);font-weight:500;line-height:1.22;letter-spacing:.095em;
 }
+.book-chapter{display:block;font:500 12px/1 Georgia,serif;letter-spacing:0;color:#d7cec1}
+.rulebook-head{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr)}
+.rulebook-head .howhead{grid-column:2}
+.rulebook-head > .rulebook-action,.rulebook-head form{grid-column:3;justify-self:end}
 .rulebook-head form{margin:0}
 .rulebook-action{
   display:inline-flex;align-items:center;align-self:stretch;background:transparent;border:0;
@@ -46,12 +51,13 @@ body.login-page{min-height:100dvh}
   scrollbar-color:#776962 transparent;scrollbar-width:thin;
 }
 .rulebook .howlist{
-  margin:0;padding:0 3px 0 2.25em;list-style:upper-roman;
+  margin:0;padding:0 3px 0 1.15em;list-style:circle;
   font:500 14px/1.48 'Hiragino Mincho ProN','Yu Mincho','Noto Serif CJK JP',serif;
   overflow-wrap:anywhere;color:var(--book-ivory);
 }
 .rulebook .howlist li{margin:0;padding:5px 0 5px 3px;border-bottom:1px solid #a396841f}
 .rulebook .howlist li::marker{font:600 .9em var(--goth);color:#e2cbb2}
+.rule-en{display:block;color:#d1bfb2;font:italic 12px/1.15 Georgia,serif;letter-spacing:.012em}
 .rulebook .howlist b{color:#fff;font-weight:700}
 .rulebook .howlist li.joke{margin:0;padding:6px 0 0 3px;border:0;color:#e7d5cf}
 .rulebook .howlist li.joke b{color:#fff}
@@ -106,4 +112,10 @@ body.login-page{min-height:100dvh}
   .login-page .login .card > .note{margin:0 0 5px;line-height:1.4}
   .login-page .login .card .actions{gap:3px;margin-top:5px}
   .login-page .login .card input{padding-block:6px;width:100%}
+}
+
+@media (min-width:380px) and (max-width:699px) and (min-height:650px){
+  .login-page #signin .f{display:grid;grid-template-columns:7.1em minmax(0,1fr);gap:8px;align-items:center}
+  .login-page #signin .f label{margin:0}
+  .login-page #signin .f input{width:100%;min-width:0}
 }
