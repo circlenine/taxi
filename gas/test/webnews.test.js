@@ -1879,7 +1879,7 @@ console.log('■ 名前と、画面のちがい（ご指示・2026/11/12）');
   /* ★2つの画面のちがいが、それぞれに書いてあること */
   t(/時間帯ごとに、どの乗り場が強いかを並べた表です/.test(app),
     '★★★「表グラフ」が何の表かは、選んだときに出る');
-  t(/いまの時刻に合わせた、いま行くとよい所/.test(app),
+  t(/いまの時刻に合わせた、並び始めの実績/.test(app),
     '★★★「いまアツい」は、いまの時刻の話だと書いてある');
   /* ★字を減らしました（ご指示・2026/12/06）。
        「いま何人いるか」とは書かない、という決まりは そのままです。 */
@@ -2611,8 +2611,10 @@ console.log('■ 割合の帯の数字が、帯からはみ出さない（2026/1
   const css = fs.readFileSync(path.join(W, 'style.css'), 'utf8');
   /* 細い機種（320px）では 14.3% でも 22px しかなく、
      「14.3%」の字（約30px）が帯から はみ出して切れていました。 */
-  t(/const need = 34 \/ barW \* 100;/.test(app),
-    '★★★入る幅があるときだけ、数字を出す');
+  t(/container:band-segment \/ inline-size/.test(css) &&
+    /@container band-segment \(min-width:3\.5em\)/.test(css) &&
+    /\.bandbar > span > i\{display:none/.test(css),
+    '画面幅ではなく色帯の実幅で、数字が入るときだけ表示する');
   t(!/p >= \(big \? 7 : 12\)/.test(app),
     '　 前の「割合で決める」書き方は残っていない');
   t(/\.bandbar span\{[^}]*overflow:hidden/.test(css),
@@ -2843,7 +2845,8 @@ console.log('■ 記録の表と、色の決まり（ご指示・2026/11/12）')
     const pad = (css.match(/\.scroll\.tbl th,\.scroll\.tbl td\{[^}]*padding:6px (\d+)px/) || [])[1];
     /* ★2026/11/16：日づけの欄を足し、種と他を分けたので 10欄になりました。
          390px には収まりませんが、横にスクロールできます（ご指示）。 */
-    const cols = [wm[1], wm[2], wm[3], wm[4], wm[5], wm[6], wm[7], wm[8], wm[9], +ops];
+    const driverWidth = Number((css.match(/--crew-column:(\d+)px/) || [])[1]);
+    const cols = [wm[1], driverWidth, wm[3], wm[4], wm[5], wm[6], wm[7], wm[8], wm[9], +ops];
     const sum  = cols.reduce(function (t, v) { return t + (v || 0); }, 0)
                + 10 * 2 * (+pad || 0) + 12;
     t(cols.every(function (v) { return v > 0; }),
@@ -3329,7 +3332,7 @@ console.log('■ 記録の表と、色の決まり（ご指示・2026/11/12）')
        上の大きい数（1本の平均）と、下の小さい数（これも平均）が
        別の計算になっていて、どちらを見ればよいのか分かりませんでした。 */
   t(/'<div class="hv"><i>1本の平均<\/i>'/.test(app), '★★★狙い目の金額に「1本の平均」と添える');
-  t(/'<div class="hs">' \+ x\.n \+ '件・待ち '/.test(app),
+  t(/'<div class="hs">金額あり ' \+ x\.fn \+ '件／' \+ x\.n \+ '件・待ち '/.test(app),
     '★★★下の行には、件数と待ちだけ（平均を2つ出さない）');
   t(/<th class="n">1本の平均<\/th>/.test(app), '　 表は、見出しのほうに書いてある');
   t(/'平均 ' \+ yen\(avg\)/.test(app), '　 エリアごとの行にも添える');
@@ -3341,7 +3344,22 @@ console.log('■ 記録の表と、色の決まり（ご指示・2026/11/12）')
     '★★★開演も終演も分からないものは、出さない（搬入はのぞく）');
   t(/function evHidNote\(/.test(app), '　 出さなかったものは、名前だけ1行で出す');
   t(/function evNextCard\(/.test(app), '★★★次の日のぶんは、1枚目の「次」を出す');
-  t(/nx\.d === d\.d\)\) return ''/.test(app), '★★★同じ日付が2回出ない');
+  const feedTest = vm.createContext({
+    evNight: () => '2026-12-10', nextYmd: () => '2026-12-11',
+    evTitleHTML: day => day.d, evLineBtn: () => '', evRows: () => ''
+  });
+  vm.runInContext(app.slice(app.indexOf('function evForDate('), app.indexOf('function evTitle(')) +
+    app.slice(app.indexOf('function evNextCard('), app.indexOf('/* ===', app.indexOf('function evNextCard('))), feedTest);
+  const given = dates => { feedTest.evData = { days: dates.map(d => ({d, list:[]})) }; };
+  given(['2026-12-09', '2026-12-12']);
+  t(vm.runInContext("evToday() === null && evNextCard() === ''", feedTest),
+    '★過去や翌々日の催しを今日・明日の候補に出さない');
+  given(['2026-12-11', '2026-12-09']);
+  t(vm.runInContext("evToday() === null && evNextCard().includes('2026-12-11')", feedTest),
+    '★今日の情報が未着でも、明日の情報は明日として読める');
+  given(['2026-12-11', '2026-12-10', '2026-12-10']);
+  t(vm.runInContext("evToday().d === '2026-12-10' && !evNextCard().includes('2026-12-10')", feedTest),
+    '★日付が順不同・重複でも、同じ日を今日と明日に出さない');
   t(!/evData\.days\[1\]\) \?/.test(app), '　 2枚目を days\[1\] に決め打ちしていない');
 
   /* リセットの置き場所と、左利き */
@@ -4196,9 +4214,16 @@ console.log('\n■ 表・タグ・期間の直し（ご指示・2026/11/13）');
   t(/\.scroll\.tbl th:nth-child\(4\)\{width:22px/.test(css), '★★★「待」の欄は、半角3文字ぶん');
   t(/\.scroll\.tbl td:nth-child\(4\)\{font-size:9px;overflow:hidden/.test(css),
     '　 「不明」も欄の外に出ない');
-  /* ★「名」は 半角カナ4文字（濁点も考慮）ぶん（ご指示・2026/11/16） */
-  t(/\.scroll\.tbl th:nth-child\(2\),\.scroll\.tbl td\.c-who\{width:28px/.test(css),
-    '★★★「名」の欄は、半角カナ4文字ぶん');
+  t(/\.scroll\.tbl td\.c-who\{width:var\(--crew-column\)/.test(css) &&
+    /\.mnride-list\{grid-template-columns:var\(--crew-column\)/.test(css),
+    '「名」と日別の記録で、半角カナ5文字用の列幅が共通');
+  const labels = app.slice(app.indexOf('const KANA_SHORT ='), app.indexOf('\n}', app.indexOf('function kana(v)')) + 2) +
+    app.slice(app.indexOf('const HAN_KANA ='), app.indexOf('\n}', app.indexOf('function hanName_(v)')) + 2);
+  const label = new Function(labels + '\nreturn kana;')();
+  ['ﾀﾞｲｷﾁ', 'ﾎﾟﾝｺﾂ', 'ｼﾞﾝｷﾁ', 'ｶｲﾄ', 'ｼｭﾝ', 'ｱﾅﾙ'].forEach(function (name){
+    t(label(name) === name && label(name.normalize('NFKC')) === name,
+      '半角・全角入力のどちらでも名札が欠けない ' + name);
+  });
 
   /* ------------------------------------------------------------
    *  ★根拠のない数は、出さない（ご指摘・2026/11/16）
@@ -5627,8 +5652,19 @@ console.log('\n■ 一番上の絵（ご指示・2026/11/23）');
 
   /* ⑦ 【記録】の一番上に出る */
   t(/tab === 'in'\)[\s\S]{0,20}\? \(bannerCard\(\)/.test(app), '★★★【記録】の一番上に出る');
-  t(/setInterval\(function \(\)\{\n    if \(tab === 'hot' \|\| tab === 'ratio' \|\| tab === 'in'\) render\(\);/.test(app),
-    '　 時刻が変われば、空の色も変わる');
+  const periods = ['deep','deep','deep','deep','dawn','dawn','morn','morn','morn',
+    'day','day','day','day','day','day','day','eve','eve','night','night','night','night','night','deep'];
+  const paints = { deep:['night',.26], dawn:['night',.33], morn:['day',.12], day:['day',0], eve:['day',.34], night:['night',0] };
+  t(periods.every((period,h) => {
+    const sky = call('bnSky(' + h + ')');
+    const scene = call('driveScene_({k:"umeda"},bnSky(' + h + '))');
+    return sky.k === period && scene.tint === paints[period][1] &&
+      scene.src.endsWith('/umeda-' + paints[period][0] + '.webp');
+  }), '★★★24時間の街並み・朝焼け・夕焼け・深夜の色が各時間帯に対応する');
+  t(/if \(tab === 'in'\) \{\s*refreshShiftOutlook\(\);\s*refreshDriveSky_\(\);/.test(app) &&
+    /if \(!svg \|\| svg\.dataset\.sky === sky\.k\) return;/.test(app) &&
+    /svg\.outerHTML = bannerSvg\(bnArea\(pos\.la, pos\.lo\), sky, bnWx\);/.test(app),
+    '　 時間帯が変わったときだけ絵を切り替え、入力フォームを保つ');
 }
 
 console.log('\n■ グラフの動き（ご指示・2026/11/24）');
@@ -5851,7 +5887,7 @@ console.log('\n■ 走る車のグレード（ご指示・2026/11/25）');
   /* ---- 【記録】にも「いま」を出す（ご指示・2026/12/07） ---- */
   /* ★出せないとき（記録が足りないとき）は、見出しごと出しません。 */
   t(/function hotNowCard_\(now\)/.test(app), '★★★【記録】に「いま」の中身を出す');
-  t(/hotNowCard_\(\) \+\n[\s\S]{0,220}?leadCard\('in'\)/.test(app),
+  t(/id="shiftOutlook"[^\n]*hotNowCard_\(\)[^\n]*evSoonCard_\(\)[\s\S]{0,100}leadCard\('in'\)/.test(app),
     '　 【記録】の、絵のすぐ下に出す');
   /* ★終演の情報も、1画面目に出します（ご指摘・2026/12/08
        「最初の1画面に…③その時間に関係する乗り場規制・終演情報」）。 */
@@ -5864,7 +5900,7 @@ console.log('\n■ 走る車のグレード（ご指示・2026/11/25）');
   t(/if \(!got \|\| !got\.rows\.length\) return '';      \/\* 出せないので、出しません \*\//.test(app),
     '★★★記録が足りないときは、見出しごと出さない');
   t(/いま 並ぶとよい所/.test(app), '　 題が分かる言葉（並ぶ時刻の話だと分かる）');
-  t(/function hotNowCard_\(now\)[\s\S]{0,2200}?esc\(got\.basis\)/.test(app),
+  t(app.slice(app.indexOf('function hotNowCard_(now)'), app.indexOf('function paneHot(now)')).includes('esc(got.basis)'),
     '★★★何を根拠にしたかを、必ず書く');
 
   /* ---- 付け待ちは「並び始めた時刻」で数える（ご指摘・2026/12/08） ----
@@ -5888,49 +5924,32 @@ console.log('\n■ 走る車のグレード（ご指示・2026/11/25）');
     /Math\.round\(x\.wmed\)/.test(app),
     '★★★待ちは中央値（まん中の値）で出す');
 
-  /* ---- 顔から「ははは」が 飛び出す（ご指摘・2026/12/07） ---- */
-  /* ★「顔からフェードイン、フェードアウト、ズームインみたいな形で
-         出てくる仕様です」。顔のとなりに ならべて置いていたので、
-       ただ現れて消えるだけでした。ふきだしの顔と同じ hahafx に戻します。 */
-  t(/<span class="hahafx hhfx" aria-hidden="true"><i>は<\/i><i>は<\/i><i>は<\/i><\/span>/
-      .test(fs.readFileSync(path.join(W, 'index.html'), 'utf8')),
-    '★★★上の帯の「ははは」は、ふきだしと同じ3つの「は」');
-  /* ★★★ 「ははは」は **1文字ずつ** 出します（ご指摘・2026/12/08
-         「ははは、は 1文字ずつフェードイン、ズームアップしながら
-           出てくるのです」「顔横から斜め右上に」）。
-       前は3つまとめて動かしていたので、1かたまりで出て消えるだけでした。 */
-  t(/\.hface \.hhfx\{left:auto;right:13px;top:8px;opacity:0;/.test(css2()),
-    '★★★出どころは、顔のまん中〜右はし');
-  t(/\.hface \.hhfx\.go i\{animation:hhfxi /.test(css2()) &&
-    /\.hface \.hhfx\.go i:nth-child\(2\)\{animation-delay:\.28s\}/.test(css2()) &&
-    /\.hface \.hhfx\.go i:nth-child\(3\)\{animation-delay:\.56s\}/.test(css2()),
-    '★★★1文字ずつ、順に出す（0.28秒ずつ ずらす）');
-  /* ★0.17秒ずつでは、測れば1文字ずつでも 目には一度に出て見えました
-       （ご指摘・2026/12/08「1文字ずつ出ると伝えたのに」）。 */
-  t(!/animation-delay:\.17s\}/.test(css2()), '　 0.17秒ずつには戻さない（見分けが付かない）');
-  t(!/\.hface \.hhfx\.go\{animation:hhfx /.test(css2()),
-    '★★★かたまりごとは動かさない');
-  t(/0%  \{opacity:0;transform:scale\(\.15\) translate\(-3px,5px\)\}/.test(css2()),
-    '★★★小さく現れる（0.15倍）');
-  t(/20% \{opacity:1;transform:scale\(1\.18\) translate\(0,0\)\}/.test(css2()),
-    '　 ぐっと大きくなる（ズームアップ）');
-  /* ★大きくなる倍率は、JS の歯止めと そろえます。
-       食い違うと、一番細い機種で 時計に重なります。 */
-  t(/const HF_FX_ZOOM = 1\.18;/.test(app), '★★★大きくなる倍率は、CSSとJSで同じ');
-  t(/100%\{opacity:0;transform:scale\(\.92\) translate\(var\(--hfxX\),-9px\)\}/.test(css2()),
-    '★★★斜め右上へ流れながら、ふわっと消える');
-  t(/\.hface \.hhfx i:nth-child\(2\)\{top:-4px\}/.test(css2()) &&
-    /\.hface \.hhfx i:nth-child\(3\)\{top:-8px\}/.test(css2()),
-    '★★★右へ行くほど 高い（斜め右上に昇る）');
-  /* ★「出さない」のは間違いでした（ご指摘・2026/12/08）。
-       いまは **入るように縮めて、必ず出します**。時計には重ねません。 */
-  t(/function hFaceSay_\(el, fx\)/.test(app) &&
-    /const gap = Math\.max\(0, room - HF_FX_GAP\);/.test(app),
-    '★★★時計に重ねない（4pxあける）');
-  t(/const HF_FX_FLOW = 11;/.test(app),
-    '　 流れるぶんも、測りに入れる');
-  t(!/min-width:68px/.test(css2()),
-    '　 場所取りは、もう要らない（顔から飛び出すため）');
+  /* 見本の顔と、台帳の上の顔は、同じ部品で名前とセリフを組み立てる。 */
+  {
+    const shared = sh2();
+    const header = app.match(/function hFaceSet_\(\)\{[\s\S]*?\n\}/)[0];
+    const login = fs.readFileSync(path.join(W, 'login.html'), 'utf8');
+    const index = fs.readFileSync(path.join(W, 'index.html'), 'utf8');
+    const logo = html => html.match(/<h1 class="dn">[\s\S]*?<\/h1>/)[0];
+    t(logo(login) === logo(index), 'ログイン前後とも同じ2段のロゴ');
+    t(/mount\.innerHTML = faceMarkup_\(fc\)/.test(shared) && /bindFace_\(mount, fc\)/.test(shared),
+      'ログイン前の顔と効果文字を共通部品で描く');
+    const config = shared.slice(shared.indexOf('const FACES = ['),shared.indexOf('function faceDir_'));
+    const readPhrase = new Function(config + "FACES[0].fx='認証後の設定';return LOGIN_FACES[0].fx;");
+    t(readPhrase() === 'あっとございまぁーす！', '個別に編集した台帳の言葉が、ログイン基準の見出しに混ざらない');
+    const render = new Function('document', 'LOGIN_FACES', 'pick', 'sayFaceSrc', 'faceBig', 'sayWire_', 'sayFit',
+      shared.slice(shared.indexOf('function faceMarkup_'), shared.indexOf('/** いまの箱に、顔とひとこと')) +
+      'let headerGoodNext=false;const SAY_GOOD=["良い"], SAY_BAD=["通常"];' + header + '\nhFaceSet_();');
+    for (const [k, n, fx] of [['dai', 'ダイスケ', 'あっとございまぁーす！'], ['jin', 'ジンキチ', 'やんね？やんね？'],
+                              ['ana', 'アナル', '※◆§▲＠◇＃'], ['shun', 'シュン', '変更後のひとこと']]) {
+      const name = {}, effect = {}, bubble = {}, img = { style: {}, setAttribute(){} };
+      const mount = {querySelector(selector) { return {'.facen':name, '.hahafx i':effect, '.bubble .t':bubble, '.facebox .face':img}[selector]; }};
+      render({getElementById:id => id === 'hFace' ? mount : null}, [{k,n,fx}], faces => faces[0],
+        (key,small) => '/img/' + key + (small ? '_s' : '') + '.png', () => {}, () => {}, () => {});
+      t(mount.innerHTML.includes('/img/' + k + '_s.png') && name.textContent === n && effect.textContent === fx && bubble.textContent === '通常',
+        '台帳の上の帯で、' + n + 'の絵・名前・設定したセリフが一致する');
+    }
+  }
   /* ★時計は けっして縮めません（ご指摘・2026/12/07「時刻が見切れる」） */
   t(/header#hdr \.hclock\{flex:0 0 auto;/.test(css2()),
     '★★★時計は縮めない（秒の最後から切れていた）');
@@ -5958,9 +5977,9 @@ console.log('\n■ 走る車のグレード（ご指示・2026/11/25）');
   t(/clkSec_ = null;                 \/\* 幅が変わったら/.test(app),
     '　 幅が変わったら、測り直す');
   t(/function bnClockTxt_\(\)/.test(app), '　 秒は、絵の中の時計に出す');
-  t(/@media \(prefers-reduced-motion:reduce\)\{\n  \.hface\{transition:none\}/.test(css2()) &&
-    /prefers-reduced-motion:reduce\)\{\.hahafx\{display:none\}\}/.test(css2()),
-    '　 動きを切っておられる画面では、動かさない');
+  t(/prefers-reduced-motion:reduce\)\{\.hahafx\{display:none\}\}/.test(css2()) &&
+    /matchMedia\('\(prefers-reduced-motion: reduce\)'\)\.matches\) return;/.test(app),
+    '動きを減らす設定では、顔の自動切り替えと文字のアニメーションを休む');
   /* 黒い車が、道と同じ暗さで消えないこと */
   {
     const seg = app.slice(app.indexOf('const CAR_GRADES'), app.indexOf('function carGrade'));
@@ -6011,7 +6030,7 @@ console.log('\n■ 画面のへりと、読む字の大きさ（2026/11/25）');
 console.log('\n■ 上の帯は いつも出す・たためる（ご指示・2026/11/25）');
 {
   const ix = fs.readFileSync(path.join(W, 'index.html'), 'utf8');
-  t(/body\.sc header#hdr \.hmain\{height:44px/.test(css2()),
+  t(/body\.sc header#hdr \.hmain\{height:auto/.test(css2()),
     '★★★下へ進んでも、題・時計・【?】は消えない');
   t(/id="hFold"/.test(ix) && /class="hfold"/.test(ix), '★★★たたむつまみがある');
   /* ★たたむのは【メニューの行】だけです（ご指示・2026/12/07
@@ -6521,9 +6540,8 @@ console.log('\n■ 数え方の食い違いを直した（2026/11/25）');
     '　 前の数え方は、残っていない');
   /* 1本の平均は、どこでも同じ数え方であること */
   t(/avg:  F\.length \? sum\/F\.length : 0/.test(app), '　 まとめの平均も、金額の入った本数で割る');
-  t(/function bandAvg\(rs\)\{\n  const f = rs\.filter\(hasFare\);/.test(app) ||
-    /const f = rs\.filter\(hasFare\);\n  return f\.length \? f\.reduce/.test(app),
-    '　 帯の平均も、同じ数え方');
+  t(/function bandAvg\(rs\)\{\n  const f = rs\.filter\(r => hasFare\(r\) && !isLeave_\(r\)\);/.test(app),
+    '　 帯の平均も、金額が分かる乗車だけで計算');
 }
 
 console.log('\n■ 無い欄には書きこまない（2026/11/25・しくじり）');
@@ -6729,15 +6747,30 @@ console.log('\n■ 車は その人のもの・つかめる・ぶっ飛んだ要
     /* ふち（窓わく）そのものの場所で見ます。注意書きの場所では、
        書きかえても気づけません。 */
     const iHead = dv.indexOf('class="bnhead"');
-    const iSill = dv.indexOf('height="2.1" rx="1" fill="\' + body');
-    t(iHead > 0 && iSill > iHead,
-      '★★★あごは、ドアのふちで かくれる（ふちを 顔の あとに描く）', iHead + '/' + iSill);
+    const iSill = dv.indexOf('overflow="hidden"><image');
+    t(iHead > 0 && iSill > iHead, '★★★顔の手前に、同じ写真から切り出したドアの縁がある');
     t(/ひじ/.test(dv), '　 窓わくに ひじを乗せている');
-    /* 背景も、のっぺりした塗りをやめました */
-    t(/linearGradient id="bnb1"/.test(app) && /linearGradient id="bnb2"/.test(app),
-      '★★★ビルに、上から下への色あいが付いている');
-    t(/url\(#bnrd\)/.test(app), '　 道路にも 色あいが付いている');
-    t(/linearGradient id="bnhz"/.test(app), '　 遠くのビルの足もとが かすんでいる');
+    const art = path.join(W, 'img', 'drive');
+    const cx = {location:{pathname:'/'}};
+    vm.createContext(cx);
+    vm.runInContext(app.slice(app.indexOf('const DRIVE_AREAS'), app.indexOf('/** いまの車')), cx);
+    const places = vm.runInContext('DRIVE_AREAS.concat("street")', cx);
+    const grades = vm.runInContext('CAR_GRADES', cx);
+    t(places.every(a => ['day','night'].every(h => fs.existsSync(path.join(art, a + '-' + h + '.webp')))),
+      '★★★各地域に昼と夜の街並みがある');
+    t(grades.length === 6 && new Set(grades.map(g => g.art)).size === 6 &&
+      grades.every(g => fs.existsSync(path.join(art, 'car-' + g.art + '.webp')) &&
+        g.win[0] < g.win[1] && g.win[1] < g.win[2] && g.win[3] < g.win[4]),
+      '★★★6車種を別の車体と運転席の窓で描き分ける');
+    for (const page of ['index.html', 'preview', 'preview/', 'preview/index.html', 'try', 'try/', 'try/index.html']){
+      cx.location.pathname = '/ledger/' + page;
+      const pageUrl = 'https://example.test' + cx.location.pathname;
+      const asset = vm.runInContext("driveAsset_('car-kei')", cx);
+      const events = vm.runInContext("webAssetPath('data/events.json')", cx);
+      t(new URL(asset, pageUrl).pathname === '/ledger/img/drive/car-kei.webp' &&
+        new URL(events, pageUrl).pathname === '/ledger/data/events.json',
+        '　 共通の画像と催事データが読める ' + cx.location.pathname);
+    }
   }
 
   /* 長押しでつかむ */
@@ -7407,27 +7440,17 @@ console.log('\n■ 1画面に収める（ご指示・2026/12/08）');
     '★★★地図の「マップ一覧」は たたんである');
 }
 
-console.log('\n■ 上の帯の「ははは」（ご指摘・2026/12/08）');
+console.log('\n■ ログイン前の案内が入らないときは、同じ画面から読める');
 {
-  const css5 = css2();
-  /* ★入らないからといって「出さない」のは間違いだった。
-       細い機種（320〜375px）では、1回も出ていなかった。 */
-  t(!/if \(room >= w\) fx\.classList\.add\('go'\);/.test(app),
-    '★★★「場所が無ければ出さない」をやめた');
-  t(/const HF_FX_MIN = 9;/.test(app), '★★★字は9pxより小さくしない');
-  t(/const HF_FX_GAP = 4;/.test(app), '★★★時計とのあいだに4pxあける');
-  t(/const HF_FX_ZOOM = 1\.18;/.test(app),
-    '★★★大きくなる倍率も数に入れる（入れ忘れると1px かぶる）');
-  t(/if \(need > space\) \{ right = 0; space = gap \+ faceW; \}/.test(app),
-    '★★★狭いときは、顔の上まで使う');
-  t(/fs = Math\.max\(HF_FX_MIN, HF_FX_MAX \* space \/ need\);/.test(app),
-    '★★★それでも入らなければ、字を小さくする');
-  t(/fx\.style\.setProperty\('--hfxX'/.test(app),
-    '★★★斜め右上へ流れるぶんは、空いているぶんだけ');
-  t(/100%\{opacity:0;transform:scale\(\.92\) translate\(var\(--hfxX\),-9px\)\}/.test(css5),
-    '★★★流れるぶんを、見た目の側でも受け取る');
-  t(/font-size:inherit;font-weight:900;color:#FFD86E;/.test(css5),
-    '　 字の大きさは、外から変えられる');
+  const src = fs.readFileSync(path.join(W, 'login.js'), 'utf8');
+  const code = src.match(/function fitLoginGuide\(\) \{[\s\S]*?\n\}/)[0];
+  const measure = new Function('guideDialog','guide','guideOpen','loginBox','getComputedStyle','$','window',
+    code + '\nfitLoginGuide();');
+  const guide = {}, trigger = {}, box = {getBoundingClientRect:() => ({bottom:700})};
+  for (const height of [932,700,568]) {
+    measure({open:false}, guide, trigger, box, () => ({paddingBottom:'12px'}), () => ({}), {innerHeight:height,scrollY:0});
+    t(guide.hidden === (height < 711) && trigger.hidden !== guide.hidden, '高さ' + height + 'で全文かボタンを表示');
+  }
 }
 
 console.log('\n■ 乗り場ランキングの横積みの帯（ご指摘・2026/12/08）');

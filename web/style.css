@@ -41,6 +41,8 @@
   /* 見出しも、数字も、同じゴシックにします */
   --disp:var(--body);
   --mono:var(--body);
+  /* 半角カナ5文字と左右の余裕。名札より長い名前はこの列の中で折り返す。 */
+  --crew-column:36px;
   /* 題（TAXI NOTE）と「HOW TO USE IT」だけ、前の字のまま */
   --goth:'Cinzel',serif;
 }
@@ -450,7 +452,7 @@ h1{font-family:var(--disp);font-size:25px;margin:0;letter-spacing:.06em;font-wei
      ふきだしの高さも、この数から出します（ご指示・2026/11/11
      「右上のふきだしの枠の高さ幅ですが、
        TAXI NOTEのフォントの高さに合わせられませんか」）。 */
-:root{--logo:32px}
+:root{--logo:32px;--brand-size:clamp(19px,5.2vw,24px)}
 h1.dn{font-family:var(--goth);font-weight:700;font-size:var(--logo);letter-spacing:.17em;
   line-height:1.2;color:var(--paper);text-shadow:0 0 20px rgba(200,35,43,.35)}
 h1.dn2{font-family:var(--disp);letter-spacing:.08em}
@@ -602,13 +604,26 @@ footer{color:var(--muted);font-size:11px;text-align:center;padding:26px 8px 0;li
 /* ★ログインの画面は、まわりの余白と箱の幅のぶん、
      ふきだしに使える幅が少なくなります。
      題を少しだけ小さくして、ひとことが入るようにします。 */
-.login{min-height:100vh;display:grid;place-items:center;padding:24px;
-  --logo:clamp(19px,5.2vw,24px)}
-.login .box{width:100%;max-width:380px}
-.login .head{display:flex;align-items:center;gap:14px;margin-bottom:22px}
-.login .card{padding:22px}
+body.login-page{padding:0}
+.login{min-height:100vh;min-height:100dvh;display:grid;align-items:start;justify-items:center;
+  padding:12px 16px max(12px,env(safe-area-inset-bottom));
+  --logo:var(--brand-size)}
+.login .box{width:100%;max-width:400px;min-width:0}
+.login .guide-open{display:block;width:100%;min-height:40px;margin:10px 0}
+.login-guide-dialog{width:min(90vw,410px);max-height:86dvh;overflow:auto;
+  padding:16px;background:var(--ink);color:var(--paper);border:1px solid var(--line);border-radius:12px}
+.login-guide-dialog::backdrop{background:rgba(0,0,0,.75)}
+.login-guide-dialog form{position:sticky;top:0;z-index:1;text-align:right;background:var(--ink);padding-bottom:6px}
+.login-guide-dialog form .mini{min-height:40px}
+.login-page [hidden]{display:none!important}
+.login .head{display:flex;align-items:center;gap:14px;margin-bottom:10px}
+.login .card{padding:14px 16px}
 .login .btn{width:100%;padding:13px}
-.login .foot{text-align:center;margin-top:16px;font-size:11.5px;color:var(--muted);line-height:1.9}
+.login .foot{text-align:center;margin-top:8px;font-size:11.5px;color:var(--muted);line-height:1.9}
+.login .howlist{line-height:1.55}
+.login .howlist li{margin:5px 0}
+.login .howlist li.joke{margin-top:6px;padding-top:6px}
+.login .howhead{margin-bottom:7px;padding-bottom:6px}
 .login .foot a{color:var(--muted);text-decoration:underline}
 /* ★★★ 読み込み中の絵は、**見えている所のまん中**に出します
      （ご指示・2026/12/03「下にズレてるので きちんと各スマホに
@@ -736,6 +751,8 @@ footer{color:var(--muted);font-size:11px;text-align:center;padding:26px 8px 0;li
 .wx{font-size:12.5px;line-height:1.7;color:var(--paper);background:#0C1422;
     border:1px solid var(--line);border-radius:7px;padding:9px 11px;margin:0 0 12px}
 .hot{display:grid;grid-template-columns:repeat(3,1fr);gap:9px}
+.hotorder{margin:3px 0 6px}
+.hotorder .chip{min-height:32px;padding:4px 10px;font-size:12px}
 .hotc{background:#0C1422;border:1px solid var(--line);border-radius:9px;padding:11px 12px;
       display:flex;flex-direction:column;gap:3px;min-width:0}
 .hotc.top{border-color:var(--andon);box-shadow:0 0 16px rgba(240,163,59,.18)}
@@ -758,6 +775,24 @@ footer{color:var(--muted);font-size:11px;text-align:center;padding:26px 8px 0;li
 .plan .pl b.thin{color:var(--chipoff)}
 .plan .pl span{display:block;font-family:var(--mono);font-size:11.5px;color:var(--paper);margin-top:2px}
 @media(max-width:640px){.hot{grid-template-columns:1fr}}
+/* 停車中に候補3件を見比べられるよう、スマホでは金額と待ちを同じ位置に置きます。 */
+@media(max-width:640px){
+  .hot{gap:5px}
+  .hot .hotc{
+    display:grid;
+    grid-template-columns:2em minmax(0,1fr) auto;
+    grid-template-areas:"rank place fare" "rank detail map";
+    align-items:center;
+    gap:2px 7px;
+    padding:7px 9px;
+  }
+  .hotc>small{grid-area:rank;white-space:nowrap}
+  .hotc>b{grid-area:place;overflow-wrap:anywhere}
+  .hotc .hv{grid-area:fare;text-align:right;font-size:18px}
+  .hotc .hv i{display:block;font-size:10px;line-height:1.2}
+  .hotc .hs{grid-area:detail;overflow-wrap:anywhere;line-height:1.4}
+  .hotc .mini{grid-area:map;justify-self:end;align-self:center;margin:0}
+}
 
 /* 大カテゴリーのタグと、期間の切り替え（グラフの画面・2026/11/12 ご指示） */
 .chips.catch{margin-top:6px}
@@ -776,7 +811,12 @@ footer{color:var(--muted);font-size:11px;text-align:center;padding:26px 8px 0;li
   font-family:var(--mono);font-size:11px;color:#121A28;font-weight:800;min-width:0;
   /* ★中の字が帯より広くなり、3pxほど はみ出していました（2026/11/13）。
        字のほうを縮めて、帯の中に収めます。 */
-  overflow:hidden;white-space:nowrap}
+  overflow:hidden;white-space:nowrap;container:band-segment / inline-size}
+.bandbar > span > i{display:none;font-style:normal}
+/* 実際に数字が収まる区間だけに重ねる。すべての割合は直下の凡例にもある。 */
+@container band-segment (min-width:3.5em){
+  .bandbar > span > i{display:inline}
+}
 .bandbar.big span{font-size:14px}
 .kpis.bandk .kpi small i{font-style:normal;display:block;font-size:10.5px;color:var(--paper);opacity:.75}
 .kpi .bsub{display:block;font-family:var(--mono);font-size:12px;color:var(--paper);margin-top:2px}
@@ -982,7 +1022,7 @@ footer{color:var(--muted);font-size:11px;text-align:center;padding:26px 8px 0;li
   border-bottom:1px solid var(--ink3)}
 .evsoon b{font-family:var(--mono);font-size:13.5px;color:#FFD86E;white-space:nowrap}
 .evsoon .vn{font-size:12px;color:#FFFFFF;opacity:.9;
-  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  min-width:0;overflow-wrap:anywhere;line-height:1.4}
 .evsoon i{font-style:normal;font-size:11.5px;color:#FFFFFF;opacity:.85;
   white-space:nowrap;justify-self:end}
 .evsoon .nm{grid-column:1/-1;font-size:13px;color:#FFFFFF;
@@ -1397,7 +1437,7 @@ header > h1, .login .head > h1{white-space:nowrap}
   .ktsum b{font-size:14px}
   /* ログインの画面は、まわりの余白が広いぶん、ふきだしが狭くなります。
      細い画面では余白を詰めて、ひとことが切れないようにします。 */
-  .login{padding:14px}
+  .login{padding-inline:12px}
   /* 版と一文は、ここでも1行に収めます（ご指示・2026/11/11） */
   .hsub > .subline, .login .head > .subline{gap:6px}
   .ver{padding:1px 4px}
@@ -1577,8 +1617,8 @@ header > h1, .login .head > h1{white-space:nowrap}
    ★2026/11/23：横に動かさずに、ぜんぶ見えるようにしました
      （ご指示「表はしっかり、金額面などは1画面で見えるような形に整えて」
        「なるべくスクロールせず、ストレスを感じない画面を徹底してください」）。
-   日36＋名28＋付34＋待22＋発34＋金46＋乗42＋種40＋他38＋操作34＝354。
-   390px の画面で、欄の中に ちょうど収まります（横に動かさずに見えます）。
+   日36＋名36＋付34＋待22＋発34＋金46＋乗42＋種40＋他38＋操作34＝362。
+   これより細い場合は表の内側を横に動かせます。
    ★金額の欄（46px）だけは、けずっていません。「¥11,200」が切れるためです。
    並びは 名→付→待→発→金→乗→種→他→操作（種と他は、分けました）。 */
 /* ★「日」の欄（2026/11/16）。並びの既定が「新しく入れた順」になり、
@@ -1586,15 +1626,15 @@ header > h1, .login .head > h1{white-space:nowrap}
      曜日の区分で色を分けます（平日・金・土・日祝）。 */
 .scroll.tbl th:nth-child(1),.scroll.tbl td.c-date{width:36px;min-width:36px;
   font-family:var(--mono);font-size:9px;white-space:nowrap;letter-spacing:-.04em}
-.scroll.tbl td.c-date{border-radius:4px}
+.scroll.tbl td.c-date:first-child{border-radius:4px;padding-left:1px;padding-right:1px;
+  white-space:normal;overflow-wrap:anywhere}
 .scroll.tbl td.c-date.d-wd {background:#20242E}
 .scroll.tbl td.c-date.d-fri{background:#4A3A14}
 .scroll.tbl td.c-date.d-sat{background:#16344A}
 .scroll.tbl td.c-date.d-sun{background:#4A1A20}
-/* ★名は「半角カナ4文字（濁点も考慮）」ぶん（ご指示・2026/11/16）。
-     ﾀﾞｲｽｹ のように濁点が入ると 半角5文字ぶんになるので、そこに合わせます。 */
-.scroll.tbl th:nth-child(2),.scroll.tbl td.c-who{width:28px;min-width:28px;
-  font-family:var(--mono);font-size:10px;white-space:nowrap;letter-spacing:-.02em}
+/* 濁点も含めた半角カナ5文字を、日別の一覧と同じ幅で表示する。 */
+.scroll.tbl th:nth-child(2),.scroll.tbl td.c-who{width:var(--crew-column);min-width:var(--crew-column);
+  font-family:var(--mono);font-size:10px;white-space:normal;overflow-wrap:anywhere}
 /* ★付・発は「20:45」の5文字が入る広さにします（ご指摘・2026/11/16
      「発がはみ出てます、こういうの本当にやめてください」）。
    32pxだと最後の1文字が欄の外へ出ていました。字も少し詰めます。 */
@@ -1622,9 +1662,8 @@ header > h1, .login .head > h1{white-space:nowrap}
   border-radius:6px;padding:1px 3px}
 .scroll.tbl th:nth-child(9),.scroll.tbl td.c-note{width:38px;min-width:38px;
   white-space:normal;word-break:break-all;line-height:1.3;overflow:hidden}
-.scroll.tbl td.c-note .ntxt{display:-webkit-box;-webkit-line-clamp:3;
-  -webkit-box-orient:vertical;font-size:9.5px;line-height:1.25;
-  color:#FFFFFF;overflow:hidden}
+.scroll.tbl td.c-note .ntxt{display:block;font-size:9.5px;line-height:1.25;
+  color:#FFFFFF;overflow-wrap:anywhere}
 .scroll.tbl td .dim,.scroll.tbl td .ntxt.dim{color:var(--ink2)}
 .scroll.tbl th.ops,.scroll.tbl td.ops{width:34px;min-width:34px}
 
@@ -2197,7 +2236,8 @@ header{padding-left:33px;padding-right:33px}
 /* ★金額だけは、右にそろえます（ご指示・2026/11/16「金額は右揃えにしてください」）。
      桁がそろうので、高い・安いが一目で分かります。
      ほかの欄は まん中のまま（ご指示・2026/11/11）。 */
-.scroll.tbl td.c-fare{text-align:right;padding-right:5px}
+.scroll.tbl td.c-fare{text-align:right;padding-right:3px;
+  white-space:normal;overflow-wrap:anywhere}
 /* ★一番細い機種（320px）では、時刻と金額の字が欄から1〜2px はみ出していました。
      少しだけ小さくして、欄の中に収めます（読める大きさは残します）。 */
 @media(max-width:360px){
@@ -3079,8 +3119,16 @@ button.bnwhere i{font-style:normal;font-size:10px;opacity:.85}
 }
 
 /* タクシーは、ずっと走っています */
-@keyframes bncar{0%{transform:translateX(-40px)}100%{transform:translateX(330px)}}
+@keyframes bncar{0%{transform:translateX(-118px)}100%{transform:translateX(330px)}}
 .bncar{animation:bncar 11s linear infinite}
+/* 横長の画面でも、道を横断する距離と車そのものの縦横比は別に保ちます。 */
+.bncard{container-type:inline-size}
+@supports (transform:scaleX(tan(atan2(1px,1px)))){
+  .bnvehicle{transform:scaleX(tan(atan2(calc(min(40vw,175px) * 2.133333),100cqw)))}
+}
+@media(prefers-reduced-motion:reduce){
+  .bncar{transform:translateX(var(--park,8px))}
+}
 /* 道の白線は、車と逆に流します（走っている感じを出すため） */
 @keyframes bnlane{0%{transform:translateX(0)}100%{transform:translateX(-32px)}}
 .bnlane{animation:bnlane 1.6s linear infinite}
@@ -3284,6 +3332,7 @@ body{
   background:var(--ink);
 }
 .wrap{padding:0 12px}
+#app > header:not(#hdr){margin-inline:-12px;width:calc(100% + 24px)}
 
 /* ---------- 上の帯（Googleスクリプトくらいの高さ） ---------- */
 header#hdr{position:fixed;top:0;left:0;right:0;z-index:1600;
@@ -3293,15 +3342,6 @@ header#hdr{position:fixed;top:0;left:0;right:0;z-index:1600;
 header#hdr .hmain{display:flex;align-items:center;gap:8px;height:var(--topH);
   max-width:1080px;margin:0 auto;padding:0 10px;flex-wrap:nowrap}
 header#hdr .hgap{flex:1 1 auto}
-/* ★細い機種では、題のほうを縮めます（2026/12/07）。
-     時計を縮めると、秒の最後の1けたから切れていきます。
-     題は飾りなので、こちらが先に詰まるほうが困りません。 */
-header#hdr h1.dn{flex:0 1 auto;min-width:0;overflow:hidden;
-  display:flex;align-items:baseline;gap:7px;
-  font-size:19px;letter-spacing:.14em;margin:0;line-height:1}
-header#hdr h1.dn > .l1,header#hdr h1.dn > .l2{display:inline;white-space:nowrap;
-  letter-spacing:.14em}
-header#hdr h1.dn .xg{color:var(--andon)}
 .hbtn{width:32px;height:32px;flex:none;border-radius:9px;border:1px solid var(--ink3);
   background:rgba(255,255,255,.06);color:#FFFFFF;font-size:16px;line-height:1;
   display:grid;place-items:center;cursor:pointer;padding:0}
@@ -3728,7 +3768,7 @@ header#hdr .hclock s.p5{color:#FFB3D1;opacity:1}
        18px以下にすると、赤い「卍」が暗い地で読みにくくなります
        （測って 3.72倍。小さい字は 4.5倍 必要）。
        幅は、字間を詰めるほうで詰めます。 */
-  header#hdr h1.dn .l2{font-size:9.5px}
+
 }
 
 /* ---------- メニュー（6つ・1段） ---------- */
@@ -3751,90 +3791,45 @@ nav#tabs.topnav button[aria-selected=true]{background:var(--andonink);
 nav#tabs.topnav button#fabMenu.open{background:var(--andonink);
   border-color:var(--andonink);color:#FFFFFF;font-weight:800}
 nav#tabs.topnav button .dot{width:6px;height:6px;border-radius:50%;background:var(--gold)}
-/* ★上の帯の顔と、顔から出る字（ご指示・2026/12/07）。
-     10秒ごとに、ふわっと入れ替わります。
-     「ははは」は顔から飛び出して消えるので、場所は取りません
-     （下の .hhfx）。出る場所が無い細い機種では、出しません。 */
-.hface{flex:none;position:relative;display:flex;align-items:center;
-  justify-content:flex-end;margin-right:6px;opacity:0;
-  transition:opacity .35s ease}
-/* ★細い機種では、題の字間を詰めます（2026/12/07）。
-     時計と顔と段（Lv）を置いたぶん、題が切れていました。
-     字を小さくせず、間だけ詰めるので、読みにくくはなりません。 */
-@media (max-width:430px){
-  header#hdr .hmain{gap:6px}
-  header#hdr h1.dn,
-  header#hdr h1.dn > .l1,
-  header#hdr h1.dn > .l2{letter-spacing:.05em}
+/* 顔はログイン前と同じ .facebox と .hahafx を描画します。 */
+header#hdr .hmain,body.sc header#hdr .hmain{
+  display:grid;grid-template-columns:max-content minmax(0,1fr) auto auto;
+  grid-template-areas:"logo face clock clock" "logo face level help";
+  gap:2px 10px;height:auto;min-height:62px;
+  padding:5px 10px;align-items:center}
+header#hdr h1.dn{grid-area:logo;--logo:var(--brand-size);line-height:1.2;width:max-content}
+header#hdr .brand-face{grid-area:face;align-self:center;justify-content:flex-start;min-width:0}
+header#hdr .brand-face .hahafx{top:14px;right:10px}
+header#hdr .brand-face .bubble{align-self:flex-end;align-items:center;flex:1 1 auto;
+  min-width:0;height:auto;min-height:26px;padding:3px 7px;max-height:none}
+header#hdr .brand-face .bubble .t{display:block;white-space:normal;line-height:1.25;
+  overflow:visible;overflow-wrap:anywhere;-webkit-line-clamp:unset}
+@media(max-width:385px){
+  header#hdr .hmain,body.sc header#hdr .hmain{
+    grid-template-areas:"logo face face face" "clock clock level help"}
+  header#hdr .hclock{justify-self:start}
 }
-.hface.on{opacity:1}
-.hface img{width:26px;height:26px;object-fit:contain;flex:none}
-/*
- * ★「ははは」は、**顔から 飛び出して、ふわっと消える**形に戻しました
- *   （ご指摘・2026/12/07「はははの出し方が 顔からフェードイン、
- *     フェードアウト、ズームインみたいな形で出てくる仕様です」）。
- *   顔のとなりに ならべて置いていたので、ただ現れて消えるだけでした。
- * ★いまは、ふきだしの顔と同じ `hahafx` の形です。
- *   顔の中から小さく現れ（scale .3）、ぐっと大きくなって（1.14）、
- *   左上へ ふわっと流れながら消えます。3つの「は」が1つずつ遅れて出ます。
- * ★浮かせてあるので、**場所を1pxも取りません**（時計を押しのけません）。
- * ★出る場所が無いときは、そもそも出しません（JS が測ります）。
- */
-/*
- * ★★★ 顔「から」出します（ご指摘・2026/12/08
- *   「顔のアイコンから、はははがフェードイン、ズームアップで
- *     出てくる状態です」）。
- *
- *   前は、字を**顔の左に置いて**、その場で出して消すだけでした。
- *   1文字ずつ動かしていたので、縮めても 3つの「は」は
- *   **離れたまま**で、顔の上に集まりません。だから
- *   「顔から出てきた」ようには、まったく見えませんでした。
- *
- *   いまは、**かたまりごと**動かします。
- *   ・ちぢむ中心を、字のかたまりの**右はし＝顔の上**にする
- *     （transform-origin:100% 50%）
- *   ・そこから 0.15倍 → 1.12倍 へ ぐっと大きくなる（ズームアップ）
- *   ・大きくなりながら 左上へ流れて、ふわっと消える
- *   ・3つの「は」は、1つずつ遅れて濃くなる（顔から次々 出る）
- */
-/* ★字は「顔のまん中」から出ます（right は 顔の幅26pxの半分）。
-     左へ流れるぶん（--hfxX）は、空いているぶんを JS が入れます。
-     大きさも JS が入れるので、i は それを受け継ぎます。 */
-.hface .hhfx{left:auto;right:13px;top:8px;opacity:0;
-  font-size:11.5px;--hfxX:7px;
-  display:inline-flex;align-items:flex-end;gap:0;white-space:nowrap}
-.hface .hhfx.go{opacity:1}
-/* ★3つの「は」を、**斜め右上に昇る**ように ならべます
-     （ご指摘・2026/12/08「顔横から斜め右上にズームアップ、
-       フェードインで『ははは』という文字が出て来る感じ」）。
-   右へ行くほど 高くします。一番 右が、顔のすぐ横です。 */
-.hface .hhfx i{position:relative;display:inline-block;
-  font-size:inherit;font-weight:900;color:#FFD86E;
-  text-shadow:0 1px 2px #000,0 0 7px rgba(0,0,0,.92);opacity:0}
-.hface .hhfx i:nth-child(1){top:0}
-.hface .hhfx i:nth-child(2){top:-4px}
-.hface .hhfx i:nth-child(3){top:-8px}
-/* ★★★ 1文字ずつ 出します（ご指摘・2026/12/08
-     「ははは、は 1文字ずつフェードイン、ズームアップしながら出てくるのです」）。
-   前は3つまとめて動かしていたので、1かたまりで出て消えるだけでした。 */
-/* ★おくれは 0.28秒ずつ（ご指摘・2026/12/08
-     「ははは は 1文字ずつ出ると伝えたのに」）。
-   前は 0.17秒ずつで、測れば1文字ずつでも **目には一度に出て見えました**。
-   3つが そろって見えている間も作るので、消えぎわも ゆっくりにします。 */
-.hface .hhfx.go i{animation:hhfxi 1.9s cubic-bezier(.16,1,.3,1) 1 both}
-.hface .hhfx.go i:nth-child(2){animation-delay:.28s}
-.hface .hhfx.go i:nth-child(3){animation-delay:.56s}
-@keyframes hhfxi{
-  0%  {opacity:0;transform:scale(.15) translate(-3px,5px)}
-  20% {opacity:1;transform:scale(1.18) translate(0,0)}
-  30% {opacity:1;transform:scale(1) translate(0,0)}
-  74% {opacity:1;transform:scale(1) translate(calc(var(--hfxX) * .45),-4px)}
-  100%{opacity:0;transform:scale(.92) translate(var(--hfxX),-9px)}
+header#hdr .brand-face .hahafx i{white-space:normal;overflow-wrap:anywhere}
+header#hdr .hclock{grid-area:clock;justify-self:end}
+header#hdr .lvchip{grid-area:level;justify-self:end}
+header#hdr .hbtn{grid-area:help;justify-self:end}
+@media(min-width:760px){
+  header#hdr .hmain,body.sc header#hdr .hmain{
+    grid-template-columns:max-content minmax(0,1fr) auto auto auto;
+    grid-template-areas:"logo face clock level help";column-gap:14px}
 }
-/* ★動きを切っておられる画面では、動かしません。
-     「ははは」は、そもそも出しません（.hahafx は display:none）。 */
-@media (prefers-reduced-motion:reduce){
-  .hface{transition:none}
+@media(max-height:610px) and (max-width:559px){
+  .login-page .login{padding-top:6px;padding-bottom:max(6px,env(safe-area-inset-bottom))}
+  .login .head{margin-bottom:4px}
+  .login .foot{margin-top:4px;line-height:1.5}
+  .login .foot .copy{margin-top:6px;padding-top:6px}
+}
+@media(max-height:540px) and (min-width:560px){
+  .login .box{max-width:740px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);
+    column-gap:20px;align-items:start}
+  .login .head,.login .guide-open,.login .foot{grid-column:1}
+  .login .head{grid-row:1}
+  .login .card{grid-column:2;grid-row:1 / span 3}
 }
 /* ★自分の段（Lv）。上の帯の右の空きに置きます（ご指示・2026/12/07）。
      押すと【トロフィー】へ飛びます。走りながらでも押せる大きさにします。 */
@@ -4003,7 +3998,7 @@ nav#tabs.topnav button:active,.chip:active,.btn:active,.mini:active,
  *    スクロールのたびに中身の字へ重なります）。
  *  ★たたんでも つまみは必ず残します。残さないと二度と戻せません。
  * ================================================================ */
-body.sc header#hdr .hmain{height:44px;opacity:1;pointer-events:auto}
+body.sc header#hdr .hmain{height:auto;opacity:1;pointer-events:auto}
 header#hdr .hfold{display:block;width:100%;height:15px;border:0;padding:0;margin:0;
   background:rgba(255,255,255,.05);color:#FFFFFF;cursor:pointer;line-height:1}
 header#hdr .hfold i{font-style:normal;font-size:10px;opacity:.8;
@@ -4125,14 +4120,13 @@ body.bgphoto header#hdr nav#tabs.topnav{background:rgba(10,14,28,.62)}
 /* ★棒や行を押すと出る「中身」（ご指摘・2026/12/07
      「具体的にどこの乗り場で何円だったのかが分からない」）。 */
 .mndet{max-height:52vh;overflow-y:auto;margin:6px 0 2px}
-.mndrow{display:grid;grid-template-columns:auto auto minmax(0,1fr) auto auto;
+.mndrow{display:grid;grid-template-columns:4.6em 3.1em minmax(0,1fr) var(--crew-column) 4.6em;
   gap:0 7px;align-items:center;padding:5px 2px;font-size:12px;color:#FFFFFF;
   border-top:1px solid rgba(255,255,255,.08)}
 .mndrow:first-child{border-top:0}
 .mndrow .d,.mndrow .t,.mndrow .m{font-family:var(--mono);white-space:nowrap}
-.mndrow .w{font-family:var(--mono);font-size:10.5px;opacity:.85;white-space:nowrap;
-  max-width:38px;overflow:hidden}
-.mndrow .p{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mndrow .w{font-family:var(--mono);font-size:10.5px;opacity:.85;overflow-wrap:anywhere}
+.mndrow .p{min-width:0;overflow-wrap:anywhere}
 .mndrow .m{justify-self:end;font-weight:700}
 /* 押せる棒・行（見た目は これまでと同じ） */
 button.mnbar{border:0;padding:0;background:none;cursor:pointer}
@@ -4196,17 +4190,15 @@ button.mnrow{border:0;background:none;width:100%;text-align:left;cursor:pointer;
 .ulegend{margin:8px 0 0;padding:7px 9px;border-radius:9px;
   border:1px solid var(--ink3);background:rgba(255,255,255,.04);color:#FFFFFF}
 .ulegend .ulh{font-size:11px;letter-spacing:.06em;opacity:.7;margin:0 0 4px}
-.ulrow{display:grid;grid-template-columns:12px auto auto minmax(0,1fr);
+.ulrow{display:grid;grid-template-columns:12px var(--crew-column) 6em minmax(0,1fr);
   gap:0 7px;align-items:center;font-size:12px;line-height:1.35;
   padding:3px 0;border-top:1px solid rgba(255,255,255,.06)}
 .ulrow:first-of-type{border-top:0}
 .ulrow > i{width:11px;height:11px;border-radius:3px;display:block}
 /* 名前の色は、その人の色（UCOL）を JS が当てます */
-.ulrow > b{font-weight:800;white-space:nowrap;overflow:hidden;
-  text-overflow:ellipsis;max-width:76px}
+.ulrow > b{font-weight:800;overflow-wrap:anywhere}
 .ulrow .uln{font-family:var(--mono);white-space:nowrap;opacity:.95;font-size:11.5px}
-.ulrow .ulw{min-width:0;font-size:11px;opacity:.85;text-align:right;
-  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ulrow .ulw{min-width:0;font-size:11px;opacity:.85;text-align:right;overflow-wrap:anywhere}
 
 /* ---------- 「どこを押すと、どこが変わるか」（ご指示・2026/11/25） ---------- */
 .howto{margin:0 0 10px;padding:9px 11px;border-radius:9px;
@@ -4451,7 +4443,7 @@ button.mnrow{border:0;background:none;width:100%;text-align:left;cursor:pointer;
 .mnrow{display:flex;align-items:center;gap:7px;padding:5px 0;
   border-top:1px solid var(--ink3)}
 .mnrow .p{flex:0 0 33%;font-size:12.5px;font-weight:700;color:#FFFFFF;
-  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  min-width:0;overflow-wrap:anywhere}
 .mnrow .g{flex:1 1 auto;height:7px;background:var(--ink);border-radius:4px;
   overflow:hidden;min-width:0}
 .mnrow .g i{display:block;height:100%;border-radius:4px;
@@ -4467,14 +4459,13 @@ button.mnrow{border:0;background:none;width:100%;text-align:left;cursor:pointer;
 /* ★ます目で並べます（ご指摘・2026/12/07「ピンの列の位置はきちんと統一して」）。
      前は 乗り場の名前の長さで 📍 の場所がずれていました。
      名前・時刻・乗り場・📍・金額を、縦にそろえます。 */
-.mnride{display:grid;grid-template-columns:auto auto minmax(0,1fr) auto auto;
+.mnride{display:grid;grid-template-columns:var(--crew-column) 2.5rem minmax(0,1fr) 3rem 4.5rem;
   align-items:center;gap:0 7px;padding:5px 7px;margin:3px 0;
   border-radius:8px;background:var(--ink2);border-left:3px solid var(--ink3)}
 /* だれの記録か（半角カタカナ・ぎりぎりまで詰める） */
 /* ★色は その人の色（UCOL）を、JS が字に当てます。
      薄くすると色が にごるので、opacity は掛けません。 */
-.mnride .w{font-size:10.5px;font-family:var(--mono);font-weight:800;
-  white-space:nowrap;overflow:hidden;text-overflow:clip;max-width:38px}
+.mnride .w{font-size:10.5px;font-family:var(--mono);font-weight:800;overflow-wrap:anywhere}
 /* ★左のふちの色は、金額の5段階にそろえます（ご指示・2026/12/07）。
      ワンメーター＝濃いグレー／ショート＝薄いグレー／ミドル＝青／
      ロング＝オレンジ／超ロング＝ピンク。 */
@@ -4488,11 +4479,28 @@ button.mnrow{border:0;background:none;width:100%;text-align:left;cursor:pointer;
   color:#FFFFFF;border:1px solid var(--line);border-radius:999px;
   padding:1px 5px;line-height:1.5;white-space:nowrap}
 .mnride .t{font-size:12px;font-family:var(--mono);color:#FFFFFF;white-space:nowrap}
-.mnride .p{min-width:0;font-size:12.5px;color:#FFFFFF;
-  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mnride .p{min-width:0;font-size:12.5px;color:#FFFFFF;overflow-wrap:anywhere}
 .mnride .m{font-size:12.5px;font-family:var(--mono);color:#FFFFFF;
-  white-space:nowrap;justify-self:end;min-width:58px;text-align:right}
-@media (max-width:340px){ .mnride .w{max-width:30px;font-size:10px} }
+  grid-column:5;justify-self:end;text-align:right;overflow-wrap:anywhere}
+
+/* 一覧全体で列を採寸する。地図のない行でも金額は必ず最終列に置く。 */
+@supports (grid-template-columns:subgrid){
+  .mnride-list,.mndet,.ulegend{display:grid;column-gap:7px}
+  .mnride-list{grid-template-columns:var(--crew-column) max-content minmax(0,1fr) max-content max-content}
+  .mndet{grid-template-columns:max-content max-content minmax(0,1fr) var(--crew-column) max-content}
+  .ulegend{grid-template-columns:12px var(--crew-column) max-content minmax(0,1fr)}
+  .mnride-list > *,.mndet > *,.ulegend > *{grid-column:1/-1}
+  .mnride,.mndrow,.ulrow{grid-template-columns:subgrid}
+}
+/* 乗車一覧用の10列の幅を、乗り場・地図などの4～5列表には流用しない。 */
+.scroll.tbl.fit th:nth-child(n),.scroll.tbl.fit td:nth-child(n){
+  min-width:0;width:auto;font-family:inherit;font-size:11.5px;white-space:normal;
+  overflow:visible;overflow-wrap:anywhere;letter-spacing:normal}
+.scroll.tbl.fit th:first-child{width:37%}
+.scroll.tbl.fit td .pmore{white-space:normal;overflow-wrap:anywhere}
+#members :is(th,td):first-child,#fbList :is(th,td):nth-child(2){
+  width:calc(var(--crew-column) + 1em);min-width:calc(var(--crew-column) + 1em);
+  white-space:normal;overflow-wrap:anywhere}
 @media (max-width:340px){
   .mnkpi b{font-size:13px}
   .mnrow .p{flex-basis:30%}
@@ -4732,18 +4740,28 @@ button.mnrow{border:0;background:none;width:100%;text-align:left;cursor:pointer;
   object-fit:cover;border:3px solid #FFFFFF}
 .skcm .c2{margin-top:4px;font-size:clamp(14px,4.4vw,20px);font-weight:900;color:#FFD86E}
 .skcm .c3{margin-top:2px;font-size:10.5px}
-/* ③ 映画の予告風 */
-.sk-yokoku{background:#000}
+/* 映画予告。前半は街の引き、最後は人物に寄ったポスターへ。絵の外に広げません。 */
+.sk-yokoku{background:#070a0f;isolation:isolate}
+.sk-yokoku::before{content:"";position:absolute;inset:0;
+  background:linear-gradient(90deg,#06090ede 4%,#0a101957 65%,#080c13b8),
+    var(--film-street) center 66%/cover no-repeat;
+  animation:skCamera 5.2s ease-out both;pointer-events:none}
+@keyframes skCamera{from{transform:scale(1.015) translateX(0)}to{transform:scale(1.11) translateX(-1%)}}
+.skmv{border-block:clamp(4px,1.2vw,9px) solid #08090c}
 .skmv .sc1{animation:skScene 1.4s ease-out .2s both}
 .skmv .sc2{animation:skScene 1.4s ease-out 1.5s both}
-.skmv .sc3{animation:skScene 2.3s ease-out 2.9s both}
-.skmv .m1,.skmv .m2{font-size:clamp(12px,3.6vw,16px);letter-spacing:.14em}
-.skface3{width:min(14vw,50px);height:min(14vw,50px);border-radius:50%;
-  object-fit:cover;filter:grayscale(1) contrast(1.5)}
-.skmv .m3{margin-top:2px;font-size:clamp(18px,5.6vw,28px);font-weight:900;
-  letter-spacing:.1em;text-shadow:0 0 14px rgba(255,255,255,.45)}
-.skmv .m4{margin-top:2px;font-size:10.5px;letter-spacing:.2em;color:#FFD86E}
-.skmv .m5{margin-top:3px;font-size:clamp(11px,3.2vw,14px);letter-spacing:.2em}
+.skmv .sc3{animation:skScene 2.3s ease-out 2.9s both;
+  left:10%;right:8%;display:grid;grid-template-columns:minmax(42px,22%) minmax(0,1fr);
+  grid-template-rows:auto auto auto;align-items:center;column-gap:12px;text-align:left}
+.skmv .m1,.skmv .m2{font-family:'Hiragino Mincho ProN','Yu Mincho',serif;
+  font-size:clamp(14px,4.3vw,21px);letter-spacing:.12em;text-shadow:0 1px 7px #000}
+.skface3{width:100%;height:clamp(48px,18vw,82px);object-fit:contain;
+  grid-row:1/4;filter:grayscale(.65) contrast(1.12) drop-shadow(2px 3px 6px #050609)}
+.skmv .m3{font:800 clamp(19px,5.5vw,32px)/1.22 'Hiragino Mincho ProN','Yu Mincho',serif;
+  letter-spacing:.08em;text-shadow:0 3px 8px #050609}
+.skmv .m4{margin-top:4px;font-size:12px;letter-spacing:.12em;color:#ffe3b4}
+.skmv .m5{margin-top:3px;font-size:12px;line-height:1.25;letter-spacing:.09em}
+@media(prefers-reduced-motion:reduce){.sk-yokoku::before{animation:none}}
 @keyframes skIn{0%{opacity:0;transform:translateY(8px)}100%{opacity:1;transform:none}}
 @keyframes skPop{0%{opacity:0;transform:scale(.4)}100%{opacity:1;transform:scale(1)}}
 @keyframes skTtl{0%{opacity:0;transform:scale(1.5);letter-spacing:.4em}

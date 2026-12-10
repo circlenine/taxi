@@ -256,7 +256,11 @@ const filtOn = () => !!onlyPlace || !!onlyCat || !!onlyBig || !!onlyDay ||
      いまは、名前のついたホテル・レストランの表を出しています。
      読む係（buzzLoad）は消していません。あとで戻せるようにしてあります。 */
   setInterval(function (){
-    if (tab === 'hot' || tab === 'ratio' || tab === 'in') render();
+    if (document.hidden) return;
+    if (tab === 'in') {
+      refreshShiftOutlook();
+      refreshDriveSky_();
+    } else if (tab === 'hot' || tab === 'ratio') render();
   }, 60 * 1000);
   setInterval(loadWx, 30 * 60 * 1000);
 })();
@@ -1132,6 +1136,14 @@ function bodyWire_(){
     const md = q('[data-mnd]');
     if (md) { mnDetPop_(md.dataset.mnd); return; }
     /* トロフィー一覧の並べ替え（ご指示・2026/12/07） */
+    const orderButton = q('[data-hotorder]');
+    if (orderButton) {
+      const keepFocus = document.activeElement === orderButton;
+      hotOrder = orderButton.dataset.hotorder === 'wait' ? 'wait' : 'fare';
+      refreshShiftOutlook();
+      if (keepFocus) document.querySelector('[data-hotorder][aria-pressed="true"]')?.focus({ preventScroll: true });
+      return;
+    }
     const ts = q('[data-tsort]');
     if (ts) { troSort = ts.dataset.tsort; render(); return; }
     /* かざりのトロフィー（ご指示・2026/12/07） */
@@ -1208,6 +1220,14 @@ function setTxt_(sel, v){
 }
 function setHtml_(sel, v){
   try { const e = $(sel); if (e) e.innerHTML = v; } catch (e2) {}
+}
+
+// 時間が変わっても、入力中の欄・キーボード・車の再生位置をそのまま保つ。
+function refreshShiftOutlook(){
+  const section = document.getElementById('shiftOutlook');
+  if (!section) return;
+  section.innerHTML = hotNowCard_() + evSoonCard_();
+  foldWire(section);
 }
 
 function render(){
@@ -1486,9 +1506,7 @@ function render(){
       ? (bannerCard() +
          /* ★「いま 行くとよい所」を【記録】にも出します
               （ご指示・2026/12/07）。出せないときは、見出しごと出しません。 */
-         hotNowCard_() +
-         /* ★終演の情報も、1画面目に出します（ご指摘・2026/12/08） */
-         evSoonCard_() +
+         '<div id="shiftOutlook">' + hotNowCard_() + evSoonCard_() + '</div>' +
          leadCard('in') + paneInNew() +
          /* ★「この乗り場は、この時間がアツい」を【記録】に出します
               （ご指示・2026/11/24）。
@@ -1644,7 +1662,7 @@ const LEADS = {
   hot:{ w: ['いまの時刻に、どこで並ぶとよいか',
             '夜ぜんたいの、1時間ごとの狙い目',
             'いまの天気と、雨雲の動き'],
-        m: 'この1か月＋去年の同じ月の記録と、気象庁の天気',
+        m: '選択した期間のうち、直近45日・前年同月の記録と、気象庁の天気',
         c: '金額の分かる記録が3件以上そろった乗り場だけ。数字は1本の平均金額',
         n: '催しのある夜は、記録より催しが先です',
         f: ['★時刻は「並び始めた時刻」で数えます ＝ 乗せた時刻 − 待ち分数',
@@ -1655,7 +1673,7 @@ const LEADS = {
             'まず「同じ曜日の夜・前後1時間」で数えます',
             '3件に届かなければ「前後2時間」、それでも足りなければ「曜日を問わず・前後2時間」まで広げます',
             'どこまで広げたかは、必ず画面に書きます（黙って広げません）',
-            '期間も、この1か月＋去年の同じ月 → 全期間 の順に広げます',
+            '記録が足りなければ、選択した期間の全体まで広げます',
             '★数える3件は「金額の分かっている本数」です。記録の総数ではありません',
             '　（総数で見ると、3件のうち金額が1件しか分からなくても並びに出て、その1本が順位を決めてしまいます）'] },
   /* ★出しているのは線グラフだけなので、表と棒の説明は外しました
@@ -1697,11 +1715,11 @@ const LEADS = {
        （ご指示・2026/11/22「この3つを一先ず主軸にしたサイトにしたい」）。 */
   best:{ w: ['選んだ乗り場は、何時に着けるのがよいか',
              'その時間の、ロング率と1本の平均'],
-        m: '選んだ乗り場の記録（前後1時間をふくむ）',
+        m: '選んだ乗り場で並び始めた時間帯の記録（前後1時間帯をふくむ）',
         c: 'ロング率＝¥10,000以上が、何本中 何本か',
         n: '3件に届かない時間帯は出しません',
         f: ['ロング率 ＝ ロングの本数 ÷ 金額の入った本数 × 100',
-            '「一番よさそうな時間」は、ロング率の高いほうです（同じときは、ロングの平均金額が高いほうを選びます）',
+            '「一番よさそうな時間」は、ロング率の高いほうです（同じときは、1本の平均運賃が高いほうを選びます）',
             '前後1時間をふくめて数えます（1時間だけでは3件に届かないためです）'] },
   tok:{ w: ['種類ごとに、何時台に多いか',
             '会場やホテルごとの、呼ばれやすい時間'],
@@ -2223,7 +2241,7 @@ function troPopOffSet(on){
  * ================================================================ */
 const HOW_TXT = {
   best: ['数えるもと … 選んだ乗り場の記録のうち、乗せた時刻の入っているものです。',
-    '時間帯 … 乗せた時刻の「時台」です。0〜6時は その夜の続きとして、24〜30時と書きます。',
+    '時間帯 … 乗車時刻から待ち分数を引いた、並び始めの時間帯です。待ち不明は乗車時刻を使います。0〜6時は その夜の続きとして、24〜30時と書きます。',
     'その1時間だけでは3件に届かないので、前後1時間をふくめて数えています（25時台＝24・25・26時台）。',
     '3件未満の時間帯は出しません。1件は、たまたまの1本だからです。',
     'ロング率 ＝ ロング（¥10,000以上）の本数 ÷ 金額の入った本数 × 100',
@@ -3364,57 +3382,23 @@ function bnSky(h){
   return { k:'deep', n:'深夜', a:'#06091A', b:'#101737', s:1 };
 }
 
-/* 街なみ。型ごとに、ビルの高さの並びと「名物」を変えます。
-   数は決め打ちです（開くたびに形が変わると、落ち着かないため）。 */
-const BN_SKYLINE = {
-  umeda:    [34,52,40,78,46,60,88,44,56,70,38,62],
-  shinchi:  [30,44,36,50,40,58,42,54,34,48,38,46],
-  minami:   [28,46,34,40,52,36,44,30,50,38,42,32],
-  tenno:    [30,38,34,44,36,120,40,34,46,32,42,36],
-  bay:      [22,30,26,34,24,40,28,32,24,36,26,30],
-  shinosaka:[38,56,44,64,48,72,42,58,50,66,40,54],
-  kyobashi: [30,42,36,48,40,34,44,38,52,36,46,32],
-  kix:      [20,26,22,30,24,28,22,32,26,24,28,22]
-};
-/* 名物（その所らしさ）。1つだけ置きます */
-function bnLandmark(k, sky){
-  const lit = (sky.k === 'night' || sky.k === 'deep' || sky.k === 'dawn');
-  if (k === 'umeda') {                       /* 観覧車 */
-    return '<g class="bnwheel" transform="translate(262,74)">' +
-      '<circle r="17" fill="none" stroke="' + (lit ? '#E0B341' : '#8FA2C4') + '" stroke-width="2"/>' +
-      '<g class="bnspin">' +
-      [0,45,90,135].map(function (d){
-        return '<line x1="' + (-17 * Math.cos(d * Math.PI / 180)).toFixed(1) +
-               '" y1="' + (-17 * Math.sin(d * Math.PI / 180)).toFixed(1) +
-               '" x2="' + (17 * Math.cos(d * Math.PI / 180)).toFixed(1) +
-               '" y2="' + (17 * Math.sin(d * Math.PI / 180)).toFixed(1) +
-               '" stroke="' + (lit ? '#E0B341' : '#8FA2C4') + '" stroke-width="1.4"/>';
-      }).join('') + '</g>' +
-      '<rect x="-2" y="17" width="4" height="22" fill="#2B3350"/></g>';
-  }
-  if (k === 'tenno') {                       /* 高いビル（あべののあたり） */
-    return '<g transform="translate(176,0)">' +
-      '<rect x="0" y="0" width="2" height="6" fill="#E23B30" class="bnblink"/></g>';
-  }
-  if (k === 'bay' || k === 'kix') {          /* 橋 */
-    return '<g class="bnbridge">' +
-      '<path d="M18 112 Q110 72 202 112" fill="none" stroke="#8FA2C4" stroke-width="2"/>' +
-      '<line x1="110" y1="86" x2="110" y2="112" stroke="#8FA2C4" stroke-width="2"/>' +
-      '</g>';
-  }
-  if (k === 'kyobashi') {                    /* 天守 */
-    return '<g transform="translate(246,70)">' +
-      '<rect x="-12" y="18" width="24" height="22" fill="#2B3350"/>' +
-      '<path d="M-16 18 L0 4 L16 18 Z" fill="' + (lit ? '#5C6B8F' : '#7F8FB2') + '"/>' +
-      '<path d="M-11 6 L0 -4 L11 6 Z" fill="' + (lit ? '#5C6B8F' : '#7F8FB2') + '"/>' +
-      '<rect x="-1" y="-10" width="2" height="7" fill="#E0B341"/></g>';
-  }
-  if (k === 'minami') {                      /* ネオンの看板 */
-    return '<g transform="translate(60,62)">' +
-      '<rect x="0" y="0" width="26" height="14" rx="2" fill="#C8232B" class="bnneon"/>' +
-      '<rect x="0" y="18" width="26" height="8" rx="2" fill="#E0B341" class="bnneon2"/></g>';
-  }
-  return '';
+/* 昼夜・地域に対応する街並みは演出用のイラスト。現在地を撮った画像ではありません。 */
+const DRIVE_AREAS = ['umeda', 'shinchi', 'minami', 'tenno', 'bay', 'shinosaka', 'kyobashi', 'kix'];
+// 本番・下見・試しは同じ画像と集計データを読み込みます。
+function webAssetPath(file){
+  const nested = typeof location !== 'undefined' && /\/(?:preview|try)\/[^/]*$/.test(location.pathname);
+  return (nested ? '../' : '') + file;
+}
+function driveAsset_(file){
+  return webAssetPath('img/drive/' + file + '.webp');
+}
+
+// 夜明け前には夜景を、夕方にはまだ明るい街並みを使い、時間帯の光を重ねます。
+function driveScene_(area, sky){
+  const district = !area.far && DRIVE_AREAS.includes(area.k) ? area.k : 'street';
+  const night = ['dawn', 'night', 'deep'].includes(sky.k);
+  const tint = { dawn:.33, morn:.12, day:0, eve:.34, night:0, deep:.26 }[sky.k] || 0;
+  return { src:driveAsset_(district + (night ? '-night' : '-day')), tint:tint };
 }
 
 /** 絵の中身（SVG）。もとの大きさは 320×130 で、画面に合わせて伸ばします */
@@ -3426,15 +3410,14 @@ function bnLandmark(k, sky){
  *  ★そろえたしるしの数だけで決めます。作り物の数は1つも使いません。
  *  ★車の名前は、どこかの会社のものにしません（言い切れないため）。
  * ---------------------------------------------------------- */
+// 車ごとの寸法と窓の位置。窓・行灯・顔を、各車の写真に描かれた位置に合わせます。
 const CAR_GRADES = [
-  { need: 0,  n:'軽タクシー',   body:'#E3C76A', roof:'#E3C76A', deco:'' },
-  { need: 5,  n:'セダン',       body:'#E8C24A', roof:'#E8C24A', deco:'' },
-  { need: 12, n:'上級セダン',   body:'#F0D06A', roof:'#FFF0B8', deco:'line' },
-  /* ★黒い車は、道（#171B26）と同じ暗さだと見えません。
-       少し明るい黒にして、帯を1本 入れて形が分かるようにしました。 */
-  { need: 20, n:'ハイヤー',     body:'#39404F', roof:'#454D5E', deco:'line' },
-  { need: 30, n:'リムジン',     body:'#2E3545', roof:'#3A4254', deco:'long' },
-  { need: 40, n:'金のリムジン', body:'#E0B341', roof:'#FFE9A8', deco:'gold' }
+  { need:0,  n:'軽タクシー',   art:'kei',       w:36, h:22.5, win:[.46,.63,.73,.18,.40], lamp:.48, deco:'' },
+  { need:5,  n:'セダン',       art:'sedan',     w:51, h:18.9, win:[.49,.60,.68,.15,.37], lamp:.48, deco:'' },
+  { need:12, n:'上級セダン',   art:'premium',   w:54, h:19.5, win:[.50,.58,.65,.14,.37], lamp:.49, deco:'line' },
+  { need:20, n:'ハイヤー',     art:'executive', w:56, h:19.7, win:[.50,.58,.65,.14,.37], lamp:.47, deco:'line' },
+  { need:30, n:'リムジン',     art:'stretch',   w:64, h:18.2, win:[.57,.63,.70,.16,.37], lamp:.52, deco:'long' },
+  { need:40, n:'金のリムジン', art:'gold',      w:64, h:18.1, win:[.58,.65,.71,.16,.37], lamp:.51, deco:'gold' }
 ];
 
 /** いまの車（そろえたしるしの数から） */
@@ -3456,140 +3439,50 @@ function troGot_(){
   } catch (e) { return 0; }
 }
 
-/**
- * 車1台の絵。グレードが上がるほど、長く・低く・飾りが付きます。
- * ★動かしているのは CSS だけなので、絵が増えても電池は食いません。
- */
+/** 拡大してもタイヤの接地点は同じ。写真の上に、動かせる窓と行灯だけを重ねます。 */
 function carSvg_(g, y, fk, nm, ride){
-  /*
-   * ★★★ 窓から、ちゃんと顔が出ているように描きます
-   *   （ご指示・2026/12/03「ちゃんと窓から顔が出てるようにしてください」）。
-   *   前は、小さな車の上に 大きな顔を そのまま重ねていたので、
-   *   **顔だけが宙に浮いて**見えていました。直したのは3つです。
-   *   ① 車を 1.45倍にして、窓を「顔が通る大きさ」に開ける
-   *   ② 窓の中を暗くして、顔のうしろに「車内」を見せる
-   *   ③ 顔の あごを、ドアのふち（窓わく）で かくす
-   *   地面に着く高さは、これまでと同じにしてあります（浮きません）。
-   */
   const SC = 1.72;
-  const long = (g.deco === 'long' || g.deco === 'gold');
-  const W  = long ? 52 : 40;                  /* 車の長さ */
-  const wh = long ? [14, 43] : [11, 31];      /* 車輪の場所 */
-  /* 客室。うしろは立ち、前はガラスを寝かせます（いまのタクシーの形） */
-  const b0 = long ?  8 :  5, b1 = long ? 44 : 34;   /* 下のはし */
-  const t0 = b0 + 2,         t1 = b1 - 5;           /* 屋根のはし */
-  const wx0 = b0 + 2.2,      wx1 = t1 - 0.8;        /* 窓のはし */
+  const top = 16 - g.h;
+  const glass = g.win;
+  const sill = top + glass[4] * g.h;
+  const src = driveAsset_('car-' + g.art);
   let o = '<g transform="translate(0,' + (y + 16 - 16 * SC) + ') scale(' + SC + ')">';
-  /* 地面に落ちる影（これが無いと、車が浮いて見えます） */
-  o += '<ellipse cx="' + (W / 2) + '" cy="15.6" rx="' + (W / 2 - 1) +
-       '" ry="1.9" fill="#000000" opacity=".38"/>';
-  /* 客室 */
-  o += '<path d="M' + b0 + ' 5 L' + t0 + ' -5 L' + t1 + ' -5 L' + b1 + ' 5 Z" fill="' + g.roof + '"/>';
-  /* 車体（下まわり） */
-  o += '<rect x="1.2" y="4.6" width="' + (W - 2.4) + '" height="8.6" rx="2.6" fill="' + g.body + '"/>';
-  /* 上から当たる光と、下にたまる影（これだけで ぐっと立体に見えます） */
-  o += '<rect x="2.6" y="5.1" width="' + (W - 5.2) + '" height="1.5" rx=".7" fill="#FFFFFF" opacity=".20"/>';
-  o += '<rect x="2.2" y="11.4" width="' + (W - 4.4) + '" height="1.9" rx=".9" fill="#000000" opacity=".26"/>';
-  /* 屋根にも、薄く光を乗せます */
-  o += '<path d="M' + (t0 + .6) + ' -4.4 L' + (t1 - .6) + ' -4.4 L' + (t1 - 1.6) +
-       ' -3.2 L' + (t0 + 1.6) + ' -3.2 Z" fill="#FFFFFF" opacity=".16"/>';
-  /* ドアの合わせ目 */
-  o += '<rect x="' + ((b0 + b1) / 2) + '" y="5.4" width=".5" height="6.4" fill="#000000" opacity=".30"/>';
-  /* ★運転席の窓から、顔を出します（ご指示・2026/11/29）。
-       顔の絵があるのは4人です。絵の無い方には、顔を出しません。 */
-  o += carDrv_((long ? 31 : 22), fk, nm, g, wx0, wx1);
-  /* 行灯（顔に かぶらないよう うしろ寄り）。つかまえている間だけ光ります */
-  o += '<g class="bnandon">' +
-       '<rect x="' + (t0 + 1) + '" y="-8.4" width="7" height="3.6" rx="1.4" fill="#E23B30"/>' +
-       '<rect x="' + (t0 + 1.7) + '" y="-7.9" width="5.6" height="1.2" rx=".6" ' +
-       'fill="#FFFFFF" opacity=".45"/></g>';
-  /* ★たまに、お客さまが乗っています（うしろの席） */
-  if (ride) o += '<circle cx="' + (wx0 + 3.4) + '" cy="1.4" r="2.4" fill="#0E1322"/>' +
-                 '<circle cx="' + (wx0 + 3.4) + '" cy="1" r="1.7" fill="#D9B48F"/>';
-  /* 飾り（グレードが上のときだけ） */
-  if (g.deco === 'line')
-    o += '<rect x="3" y="9.4" width="' + (W - 6) + '" height="1.2" rx=".6" fill="#FFFFFF" opacity=".55"/>';
-  if (g.deco === 'long')
-    o += '<rect x="3" y="9.4" width="' + (W - 6) + '" height="1.2" rx=".6" fill="#C9D3E6" opacity=".7"/>';
-  if (g.deco === 'gold')
-    o += '<rect x="3" y="9.4" width="' + (W - 6) + '" height="1.6" rx=".8" fill="#FFF6D6" opacity=".9"/>' +
-         '<rect x="2.4" y="3.6" width="' + (W - 4.8) + '" height="1" fill="#FFF6D6" opacity=".8"/>';
-  /* 車輪（タイヤ・ホイール・軸）と、タイヤの上の ふくらみ */
-  o += wh.map(function (x){
-    return '<path d="M' + (x - 4.6) + ' 13.2 a4.6 4.6 0 0 1 9.2 0 Z" fill="#000000" opacity=".35"/>' +
-           '<circle cx="' + x + '" cy="13.2" r="3.4" fill="#0C0E14"/>' +
-           '<circle cx="' + x + '" cy="13.2" r="1.9" fill="#9AA4B8"/>' +
-           '<circle cx="' + x + '" cy="13.2" r=".8" fill="#E4E9F2"/>';
-  }).join('');
-  /* 前の灯り（薄く広がる光も足します）と、うしろの赤い灯り */
-  o += '<ellipse cx="' + (W - 0.4) + '" cy="8.4" rx="6.5" ry="2.6" fill="#FFF3C4" opacity=".22"/>' +
-       '<rect x="' + (W - 3) + '" y="7.2" width="3" height="2.4" rx="1.1" fill="#FFF8DA"/>' +
-       '<rect x="1.1" y="7.4" width="2" height="2.2" rx=".9" fill="#FF6A5E" opacity=".9"/>';
-  o += '</g>';
-  return o;
+  o += '<ellipse cx="' + g.w / 2 + '" cy="15.9" rx="' + g.w * .48 + '" ry="1.1" fill="#05070B" opacity=".6"/>';
+  o += '<image y="' + top + '" width="' + g.w + '" height="' + g.h +
+       '" href="' + src + '" xlink:href="' + src + '" preserveAspectRatio="none"/>';
+  if (ride) o += '<g transform="translate(' + (glass[0] - .10) * g.w + ',' + (sill - .65) +
+    ')" fill="#121820"><path d="M-2.1 0Q-2 -1.2 -.8 -1.4A1.05 1.05 0 1 1 .8 -1.4Q2 -1.1 2.1 0Z"/></g>';
+  o += carDrv_(g, fk, top, sill);
+  o += '<ellipse class="bnandon" cx="' + g.lamp * g.w + '" cy="' + (top + .8) +
+       '" rx="1.1" ry=".55" fill="#FFEAC0"/>';
+  return o + '</g>';
 }
 
-
-
-/**
- * 運転席の窓から出ている顔（ご指示・2026/11/29）。
- *  ★顔の絵（4人）は、そのまま丸く切り抜いて出します。
- *    絵が無い方（マーク・カイト）は、黒い影の顔にします。
- *    よその人の顔を当てはめると、誰の車か分からなくなるためです。
- *  ★古い機種（iOS）では href が効かないので、xlink:href も一緒に書きます。
- *    片方しか読めない機種でも、どちらかで出ます。
- */
-function carDrv_(cx, fk, nm, g, wx0, wx1){
-  /*
-   * ★★★ 窓は ふだん閉まっていて、たまに開きます（ご指示・2026/12/03
-   *   「たまに窓が開くアクションがあった後に、顔がズームアップで出る」）。
-   *   順番は ① ガラスが下へ降りる（窓が開く）
-   *          ② 開ききってから、顔が小さく現れて 大きくなる
-   *   顔を いきなり出すと「ずっと出ている」ように見えます。
-   */
-  const body = (g && g.body) || '#F2C230';
-  const x0 = (wx0 == null ? cx - 10 : wx0), x1 = (wx1 == null ? cx + 10 : wx1);
-  const wpath = 'M' + (x0 + 1.4) + ' 4.2 L' + (x0 + 2.6) + ' -3.6 L' + x1 + ' -3.6 L' + x1 + ' 4.2 Z';
-  let o = '';
-  /* 窓の中（暗い車内）。顔のうしろに見えます */
-  o += '<path d="' + wpath + '" fill="#0D1322"/>';
-  /* ① 窓ガラス。ふだんは閉まっていて、開くときは下へ降ります */
-  o += '<g class="bnglass">' +
-       '<path d="' + wpath + '" fill="#8AA3C8" opacity=".62"/>' +
-       '<path d="M' + (x0 + 2.6) + ' 3.6 L' + (x0 + 6.4) + ' -3.2 L' + (x0 + 9) + ' -3.2 L' +
-       (x0 + 5.2) + ' 3.6 Z" fill="#FFFFFF" opacity=".22"/>' +
-       '</g>';
-  /* ② 顔。ズームは bnzoom だけで行います
-       （場所を決めている箱で大きくすると、場所がずれます）。 */
-  o += '<g class="bnface"><g class="bndrv" transform="translate(' + cx + ',0)">' +
-       '<g class="bnzoom"><g class="bnhead">';
-  if (fk) {
-    const u = (typeof sayFaceSrc === 'function') ? sayFaceSrc(fk, true) : '';
-    /*
-     * ★丸く切り抜きません（ご指示・2026/11/30）。顔の絵は すきとおっています。
-     * ★下のはしは、窓の下（y=4.2）より 下（y=5.6）まで伸ばします。
-     *   そこへ ふちをかぶせるので、窓から出ているように見えます。
-     */
-    o += '<image x="-11.3" y="-24.9" width="22.7" height="29.7" ' +
-         'preserveAspectRatio="xMidYMax meet" href="' + u + '" xlink:href="' + u + '"/>';
-  }
-  o += '</g></g></g></g>';
-  /* ドアのふち（窓わく）。窓が閉まっているときも出します
-     （顔と同時に消すと、ドアの上が欠けて見えます）。
-     顔の あとに描くので、あごが かくれます。 */
-  o += '<rect x="' + (x0 + .6) + '" y="3.9" width="' + (x1 - x0) + '" height="2.1" rx="1" fill="' + body + '"/>' +
-       '<rect x="' + (x0 + .6) + '" y="3.9" width="' + (x1 - x0) + '" height=".8" rx=".4" ' +
-       'fill="#FFFFFF" opacity=".35"/>';
-  /* 窓わくに乗せた ひじ（顔が出ているときだけ） */
-  if (fk) {
-    o += '<g class="bnface"><path d="M' + (cx + 1.6) +
-         ' 4.1 q4 -2.6 6.4 -.2 l0 .2 Z" fill="#1C2335"/></g>';
-  }
-  return o;
+/** 窓の枠は車体の写真に写っているものを使い、顔のあごだけをその枠で隠します。 */
+function carDrv_(g, fk, top, sill){
+  const [left, upperRight, lowerRight, upper] = g.win;
+  const x0 = left * g.w, x1 = lowerRight * g.w;
+  const y0 = top + upper * g.h;
+  const win = 'M' + x0 + ' ' + sill + 'L' + x0 + ' ' + y0 + 'H' + upperRight * g.w +
+    'L' + x1 + ' ' + sill + 'Z';
+  let o = '<path d="' + win + '" fill="#0D1322" opacity=".82"/>' +
+    '<g class="bnglass"><path d="' + win + '" fill="#ABC6D4" opacity=".19"/></g>';
+  if (!fk) return o;
+  const cx = (x0 + x1) / 2;
+  const u = sayFaceSrc(fk, true);
+  o += '<g class="bnface"><g class="bndrv" transform="translate(' + cx + ',' + (sill - 4.2) +
+       ')"><g class="bnzoom"><g class="bnhead">' +
+       '<image x="-11.3" y="-24.9" width="22.7" height="29.7" preserveAspectRatio="xMidYMax meet" href="' + u + '" xlink:href="' + u + '"/>' +
+       '</g></g></g></g>';
+  // あごの前に、本物のドアの縁を一部だけ再表示。窓が閉まっているときも出します。
+  const src = driveAsset_('car-' + g.art);
+  o += '<svg x="' + x0 + '" y="' + sill + '" width="' + (x1 - x0) + '" height="1.1" viewBox="' +
+    x0 + ' ' + sill + ' ' + (x1 - x0) + ' 1.1" overflow="hidden"><image y="' + top + '" width="' + g.w +
+    '" height="' + g.h + '" href="' + src + '" xlink:href="' + src + '" preserveAspectRatio="none"/></svg>';
+  // 開いたときだけ、窓に乗せたひじを描きます。
+  return o + '<g class="bnface"><path d="M' + cx + ' ' + sill +
+    'q2.4 -1.5 4.4 0Z" fill="#20252A"/></g>';
 }
-
-
-
 
 /**
  * つかまれている間に出る あせ（💦）。
@@ -3863,7 +3756,7 @@ function carDragWire_(){
     if (!svg) return;
     const r = svg.getBoundingClientRect();
     const d = { el: car, x0: e.clientX, y0: e.clientY, on: false, moved: false,
-      kx: 320 / (r.width || 1), ky: 130 / (r.height || 1), t: 0 };
+      kx: 320 / (r.width || 1), ky: svg.viewBox.baseVal.height / (r.height || 1), t: 0 };
     d.t = setTimeout(function (){ d.on = true; carGrabOn_(car); }, 300);
     carDrag_ = d;
   }, { passive: true });
@@ -4524,6 +4417,7 @@ function bnSkit_(kind){
     msec = 4200;
   } else {
     /* 映画の予告風。字が1行ずつ出て、最後に題が出ます（場面を切り替えます） */
+    box.style.setProperty('--film-street', 'url("' + driveAsset_('street-night') + '")');
     inner =
       '<div class="skmv">' +
       '<div class="sc1"><p class="m1">' + esc(skitPick_(SKIT_L1)) + '</p></div>' +
@@ -4660,7 +4554,7 @@ const BN_EVENTS = [
   { k:'bus',    n:'バス',         when:function (){ return true; } },
   { k:'police', n:'パトカー',     when:function (){ return true; } },
   { k:'moonbig',n:'大きな月',     when:function (sky){ return sky.k === 'night' || sky.k === 'deep'; } },
-  { k:'fire',   n:'屋台',         when:function (sky){ return sky.k === 'evening' || sky.k === 'night'; } }
+  { k:'fire',   n:'屋台',         when:function (sky){ return sky.k === 'eve' || sky.k === 'night'; } }
 ];
 
 /** きょうの出来事を1つ（その日の日付から決めます） */
@@ -4774,99 +4668,25 @@ function bannerSvg(area, sky, wx){
    *   ビルも車も、これまでと同じ所に立ったままです。
    */
   const TOP = -20, VH = H - TOP;
-  const hs = BN_SKYLINE[area.k] || BN_SKYLINE.umeda;
-  const lit = (sky.k === 'night' || sky.k === 'deep' || sky.k === 'dawn');
-  /* ★雨の強さ。空の色も、雨つぶの数も、これで決まります（2026/12/08） */
   const rn = bnRainLv_(wx);
   const skyA = rn.dim ? bnDim_(sky.a, rn.dim) : sky.a;
   const skyB = rn.dim ? bnDim_(sky.b, rn.dim) : sky.b;
-  let s = '<svg class="bnsvg" viewBox="0 ' + TOP + ' ' + W + ' ' + VH + '" preserveAspectRatio="none" aria-hidden="true">';
-  /* 空（雨のときは、雨量のぶん 暗くします） */
-  s += '<defs><linearGradient id="bnsky" x1="0" y1="0" x2="0" y2="1">' +
-       '<stop offset="0" stop-color="' + skyA + '"/>' +
-       '<stop offset="1" stop-color="' + skyB + '"/></linearGradient>' +
-       /* ★丸く切り抜く型は、やめました（ご指示・2026/11/30）。
-            顔の絵は すきとおっているので、そのまま置けば顔だけが出ます。 */
-       /*
-        * ★★★ 街なみと道路にも、上から下への色あいを付けます
-        *   （ご指示・2026/12/03「車、背景のイラストも もっとリアル調に」）。
-        *   のっぺりした四角の塗りだと、絵というより図形に見えていました。
-        *   色あいは ここで1度だけ決めて、ビルぜんぶで使い回します（軽いまま）。
-        */
-       '<linearGradient id="bnb1" x1="0" y1="0" x2="0" y2="1">' +
-       '<stop offset="0" stop-color="#3A4874"/><stop offset="1" stop-color="#1A2238"/></linearGradient>' +
-       '<linearGradient id="bnb2" x1="0" y1="0" x2="0" y2="1">' +
-       '<stop offset="0" stop-color="#27335A"/><stop offset="1" stop-color="#151C2E"/></linearGradient>' +
-       '<linearGradient id="bnhz" x1="0" y1="0" x2="0" y2="1">' +
-       '<stop offset="0" stop-color="' + sky.b + '" stop-opacity="0"/>' +
-       '<stop offset="1" stop-color="' + sky.b + '" stop-opacity=".55"/></linearGradient>' +
-       '<linearGradient id="bnrd" x1="0" y1="0" x2="0" y2="1">' +
-       '<stop offset="0" stop-color="#232838"/><stop offset="1" stop-color="#12151E"/></linearGradient>' +
-       '</defs>' +
-       '<rect x="0" y="' + TOP + '" width="' + W + '" height="' + VH + '" fill="url(#bnsky)"/>';
-  /* 星・月・お日さまは、広がった空の上のほうへ上げます */
-  s += '<g transform="translate(0,-58)">';
-  /* 星（夜だけ） */
-  if (sky.s > 0) {
-    const st = [[20,18],[54,30],[88,14],[131,26],[170,12],[205,30],[243,18],[280,28],[300,15],[113,40],[228,42]];
-    s += st.map(function (p, i){
-      return '<rect class="bnstar" x="' + p[0] + '" y="' + p[1] + '" width="1.6" height="1.6" ' +
-             'fill="#FFFFFF" opacity="' + sky.s + '" style="animation-delay:' + (i * .37).toFixed(2) + 's"/>';
-    }).join('');
-    /* 月 */
-    s += '<g transform="translate(276,26)"><circle r="11" fill="#F2EDE4" opacity=".92"/>' +
-         '<circle r="11" cx="5" cy="-3" fill="' + sky.a + '"/></g>';
-  } else {
-    /* 昼のお日さま */
-    s += '<circle cx="278" cy="26" r="11" fill="#FFE08A" opacity=".95"/>';
-  }
-  s += '</g>';
-  /* 遠いビル（薄い）。てっぺんに 薄い明かりを置くと、奥行きが出ます */
-  s += '<g opacity=".5">' + hs.map(function (h, i){
-    const x = i * 27 + 4, w = 22, y = GND - h * .7;
-    return '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + (GND - y) + '" fill="url(#bnb2)"/>' +
-           '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="1" fill="#55659B" opacity=".5"/>';
-  }).join('') + '</g>';
-  /* 空の底に、薄い かすみ（遠くのビルの足もとが ぼやけて見えます） */
-  s += '<rect x="0" y="' + (GND - 34) + '" width="' + W + '" height="34" fill="url(#bnhz)"/>';
-  /* 手前のビル＋窓 */
-  s += hs.map(function (h, i){
-    const x = i * 26 + 10, w = 20, y = GND - h;
-    /* 本体（上は明るく、下は暗い）＋ 左に当たる光 ＋ 右に落ちる影 ＋ 屋上 */
-    let g = '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + (GND - y) + '" fill="url(#bnb1)"/>' +
-            '<rect x="' + x + '" y="' + y + '" width="2.4" height="' + (GND - y) + '" fill="#FFFFFF" opacity=".10"/>' +
-            '<rect x="' + (x + w - 2.4) + '" y="' + y + '" width="2.4" height="' + (GND - y) +
-            '" fill="#000000" opacity=".22"/>' +
-            '<rect x="' + (x - 1) + '" y="' + (y - 1.6) + '" width="' + (w + 2) + '" height="1.6" fill="#4A5A8E"/>';
-    /* 屋上の赤い灯り（高いビルだけ。夜の街らしく見えます） */
-    if (h > 46) g += '<circle class="bnwin" cx="' + (x + w / 2) + '" cy="' + (y - 3.4) +
-                     '" r="1.3" fill="#FF6A5E" style="animation-delay:' + ((i % 5) * .9).toFixed(2) + 's"/>';
-    if (lit) {
-      for (let r = 0; r < Math.floor(h / 14); r++) {
-        for (let c = 0; c < 2; c++) {
-          const on = ((i * 7 + r * 3 + c) % 5) !== 0;
-          if (!on) continue;
-          g += '<rect class="bnwin" x="' + (x + 4 + c * 9) + '" y="' + (y + 7 + r * 14) +
-               '" width="4" height="6" fill="#E0B341" ' +
-               'style="animation-delay:' + (((i + r + c) % 9) * .7).toFixed(2) + 's"/>';
-        }
-      }
-    }
-    return g;
-  }).join('');
-  /* 名物 */
-  s += bnLandmark(area.k, sky);
-  /* ★きょうの出来事（1日に1つ・ご指示・2026/11/25） */
+  const scene = driveScene_(area, sky);
+  let s = '<svg class="bnsvg" data-sky="' + sky.k + '" viewBox="0 ' + TOP + ' ' + W + ' ' + VH + '" preserveAspectRatio="none" aria-hidden="true">';
+  s += '<defs><linearGradient id="bnsky" x2="0" y2="1"><stop stop-color="' + skyA +
+       '"/><stop offset="1" stop-color="' + skyB + '"/></linearGradient>' +
+       '<linearGradient id="bnshade" x2="0" y2="1"><stop stop-color="#07101A" stop-opacity=".38"/>' +
+       '<stop offset=".58" stop-color="#07101A" stop-opacity="0"/>' +
+       '<stop offset="1" stop-color="#04070D" stop-opacity=".16"/></linearGradient></defs>';
+  const frame = ' x="0" y="' + TOP + '" width="' + W + '" height="' + VH + '"';
+  s += '<rect' + frame + ' fill="url(#bnsky)"/><image' + frame + ' preserveAspectRatio="xMidYMax slice" href="' +
+       scene.src + '" xlink:href="' + scene.src + '"/>';
+  // 朝焼けと夕焼けは時間帯の色を残し、雨雲は雨量に従って濃くします。
+  if (scene.tint) s += '<rect' + frame + ' fill="url(#bnsky)" opacity="' + scene.tint + '"/>';
+  if (rn.dim) s += '<rect' + frame + ' fill="#344456" opacity="' + rn.dim + '"/>';
+  s += '<rect' + frame + ' fill="url(#bnshade)"/>';
   const bnEv = bnEvent_(sky, wx);
   s += bnEventSvg_(bnEv, W, GND);
-  /* 道路 */
-  s += '<rect x="0" y="' + GND + '" width="' + W + '" height="' + (H - GND) + '" fill="url(#bnrd)"/>' +
-       /* 歩道のふちと、そこに落ちる影。道と地面の境目が分かります */
-       '<rect x="0" y="' + GND + '" width="' + W + '" height="1.4" fill="#4A5366" opacity=".7"/>' +
-       '<rect x="0" y="' + (GND + 1.4) + '" width="' + W + '" height="3" fill="#000000" opacity=".28"/>';
-  s += '<g class="bnlane">' + [0,1,2,3,4,5,6,7,8,9,10].map(function (i){
-    return '<rect x="' + (i * 32) + '" y="' + (GND + 10) + '" width="16" height="2" fill="#6E7788"/>';
-  }).join('') + '</g>';
   /* ★タクシーは、きょう出ている人数だけ走らせます（ご指示・2026/11/24）。
        少しずつ ずらして出すので、団子になりません。 */
   {
@@ -4891,19 +4711,19 @@ function bannerSvg(area, sky, wx){
            押したときに、その人の顔とひとことを出すためです。 */
       s += '<g class="bncar' + (g.deco === 'gold' ? ' gold' : '') + '" data-car="' + i +
            '" data-cn="' + esc(nm) + '" data-cf="' + esc(fk) + '"' +
-           ' style="animation-delay:' + (-i * 2.1).toFixed(1) + 's;' +
+           ' style="animation-delay:' + (-3.2 - i * 2.1).toFixed(1) + 's;--park:' + (8 + i * 42) + 'px;' +
            'animation-duration:' + spd[i % spd.length] + 's">' +
            /* 指で押せる広さを、車のまわりに足します（車だけでは細すぎます） */
            /* ★つかんで動かす箱（ご指示・2026/11/30）。
                 動かすのは この中だけにします。外の g は走る動きに
                 使っているので、両方を同じところで動かすと けんかします。 */
-           '<g class="bndrag">' +
+           '<g class="bndrag"><g class="bnvehicle">' +
            /* 指で押せる広さを、車のまわりに足します（車だけでは細すぎます） */
-           '<rect x="-8" y="' + (GND - 66) + '" width="' + (g.deco === 'long' || g.deco === 'gold' ? 88 : 70) +
+           '<rect x="-8" y="' + (GND - 66) + '" width="' + (g.w * 1.72 + 12) +
            '" height="72" fill="#000000" opacity="0" pointer-events="all"/>' +
            carSvg_(g, GND - 12, fk, nm, ((dayN + i * 3) % 5) < 2) +
            carSweat_(GND - 12) +
-           '</g></g>';
+           '</g></g></g>';
     }
   }
   /*
@@ -5315,7 +5135,18 @@ async function shiftReset_(){
   try { await db.from('shifts').delete().eq('d', day); } catch (e) {}
 }
 
-/** 一番上の絵（【記録】の先頭） *//** 一番上の絵（【記録】の先頭） */
+// 時間帯の境目だけ絵を更新し、入力中のフォームと毎秒の時計をそのまま保ちます。
+function refreshDriveSky_(){
+  const svg = document.querySelector('.bncard .bnsvg');
+  const sky = bnSky(new Date().getHours());
+  if (!svg || svg.dataset.sky === sky.k) return;
+  const pos = bnPos || BN_OSAKA;
+  svg.outerHTML = bannerSvg(bnArea(pos.la, pos.lo), sky, bnWx);
+  const label = document.getElementById('bnSkyName');
+  if (label) label.textContent = sky.n;
+}
+
+/** 一番上の絵（【記録】の先頭） */
 function bannerCard(){
   const pos = bnPos || BN_OSAKA;
   const area = bnArea(pos.la, pos.lo);
@@ -5344,7 +5175,7 @@ function bannerCard(){
            前は、場所が読めているときに 読み直す手が どこにもありませんでした。 */
         '<button class="bnwhere" id="bnHere2" type="button">' +
           esc(bnWhere_(area)) + '<i>🔄</i></button>' +
-        '<span class="bnwhen">' + esc(sky.n) + '　<i id="bnClock">' +
+        '<span class="bnwhen"><span id="bnSkyName">' + esc(sky.n) + '</span>　<i id="bnClock">' +
           bnClockTxt_() + '</i></span>' +
       '</span>' +
       /* ★下に固定していた ふきだしを、ここへ移しました（同じご指示）。
@@ -5455,124 +5286,22 @@ function bannerCard(){
  *  ★時計と同じで、**1つの時計だけ**を動かします（画面を作り直しても
  *    立て直しません）。立て直すと、どんどん速くなります。
  * ================================================================ */
-/* 「ははは」が左へ流れるぶん（一番 広いとき） */
-const HF_FX_FLOW = 11;
-/* 字の大きさ。入らないときは小さくしますが、9pxより下げません
-   （暗い車内で読めなくなるため・2026/11/15 の決まり） */
-const HF_FX_MAX = 11.5;
-const HF_FX_MIN = 9;
-/* 時計とのあいだに、必ずあける余白 */
-const HF_FX_GAP = 4;
-/* 出るとき 一番 大きくなる倍率（CSS の hhfxi の scale(1.18) と そろえます。
-   1.12 と書いて 食い違っていたので、そろえました）。
-   右はしを軸に大きくなるので、**左へ 12％ ぶん広がります**。
-   ここを数に入れ忘れると、一番細い機種で 時計に1px かぶります。 */
-const HF_FX_ZOOM = 1.18;
 let hFaceT_ = 0;
+let headerGoodNext = false;
 function hFaceStart_(){
   const el = document.getElementById('hFace');
-  if (!el) return;
+  if (!el || hFaceT_) return;
   hFaceSet_();
-  if (hFaceT_) return;
-  try {
-    if (window.matchMedia &&
-        window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  } catch (e) {}
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   hFaceT_ = setInterval(hFaceSet_, 10000);
 }
 function hFaceSet_(){
   const el = document.getElementById('hFace');
   if (!el) return;
-  try {
-    const f = FACES[Math.floor(Math.random() * FACES.length)];
-    const img = el.querySelector('img'), fx = el.querySelector('.hhfx');
-    if (!img) return;
-    el.classList.remove('on');
-    /* いちど消してから出すと、ふわっと入れ替わって見えます */
-    setTimeout(function (){
-      img.src = sayFaceSrc(f.k, true);
-      img.alt = f.n;
-      el.hidden = false;
-      el.classList.add('on');
-      /* ★出すのは「ははは」だけです（ご指示・2026/12/07
-             「上部固定メニューは、ふきだしはいりません。
-               顔と、ははは、だけです」）。 */
-      /* ★「ははは」は、**顔から飛び出して**、左上へ流れながら消えます
-             （ご指摘・2026/12/07「顔からフェードイン、フェードアウト、
-               ズームインみたいな形で出てくる仕様です」）。
-           ふきだしの顔と、まったく同じ出し方（hahafx）です。
-         ★浮かせてあるので、場所を取りません（時計を押しのけません）。
-         ★出る場所が無いときは、出しません（時計に重ねないため）。 */
-      hFaceSay_(el, fx);
-    }, 180);
-  } catch (e) {}
-}
-
-/**
- * 顔から「ははは」を飛び出させます。
- *  ★3つの「は」が、顔の中から1つずつ小さく現れ、ぐっと大きくなって、
- *    左上へ流れながら消えます（ふきだしの顔と、同じ出し方です）。
- *  ★出しっぱなしにしません（3秒ほどで、ひとりでに消えます）。
- *  ★時計に重なる細い機種では、そもそも出しません。
- *    字は顔の左へ流れるので、**時計の右はしから顔の左はしまで**に
- *    入るかどうかを測ります。
- */
-function hFaceSay_(el, fx){
-  try {
-    if (!fx) return;
-    fx.classList.remove('go');
-    /* いちど外してから付け直すと、またはじめから出ます */
-    void fx.offsetWidth;
-    /*
-     * ★★★ 入らないからといって、出さないのは間違いでした
-     *   （ご指摘・2026/12/08「はははの処理はどうしたんですか…」）。
-     *   「時計に重ねない」ことだけを見て、**細い機種では1回も
-     *   出していません**でした。出ないものは、直したことになりません。
-     *
-     *   いまは **入るように縮めて、必ず出します**。
-     *   ・字は顔のまん中から出るので、顔に重なるぶんは使ってよい
-     *   ・それでも狭ければ、字を小さくする（9pxが下限）
-     *   ・左へ流れるぶんも、空いているぶんだけにする
-     */
-    const cl = document.getElementById('hclock');
-    const eb = el.getBoundingClientRect();
-    const faceW = eb.width || 26;
-    const room = cl
-      ? (eb.left - cl.getBoundingClientRect().right)
-      : 0;
-    /* 時計には、4pxの余白をあけて 絶対に重ねません */
-    const gap = Math.max(0, room - HF_FX_GAP);
-    fx.style.fontSize = '';
-    fx.style.right = '';
-    const w0 = fx.scrollWidth || 0;
-    if (!w0) return;
-    /* ①まず顔のまん中から出します。②入らなければ、顔の右はしまで下げます
-         （顔の上に重ねるぶんには、誰の邪魔にもなりません） */
-    let right = Math.round(faceW / 2);
-    let space = gap + (faceW - right);
-    const need = w0 * HF_FX_ZOOM;              /* 大きくなったときの幅 */
-    if (need > space) { right = 0; space = gap + faceW; }
-    fx.style.right = right + 'px';
-    /* ③それでも入らなければ、字を小さくします（9pxが下限） */
-    let fs = HF_FX_MAX;
-    if (need > space) fs = Math.max(HF_FX_MIN, HF_FX_MAX * space / need);
-    fx.style.fontSize = fs.toFixed(1) + 'px';
-    const w = (fx.scrollWidth || w0) * HF_FX_ZOOM;
-    /* ★字は、顔のほう（右上）へ流れて消えます（ご指摘・2026/12/08
-         「顔横から斜め右上にズームアップ、フェードインで」）。
-       段（Lv）の札には ぶつけないので、空いているぶんだけ流します。 */
-    let flow = HF_FX_FLOW;
-    try {
-      const lv = document.getElementById('lvChip');
-      if (lv && !lv.hidden) {
-        const right = eb.right - (parseFloat(fx.style.right) || 0);
-        flow = Math.max(0, Math.min(HF_FX_FLOW,
-          lv.getBoundingClientRect().left - right - HF_FX_GAP));
-      }
-    } catch (e) { flow = 0; }
-    fx.style.setProperty('--hfxX', flow.toFixed(1) + 'px');
-    fx.classList.add('go');
-  } catch (e) {}
+  const fc = pick(LOGIN_FACES) || LOGIN_FACES[0];
+  const good = headerGoodNext;
+  headerGoodNext = !good;
+  paintSpeech_(el, fc, { t: pick(good ? SAY_GOOD : SAY_BAD), good });
 }
 
 /* 場所（すでに許してくださっているときだけ、黙って読みます） */
@@ -6497,12 +6226,9 @@ const KANA_SHORT = { 'ダイスケ':'ﾀﾞｲｽｹ', 'だいすけ':'ﾀﾞｲ
      **画面に出す名札は、どこでも ﾎﾟﾝｺﾂ** にそろえます。 */
   'マーク':'ﾎﾟﾝｺﾂ', 'まーく':'ﾎﾟﾝｺﾂ', 'ポンコツ':'ﾎﾟﾝｺﾂ',
   'ﾏｰｸ':'ﾎﾟﾝｺﾂ', 'ﾎﾟﾝｺﾂ':'ﾎﾟﾝｺﾂ',
-  'ジン':'ｼﾞﾝ', 'じん':'ｼﾞﾝ', 'ジンキチ':'ｼﾞﾝ', '宮下':'ｼﾞﾝ' };
+  'ジンキチ':'ｼﾞﾝｷﾁ', 'ジン':'ｼﾞﾝ', 'じん':'ｼﾞﾝ', '宮下':'ｼﾞﾝ' };
 function kana(v){
-  const t = String(v == null ? '' : v).trim();
-  if (KANA_SHORT[t]) return KANA_SHORT[t];
-  for (const k in KANA_SHORT) if (t.indexOf(k) !== -1) return KANA_SHORT[k];
-  return t.length > 4 ? t.slice(0, 4) : t;
+  return hanName_(v);
 }
 
 /* ------------------------------------------------------------
@@ -7082,7 +6808,7 @@ function spotSet(v){ spotOn = !!v; try { localStorage.setItem(SPOT_KEY, v ? '1' 
 let buzzData = null;
 async function buzzLoad(){
   try {
-    const r = await fetch('data/buzz.json', { cache: 'no-store' });
+    const r = await fetch(webAssetPath('data/buzz.json'), { cache: 'no-store' });
     buzzData = r.ok ? await r.json() : null;
   } catch (e) { buzzData = null; }
 }
@@ -7887,6 +7613,7 @@ function mapBoot(){
 
 /** これ未満の件数は「平均」と呼ばない（1件は、たまたまの1本） */
 const HOT_MIN_N = 3;
+let hotOrder = 'fare';
 /** いまの時刻から、前後どれだけを「いま」とみなすか（時間） */
 const HOT_WIN = 1;
 
@@ -7975,6 +7702,7 @@ function isLeave_(r){ return /離脱/.test(String((r && r.note) || '')); }
  *   引いた結果が 16時より前になることは、まずありません。
  */
 function hotQueueAt_(r){
+  if (isUnk(r.dep)) return null;
   const dep = +r.dep;
   if (!isFinite(dep)) return null;
   if (isUnk(r.wait)) return dep;             /* 待ちが不明なら、乗せた時刻のまま */
@@ -8048,7 +7776,7 @@ function hotGroup(rs){
  */
 function hotPick(c, win, sameKind, rows){
   const R = (rows || visible()).filter(function (r){
-    if (!r.place) return false;
+    if (!r.place || !r.date || (c.date && r.date > c.date)) return false;
     if (sameKind && dayKind(r.date) !== c.kind) return false;
     if (isUnk(r.dep)) return false;      // 時刻が不明なものは、見当に使えない
     /* ★「乗せた時刻」ではなく「並び始めた時刻」で数えます
@@ -8069,7 +7797,7 @@ function hotPick(c, win, sameKind, rows){
  */
 function hotBest(c, rows){
   const plan = [
-    { win: HOT_WIN,     kind: true,  basis: c.kind + 'の夜・' + Math.floor(c.h % 24) + '時台の記録' },
+    { win: HOT_WIN,     kind: true,  basis: c.kind + 'の夜・' + fmtT(c.h % 24) + 'の前後1時間' },
     { win: HOT_WIN + 1, kind: true,  basis: c.kind + 'の夜・前後2時間の記録' },
     { win: HOT_WIN + 1, kind: false, basis: '曜日を問わず・前後2時間の記録' }
   ];
@@ -8112,7 +7840,7 @@ function hotPlan(c, rows){
   const out = [];
   for (let h = HOT_PLAN_FROM; h <= HOT_PLAN_TO; h++) {
     const cc = { h: h, date: c.date, kind: c.kind };
-    const g = hotPick(cc, HOT_WIN, true, rows).filter(function (x){ return x.n >= HOT_MIN_N; });
+    const g = hotPick(cc, HOT_WIN, true, rows).filter(function (x){ return x.fn >= HOT_MIN_N; });
     out.push({ h: Math.floor(h % 24), hh: h, top: g[0] || null });
   }
   return out;
@@ -8120,21 +7848,21 @@ function hotPlan(c, rows){
 
 /**
  * 近ごろの記録だけを拾う（ご指示・2026/11/12）。
- *   ・この1か月（45日前まで）
+ *   ・直近45営業日（当日を含む45日間）
  *   ・去年の同じ月
  * ★月が変われば、人の出方も変わります。
  *   1年ぶんを平らにならすと、いまの夜には当てはまりません。
- * ★足りなければ、呼んだ側で全期間に広げます（広げたことは画面に書きます）。
+ * ★足りなければ、呼んだ側で選択期間の全体に広げます（広げたことは画面に書きます）。
  */
 function hotSeason(now){
-  const d = now || new Date();
-  const a0 = d.getTime() - 45 * 864e5;
-  const ly = (d.getFullYear() - 1) + '-' + pad(d.getMonth() + 1);
+  const end = hotNow(now).date;
+  const [year, month, day] = end.split('-').map(Number);
+  const from = new Date(year, month - 1, day - 44);
+  const start = from.getFullYear() + '-' + pad(from.getMonth() + 1) + '-' + pad(from.getDate());
+  const lastYearMonth = (year - 1) + '-' + pad(month) + '-';
   return visible().filter(function (r){
-    const v = String(r.date || '');
-    if (v.indexOf(ly) === 0) return true;
-    const t = new Date(+v.slice(0, 4), +v.slice(5, 7) - 1, +v.slice(8, 10)).getTime();
-    return !isNaN(t) && t >= a0;
+    const date = String(r.date || '');
+    return (date >= start && date <= end) || date.startsWith(lastYearMonth);
   });
 }
 
@@ -8767,26 +8495,37 @@ function hotNowCard_(now){
   try {
     const c = hotNow(now);
     const cc = { h: c.ah, date: c.date, kind: c.kind };
-    /* まず「この1か月＋去年の同じ月」で見て、足りなければ全期間に広げます */
+    /* 直近45日・前年同月を優先し、足りなければ選んだ期間内で広げます */
     const sel = hotSeason(now);
     let got = hotBest(cc, sel), near = true;
     if (!got || !got.rows.length) { got = hotBest(cc); near = false; }
     if (!got || !got.rows.length) return '';      /* 出せないので、出しません */
-    const when = near ? 'この1か月＋去年の同じ月' : '全期間';
-    const cards = got.rows.slice(0, 3).map(function (x, i){
+    const when = near ? periodLabel() + 'のうち直近45日・前年同月' : periodLabel();
+    const waitRows = got.rows.filter(x => x.wn >= HOT_MIN_N);
+    const canCompare = waitRows.some(x => x.wmed !== waitRows[0].wmed);
+    const waitFirst = canCompare && hotOrder === 'wait';
+    const ranked = waitFirst
+      ? waitRows.sort((a, b) => a.wmed - b.wmed || b.wn - a.wn || b.avg - a.avg)
+      : got.rows;
+    const order = canCompare
+      ? '<div class="chips hotorder" role="group" aria-label="候補の並び順">' +
+        [['fare', '平均運賃が高い順'], ['wait', '待ちが短い順']].map(([key, label]) =>
+          '<button type="button" class="chip' + (hotOrder === key ? ' on' : '') +
+          '" data-hotorder="' + key + '" aria-pressed="' + (hotOrder === key) + '">' +
+          label + '</button>').join('') + '</div>'
+      : '';
+    const cards = ranked.slice(0, 3).map(function (x, i){
+      const fare = yen(x.avg);
+      const wait = x.wn ? Math.round(x.wmed) + '分' : UNK;
+      const detail = waitFirst
+        ? '待ちあり ' + x.wn + '件・平均 ' + fare + '（金額あり' + x.fn + '件）'
+        : '金額あり ' + x.fn + '件／' + x.n + '件・待ち ' + wait + (x.wn ? '（' + x.wn + '件）' : '');
       return '<a class="hotc' + (i === 0 ? ' top' : '') + '" href="' + hotMap(x.p) +
         '" target="_blank" rel="noopener">' +
-        '<small>' + (i + 1) + '位' + (i === 0 ? '　一番濃い' : '') + '</small>' +
-        '<b>' + esc(x.p) + '</b>' +
-        '<div class="hv"><i>1本の平均</i>' + (x.fn ? yen(x.avg) : UNK) + '</div>' +
-        /* ★根拠の件数は「金額の分かっている本数」です。
-             待ちは **中央値**（ご指摘・2026/12/08）。 */
-        '<div class="hs">金額あり ' + x.fn + '件／' + x.n + '件・待ち ' +
-          (x.wn ? Math.round(x.wmed) + '分' : UNK) +
-          /* ★並んで乗せられた割合（ご指摘・2026/12/08）。
-               「離脱」の記録がある乗り場だけに出します。 */
-          (x.got == null ? ''
-            : '<br>並んで乗せられた ' + x.got + 'パーセント（' +
+        '<small>' + (i + 1) + '位</small><b>' + esc(x.p) + '</b>' +
+        '<div class="hv"><i>' + (waitFirst ? '待ち中央値' : '1本の平均') + '</i>' +
+          (waitFirst ? wait : fare) + '</div><div class="hs">' + detail +
+          (x.got == null ? '' : '<br>並んで乗せられた ' + x.got + 'パーセント（' +
               x.n + '／' + x.wait_n + '回）') + '</div>' +
         '<span class="mini">📍 地図</span></a>';
     }).join('');
@@ -8794,10 +8533,10 @@ function hotNowCard_(now){
          （乗務前に見ると「09:26 平日の夜」となって、おかしく読めるため）。 */
     return '<div class="card"><h2>いま 並ぶとよい所' +
       '<span class="nowk">' + esc(c.kind) + 'の夜</span></h2>' +
-      /* ★何の順かを、題のすぐ下に書きます（ご指摘・2026/12/08
-           「見出しのほうが強くなっています」）。 */
-      '<p class="note">この時間に<b>並び始めた</b>記録・1本の平均運賃が高い順です。' +
-      '待ちは中央値（まん中の値）です。</p>' +
+      order + '<p class="note">' +
+      (canCompare ? '' : '1本の平均運賃が高い順です。') +
+      (waitFirst ? '待ちが分かる記録3件以上。' : '') +
+      '待ちは離脱も含む中央値です。待ち不明は乗車時刻で集計します。</p>' +
       (c.early ? '<p class="note">乗務前なので、' + HOT_FROM + '時台から見ています。</p>' : '') +
       '<div class="hot">' + cards + '</div>' +
       '<p class="note">根拠：' + esc(got.basis) + '（' + esc(when) + '）' +
@@ -8812,14 +8551,14 @@ function paneHot(now){
   // ★見当を引くときは ah（乗務の時間でなければ18時台）を使います
   const cc = { h: c.ah, date: c.date, kind: c.kind };
 
-  /* ★まず「この1か月＋去年の同じ月」の記録で見ます（ご指示・2026/11/12）。
-       足りなければ全期間に広げ、広げたことを画面に書きます。 */
+  /* ★まず「直近45日・前年同月」の記録で見ます（ご指示・2026/11/12）。
+       足りなければ選択期間内で広げ、広げたことを画面に書きます。 */
   const sel = hotSeason(now);
   let got = hotBest(cc, sel), near = true;
   if (!got.rows.length) { got = hotBest(cc); near = false; }
   const plan = hotPlan(cc, near ? sel : null);
   const mx = Math.max.apply(null, got.rows.map(function (x){ return x.avg; }).concat([1]));
-  const when = near ? 'この1か月＋去年の同じ月' : '全期間';
+  const when = near ? periodLabel() + 'のうち直近45日・前年同月' : periodLabel();
 
   /*
    * ★並びは、まーく様のご指示のとおりです（2026/11/13）。
@@ -8846,7 +8585,7 @@ function paneHot(now){
    */
   const clock = '<div class="card"><h2>' + esc(fmtD(c.date)) + ' ' + esc(c.clock) +
     '<span class="nowk">' + esc(c.kind) + 'の夜</span></h2>' +
-    '<p class="note">いまの時刻に合わせた、いま行くとよい所です。' +
+    '<p class="note">いまの時刻に合わせた、並び始めの実績です。1本の平均運賃が高い順です。待ちは中央値です。' +
     (c.early ? '（乗務前なので ' + HOT_FROM + '時台から）' : '') +
     '記録からの傾向です。</p>' +
     filterChips();
@@ -8880,23 +8619,23 @@ function paneHot(now){
   const cards = got.rows.slice(0, 3).map(function (x, i){
     return '<a class="hotc' + (i === 0 ? ' top' : '') + '" href="' + hotMap(x.p) +
       '" target="_blank" rel="noopener">' +
-      '<small>' + (i + 1) + '位' + (i === 0 ? '　一番濃い' : '') + '</small>' +
+      '<small>' + (i + 1) + '位' + '</small>' +
       '<b>' + esc(x.p) + '</b>' +
       '<div class="hv"><i>1本の平均</i>' + (x.fn ? yen(x.avg) : UNK) + '</div>' +
       /* ★同じ「平均」を2つ並べないようにしました（2026/11/17）。
            上の数と下の数が 違っていて、どちらを見ればよいのか
            分からない形になっていました。 */
-      '<div class="hs">' + x.n + '件・待ち ' +
-        (x.wn ? Math.round(x.wait) + '分' : UNK) + '</div>' +
+      '<div class="hs">金額あり ' + x.fn + '件／' + x.n + '件・待ち ' +
+        (x.wn ? Math.round(x.wmed) + '分（' + x.wn + '件）' : UNK) + '</div>' +
       '<span class="mini">📍 地図</span></a>';
   }).join('');
 
   const bars = got.rows.slice(0, 8).map(function (x){
     return '<tr><td><button class="pmore" type="button" data-midp="' + esc(x.p) + '">' +
-      esc(x.p) + '<i>›</i></button></td><td class="n">' + x.n + '</td>' +
+      esc(x.p) + '<i>›</i></button></td><td class="n">' + x.fn + '</td>' +
       '<td class="n" style="color:var(--meter)">' + (x.fn ? yen(x.avg) : UNK) + '</td>' +
       '<td><div class="bar" style="width:' + Math.max(3, x.avg / mx * 100) + '%"></div></td>' +
-      '<td class="n">' + (x.wn ? Math.round(x.wait) + '分' : UNK) + '</td></tr>';
+      '<td class="n">' + (x.wn ? Math.round(x.wmed) + '分' : UNK) + '</td></tr>';
   }).join('');
 
   return clock +
@@ -8906,8 +8645,8 @@ function paneHot(now){
     '</div>' +
     hotPlanCard(plan, c.early, c.early ? -1 : Math.floor(c.h)) +
     '<div class="card"><h2>いまの時間帯に強い乗り場</h2>' +
-    '<div class="scroll"><table><thead><tr><th>場所</th><th class="n">件</th>' +
-    '<th class="n">1本の平均</th><th style="width:34%"></th><th class="n">待ち</th>' +
+    '<div class="scroll"><table><thead><tr><th>場所</th><th class="n">金額あり</th>' +
+    '<th class="n">1本の平均</th><th style="width:15%"></th><th class="n">待ち中央値</th>' +
     '</tr></thead><tbody>' + bars + '</tbody></table></div></div>' +
     /* ★天気と雨雲は、行き先のあとに回します（ご指摘・2026/11/24）。
          開いてすぐ見たいのは「どこへ行くか」です。 */
@@ -8948,7 +8687,7 @@ function hotPlanCard(plan, early, nowH){
       const head = '<small>' + (isNow ? 'いま' : s.h + '時台') + '</small>';
       return '<a class="pl' + (isNow ? ' now' : '') + '" href="' + hotMap(s.top.p) +
         '" target="_blank" rel="noopener">' + head +
-        '<b>' + esc(s.top.p) + '</b><span>平均 ' + yen(s.top.avg) + '・' + s.top.n + '件</span></a>';
+        '<b>' + esc(s.top.p) + '</b><span>平均 ' + yen(s.top.avg) + '・金額あり' + s.top.fn + '件</span></a>';
     }).join('') + '</div></div>';
 }
 
@@ -9310,7 +9049,7 @@ function userLegend(R){
     const rs = R.filter(r => r.user_id === u);
     const ds = [...new Set(rs.map(r => r.date).filter(Boolean))].sort();
     const cls = [...new Set(rs.map(r => dayCls(r.date)).filter(Boolean))];
-    const nm = names[u] ? names[u] : ('不明' + (unk > 1 ? (++k) : ''));
+    const nm = names[u] ? hanName_(names[u]) : ('不明' + (unk > 1 ? (++k) : ''));
     return { u: u, nm: nm, n: rs.length, dn: ds.length,
              from: ds[0] || '', to: ds[ds.length - 1] || '',
              wd: cls.map(function (c){ return DCLS_N[c] || ''; }).filter(Boolean) };
@@ -9707,18 +9446,8 @@ function bandBar(o, big){
     BANDS.map(function (b){
       const p = bandPct(o, b.k);
       if (!p) return '';
-      /*
-       * ★数字は、その色の幅に入るときだけ出します（2026/11/13）。
-       *   前は「12%より多ければ出す」という割合で決めていました。
-       *   細い機種（320px）では 14.3% でも 22px しかなく、
-       *   「14.3%」の字（約30px）が帯からはみ出して切れていました。
-       *   画面の広さから、入る幅があるかどうかで決めます。
-       */
-      const barW = Math.max(150,
-        (typeof window !== 'undefined' ? window.innerWidth : 390) - 64);
-      const need = 34 / barW * 100;
-      return '<span style="width:' + p + '%;background:' + b.c + '">' +
-             (p >= need ? p + '%' : '') + '</span>';
+      return '<span style="width:' + p + '%;background:' + b.c + '"><i>' +
+             p + '%</i></span>';
     }).join('') + '</div>';
 }
 
@@ -9737,7 +9466,7 @@ function bandRow(label, o, avg){
 
 /* その組の平均金額（不明は外す） */
 function bandAvg(rs){
-  const f = rs.filter(hasFare);
+  const f = rs.filter(r => hasFare(r) && !isLeave_(r));
   return f.length ? f.reduce((a,r) => a + (+r.fare || 0), 0) / f.length : 0;
 }
 
@@ -9812,18 +9541,35 @@ function longRank(rs){
  *   選んだ乗り場に出すものが無いとき、行き止まりにしないためです。
  *   「ここなら出せます」と、そのまま押せる形で並べます。
  */
+function bestHourRows_(rs){
+  const byHour = new Map();
+  for (const r of rs) {
+    const start = hotQueueAt_(r);
+    if (start == null) continue;
+    const hour = Math.floor(start <= 6 ? start + 24 : start);
+    if (!byHour.has(hour)) byHour.set(hour, []);
+    byHour.get(hour).push(r);
+  }
+  return [...byHour.keys()].sort((a, b) => a - b).map(function (h){
+    const rows = [h - 1, h, h + 1].flatMap(hour => byHour.get(hour) || []);
+    const o = bandCount(rows);
+    return { h, o, L: bandPctL(o), avg: bandAvg(rows) };
+  }).filter(row => row.o.n >= HOT_MIN_N);
+}
+
 function bestReady_(D, cnt){
-  const out = [];
-  Object.keys(cnt || {}).forEach(function (p){
-    if (cnt[p] < HOT_MIN_N) return;             // そもそも足りない
-    const rs = D.filter(function (r){ return r.place === p; });
-    const hs = [...new Set(rs.map(function (r){ return Math.floor(r.dep); }))];
-    for (let i = 0; i < hs.length; i++) {
-      const t = rs.filter(function (r){ return Math.abs(Math.floor(r.dep) - hs[i]) <= 1; });
-      if (bandCount(t).n >= HOT_MIN_N) { out.push({ p: p, n: cnt[p] }); return; }
-    }
-  });
-  return out.sort(function (x, y){ return y.n - x.n; });
+  const groups = new Map();
+  for (const r of D) {
+    if (!r.place || cnt[r.place] < HOT_MIN_N) continue;
+    if (!groups.has(r.place)) groups.set(r.place, []);
+    groups.get(r.place).push(r);
+  }
+  const ready = [];
+  for (const [p, records] of groups) {
+    const rows = bestHourRows_(records);
+    if (rows.length) ready.push({ p, n: cnt[p], rows });
+  }
+  return ready.sort((a, b) => b.n - a.n);
 }
 
 function bestTimeCard(D, noFilt){
@@ -9846,13 +9592,8 @@ function bestTimeCard(D, noFilt){
   const pick = (bestPlace && cnt[bestPlace]) ? bestPlace
              : (ready.length ? ready[0].p : list[0]);
 
-  const rs = D.filter(r => r.place === pick);
-  const hs = [...new Set(rs.map(r => Math.floor(r.dep)))].sort((a2, b2) => a2 - b2);
-  const rows = hs.map(function (h){
-    const t = rs.filter(r => Math.abs(Math.floor(r.dep) - h) <= 1);
-    const o = bandCount(t);
-    return { h: h, o: o, L: bandPctL(o), avg: bandAvg(t), n: t.length };
-  }).filter(x => x.o.n >= HOT_MIN_N);
+  const selected = ready.find(item => item.p === pick);
+  const rows = selected ? selected.rows : [];
 
   /* ★プルダウンのほかに、字でも探せるようにします（ご指示・2026/11/13
        「この乗り場は何時が良いか、も検索候補機能を追加してください」）。 */
@@ -9930,7 +9671,7 @@ function bestTimeCard(D, noFilt){
         '／' + top.o.n + '件</span>' +
     '</div>' +
     '<div class="btlist">' + body + '</div>' +
-    '<p class="note">時刻の順。数字はロング率（パーセント）。' +
+    '<p class="note">並び始めた時間帯の順。待ち不明は乗車時刻で集計。数字はロング率です。' +
       '前後1時間をふくめて数え、3件未満は出しません。' +
       '<button class="howbtn" type="button" data-how="best">計算方法</button></p>' +
     '<div class="legend">' + BANDS.map(bd => '<span><i style="background:' + bd.c + '"></i>' + bd.n + '</span>').join('') + '</div></div>';
@@ -10023,13 +9764,17 @@ function hourPop_(h){
   const H = [];
   H.push('<div class="mprow"><b>記録</b><span>' + (rows.length) + '件（金額の入ったもの ' +
     o.n + '件' + (o.unk ? '・不明 ' + o.unk + '件' : '') + '）</span></div>');
-  H.push('<div class="mprow"><b>1本の平均</b><span>' + yen(bandAvg(rows)) +
-    '（金額の入った ' + o.n + '件）</span></div>');
-  H.push('<div class="mprow"><b>ミドル以上</b><span>' +
-    (o.n ? (mid * 100 / o.n).toFixed(1) : '0.0') + 'パーセント・¥5,000以上（' +
-    mid + '／' + o.n + '件）</span></div>');
-  H.push('<div class="mprow"><b>ロング</b><span>' + bandPctL(o) +
-    'パーセント・¥10,000以上（' + ((o.L || 0) + (o.LL || 0)) + '／' + o.n + '件）</span></div>');
+  if (o.n) {
+    H.push('<div class="mprow"><b>1本の平均</b><span>' + yen(bandAvg(rows)) +
+      '（金額の入った ' + o.n + '件）</span></div>');
+    H.push('<div class="mprow"><b>ミドル以上</b><span>' +
+      (mid * 100 / o.n).toFixed(1) + 'パーセント・¥5,000以上（' +
+      mid + '／' + o.n + '件）</span></div>');
+    H.push('<div class="mprow"><b>ロング</b><span>' + bandPctL(o) +
+      'パーセント・¥10,000以上（' + ((o.L || 0) + (o.LL || 0)) + '／' + o.n + '件）</span></div>');
+  } else {
+    H.push('<p class="note">金額が分かる乗車は0件です。</p>');
+  }
   {
     const w = rows.filter(function (r){ return !isUnk(r.wait); }).map(function (r){ return +r.wait; });
     H.push('<div class="mprow"><b>待ち（まん中の値）</b><span>' +
@@ -10050,8 +9795,9 @@ function hourPop_(h){
     const ks = Object.keys(cnt).sort(function (a, b){ return cnt[b].length - cnt[a].length; });
     H.push('<p class="mdef">この時間の乗り場</p>');
     ks.slice(0, 3).forEach(function (k){
+      const known = bandCount(cnt[k]).n;
       H.push('<div class="mprow"><b>' + esc(k) + '</b><span>' + cnt[k].length +
-        '件・平均 ' + yen(bandAvg(cnt[k])) + '</span></div>');
+        '件・平均 ' + (known ? yen(bandAvg(cnt[k])) : '不明') + '</span></div>');
     });
     if (ks.length > 3) H.push('<p class="note">ほかに ' + (ks.length - 3) + 'か所あります。</p>');
   }
@@ -10102,11 +9848,15 @@ function midPlacePop_(p){
   const g = gotPct(x.o);
   const H = [];
   H.push('<p class="mdef">ミドル以上＝¥5,000以上（ミドル＋ロング）</p>');
-  H.push('<div class="mprow"><b>ミドル以上</b><span>' + x.pct.toFixed(1) +
-    'パーセント（' + ((x.o.M || 0) + (x.o.L || 0) + (x.o.LL || 0)) + '／' + x.o.n + '件）</span></div>');
-  H.push('<div class="mprow"><b>ロング</b><span>' + bandPctL(x.o) +
-    'パーセント・¥10,000以上（' + ((x.o.L || 0) + (x.o.LL || 0)) + '／' + x.o.n + '件）</span></div>');
-  H.push('<div class="mprow"><b>1本の平均</b><span>' + yen(x.avg) + '</span></div>');
+  if (x.o.n) {
+    H.push('<div class="mprow"><b>ミドル以上</b><span>' + x.pct.toFixed(1) +
+      'パーセント（' + ((x.o.M || 0) + (x.o.L || 0) + (x.o.LL || 0)) + '／' + x.o.n + '件）</span></div>');
+    H.push('<div class="mprow"><b>ロング</b><span>' + bandPctL(x.o) +
+      'パーセント・¥10,000以上（' + ((x.o.L || 0) + (x.o.LL || 0)) + '／' + x.o.n + '件）</span></div>');
+    H.push('<div class="mprow"><b>1本の平均</b><span>' + yen(x.avg) + '</span></div>');
+  } else {
+    H.push('<p class="note">金額が分かる乗車は0件です。</p>');
+  }
   H.push('<div class="mprow"><b>待ち（まん中の値）</b><span>' +
     (x.wn ? Math.round(x.wmed) + '分（' + x.wn + '件）' : '不明') + '</span></div>');
   if (g != null) {
@@ -10121,7 +9871,7 @@ function midPlacePop_(p){
   H.push('<div class="actions"><a class="btn sub" href="' + esc(mapUrl(p)) +
     '" target="_blank" rel="noopener">📍 地図</a></div>');
   if (x.o.unk) H.push('<p class="note">金額が「不明」の記録 ' + x.o.unk +
-    '件は、どの数にも入れていません。</p>');
+    '件は、ロング率と平均運賃から除いています。</p>');
   popBox_(p, H.join(''));
 }
 
@@ -10160,7 +9910,7 @@ function dataWhat_(rs, hr, shown){
   const o = bandCount(rs);
   const pl = {};
   rs.forEach(function (r){ if (r.place) pl[r.place] = 1; });
-  const unk = rs.length - o.n;
+  const unk = o.unk;
   const day = (DAY_CHIPS.filter(function (d){ return d.k === onlyDay; })[0] || {}).n || 'すべて';
   const li = function (k, v){
     return '<li><b>' + esc(k) + '</b><span>' + esc(v) + '</span></li>';
@@ -10184,7 +9934,8 @@ function dataWhat_(rs, hr, shown){
      ★字は、できるだけ短くします（ご指示・2026/12/06
        「必要最低限に文字数を極限まで減らして」）。中身は落としません。 */
   o2 += li('数えた記録', o.n + '件（乗り場' + Object.keys(pl).length +
-    (shown == null ? '' : '・3件以上' + shown) + (unk > 0 ? '・不明' + unk + '除く' : '') + '）');
+    (shown == null ? '' : '・3件以上' + shown) + (unk > 0 ? '・不明' + unk + '除く' : '') +
+    (o.lv ? '・離脱' + o.lv + '除く' : '') + '）');
   /* 見出しの行に、一番 大事な2つ（期間・件数）だけ出しておきます */
   const head = periodLabel() + '／' + o.n + '件';
   return '<details class="dwrap"><summary>≡ この表のもと' +
@@ -10681,14 +10432,14 @@ let gasInfo = null;
 let gasStat = null;
 async function gasLoad(){
   try {
-    const r = await fetch('data/gas.json', { cache: 'no-store' });
+    const r = await fetch(webAssetPath('data/gas.json'), { cache: 'no-store' });
     if (r.ok) gasInfo = await r.json();
   } catch (e) { gasInfo = null; }
   /* ★仕組みの様子（ご質問・2026/11/15
        「Googleスクリプトのページを、webサイトの方にも表示させることは
          できないのでしょうか」）。無くても、ほかは動きます。 */
   try {
-    const r2 = await fetch('data/status.json', { cache: 'no-store' });
+    const r2 = await fetch(webAssetPath('data/status.json'), { cache: 'no-store' });
     if (r2.ok) gasStat = await r2.json();
   } catch (e) { gasStat = null; }
   gasPoke();
@@ -11159,7 +10910,7 @@ function whenPane(cat, title, label, lead, test, noLead){
     const rows2 = fat.slice().sort(function (a2, b2){ return b2.n - a2.n; });
     return '<div class="card"><h2>' + esc(label) + 'べつの まとめ</h2>' +
       '<p class="note">件数の多い順。時間は、一番よく出る時間帯です。</p>' +
-      '<div class="tblwrap"><div class="scroll tbl"><table><thead><tr>' +
+      '<div class="tblwrap"><div class="scroll tbl fit"><table><thead><tr>' +
       '<th>' + esc(label) + '</th><th class="n">件</th><th class="n">時間</th>' +
       '<th class="n">1本の平均</th><th>曜日</th></tr></thead><tbody>' +
       rows2.map(function (o){
@@ -11680,7 +11431,7 @@ function mnRides_(R){
       '</div>');
   });
   if (L.length > 300) H.push('<p class="note">新しいものから300件まで出しています。</p>');
-  return '<div class="card mncard">' + H.join('') + '</div>';
+  return '<div class="card mncard"><div class="mnride-list">' + H.join('') + '</div></div>';
 }
 
 /** ③ 付け待ち（回数と、時間帯べつの待ち時間） */
@@ -12690,12 +12441,12 @@ const CALC_MIN = '1つの乗り場で3件そろわないものは出していま
 
 const CALC_HELP = {
   'いまの時間帯に強い乗り場':
-    ['数えているもの … いまの時刻の前後1時間に出発した記録です。',
+    ['数えているもの … 並び始めがいまの前後1時間の記録です。待ち不明のときは乗車時刻を使います。',
      '曜日は、金土の夜・日曜の夜・平日の夜で分けています。',
      '同じ曜日で足りないときは前後2時間、それでも足りないときは',
      '曜日を問わずに広げます。広げたときは、表の下に書いています。',
      '1本の平均 … 金額の分かっている記録の合計 ÷ その本数です。',
-     '待ち … 待ちの分かっている記録の平均です。',
+     '待ち … 待ち分数が分かる記録（離脱を含む）の中央値です。',
      '並び … 1本の平均が高い順です。',
      CALC_MIN, CALC_UNK],
   '時間帯ごとの狙い目（夜ぜんたい）':
@@ -12708,12 +12459,12 @@ const CALC_HELP = {
      'それより前に1件でもあれば、新しいとは見ません。',
      CALC_MIN],
   '乗り場別オススメ時間帯':
-    ['選んだ乗り場の記録を、出発の時刻で分けています。',
+    ['選んだ乗り場に並び始めた時間帯で集計。待ち不明は乗車時刻を使います。',
      '乗り場ごとでは件数が少ないので、前後1時間をふくめて数えます。',
      'ロング率 … ロング（¥10,000以上）の本数 ÷ 金額の分かった本数。',
      '平均 … 金額の分かっている記録の平均です。',
      '並び … 時刻の順です。強い順ではありません。',
-     '一番よい時間 … ロング率の高い順、同じならロングの平均が高いほう。',
+     '一番よい時間 … ロング率の高い順、同じなら1本の平均運賃が高いほう。',
      CALC_MIN, CALC_UNK],
   'ロングが出やすい所と時間':
     ['ワンメーター … ¥999以下　ショート … ¥1,000〜4,999',
@@ -12815,8 +12566,8 @@ function calcPopup(title, lines, suffix){
   box.addEventListener('click', function (e){ if (e.target === box) close(); });
 }
 
-function foldWire(){
-  document.querySelectorAll('#panesTop .card > h2, #ktop > h2, #panes .card > h2')
+function foldWire(scope = document){
+  scope.querySelectorAll('#panesTop .card > h2, #ktop > h2, #panes .card > h2')
     .forEach(function (h){
       const card = h.parentElement;
       if (!card) return;
@@ -13156,18 +12907,10 @@ const CLK_W = ['日', '月', '火', '水', '木', '金', '土'];
  *   ・時計と顔のあいだに、「ははは」の出る場所が残ること
  */
 let clkSec_ = null;
-const CLK_SEC_ROOM = 10;      /* 「ははは」が9pxで出るのに要る空き */
 function clkFits_(){
-  try {
-    const el = document.getElementById('hclock');
-    if (!el) return false;
-    const hm = el.parentElement;
-    if (hm && hm.scrollWidth > hm.clientWidth + 0.5) return false;
-    const fc = document.getElementById('hFace');
-    if (!fc || fc.hidden) return true;
-    return (fc.getBoundingClientRect().left -
-            el.getBoundingClientRect().right) >= CLK_SEC_ROOM;
-  } catch (e) { return false; }
+  const el = document.getElementById('hclock');
+  if (!el) return false;
+  return el.scrollWidth <= el.clientWidth + 1;
 }
 function clockTick_(){
   try {
@@ -14268,27 +14011,35 @@ if (typeof document !== 'undefined' && document.addEventListener) {
  *    乗務員が知りたいのは、客が出てくる時刻だからです。
  * ============================================================ */
 let evData = null;
+let evReadFailed = false;
 const EV_KEY = 'tsukemachi.ev.hide';     // 「今日はもう表示しない」を覚える所
 
 async function loadEv(quiet){
   try {
-    const res = await fetch('data/events.json', { cache: 'no-store' });
+    const res = await fetch(webAssetPath('data/events.json'), { cache: 'no-store' });
     if (!res.ok) throw new Error('status ' + res.status);
-    evData = await res.json();
-  } catch (e) { evData = { at:'', days:[] }; }
+    const feed = await res.json();
+    if (!Array.isArray(feed?.days)) throw new Error('イベントの日別情報がありません');
+    evData = feed;
+    evReadFailed = false;
+  } catch (e) { evReadFailed = true; }
   /* ★【更新】から呼ばれたときは、まん中の箱を出しません（ご指示・2026/11/13
        「天気の更新の時にポップアップのイベント表示が出るのはおかしいので、
          天気の更新の際にポップアップを出すのはやめてください」）。
        押したのは天気の取り直しなので、イベントの箱が出ると邪魔になります。 */
   if (!quiet) evBoot(); else evDotOnly_();
   if (tab === 'ev') render();
+  if (tab === 'in') refreshShiftOutlook();
 }
 
-/** きょうのぶん（無ければ、一番上の日） */
+/** 受け取った日付をそのまま使い、古い夜の催しを今夜の候補に混ぜない。 */
+function evForDate(date){
+  return evData?.days.find(day => day?.d === date && Array.isArray(day.list)) || null;
+}
+
 function evToday(){
-  if (!evData || !evData.days || !evData.days.length) return null;
   const t = evNight();
-  return evData.days.filter(d => d.d === t)[0] || evData.days[0];
+  return evForDate(t);
 }
 
 /*
@@ -14691,8 +14442,14 @@ function paneEv(){
        （ご指示・2026/11/11「今日のお知らせをオフにした人も
          再度見れる形にしてください」）。 */
   const hid = evHiddenToday();
+  if (!d) {
+    const reason = evReadFailed ? 'イベント情報を取得できませんでした。' :
+      (evData ? 'この営業日のイベント情報はまだ届いていません。' : 'イベント情報を読み込んでいます。');
+    return leadCard('ev') + `<div class="card"><h2>${esc(fmtD(evNight()))} のイベント</h2>
+      <p class="note">${reason}${at ? ' 最終取得 ' + esc(at) : ''}</p></div>` + evNextCard();
+  }
   return leadCard('ev') + `<div class="card"><h2>${evTitleHTML(d)}</h2>
-    <p class="note">${evStale(d) ? '<b class="evold">' + esc(evStale(d)) + '</b><br>' : ''}
+    <p class="note">${evReadFailed ? '<b class="evold">更新できなかったため、前回取得した情報を表示しています。</b><br>' : ''}
       一番上は<b>開演の時刻</b>（分かっていれば終演も）。
       車を着ける時刻の目安は、その下に小さく置いています。
       ${at ? '（取ったのは ' + esc(at) + '）' : ''}</p>
@@ -14702,7 +14459,7 @@ function paneEv(){
       ${hid ? '<span class="note">※きょうは「もう表示しない」にしてあります。' +
               '押せば、その場でもう一度 出ます。</span>' : ''}
     </div>
-    ${evRows(d)}</div>` + evNextCard(d);
+    ${evRows(d)}</div>` + evNextCard();
 }
 
 /**
@@ -14712,13 +14469,11 @@ function paneEv(){
  *   「なんで、イベントページ開いたら同じ日付が2つあるのですか？」
  *   2枚目を days[1] に決め打ちしていました。
  *   1枚目が days[1] だった日は、同じ日が2回出ていました。
- *   1枚目の「次」を出します。同じ日なら、出しません。
+ *   日付で翌日を選ぶので、未着の日や順不同の一覧でも取り違えません。
  */
-function evNextCard(d){
-  if (!evData || !evData.days || !d) return '';
-  const i = evData.days.indexOf(d);
-  const nx = (i >= 0) ? evData.days[i + 1] : null;
-  if (!nx || !nx.d || (d.d && nx.d === d.d)) return '';
+function evNextCard(){
+  const nx = evForDate(nextYmd(evNight()));
+  if (!nx) return '';
   /* ★あすのぶんは、たたんだ状態で出します（ご指示・2026/12/08
        「できる限りスクロールせず、1画面でまとまった情報を」）。
      きょうのぶんと2枚そろうと、3,000pxを超えていました。 */

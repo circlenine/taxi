@@ -8,9 +8,9 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=20261208-19cdfcbc">
+<link rel="stylesheet" href="style.css?v=20261210-6db804af">
 </head>
-<body>
+<body class="login-page">
 <div class="login">
   <div class="box">
     <!-- ★台帳の画面と、同じ組み方にそろえます（ご指示・2026/11/11） -->
@@ -70,7 +70,11 @@
          （まーく様のご指示・2026/11/11）。
          走る前に読むものなので、ほんとうに役に立つことを
          1つ目から4つ目に置き、笑いは最後に1つだけ置く。 -->
-    <div class="howto">
+    <button type="button" class="mini guide-open" id="guideOpen" aria-haspopup="dialog" hidden>台帳の使い方</button>
+    <dialog class="login-guide-dialog" id="guideDialog" aria-label="台帳の使い方">
+      <form method="dialog"><button class="mini" id="guideClose">閉じる</button></form>
+    </dialog>
+    <div class="howto" id="loginGuide">
       <div class="howhead">HOW TO USE IT</div>
       <ol class="howlist">
         <li>この <b>TAXI NOTE</b> に記録を書かれた乗車は、すべて1本の平均が暴かれる。</li>
@@ -87,7 +91,7 @@
     </div>
 
     <div class="foot" id="foot">
-      <a href="#" id="toForgot">パスワードを忘れた</a><br>
+      <a href="#" id="toForgot">パスワードを忘れた</a><a href="#" id="toSignIn" hidden>ログインに戻る</a><br>
       アカウントは管理者が作ります。新しく作りたいときは声をかけてください。
       <div class="copy">©ibakuzo!!!!!! Gevanni!!!!!! ~1night done~</div>
     </div>
@@ -95,8 +99,8 @@
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="config.js?v=20261208-19cdfcbc"></script>
-<script src="shared.js?v=20261208-19cdfcbc"></script>
-<script src="login.js"></script>
+<script src="config.js?v=20261210-6db804af"></script>
+<script src="shared.js?v=20261210-6db804af"></script>
+<script src="login.js?v=20261210-6db804af"></script>
 </body>
 </html>

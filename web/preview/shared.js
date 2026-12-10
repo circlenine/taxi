@@ -611,6 +611,9 @@ const FACES = [
        珍しい字を使うと、豆腐（□）になって出ません。 */
   { k: 'ana',  n: 'アナル',   fx: '※◆§▲＠◇＃' }
 ];
+/* ログイン前に表示する既定のひとこと。台帳内の個人設定は FACES に反映します。 */
+const LOGIN_FACES = FACES.map(face => ({ ...face }));
+
 
 /*
  * ★顔の絵の置き場。
@@ -781,10 +784,51 @@ function sayWire_(mount){
   }
 }
 
+/* ログイン前後で同じ顔・名前・効果文字を使います。 */
+function faceMarkup_(fc) {
+  return '<span class="facebox">' +
+    '<img class="face kiraface" src="' + sayFaceSrc(fc.k, true) + '" alt="" decoding="async">' +
+    '<b class="facen"></b></span>' +
+    '<span class="hahafx" aria-hidden="true"><i></i></span>';
+}
+
+function bindFace_(mount, fc) {
+  mount.querySelector('.facen').textContent = fc.n;
+  mount.querySelector('.hahafx i').textContent = fc.fx;
+  const fimg = mount.querySelector('.facebox .face');
+  fimg.style.cursor = 'pointer';
+  fimg.setAttribute('role', 'button');
+  fimg.tabIndex = 0;
+  fimg.setAttribute('aria-label', fc.n + 'の顔とひとことを開く');
+  fimg.onclick = function (e){ e.stopPropagation(); faceBig(fc); };
+  fimg.onkeydown = function (e) {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      e.stopPropagation();
+      faceBig(fc);
+    }
+  };
+}
+
+function paintSpeech_(mount, fc, say) {
+  sayWire_(mount);
+  mount.innerHTML = faceMarkup_(fc) +
+    /*
+     * ★アンロックのお知らせは、黄色の字にして、
+     *   「アンロック解禁」の札を付けます（ご指示・2026/12/04）。
+     *   ふだんのひとことと まぎれて、気づけませんでした。
+     */
+    '<div class="bubble' + (say.good ? ' good' : '') + (say.news ? ' news' : '') + '">' +
+      (say.news ? '<b class="unl">アンロック解禁</b>' : '') +
+      '<span class="t"></span></div>';
+  bindFace_(mount, fc);
+  mount.querySelector('.bubble .t').textContent = say.t;
+  sayFit(mount);
+}
+
 /** いまの箱に、顔とひとことを入れます */
 function sayPut_(mount) {
     if (!mount) return;
-    sayWire_(mount);
     try {
       /* ★中の字は <span> に入れます。
            ふきだしの高さを2行ぶんに決め打ちするため、
@@ -806,35 +850,7 @@ function sayPut_(mount) {
         for (let i = 0; i < FACES.length; i++) if (FACES[i].k === say.face) fc = FACES[i];
       }
       if (!fc) fc = facePick();
-      mount.innerHTML =
-        '<span class="facebox">' +
-          '<img class="face kiraface" src="' + sayFaceSrc(fc.k, true) + '" alt="" decoding="async">' +
-          '<b class="facen"></b>' +
-        '</span>' +
-        '<span class="hahafx" aria-hidden="true"><i></i></span>' +
-        /*
-         * ★アンロックのお知らせは、黄色の字にして、
-         *   「アンロック解禁」の札を付けます（ご指示・2026/12/04）。
-         *   ふだんのひとことと まぎれて、気づけませんでした。
-         */
-        '<div class="bubble' + (say.good ? ' good' : '') + (say.news ? ' news' : '') + '">' +
-          (say.news ? '<b class="unl">アンロック解禁</b>' : '') +
-          '<span class="t"></span></div>';
-      /* ★名前と ふわっと出る字は、字として入れます。
-           組み立ての字に混ぜると、記号がそのまま出てしまいます。 */
-      mount.querySelector('.facen').textContent = fc.n;
-      mount.querySelector('.hahafx i').textContent = fc.fx;
-      mount.querySelector('.bubble .t').textContent = say.t;
-      /* ★顔を押すと、大きい絵が出ます（ご指示・2026/11/23
-           「画像をタップしたら ポップアップで拡大画像を出してください
-             画像上にでる、フェードインアウトのひとことも、
-             ポップアップと同時にだしてください」）。 */
-      const fimg = mount.querySelector('.facebox .face');
-      if (fimg) {
-        fimg.style.cursor = 'pointer';
-        fimg.onclick = function (e){ e.stopPropagation(); faceBig(fc); };
-      }
-      sayFit(mount);
+      paintSpeech_(mount, fc, say);
     } catch (e) {}
 }
 
