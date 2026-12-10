@@ -7464,17 +7464,49 @@ console.log('\n■ 1画面に収める（ご指示・2026/12/08）');
     '★★★地図の「マップ一覧」は たたんである');
 }
 
-console.log('\n■ ログイン前の案内が入らないときは、同じ画面から読める');
+console.log('\n■ ログイン前には使い方の本文をその場で読める');
 {
-  const src = fs.readFileSync(path.join(W, 'login.js'), 'utf8');
-  const code = src.match(/function fitLoginGuide\(\) \{[\s\S]*?\n\}/)[0];
-  const measure = new Function('guideDialog','guide','guideOpen','loginBox','getComputedStyle','$','window',
-    code + '\nfitLoginGuide();');
-  const guide = {}, trigger = {}, box = {getBoundingClientRect:() => ({bottom:700})};
-  for (const height of [932,700,568]) {
-    measure({open:false}, guide, trigger, box, () => ({paddingBottom:'12px'}), () => ({}), {innerHeight:height,scrollY:0});
-    t(guide.hidden === (height < 711) && trigger.hidden !== guide.hidden, '高さ' + height + 'で全文かボタンを表示');
-  }
+  const login = fs.readFileSync(path.join(W, 'login.html'), 'utf8');
+  const section = (login.match(/<section\b[^>]*\bid="loginGuide"[^>]*>[\s\S]*?<\/section>/) || [''])[0];
+  const heading = (section.match(/<h2\b[^>]*class="[^"]*howhead[^"]*"[^>]*>([\s\S]*?)<\/h2>/) || [])[1] || '';
+  const list = (section.match(/<ol\b[^>]*class="[^"]*howlist[^"]*"[^>]*>([\s\S]*?)<\/ol>/) || [])[1] || '';
+  const rules = [...list.matchAll(/<li\b[^>]*>([\s\S]*?)<\/li>/g)]
+    .map(m => m[1].replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim());
+  const original = ['平均が暴かれる', '不明点は抜かしてもよい', '25:30', '消せるのは自分の記録だけ',
+    '1件は、たまたまの1本', '泣く（作者が）'];
+  t(/HOW TO USE IT/i.test(heading.replace(/<[^>]+>/g, '')), 'ログイン前から一覧に見出しがある');
+  t(rules.length === original.length && original.every((part,i) => rules[i].includes(part)),
+    '6つの使い方を元の順序で表示し、JavaScriptがなくても本文を読める');
+  t(!/<(?:section|ol)\b[^>]*\bhidden\b/.test(section) && /id="guideScroll"/.test(section),
+    '短い画面では案内の本文をスクロールして読める');
+  const script = login.indexOf('src="login-guide.js');
+  const auth = login.indexOf('supabase-js');
+  t(script >= 0 && auth > script, '案内の操作を認証ライブラリより前に読み込む');
+  const loginScript = fs.readFileSync(path.join(W, 'login.js'), 'utf8');
+  t(!loginScript.includes('fitLoginGuide'), '画面の高さ・認証状態で本文を隠さない');
+
+  // 認証SDKなしの初回表示で開閉し、元のリストを動かさずに読み続けられる。
+  const dialog = new EventTarget();
+  dialog.showModal = () => { dialog.open = true; };
+  const open = new EventTarget();
+  open.hidden = true;
+  let focusReturned = false;
+  open.focus = () => { focusReturned = true; };
+  let dialogList = null;
+  const actualList = { rules, cloneNode(deep) { return { rules:deep ? this.rules.slice() : [] }; } };
+  const expanded = { scrollTop:17, append(list) { dialogList = list; } };
+  const controls = {guideOpen:open, guideDialog:dialog, expandedRules:expanded};
+  const document = {
+    getElementById(id) { return controls[id]; },
+    querySelector(selector) { return selector === '#guideScroll ol' ? actualList : null; }
+  };
+  const guideCode = fs.readFileSync(path.join(W, 'login-guide.js'), 'utf8');
+  vm.runInNewContext(guideCode, {document});
+  open.dispatchEvent(new Event('click'));
+  t(!open.hidden && dialog.open && expanded.scrollTop === 0 && dialogList !== actualList &&
+    dialogList.rules.join('\n') === rules.join('\n'), '全文を開くと、同じ6項目を先頭から読める');
+  dialog.dispatchEvent(new Event('close'));
+  t(focusReturned, '閉じた後は元の全文ボタンに戻る');
 }
 
 console.log('\n■ 乗り場ランキングの横積みの帯（ご指摘・2026/12/08）');

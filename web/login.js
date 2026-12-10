@@ -76,39 +76,3 @@ $('#save').addEventListener('click', async () => {
   m.textContent = '変更しました。台帳を開きます…';
   setTimeout(() => location.replace('/'), 900);
 });
-
-
-/* 案内の全文が入るときはそのまま表示し、低い画面ではボタンから読めるようにします。 */
-const loginBox = $('.login .box');
-const guide = $('#loginGuide');
-const guideOpen = $('#guideOpen');
-const guideDialog = $('#guideDialog');
-
-function fitLoginGuide() {
-  if (guideDialog.open) return;
-  guide.hidden = false;
-  guideOpen.hidden = true;
-  const paddingBottom = parseFloat(getComputedStyle($('.login')).paddingBottom) || 0;
-  if (loginBox.getBoundingClientRect().bottom + window.scrollY + paddingBottom > window.innerHeight + 1) {
-    guide.hidden = true;
-    guideOpen.hidden = false;
-  }
-}
-
-guideOpen.addEventListener('click', () => {
-  guideDialog.append(guide);
-  guide.hidden = false;
-  guideDialog.showModal();
-});
-guideDialog.addEventListener('close', () => {
-  guideDialog.after(guide);
-  fitLoginGuide();
-  if (!guideOpen.hidden) guideOpen.focus();
-});
-window.addEventListener('resize', fitLoginGuide);
-if (document.fonts) document.fonts.ready.then(fitLoginGuide);
-if (typeof ResizeObserver === 'function') {
-  const fit = new ResizeObserver(fitLoginGuide);
-  ['.head', '#signin', '#forgot', '#reset', '#foot'].forEach(selector => fit.observe($(selector)));
-}
-fitLoginGuide();

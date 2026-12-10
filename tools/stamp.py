@@ -14,7 +14,7 @@
 import re, pathlib, datetime, hashlib
 
 W = pathlib.Path(__file__).resolve().parent.parent / 'web'
-FILES = ['style.css', 'app.js', 'shared.js', 'news.js', 'login.js', 'config.js', 'shared-faces.js']
+FILES = ['style.css', 'app.js', 'shared.js', 'news.js', 'login.js', 'login-guide.js', 'login-guide.css', 'config.js', 'shared-faces.js']
 
 
 def stamp():

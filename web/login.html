@@ -8,7 +8,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=20261211-aea4fdad">
+<link rel="stylesheet" href="style.css?v=20261211-6c0c319c">
+<link rel="stylesheet" href="login-guide.css?v=20261211-6c0c319c">
 </head>
 <body class="login-page">
 <div class="login">
@@ -70,25 +71,37 @@
          （まーく様のご指示・2026/11/11）。
          走る前に読むものなので、ほんとうに役に立つことを
          1つ目から4つ目に置き、笑いは最後に1つだけ置く。 -->
-    <button type="button" class="mini guide-open" id="guideOpen" aria-haspopup="dialog" hidden>台帳の使い方</button>
-    <dialog class="login-guide-dialog" id="guideDialog" aria-label="台帳の使い方">
-      <form method="dialog"><button class="mini" id="guideClose">閉じる</button></form>
+    <section class="rulebook" id="loginGuide" aria-labelledby="howTitle">
+      <div class="rulebook-head">
+        <h2 class="howhead" id="howTitle" lang="en">HOW TO USE IT</h2>
+        <button type="button" class="rulebook-action" id="guideOpen"
+          aria-haspopup="dialog" aria-controls="guideDialog" hidden>全文を開く</button>
+      </div>
+      <div class="rulebook-scroll" id="guideScroll" tabindex="0" role="region" aria-label="台帳の使い方・全6項目">
+        <ol class="howlist">
+          <li>この <b>TAXI NOTE</b> に記録を書かれた乗車は、すべて1本の平均が暴かれる。</li>
+          <li>書くのは4つだけ。<b>つけた場所・待った分数・乗せた分数・金額</b>。
+            それ以外を書かなくても、ノートは効力を失わない。
+            また、<b>不明点は抜かしてもよい</b>。空のまま残した欄は「不明」となる。</li>
+          <li>時刻は「2530」でも「25:30」でもよい。
+            <b>0〜6時に書かれた時刻は、前日の夜（営業曜日）の続きとみなされる</b>。</li>
+          <li>他人の記録を見ることはできる。だが、<b>消せるのは自分の記録だけ</b>である。</li>
+          <li>3件たまるまで、その場所の数字を信じてはならない。
+            <b>1件は、たまたまの1本にすぎない</b>。</li>
+          <li class="joke">このノートに記録を書かないと、<b>泣く（作者が）</b>。</li>
+        </ol>
+      </div>
+    </section>
+
+    <dialog class="rulebook-dialog" id="guideDialog" aria-labelledby="expandedHowTitle">
+      <div class="rulebook">
+        <div class="rulebook-head">
+          <h2 class="howhead" id="expandedHowTitle" lang="en">HOW TO USE IT</h2>
+          <form method="dialog"><button class="rulebook-action" id="guideClose" autofocus>閉じる</button></form>
+        </div>
+        <div class="rulebook-scroll" id="expandedRules" tabindex="0" role="region" aria-label="台帳の使い方・全6項目"></div>
+      </div>
     </dialog>
-    <div class="howto" id="loginGuide">
-      <div class="howhead">HOW TO USE IT</div>
-      <ol class="howlist">
-        <li>この <b>TAXI NOTE</b> に記録を書かれた乗車は、すべて1本の平均が暴かれる。</li>
-        <li>書くのは4つだけ。<b>つけた場所・待った分数・乗せた分数・金額</b>。
-          それ以外を書かなくても、ノートは効力を失わない。
-          また、<b>不明点は抜かしてもよい</b>。空のまま残した欄は「不明」となる。</li>
-        <li>時刻は「2530」でも「25:30」でもよい。
-          <b>0〜6時に書かれた時刻は、前日の夜（営業曜日）の続きとみなされる</b>。</li>
-        <li>他人の記録を見ることはできる。だが、<b>消せるのは自分の記録だけ</b>である。</li>
-        <li>3件たまるまで、その場所の数字を信じてはならない。
-          <b>1件は、たまたまの1本にすぎない</b>。</li>
-        <li class="joke">このノートに記録を書かないと、<b>泣く（作者が）</b>。</li>
-      </ol>
-    </div>
 
     <div class="foot" id="foot">
       <a href="#" id="toForgot">パスワードを忘れた</a><a href="#" id="toSignIn" hidden>ログインに戻る</a><br>
@@ -98,9 +111,10 @@
   </div>
 </div>
 
+<script src="login-guide.js?v=20261211-6c0c319c"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="config.js?v=20261211-aea4fdad"></script>
-<script src="shared.js?v=20261211-aea4fdad"></script>
-<script src="login.js?v=20261211-aea4fdad"></script>
+<script src="config.js?v=20261211-6c0c319c"></script>
+<script src="shared.js?v=20261211-6c0c319c"></script>
+<script src="login.js?v=20261211-6c0c319c"></script>
 </body>
 </html>
