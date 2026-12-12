@@ -1,94 +1,6 @@
 {
- "at": "2026-12-12 00:08",
+ "at": "2026-12-12 15:08",
  "days": [
-  {
-   "d": "2026-12-11",
-   "list": [
-    {
-     "v": "大阪城ホール",
-     "t": "刀剣乱舞（公演日）　📅 2日中の最終日［コンサート］",
-     "k": "barasi",
-     "s": "",
-     "e": "",
-     "g": false,
-     "sk": "",
-     "ek": "",
-     "a": "",
-     "r": "",
-     "u": "https://onetoone-jp.com/schedule.php",
-     "al": [
-      {
-       "l": "name",
-       "u": "",
-       "n": "刀剣乱舞"
-      },
-      {
-       "l": "公式サイト",
-       "u": "http://www.dmm.com/netgame_s/tohken/"
-      },
-      {
-       "l": "X",
-       "u": "https://x.com/touken_staff"
-      },
-      {
-       "l": "Instagram",
-       "u": "https://www.instagram.com/katsugekitouken/"
-      }
-     ],
-     "au": "20代〜40代の女性が中心。熱心なファンが多く、推し色の服装やグッズを身につけた方が非常に多い。",
-     "kn": "名だたる刀剣が戦士の姿になった「刀剣男士」が、歌とダンスを繰り広げる祭典です。今回のコンサートは特別演出で、どの楽曲が披露されるか会場全体が盛り上がっています。",
-     "av": "公演に関するネガティブな噂や、個別の出演者に関する休演等の話題。",
-     "cap": 16000
-    },
-    {
-     "v": "Zepp Namba",
-     "t": "VELLE.J ONE-MAN LIVE 2026 VICTORUM @ Zepp Namba",
-     "k": "event",
-     "s": "18:00",
-     "e": "20:30",
-     "g": true,
-     "sk": "開演",
-     "ek": "",
-     "a": "",
-     "r": "",
-     "u": "https://www.zepp.co.jp/hall/namba/schedule/",
-     "al": [],
-     "au": "10代から20代の女性が中心。",
-     "kn": "関西を拠点に活動する実力派ダンスボーカルグループで、このライブは彼らにとって集大成となる重要な公演です。",
-     "av": "",
-     "cap": 2200
-    },
-    {
-     "v": "Zepp Osaka Bayside",
-     "t": "Yoohei Kawakami TOUR #room665",
-     "k": "event",
-     "s": "19:00",
-     "e": "21:30",
-     "g": true,
-     "sk": "開演",
-     "ek": "",
-     "a": "",
-     "r": "📅 2日中の最終日",
-     "u": "https://www.zepp.co.jp/hall/osakabayside/schedule/",
-     "al": [
-      {
-       "l": "name",
-       "u": "",
-       "n": "Yoohei Kawakami"
-      },
-      {
-       "l": "Instagram",
-       "u": "https://www.instagram.com/yoohei_alexandros/"
-      }
-     ],
-     "au": "",
-     "kn": "",
-     "av": "",
-     "cap": 2882
-    }
-   ],
-   "last": true
-  },
   {
    "d": "2026-12-12",
    "list": [
@@ -105,8 +17,8 @@
      "r": "📅 3日中の2日目",
      "u": "https://www.kyoceradome-osaka.jp/schedule/",
      "al": [],
-     "au": "",
-     "kn": "",
+     "au": "10代から40代が中心で、女性が圧倒的に多い。",
+     "kn": "自身初のアジア・北米を回るワールドツアーの締めくくりとなる凱旋公演です。",
      "av": "",
      "cap": 0
     },
@@ -308,8 +220,8 @@
      "r": "📅 3日中の最終日",
      "u": "https://www.kyoceradome-osaka.jp/schedule/",
      "al": [],
-     "au": "",
-     "kn": "",
+     "au": "10代から40代が中心で、女性が圧倒的に多い。",
+     "kn": "自身初のアジア・北米を回るワールドツアーの締めくくりとなる凱旋公演です。",
      "av": "",
      "cap": 0
     },
