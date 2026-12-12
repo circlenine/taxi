@@ -12,6 +12,7 @@
  *   それを見て走った人の1日の売上が変わります。
  *   だから「3件未満は出さない」を、テストで押さえます。
  */
+process.env.TZ = 'Asia/Tokyo';
 const fs = require('fs'), path = require('path'), vm = require('vm');
 
 const WEB = path.join(__dirname, '..', '..', 'web');
@@ -41,15 +42,19 @@ ctx.location = { replace: () => {} };
 vm.createContext(ctx);
 vm.runInContext(sharedSrc, ctx);           // yen / fmtT / fmtD / pad / WD / rate / esc
 vm.runInContext(`
-  var REC = [], tab = 'hot', drawn = 0;
+  var REC = [], tab = 'hot', drawn = 0, placeFix = {};
+  const pkey = p => p;
   function visible(){ return REC; }
   function render(){ drawn++; }
   function filterChips(){ return '<!--chips-->'; }
   function filtOn(){ return false; }
+  function periodLabel(){ return '選択期間'; }
   /* 「このページを見てわかること」は、ここでは中身を見ないので置きかえます */
   function leadCard(){ return '<!--lead-->'; }
 `, ctx);
-vm.runInContext(hotSrc, ctx);
+vm.runInContext(appSrc.slice(appSrc.indexOf('function filterNightDate_('), appSrc.indexOf('function syncFilterNight_(')) +
+  appSrc.slice(appSrc.indexOf('const DAY_CHIPS ='), appSrc.indexOf('/* 期間の切り替え', appSrc.indexOf('const DAY_CHIPS ='))) +
+  "let onlyDay = '';" + hotSrc, ctx);
 
 const H = ctx;
 const set = rs => { ctx.REC = rs; };
@@ -156,8 +161,8 @@ console.log('■ 3件未満は「平均」として出さない（いちばん�
   /* ★2026/11/16：「読むときの注意」の欄は、
        「このページを見てわかること」にまとめました（ご指示）。
        中身は LEADS に移したので、そちらで確かめます。 */
-  ok(appSrc.indexOf("n: '催しのある夜は、記録より催しが先です'") !== -1,
-     '催しのある夜は催しが先、と書いてある');
+  ok(appSrc.indexOf("n: '近くで催しがある日は、開演・終演時刻も確認できます。'") !== -1,
+     '催しの時刻も確認できると案内する');
   ok(appSrc.indexOf("c: '車を着ける目安は、終演の15分前'") !== -1,
      '★★★車を着けるのは終演の15分前、と【イベント】に書いてある');
   ok(appSrc.indexOf('function hotNoteCard') === -1,
@@ -168,7 +173,7 @@ console.log('■ 記録が足りないときは、条件をゆるめる（そし
 {
   // 金土の夜の記録しかない。いまは平日の夜
   set([
-    rec('2026-10-30', 25.0, 'C', 9000), rec('2026-10-31', 25.0, 'C', 9000),
+    rec('2026-10-16', 25.0, 'C', 9000), rec('2026-10-17', 25.0, 'C', 9000),
     rec('2026-10-24', 25.0, 'C', 9000)
   ]);
   const c = H.hotNow(new Date(2026, 9, 28, 1, 0));   // 火曜の夜
@@ -224,22 +229,131 @@ console.log('■ 夜ぜんたいの狙い目（ご指示・2026/11/17）');
   ok(at(20).top === null, '★★★記録の無い時間は、出さない');
 }
 
+console.log('■ 夜勤の営業判断に使う時刻と、平均の根拠');
+{
+  const today = '2026-10-28';
+  const now = { h: 23, date: today, kind: '平日' };
+  const base = rec('2026-10-27', 24.5, '新地7', 10000, 40);
+  const oneFare = [base, { ...base, fare: null }, { ...base, fare: '' }];
+  ok(!H.hotPlan(now, oneFare).some(slot => slot.top),
+     '金額が1件の乗り場は時間別候補にも入れない');
+  const future = Array(3).fill({ ...base, date: '2026-11-02' });
+  ok(H.hotBest(now, future).rows.length === 0, '未来の営業日は過去の実績にしない');
+
+  const range = (start, end) => appSrc.slice(appSrc.indexOf(start), appSrc.indexOf(end, appSrc.indexOf(start)));
+  vm.runInContext(range('const FARE_ONE_MAX', 'const BAND_TXT') +
+    range('function bandCount(rs)', 'function bandPctLine(') +
+    range('function bandAvg(rs)', '/**') +
+    range('function bestHourRows_(rs)', 'function bestTimeCard('), ctx);
+  const mixed = [base, { ...base, fare: 0 }, { ...base, fare: 14000 },
+    { ...base, fare: 0, note: '離脱' }, { ...base, fare: null }];
+  const rows = H.bestHourRows_(mixed);
+  ok(rows.length === 1 && rows[0].h === 23, '0:30に乗車、待ち40分なら23時台に並ぶ実績');
+  ok(rows[0].avg === 8000 && rows[0].o.n === 3, '0円の乗車を含み、離脱と不明を外した平均・件数');
+  const unknownWait = H.bestHourRows_(Array(3).fill({ ...base, wait: null }));
+  ok(unknownWait[0].h === 24, '待ち不明は乗車時刻を使う');
+  ok(!H.bestHourRows_(Array(3).fill({ ...base, dep: null })).length, '時刻不明はどの時間帯にも入れない');
+  const plan = H.hotPlan(now, mixed).filter(slot => slot.top);
+  ok(plan.length && plan.every(slot => slot.top.fn === 3), '時間別候補の件数も金額ありの件数');
+
+  set(mixed);
+  const nearHome = H.hotNowCard_(new Date(2026, 9, 28, 23, 0)).replace(/<[^>]+>/g, '');
+  ok(nearHome.includes('金額あり 3件／4件') && nearHome.includes('待ち 40分（5件）'),
+     '先頭カードに運賃が分かる本数と待ちが分かる件数を別々に表示');
+  set(mixed.map(r => ({ ...r, date: '2026-06-02' })));
+  const historyHome = H.hotNowCard_(new Date(2026, 9, 28, 23, 0));
+  ok(historyHome.includes('選択期間') && !historyHome.includes('全期間'),
+     '古い実績を使っても選択した範囲を全期間と取り違えない');
+  ok(!historyHome.includes('data-hotorder'), '比較できる候補がひとつなら切り替えを出さない');
+
+  const makeStand = (place, fare, waits) => waits.map(wait => ({ ...base, place, fare, wait, dep: 23.75 + (wait || 0)/60 }));
+  set([...makeStand('遠方乗車の多い乗り場', 12000, [30, 35, 70]),
+    ...makeStand('待ちの短い乗り場', 4000, [0, 5, 8]),
+    ...makeStand('待ち不明が多い乗り場', 5500, [0, null, null])]);
+  const at = new Date(2026, 9, 28, 23, 15);
+  const fareView = H.hotNowCard_(at);
+  ok(fareView.includes('data-hotorder="fare" aria-pressed="true"') &&
+    fareView.indexOf('遠方乗車の多い乗り場</b>') < fareView.indexOf('待ちの短い乗り場</b>'),
+    '既定は平均運賃が高い順');
+  vm.runInContext("hotOrder = 'wait';", ctx);
+  const waitView = H.hotNowCard_(at);
+  ok(waitView.includes('data-hotorder="wait" aria-pressed="true"') &&
+    waitView.indexOf('待ちの短い乗り場</b>') < waitView.indexOf('遠方乗車の多い乗り場</b>') &&
+    waitView.includes('5分</div>') && waitView.includes('平均 ¥4,000') &&
+    !waitView.includes('待ち不明が多い乗り場</b>'), '短い待ち順でも運賃を残し、待ち1件だけの乗り場は除く');
+  set(makeStand('1か所', 4000, [0, 5, 8]));
+  ok(!H.hotNowCard_(at).includes('data-hotorder') && H.hotNowCard_(at).includes('1本の平均'),
+    '絞り込みで候補が減ったら平均表示に戻る');
+  vm.runInContext("hotOrder = 'fare';", ctx);
+
+  const queue = (minute, place, fare = 7000) =>
+    ({ ...base, place, fare, dep: minute / 60 + 0.25, wait: 15 });
+  const early = Array(3).fill(queue(22 * 60, '過ぎた所'));
+  const upcoming = [1435, 1445, 1455].map(m => queue(m, '夜中の所'));
+  const later = [1540, 1545, 1555].map(m => queue(m, '次の所'));
+  const noWait = upcoming.map(r => ({...r, place:'時刻不明', wait:null}));
+  const futureRows = upcoming.map(r => ({...r, place:'未来', date:'2026-10-29'}));
+  set([...early, ...upcoming, ...later, ...noWait, ...futureRows]);
+  const h = H.hotNowCard_(new Date(2026, 9, 28, 23, 45));
+  ok(h.includes('23:45〜翌00:45') && h.includes('並び始め 翌00:05ごろ') &&
+    h.includes('次の所') && !h.includes('過ぎた所') && !h.includes('時刻不明') && !h.includes('未来'),
+    '現在からの範囲・乗り場の中央値・次の時間帯を出し、過去や乗車時刻しか分からない資料を使わない', h);
+  const after = H.hotNowCard_(new Date(2026, 9, 29, 0, 46));
+  ok(after.includes('次の所') && !after.includes('夜中の所'), '午前0時以降も同じ営業夜のこれからの候補だけを出す');
+  set([...early, ...upcoming.slice(0,2), ...noWait, ...futureRows]);
+  ok(!H.hotNowCard_(new Date(2026, 9, 28, 23, 45)), '金額・並び時刻とも既知の過去実績が3件未満なら候補を出さない');
+
+  const explanation = H.hotNowCard_(new Date(2026, 9, 28, 23, 45), true);
+  ok(explanation.includes('運賃・乗車時刻・待ち時間') && explanation.includes('曜日や期間を変えて') &&
+    explanation.includes('https://www.osaka-tc.or.jp/take_place.html') && !explanation.includes('class="hotc'), '専用ページでは候補がない理由と条件を変更する方法を明記');
+  const midnight = new Date(2026, 9, 28, 23, 40);
+  const evidence = [
+    { ...base, date:'2026-10-20', dep:24.5, wait:40, fare:3000 },
+    { ...base, date:'2026-10-20', dep:24.25, wait:15, fare:0 },
+    { ...base, date:'2026-10-27', dep:24.5, wait:30, fare:30000 },
+    { ...base, date:'2026-10-26', dep:24, wait:5, fare:0, note:'離脱' }
+  ];
+  set(evidence);
+  const detail = H.hotNowCard_(midnight, true);
+  ok(detail.includes('並び始め 翌00:00ごろ') && detail.includes('乗車 翌00:30ごろ') &&
+    detail.includes('運賃中央値 ¥3,000') && detail.includes('¥11,000') &&
+    detail.includes('2営業日') && detail.includes('2026/10/27'),
+    '乗車目安は乗せた同じ3件の実時刻。実績の日数と最新日は離脱を除き、0円の乗車を平均・中央値に含む');
+  set(evidence.map(r => ({...r, date:'2026-10-20'})));
+  ok(H.hotNowCard_(midnight, true).includes('1営業日の実績'), '同じ夜に複数件あっても営業日数を水増ししない');
+  ctx.placeFix['新地7'] = {lat:34.70, lon:135.49};
+  ok(new URL(H.hotMap('新地7')).searchParams.get('query') === '34.7,135.49', '確認して登録した乗り場は名称検索よりピンを優先');
+  ctx.placeFix['新地7'] = {lat:91, lon:135};
+  ok(new URL(H.hotMap('新地7')).searchParams.get('query') === '大阪 新地7', '無効な座標なら安全に名称検索');
+  delete ctx.placeFix['新地7'];
+  const futurePlaces = [75,80,85].flatMap(delta => [
+    {...base,place:'短時間候補',fare:2000,wait:1,dep:(1440+delta+1)/60},
+    {...base,place:'高単価候補',fare:9000,wait:35,dep:(1440+delta+35)/60}
+  ]);
+  set([...evidence, ...evidence.map(r => ({...r, place:'すぐ乗車',wait:1,dep:24.05,fare:1500})), ...futurePlaces]);
+  vm.runInContext("hotOrder='wait'",ctx);
+  const nextShort = H.hotNowCard_(midnight,true).split('次の候補')[1] || '';
+  ok(nextShort.includes('短時間候補') && nextShort.includes('待ち中央値 1分'), '次の時間帯にも選択中の待ち順を適用');
+  vm.runInContext("hotOrder='fare'",ctx);
+
+}
+
 console.log('■ 出せる時間が3つそろうまで、見出しごと出さない');
 {
-  const tp = p => ({ p: p, avg: 9000, n: 3 });
+  const tp = p => ({ p: p, avg: 9000, n: 3, fn: 3 });
   ok(H.hotPlanCard([{ h:18, top:null }, { h:19, top:null }, { h:20, top:null }], false) === '',
      '★★★中身が無ければ、見出しも出さない');
   ok(H.hotPlanCard([{ h:18, top:tp('A') }, { h:19, top:tp('B') }], false) === '',
      '★★★2つしか無ければ、まだ出さない');
   ok(H.hotPlanCard([{ h:18, top:tp('A') }, { h:19, top:tp('B') },
                     { h:20, top:tp('C') }, { h:21, top:null }], false)
-       .indexOf('時間帯ごとの狙い目（夜ぜんたい）') !== -1,
+       .replace(/<[^>]+>/g, '').includes('時間帯ごとの狙い目（夜ぜんたい）'),
      '★★★3つそろえば、出す');
 }
 
 console.log('■ 「いま」と書くのは、いまの時間だけ');
 {
-  const tp   = p => ({ p: p, avg: 9000, n: 3 });
+  const tp   = p => ({ p: p, avg: 9000, n: 3, fn: 3 });
   const plan = [{ h: 18, hh: 18, top: tp('A') }, { h: 19, hh: 19, top: tp('B') },
                 { h: 20, hh: 20, top: tp('C') }];
   const now  = H.hotPlanCard(plan, false, 19);
@@ -269,7 +383,8 @@ console.log('■ 天気（気象庁の公開データ）');
   ok(w.ok === true && w.rain === true, '「雨」の字があれば雨と見る', w);
   ok(w.pop === 60, 'いまの時間帯の降水確率を取る', w.pop);
   ok(w.text.indexOf('　') === -1, '全角の空きは詰める', w.text);
-  ok(H.wxLine(w).indexOf('雨') !== -1, '雨のときは、ひとこと出す');
+  ok(H.wxLine(w).includes('大阪府') && H.wxLine(w).includes('降水確率 60%') && !H.wxLine(w).includes('人が乗ります'),
+     '予報の対象地域と降水確率を表示し、雨だけで乗車需要を断定しない');
 
   const j2 = JSON.parse(JSON.stringify(j));
   j2[0].timeSeries[0].areas[0].weathers = ['晴れ'];
@@ -278,9 +393,9 @@ console.log('■ 天気（気象庁の公開データ）');
   ok(w2.rain === false, '晴れ・降水10%なら雨にしない', w2);
 
   ok(H.wxRead({}).ok === false, '形がちがっても落ちない');
-  ok(H.wxLine({ ok: false }).indexOf('取れませんでした') !== -1,
+  ok(H.wxLine({ ok: false }).indexOf('取得できませんでした') !== -1,
      '読めなかったときは、黙らずに「取れなかった」と出す');
-  ok(H.wxLine(null).indexOf('読んでいます') !== -1, '読み込み中も、何か出す');
+  ok(H.wxLine(null).indexOf('読み込んでいます') !== -1, '読み込み中も、何か出す');
 }
 
 console.log('■ 天気が取れなくても、ほかはそのまま出る');
@@ -459,7 +574,7 @@ console.log('■ 近ごろの記録を先に見る（ご指示・2026/11/12）')
   ok(sel.indexOf('A') !== -1, 'この1か月の記録は入る');
   ok(sel.indexOf('Z') !== -1, '去年の同じ月の記録も入る');
   ok(sel.indexOf('Y') === -1, '去年でも今月でもない記録は入らない');
-  ok(H.paneHot(now).indexOf('この1か月＋去年の同じ月') !== -1, '★★★何を見たかを画面に書く');
+  ok(H.paneHot(now).indexOf('選択期間のうち直近45日・前年同月') !== -1, '★★★何を見たかを画面に書く');
 }
 
 console.log('■ 天気の細かさを切り替えられる（ご指示・2026/11/12）');
@@ -525,7 +640,9 @@ console.log('■ 雨雲レーダーを、画面の中に出す（ご指示・202
   ok(!/api_key|apikey=|token=/i.test(appSrc.slice(appSrc.indexOf('function radarBoot'),
      appSrc.indexOf('function radarBoot') + 2200)), '★★★鍵は、どこにも書いていない');
   ok(/地図が読めませんでした/.test(appSrc), '★★★読めなくても、止まらずに知らせる');
-  ok(/leaflet\/1\.9\.4/.test(appSrc), '　 地図の道具は、版を決めて読む');
+  ok(/mapAsset\('leaflet\/leaflet\.js'\)/.test(appSrc) &&
+    /Leaflet 1\.9\.4/.test(fs.readFileSync(path.join(WEB, 'vendor/leaflet/leaflet.js'), 'utf8')),
+    '　 地図の道具は同じサイトに収録した指定バージョンを使う');
 
   /* ★天気の下のボタンは【更新】です（ご質問・2026/11/13
        「この画像にある、雨雲レーダーというタブは更新タブで合ってますか？
@@ -582,7 +699,7 @@ console.log('\n■ 「不明」を 0 として数えない（2026/11/17）');
   ok(g2.fn === 0 && g2.avg === 0, '　 ぜんぶ不明なら、本数0として渡す', [g2.fn, g2.avg]);
   ok(/x\.fn \? yen\(x\.avg\) : UNK/.test(appSrc),
      '★★★本数0のときは、画面に「不明」と出す（¥0と書かない）');
-  ok(/x\.wn \? Math\.round\(x\.wait\) \+ '分' : UNK/.test(appSrc),
+  ok(/x\.wn \? Math\.round\(x\.wmed\) \+ '分' : UNK/.test(appSrc),
      '★★★待ちも同じ');
 }
 

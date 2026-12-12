@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=20261208-19cdfcbc">
+<link rel="stylesheet" href="style.css?v=20261211-330d0bf8">
 </head>
 <body>
 <div class="pvbar">ここは<b>下見用</b>のページです。本番は
@@ -54,45 +54,25 @@
        1段目＝題と時計（下へ進むと消えます）／2段目＝メニュー（always 残ります）。 -->
   <header id="hdr">
     <div class="hmain">
-      <h1 class="dn"><span class="l1">TA<span class="xg">卍</span>I</span><span class="l2">NOTE</span></h1>
-      <!-- ★日付・曜日・時刻・秒を、動く時計で出します（ご指示・2026/11/24）。 -->
+      <h1 class="dn"><span class="l1">TA<span class="xg">卍</span>I</span> <span class="l2">NOTE</span></h1>
+      <div class="saymount brand-face" id="hFace"></div>
       <div class="hclock" id="hclock"><b>—</b></div>
-      <span class="hgap"></span>
-      <!-- ★自分の段（Lv）は、上の帯の右の空きに出します
-             （ご指示・2026/12/07「各自のlvですが、上部メニューの右側余白に
-               いれてください／タップするとトロフィーページへ移動」）。 -->
-      <!-- ★顔と、顔から出る字（ご指示・2026/12/07
-             「上部メニューに 顔のランダム配置と『ははは』という
-               フェードインフェードアウトの文字のやつを再び出して
-               lvの右横、？の左横くらいに設置してください」）。 -->
-      <span class="hface" id="hFace" hidden><span class="hahafx hhfx" aria-hidden="true"><i>は</i><i>は</i><i>は</i></span><img alt=""></span>
       <button class="lvchip" id="lvChip" data-goto="tro" type="button" hidden></button>
       <button class="hbtn" data-lead="1" type="button" aria-label="この画面の説明">?</button>
     </div>
-    <!-- ★上のメニューから外すのは【いま】だけです（ご指示・2026/12/06
-           「いまは、上部メニューから除外」）。
-         【いま】は【メニュー】の中から開けます。消してはいません。 -->
-    <nav id="tabs" class="topnav">
-      <button data-t="in" aria-selected="true"><b>記録</b><i>入れる・振り返る</i></button>
-      <!-- ★★★ 入口の名前は「何をする所か」にします（ご指摘・2026/12/08
-             「乗務員が選びたいのはグラフの形式より
-               『どの乗り場がよいか』『自分の乗務はどうだったか』です。
-               入口を『乗り場比較』『乗務の振り返り』にすると、
-               初見でも押す先が分かります」）。
-           中身は変えていません。グラフも割合も、そのままあります。 -->
-      <button data-t="g" aria-selected="false"><b>グラフ</b><i>表・棒・線</i></button>
-      <button data-t="ratio" aria-selected="false"><b>パーセント</b><i>乗り場の割合</i></button>
-      <button data-t="map" aria-selected="false"><b>地図</b><i>ピンで見る</i></button>
-      <!-- ★【みんな】は、やめました（ご指示・2026/12/07）。
-           日べつの記録は【記録】へ、立ち回りは【グラフ】へ移しています。 -->
-      <button id="fabMenu" type="button"><b>メニュー</b><em id="nowPg"></em></button>
+    <nav id="tabs" class="topnav" aria-label="乗務メニュー">
+      <button type="button" data-t="in" aria-current="page"><b>記録</b><i>乗務記録を入力・確認</i></button>
+      <button type="button" data-t="recommend"><b>乗り場候補</b><i>今夜の待機先を比較</i></button>
+      <button type="button" data-t="map"><b>地図</b><i>乗り場の位置と実績</i></button>
+      <button type="button" data-t="nippo"><b>日報</b><i>写真で取り込む</i></button>
+      <button id="fabMenu" type="button" aria-controls="fabSheet" aria-expanded="false"><b>メニュー</b><em id="nowPg"></em></button>
     </nav>    <!-- ★上の帯は いつも出したまま（ご指示・2026/11/25
            「ロゴ、時間、？の部分も含めて、固定で出せるようにしてください、
              折りたたみ機能も出してください」）。
          下へ進んでも消えません。たたみたいときは、この つまみで。
          たたんでも つまみは必ず残します（残さないと二度と戻せません）。 -->
     <button class="hfold" id="hFold" type="button" aria-label="メニューをたたむ"><i>▲</i></button>
-    <div class="fabsheet" id="fabSheet" hidden></div>
+    <div class="fabsheet" id="fabSheet" role="region" aria-label="その他のメニュー" hidden></div>
     <div id="acctBox" hidden>
       <div class="subline"><b class="mytitle" id="me">—</b></div>
       <div class="hrow">
@@ -127,6 +107,8 @@
   <!-- ★【もっと】の中身（ご指示・2026/11/24）。
          イベントは ここへ移しました。天気のページは やめました。 -->
   <nav id="more" hidden>
+    <button type="button" data-t="g"><b>グラフ</b><i>乗務実績を比較</i></button>
+    <button type="button" data-t="ratio"><b>パーセント</b><i>乗り場別の運賃の割合</i></button>
     <!-- ★【いま】と【先輩データ】は、ページとしては出しません
            （ご指示・2026/12/07「いま、と、先輩データは ページとしてはいりません
              データは過去データとしての記録として、データ分析用に組み込んでください」）。
@@ -138,7 +120,6 @@
          いまは【≡ 絞り込み】の中の「取り方」「特定」で選べます。
          どの画面でも そのまま効きます。係（paneTok）は消していません。 -->
     <button data-t="tro"><b><span class="dot" id="troDot" hidden></span>トロフィー</b><i>集めるもの</i></button>
-    <button data-t="nippo"><b>日報</b><i>写真で取り込む</i></button>
     <button data-t="news"><b><span class="dot" id="newsDot" hidden></span>お知らせ</b><i>使い方</i></button>
     <button data-t="fb"><b>フィードバック</b><i>意見を送る</i></button>
     <button data-t="set"><b>設定</b><i>知らせ・ボタン位置</i></button>
@@ -191,9 +172,9 @@
      ★消してはいません。hidden を外せば、そのまま戻ります。 -->
 <button class="fab done" id="fabAdd" hidden data-off="1"><span class="lab"><span class="k">粛清<i>きろく</i></span>完了</span></button>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="config.js?v=20261208-19cdfcbc"></script>
-<script src="news.js?v=20261208-19cdfcbc"></script>
-<script src="shared.js?v=20261208-19cdfcbc"></script>
-<script src="app.js?v=20261208-19cdfcbc"></script>
+<script src="config.js?v=20261211-330d0bf8"></script>
+<script src="news.js?v=20261211-330d0bf8"></script>
+<script src="shared.js?v=20261211-330d0bf8"></script>
+<script src="app.js?v=20261211-330d0bf8"></script>
 </body>
 </html>

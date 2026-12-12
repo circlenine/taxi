@@ -1,0 +1,9 @@
+大阪市周辺の地域図
+出典：国土交通省「国土数値情報（行政区域データ、2021年1月1日）」、同「鉄道データ（2024年）」を加工して作成。
+行政区域（大阪府）：https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-N03-2021.html
+行政区域の簡略化済みGeoJSON：SmartNews Media Research Institute「全国の行政区域のGeoJSONデータ」
+https://github.com/smartnews-smri/japan-topography
+鉄道：https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-N02-2024.html
+鉄道のJSON変換：Anthony Fu「mlit-json」 https://github.com/antfu/mlit-json
+鉄道データの利用条件：CC BY 4.0 https://creativecommons.org/licenses/by/4.0/
+大阪市を中心とする表示範囲で切り出し、線を簡略化し、座標を丸めています。鉄道をJR・地下鉄等・私鉄等にまとめました。駅の表記は縮尺に応じて抜粋します。道路・現在の運行情報は含みません。

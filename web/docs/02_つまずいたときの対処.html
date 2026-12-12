@@ -99,7 +99,7 @@ footer{margin-top:60px;padding-top:18px;border-top:1px solid var(--line);
 
 <tr><td><b>作ったアカウントでログインできない</b></td>
 <td><b>Auto Confirm User</b> のチェックを忘れた</td>
-<td>Supabase → Authentication → Users でその人を削除し、チェックを入れて作り直す。</td></tr>
+<td>管理者が Supabase → Authentication → Users で、登録先とメール確認の状態を確認します。登録内容を変更する場合はサイト所有者の承認を受けます。</td></tr>
 
 <tr><td><b>記録ボタンを押すと「保存できませんでした」</b></td>
 <td>手順1のSQLが最後まで通っていない</td>
@@ -114,13 +114,13 @@ footer{margin-top:60px;padding-top:18px;border-top:1px solid var(--line);
 <table>
 <tr><th style="width:31%">こうなった</th><th style="width:28%">たぶん原因</th><th>直し方</th></tr>
 
-<tr><td><b>パスワード再設定のメールが来ない</b></td>
-<td>迷惑メールに入っている／短時間に送りすぎ</td>
-<td>まず迷惑メールフォルダを見る。メールは<b>1時間に数通まで</b>という制限があるので、連打すると届かなくなる。急ぐなら管理者が Supabase → Authentication → Users からその人を選び、パスワードを直接上書きするのが早い。</td></tr>
+<tr><td><b>パスワードを忘れた</b></td>
+<td>ログイン情報の再発行が必要</td>
+<td>普段の連絡先から管理者にご連絡ください。本人確認とサイト所有者の承認後、管理者がSupabaseの管理用の経路で対応します。</td></tr>
 
-<tr><td><b>再設定メールのリンクを押したらエラー</b></td>
-<td>Redirect URL が未登録</td>
-<td>手順書の5番をやる。<code>https://〇〇.vercel.app/login</code> を Redirect URLs に追加。</td></tr>
+<tr><td><b>登録メールアドレスを変更したい</b></td>
+<td>登録した認証情報の更新が必要</td>
+<td>新しいメールアドレスを管理者に個別にお知らせください。本人確認とサイト所有者の承認後、管理者が更新します。</td></tr>
 
 <tr><td><b>久しぶりに開いたら繋がらない</b></td>
 <td>Supabaseが一時停止している</td>
