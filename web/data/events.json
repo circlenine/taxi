@@ -1,113 +1,19 @@
 {
- "at": "2026-12-14 00:08",
+ "at": "2026-12-14 15:08",
  "days": [
   {
-   "d": "2026-12-13",
+   "d": "2026-12-14",
    "list": [
-    {
-     "v": "京セラドーム",
-     "t": "Fujii Kaze Prema World Tour",
-     "k": "event",
-     "s": "18:00",
-     "e": "20:30",
-     "g": true,
-     "sk": "開演",
-     "ek": "",
-     "a": "",
-     "r": "📅 3日中の最終日",
-     "u": "https://www.kyoceradome-osaka.jp/schedule/",
-     "al": [],
-     "au": "10代から40代が中心で、女性が圧倒的に多い。",
-     "kn": "自身初のアジア・北米を回るワールドツアーの締めくくりとなる凱旋公演です。",
-     "av": "",
-     "cap": 0
-    },
-    {
-     "v": "大阪城ホール",
-     "t": "-真天地開闢集団-ジグザグ（公演日）［コンサート］",
-     "k": "barasi",
-     "s": "",
-     "e": "",
-     "g": false,
-     "sk": "",
-     "ek": "",
-     "a": "",
-     "r": "",
-     "u": "https://onetoone-jp.com/schedule.php",
-     "al": [
-      {
-       "l": "name",
-       "u": "",
-       "n": "-真天地開闢集団-ジグザグ"
-      },
-      {
-       "l": "公式サイト",
-       "u": "https://zigzag.asia/"
-      },
-      {
-       "l": "X",
-       "u": "https://x.com/shintenchi0601"
-      },
-      {
-       "l": "Instagram",
-       "u": "https://www.instagram.com/zigzag.mikoto/"
-      }
-     ],
-     "au": "20代から40代の女性が中心ですが、男性ファンも増えています。",
-     "kn": "独特な世界観の楽曲と、コミカルなMCのギャップが魅力のバンドです。",
-     "av": "",
-     "cap": 16000
-    },
-    {
-     "v": "京セラドーム大阪",
-     "t": "藤井風（公演日）　📅 4日中の最終日［コンサート］",
-     "k": "barasi",
-     "s": "",
-     "e": "",
-     "g": false,
-     "sk": "",
-     "ek": "",
-     "a": "",
-     "r": "",
-     "u": "https://onetoone-jp.com/schedule.php",
-     "al": [
-      {
-       "l": "name",
-       "u": "",
-       "n": "藤井風"
-      },
-      {
-       "l": "公式サイト",
-       "u": "https://fujiikaze.com/"
-      },
-      {
-       "l": "X",
-       "u": "https://x.com/FujiiKaze"
-      },
-      {
-       "l": "Instagram",
-       "u": "https://www.instagram.com/fujiikaze/"
-      },
-      {
-       "l": "YouTube",
-       "u": "https://www.youtube.com/channel/UCNIy6zQyP7SuLEIaiwymfUA"
-      }
-     ],
-     "au": "10代から30代が中心。女性比率が非常に高く、9割近くを占めることが多い。",
-     "kn": "今回のツアーは「Best of Fujii Kaze 2020-2024」と題され、これまでのヒット曲が満載の集大成的な内容になっている。",
-     "av": "",
-     "cap": 36000
-    },
     {
      "v": "ユニバーサル・スタジオ・ジャパン",
      "t": "",
      "k": "event",
      "s": "09:00",
-     "e": "22:00",
+     "e": "21:00",
      "g": false,
      "sk": "開園",
      "ek": "閉園",
-     "a": "21:45 に着ける（終演 22:00 の15分前）",
+     "a": "20:45 に着ける（終演 21:00 の15分前）",
      "r": "",
      "u": "https://www.usj.co.jp/web/ja/jp",
      "al": [],
@@ -115,168 +21,6 @@
      "kn": "",
      "av": "",
      "cap": 0
-    },
-    {
-     "v": "フェスティバルホール",
-     "t": "スガ シカオ 30th ANNIVERSARY TOUR 2027 “ACOUSTIC SUPERNOVA”",
-     "k": "event",
-     "s": "18:00",
-     "e": "20:30",
-     "g": true,
-     "sk": "開演",
-     "ek": "",
-     "a": "",
-     "r": "",
-     "u": "https://www.festivalhall.jp/events/list/2026/12/",
-     "al": [],
-     "au": "40代〜50代が中心で、男女比は半々程度。",
-     "kn": "デビュー30周年を記念した全国ツアーで、ファン待望の弾き語りスタイルにこだわった構成です。",
-     "av": "",
-     "cap": 2700
-    },
-    {
-     "v": "Zepp Osaka Bayside",
-     "t": "TAGRIGHT ZEPP TOUR 2026-2027",
-     "k": "event",
-     "s": "20:00",
-     "e": "22:30",
-     "g": true,
-     "sk": "開演",
-     "ek": "",
-     "a": "",
-     "r": "",
-     "u": "https://www.zepp.co.jp/hall/osakabayside/schedule/",
-     "al": [
-      {
-       "l": "name",
-       "u": "",
-       "n": "TAGRIGHT"
-      },
-      {
-       "l": "公式サイト",
-       "u": "https://tag-right.com/"
-      },
-      {
-       "l": "X",
-       "u": "https://x.com/TR__official__"
-      },
-      {
-       "l": "Instagram",
-       "u": "https://www.instagram.com/tagright_official/"
-      },
-      {
-       "l": "YouTube",
-       "u": "https://www.youtube.com/channel/UCrnZYYRdNp8VD2ESbzG3gWw"
-      }
-     ],
-     "au": "",
-     "kn": "",
-     "av": "",
-     "cap": 2882
-    },
-    {
-     "v": "オリックス劇場",
-     "t": "Pop’n ToyBox!! もういっかい！",
-     "k": "event",
-     "s": "16:00",
-     "e": "18:30",
-     "g": true,
-     "sk": "開演",
-     "ek": "",
-     "a": "",
-     "r": "",
-     "u": "https://www.orixtheater.jp/update/event/2026/202612event.json",
-     "al": [],
-     "au": "",
-     "kn": "",
-     "av": "",
-     "cap": 2400
-    }
-   ],
-   "last": true
-  },
-  {
-   "d": "2026-12-14",
-   "list": [
-    {
-     "v": "大阪城ホール",
-     "t": "L'Arc-en-Ciel（搬入（初日））　📅 公演は 12/16 から2日間［コンサート］",
-     "k": "hanyu",
-     "s": "",
-     "e": "",
-     "g": false,
-     "sk": "",
-     "ek": "",
-     "a": "",
-     "r": "",
-     "u": "https://onetoone-jp.com/schedule.php",
-     "al": [
-      {
-       "l": "name",
-       "u": "",
-       "n": "L'Arc-en-Ciel"
-      },
-      {
-       "l": "公式サイト",
-       "u": "https://larc-en-ciel.com/"
-      },
-      {
-       "l": "X",
-       "u": "https://x.com/LArc_official"
-      },
-      {
-       "l": "Instagram",
-       "u": "https://www.instagram.com/larcenciel.official/"
-      },
-      {
-       "l": "YouTube",
-       "u": "https://www.youtube.com/channel/UCtqv09dihRosQGxDTgLJ6Ng"
-      }
-     ],
-     "au": "30代から50代が中心。男女比は4対6ほどで女性ファンがやや多め。",
-     "kn": "今回のライブはバンド結成の地である大阪での特別公演です。",
-     "av": "メンバーの過去の脱退や不仲説、不祥事に関する話題。",
-     "cap": 16000
-    },
-    {
-     "v": "グランキューブ大阪(大阪府立国際会議場）",
-     "t": "Penthouse（公演日）［コンサート］",
-     "k": "barasi",
-     "s": "",
-     "e": "",
-     "g": false,
-     "sk": "",
-     "ek": "",
-     "a": "",
-     "r": "",
-     "u": "https://onetoone-jp.com/schedule.php",
-     "al": [
-      {
-       "l": "name",
-       "u": "",
-       "n": "Penthouse"
-      },
-      {
-       "l": "公式サイト",
-       "u": "https://penthouse.com/"
-      },
-      {
-       "l": "X",
-       "u": "https://x.com/penthouse"
-      },
-      {
-       "l": "Instagram",
-       "u": "https://www.instagram.com/penthouse/"
-      },
-      {
-       "l": "YouTube",
-       "u": "https://www.youtube.com/channel/UCgBWzz2sb8yFE48CPdC39RA"
-      }
-     ],
-     "au": "20代から30代が中心で、男女比は半々程度です。",
-     "kn": "東大卒のバンドとして有名で、洗練されたシティ・ソウルやジャズの要素が強い楽曲が非常に人気です。",
-     "av": "",
-     "cap": 2754
     },
     {
      "v": "フェスティバルホール",
@@ -295,24 +39,6 @@
      "kn": "最新EP『at dusk』が非常に評価が高く、ライブでのバンド編成も注目されています。",
      "av": "",
      "cap": 2700
-    },
-    {
-     "v": "ユニバーサル・スタジオ・ジャパン",
-     "t": "",
-     "k": "event",
-     "s": "09:00",
-     "e": "21:00",
-     "g": false,
-     "sk": "開園",
-     "ek": "閉園",
-     "a": "20:45 に着ける（終演 21:00 の15分前）",
-     "r": "",
-     "u": "https://www.usj.co.jp/web/ja/jp",
-     "al": [],
-     "au": "",
-     "kn": "",
-     "av": "",
-     "cap": 0
     },
     {
      "v": "BIGCAT",
@@ -422,46 +148,6 @@
      "kn": "",
      "av": "",
      "cap": 2200
-    },
-    {
-     "v": "大阪城ホール",
-     "t": "L'Arc-en-Ciel（搬入（初日））　📅 公演は 12/16 から2日間［コンサート］",
-     "k": "hanyu",
-     "s": "",
-     "e": "",
-     "g": false,
-     "sk": "",
-     "ek": "",
-     "a": "",
-     "r": "",
-     "u": "https://onetoone-jp.com/schedule.php",
-     "al": [
-      {
-       "l": "name",
-       "u": "",
-       "n": "L'Arc-en-Ciel"
-      },
-      {
-       "l": "公式サイト",
-       "u": "https://larc-en-ciel.com/"
-      },
-      {
-       "l": "X",
-       "u": "https://x.com/LArc_official"
-      },
-      {
-       "l": "Instagram",
-       "u": "https://www.instagram.com/larcenciel.official/"
-      },
-      {
-       "l": "YouTube",
-       "u": "https://www.youtube.com/channel/UCtqv09dihRosQGxDTgLJ6Ng"
-      }
-     ],
-     "au": "30代から50代が中心。男女比は4対6ほどで女性ファンがやや多め。",
-     "kn": "今回のライブはバンド結成の地である大阪での特別公演です。",
-     "av": "メンバーの過去の脱退や不仲説、不祥事に関する話題。",
-     "cap": 16000
     },
     {
      "v": "ユニバーサル・スタジオ・ジャパン",
