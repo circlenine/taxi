@@ -1,13 +1,40 @@
 /* 共通処理：Supabase接続・ログイン確認・書式 */
 
-if (!window.supabase || !window.SUPABASE_URL) {
-  document.body.innerHTML = '<div class="boot">読み込みに失敗しました。通信状況を確かめて、ページを再読み込みしてください。</div>';
-  throw new Error('supabase-js or config missing');
-}
+// この台帳はパスワードでログインする。以前のメールから届いた認証情報を履歴に残さない。
+const rejectedAuthLink = (() => {
+  if (typeof location === 'undefined' || !location.href) return false;
+  const url = new URL(location.href);
+  const fragment = new URLSearchParams(url.hash.slice(1));
+  const fields = ['access_token', 'refresh_token', 'token_hash', 'code', 'error_code', 'error_description'];
+  const authTypes = ['recovery', 'signup', 'invite', 'magiclink', 'email', 'email_change'];
+  function isAuth(params) {
+    return fields.some(key => params.has(key)) || authTypes.includes(params.get('type'));
+  }
+  const inQuery = isAuth(url.searchParams);
+  const inHash = isAuth(fragment);
+  if (!inQuery && !inHash) return false;
+  if (inQuery) {
+    for (const key of [...fields, 'type', 'token', 'token_type', 'expires_at', 'expires_in', 'error']) {
+      url.searchParams.delete(key);
+    }
+  }
+  if (inHash) url.hash = '';
+  history.replaceState(history.state, '', url.pathname + url.search + url.hash);
+  return true;
+})();
 
-const db = window.supabase.createClient(window.SUPABASE_URL, window.SUPABASE_ANON_KEY, {
-  auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
-});
+const db = (() => {
+  try {
+    return window.supabase.createClient(window.SUPABASE_URL, window.SUPABASE_ANON_KEY, {
+      auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false }
+    });
+  } catch (error) {
+    if (document.getElementById('loginGuide')) return null;
+    document.body.innerHTML = '<div class="boot">台帳を読み込めませんでした。通信状況を確認してから、もう一度お試しください。<br><button type="button" class="mini" id="retryLoad">再読み込み</button></div>';
+    document.getElementById('retryLoad').addEventListener('click', () => location.reload());
+    throw error;
+  }
+})();
 
 /* ログインしていなければログイン画面へ。戻り値は { session, profile } */
 async function requireLogin() {
@@ -163,14 +190,14 @@ const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;
 /* エラーを日本語に */
 function jaError(e){
   const m = (e && (e.message || e.error_description) || '').toLowerCase();
-  if (m.includes('invalid login credentials')) return 'メールアドレスかパスワードが違います。';
+  if (m.includes('invalid login credentials')) return 'ログインできませんでした。メールアドレスとパスワードをご確認ください。';
   if (m.includes('email not confirmed'))       return 'このアカウントはまだ有効化されていません。管理者に連絡してください。';
-  if (m.includes('rate limit') || m.includes('too many')) return '試行が多すぎます。少し時間をおいてください。';
+  if (m.includes('rate limit') || m.includes('too many')) return 'しばらく時間をおいてから、もう一度お試しください。';
   if (m.includes('signups not allowed') || m.includes('signup is disabled')) return '新規登録は受け付けていません。管理者にアカウントを作ってもらってください。';
   if (m.includes('password should be'))        return 'パスワードは6文字以上にしてください。';
-  if (m.includes('failed to fetch') || m.includes('networkerror')) return '通信できませんでした。電波を確かめて、もう一度お試しください。';
+  if (m.includes('failed to fetch') || m.includes('networkerror')) return '通信できませんでした。通信状況を確認してから、もう一度お試しください。';
   if (m.includes('new row violates row-level security')) return '保存できませんでした。一度ログインし直してください。';
-  return (e && e.message) ? e.message : 'うまくいきませんでした。もう一度お試しください。';
+  return '処理を完了できませんでした。もう一度お試しください。';
 }
 
 
@@ -611,6 +638,9 @@ const FACES = [
        珍しい字を使うと、豆腐（□）になって出ません。 */
   { k: 'ana',  n: 'アナル',   fx: '※◆§▲＠◇＃' }
 ];
+/* ログイン前に表示する既定のひとこと。台帳内の個人設定は FACES に反映します。 */
+const LOGIN_FACES = FACES.map(face => ({ ...face }));
+
 
 /*
  * ★顔の絵の置き場。
@@ -781,10 +811,51 @@ function sayWire_(mount){
   }
 }
 
+/* ログイン前後で同じ顔・名前・効果文字を使います。 */
+function faceMarkup_(fc) {
+  return '<span class="facebox">' +
+    '<img class="face kiraface" src="' + sayFaceSrc(fc.k, true) + '" alt="" decoding="async">' +
+    '<b class="facen"></b></span>' +
+    '<span class="hahafx" aria-hidden="true"><i></i></span>';
+}
+
+function bindFace_(mount, fc) {
+  mount.querySelector('.facen').textContent = fc.n;
+  mount.querySelector('.hahafx i').textContent = fc.fx;
+  const fimg = mount.querySelector('.facebox .face');
+  fimg.style.cursor = 'pointer';
+  fimg.setAttribute('role', 'button');
+  fimg.tabIndex = 0;
+  fimg.setAttribute('aria-label', fc.n + 'の顔とひとことを開く');
+  fimg.onclick = function (e){ e.stopPropagation(); faceBig(fc); };
+  fimg.onkeydown = function (e) {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      e.stopPropagation();
+      faceBig(fc);
+    }
+  };
+}
+
+function paintSpeech_(mount, fc, say) {
+  sayWire_(mount);
+  mount.innerHTML = faceMarkup_(fc) +
+    /*
+     * ★アンロックのお知らせは、黄色の字にして、
+     *   「アンロック解禁」の札を付けます（ご指示・2026/12/04）。
+     *   ふだんのひとことと まぎれて、気づけませんでした。
+     */
+    '<div class="bubble' + (say.good ? ' good' : '') + (say.news ? ' news' : '') + '">' +
+      (say.news ? '<b class="unl">アンロック解禁</b>' : '') +
+      '<span class="t"></span></div>';
+  bindFace_(mount, fc);
+  mount.querySelector('.bubble .t').textContent = say.t;
+  sayFit(mount);
+}
+
 /** いまの箱に、顔とひとことを入れます */
 function sayPut_(mount) {
     if (!mount) return;
-    sayWire_(mount);
     try {
       /* ★中の字は <span> に入れます。
            ふきだしの高さを2行ぶんに決め打ちするため、
@@ -806,35 +877,7 @@ function sayPut_(mount) {
         for (let i = 0; i < FACES.length; i++) if (FACES[i].k === say.face) fc = FACES[i];
       }
       if (!fc) fc = facePick();
-      mount.innerHTML =
-        '<span class="facebox">' +
-          '<img class="face kiraface" src="' + sayFaceSrc(fc.k, true) + '" alt="" decoding="async">' +
-          '<b class="facen"></b>' +
-        '</span>' +
-        '<span class="hahafx" aria-hidden="true"><i></i></span>' +
-        /*
-         * ★アンロックのお知らせは、黄色の字にして、
-         *   「アンロック解禁」の札を付けます（ご指示・2026/12/04）。
-         *   ふだんのひとことと まぎれて、気づけませんでした。
-         */
-        '<div class="bubble' + (say.good ? ' good' : '') + (say.news ? ' news' : '') + '">' +
-          (say.news ? '<b class="unl">アンロック解禁</b>' : '') +
-          '<span class="t"></span></div>';
-      /* ★名前と ふわっと出る字は、字として入れます。
-           組み立ての字に混ぜると、記号がそのまま出てしまいます。 */
-      mount.querySelector('.facen').textContent = fc.n;
-      mount.querySelector('.hahafx i').textContent = fc.fx;
-      mount.querySelector('.bubble .t').textContent = say.t;
-      /* ★顔を押すと、大きい絵が出ます（ご指示・2026/11/23
-           「画像をタップしたら ポップアップで拡大画像を出してください
-             画像上にでる、フェードインアウトのひとことも、
-             ポップアップと同時にだしてください」）。 */
-      const fimg = mount.querySelector('.facebox .face');
-      if (fimg) {
-        fimg.style.cursor = 'pointer';
-        fimg.onclick = function (e){ e.stopPropagation(); faceBig(fc); };
-      }
-      sayFit(mount);
+      paintSpeech_(mount, fc, say);
     } catch (e) {}
 }
 

@@ -8,14 +8,15 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=20261208-19cdfcbc">
+<link rel="stylesheet" href="style.css?v=20261211-330d0bf8">
+<link rel="stylesheet" href="login-guide.css?v=20261211-330d0bf8">
 </head>
-<body>
+<body class="login-page">
 <div class="login">
   <div class="box">
     <!-- ★台帳の画面と、同じ組み方にそろえます（ご指示・2026/11/11） -->
     <div class="head">
-      <h1 class="dn"><span class="l1">TA<span class="xg">卍</span>I</span><span class="l2">NOTE</span></h1>
+      <h1 class="dn"><span class="l1">TA<span class="xg">卍</span>I</span> <span class="l2">NOTE</span></h1>
       <div id="saymount" class="saymount"></div>
       <div class="subline"><span class="sub">関係者だけが入れます</span></div>
     </div>
@@ -34,35 +35,7 @@
       </div>
       <div class="actions" style="flex-direction:column;align-items:stretch">
         <button class="btn" id="go">ログイン</button>
-        <span class="msg" id="msg"></span>
-      </div>
-    </div>
-
-    <!-- パスワード再設定メールの送信 -->
-    <div class="card" id="forgot" hidden>
-      <h2>パスワードの再設定</h2>
-      <p class="note">登録しているメールアドレスに、再設定用のリンクを送ります。届くまで数分かかることがあります。迷惑メールも見てください。</p>
-      <div class="f">
-        <label for="remail">メールアドレス</label>
-        <input class="ja" id="remail" type="email" inputmode="email" placeholder="you@example.com">
-      </div>
-      <div class="actions" style="flex-direction:column;align-items:stretch">
-        <button class="btn" id="send">再設定リンクを送る</button>
-        <span class="msg" id="msg2"></span>
-      </div>
-    </div>
-
-    <!-- メールのリンクから来たとき -->
-    <div class="card" id="reset" hidden>
-      <h2>新しいパスワードを決める</h2>
-      <p class="note">6文字以上。決めたら忘れないところに控えてください。</p>
-      <div class="f">
-        <label for="np">新しいパスワード</label>
-        <input id="np" type="password" autocomplete="new-password">
-      </div>
-      <div class="actions" style="flex-direction:column;align-items:stretch">
-        <button class="btn" id="save">このパスワードにする</button>
-        <span class="msg" id="msg3"></span>
+        <span class="msg" id="msg" role="status" aria-live="polite"></span>
       </div>
     </div>
 
@@ -70,33 +43,45 @@
          （まーく様のご指示・2026/11/11）。
          走る前に読むものなので、ほんとうに役に立つことを
          1つ目から4つ目に置き、笑いは最後に1つだけ置く。 -->
-    <div class="howto">
-      <div class="howhead">HOW TO USE IT</div>
-      <ol class="howlist">
-        <li>この <b>TAXI NOTE</b> に記録を書かれた乗車は、すべて1本の平均が暴かれる。</li>
-        <li>書くのは4つだけ。<b>つけた場所・待った分数・乗せた分数・金額</b>。
-          それ以外を書かなくても、ノートは効力を失わない。
-          また、<b>不明点は抜かしてもよい</b>。空のまま残した欄は「不明」となる。</li>
-        <li>時刻は「2530」でも「25:30」でもよい。
-          <b>0〜6時に書かれた時刻は、前日の夜（営業曜日）の続きとみなされる</b>。</li>
-        <li>他人の記録を見ることはできる。だが、<b>消せるのは自分の記録だけ</b>である。</li>
-        <li>3件たまるまで、その場所の数字を信じてはならない。
-          <b>1件は、たまたまの1本にすぎない</b>。</li>
-        <li class="joke">このノートに記録を書かないと、<b>泣く（作者が）</b>。</li>
-      </ol>
-    </div>
+    <section class="rulebook" id="loginGuide" aria-labelledby="howTitle">
+      <div class="rulebook-head">
+        <h2 class="howhead" id="howTitle"><span lang="en">How to use it</span><span class="book-chapter" aria-label="第1章">I</span></h2>
+        <button type="button" class="rulebook-action" id="guideOpen"
+          aria-haspopup="dialog" aria-controls="guideDialog" hidden>文字を拡大</button>
+      </div>
+      <div class="rulebook-scroll" id="guideScroll" tabindex="0" role="region" aria-label="台帳の使い方・全6項目">
+        <ol class="howlist">
+          <li><span class="rule-en" lang="en">Each recorded fare counts toward the stand’s average.</span><span class="rule-ja">この台帳に<wbr>運賃を記した乗車は、<wbr><b>乗り場ごとの<wbr>平均運賃</b>に<wbr>数えられる。</span></li>
+          <li><span class="rule-en" lang="en">Unknown figures may be left blank.</span><span class="rule-ja">記すのは、<wbr><b>乗り場・<wbr>待ち時間・<wbr>乗車時間・<wbr>運賃</b>。<br>不明点は<wbr>抜かしてもよい。<br>空欄は<wbr>「不明」として扱う。</span></li>
+          <li><span class="rule-en" lang="en">The night continues through 6:00&nbsp;a.m.</span><span class="rule-ja"><span class="clock-example">「2530」と</span><wbr><span class="clock-example">「25:30」は、</span><wbr>同じ時刻を表す。<br><b>午前0時から<wbr>午前6時までは、<wbr>前夜の続き</b>とする。</span></li>
+          <li><span class="rule-en" lang="en">Only the writer may erase a record.</span><span class="rule-ja">仲間の記録も<wbr>読むことができる。<br><b>消せるのは<wbr>自分の記録だけ</b>である。</span></li>
+          <li><span class="rule-en" lang="en">Three known fares qualify a stand for ranking.</span><span class="rule-ja">同じ条件で<wbr><b>運賃の分かる<wbr>乗車が3件</b>そろうと、<wbr>その乗り場は<wbr>順位に載る。</span></li>
+          <li class="joke"><span class="rule-en" lang="en">Without an entry, the author weeps.</span><span class="rule-ja">このノートに<wbr>記録を書かないと、<wbr><b>泣く（作者が）</b>。</span></li>
+        </ol>
+      </div>
+    </section>
+
+    <dialog class="rulebook-dialog" id="guideDialog" aria-labelledby="expandedHowTitle">
+      <div class="rulebook">
+        <div class="rulebook-head">
+          <h2 class="howhead" id="expandedHowTitle"><span lang="en">How to use it</span><span class="book-chapter" aria-label="第1章">I</span></h2>
+          <form method="dialog"><button class="rulebook-action" id="guideClose" autofocus>閉じる</button></form>
+        </div>
+        <div class="rulebook-scroll" id="expandedRules" tabindex="0" role="region" aria-label="台帳の使い方・全6項目"></div>
+      </div>
+    </dialog>
 
     <div class="foot" id="foot">
-      <a href="#" id="toForgot">パスワードを忘れた</a><br>
-      アカウントは管理者が作ります。新しく作りたいときは声をかけてください。
+      <span class="login-instruction">管理者が登録した<wbr>メールアドレスで<wbr>ログインしてください。</span>
       <div class="copy">©ibakuzo!!!!!! Gevanni!!!!!! ~1night done~</div>
     </div>
   </div>
 </div>
 
+<script src="login-guide.js?v=20261211-330d0bf8"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="config.js?v=20261208-19cdfcbc"></script>
-<script src="shared.js?v=20261208-19cdfcbc"></script>
-<script src="login.js"></script>
+<script src="config.js?v=20261211-330d0bf8"></script>
+<script src="shared.js?v=20261211-330d0bf8"></script>
+<script src="login.js?v=20261211-330d0bf8"></script>
 </body>
 </html>

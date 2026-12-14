@@ -198,34 +198,29 @@ window.SUPABASE_ANON_KEY = "ここにanonキー";</div>
 <div class="goal">インターネット上にアプリが置かれ、ログイン画面が表示されます。</div>
 
 <h2 id="s5"><span class="num">5</span>公開したURLをSupabaseに登録する<span class="time">約3分</span></h2>
-<p>「このアドレスからのアクセスは本物です」とSupabaseに教えます。<b>これを飛ばすと、パスワード再設定のメールが使えません。</b></p>
+<p>台帳を公開した本番URLを、Supabaseの認証設定に登録します。</p>
 <ol class="steps">
   <li>Supabase → 左メニュー <span class="btnname">Authentication</span> → <span class="btnname">URL Configuration</span>。</li>
   <li><b>Site URL</b> の欄に、さっきコピーしたURL（<code>https://tsukemachi-〇〇〇.vercel.app</code>）を貼って <span class="btnname">Save</span>。</li>
-  <li><b>Redirect URLs</b> の <span class="btnname">Add URL</span> を押し、<b>URLの最後に <code>/login</code> を足したもの</b>を貼って保存。
-    <div class="sql">https://tsukemachi-〇〇〇.vercel.app/login</div>
-  </li>
 </ol>
-<div class="goal">パスワードを忘れたときの再設定メールが、正しく戻ってくるようになりました。</div>
+<div class="goal">Site URLに台帳の本番URLが表示されます。</div>
 
 <h2 id="s6"><span class="num">6</span>勝手に登録されないように閉める<span class="time">約2分</span></h2>
-<p>初期状態では、URLを知った人が自分でアカウントを作れてしまいます。入り口を閉めます。</p>
+<p>ログインするアカウントは管理者が発行します。Supabase側でも新規利用者による登録を無効にします。</p>
 <ol class="steps">
   <li>Supabase → <span class="btnname">Authentication</span> → <span class="btnname">Sign In / Providers</span>。</li>
-  <li>一覧の <b>Email</b> をクリックして開く。</li>
   <li><b>Allow new users to sign up</b> のスイッチを<b>オフ</b>にする。</li>
-  <li><b>Confirm email</b> は<b>オフ</b>のままでOK。</li>
   <li><span class="btnname">Save</span> を押す。</li>
 </ol>
-<div class="ok"><b>これで</b>URLが外に漏れても、アカウントを持っていない人は中身を一切見られません。記録も、グラフも、金額も。</div>
+<div class="ok"><b>確認</b>設定を開き直し、Allow new users to sign up がオフで保存されていることを確認してください。</div>
 
 <h2 id="s7"><span class="num">7</span>ログインする人を作る<span class="time">約6分</span></h2>
 
-<h3>7-1　アカウントを作る（人数ぶん繰り返す）</h3>
+<h3>7-1　サイト所有者が承認した利用者のアカウントを作る</h3>
 <ol class="steps">
   <li>Supabase → <span class="btnname">Authentication</span> → <span class="btnname">Users</span>。</li>
   <li>右上の <span class="btnname">Add user</span> → <span class="btnname">Create new user</span>。</li>
-  <li>その人のメールアドレスと、仮のパスワード（6文字以上）を入力。</li>
+  <li>本人に確認したメールアドレスと、その方専用のパスワードを入力。</li>
   <li><b>Auto Confirm User にチェックを入れる</b>。<span style="color:#B4402C;font-weight:700">ここを忘れるとログインできません。</span></li>
   <li><span class="btnname">Create user</span> を押す。</li>
   <li>残りの人のぶんも、同じように作ります。</li>
@@ -241,9 +236,8 @@ where id = (select id from auth.users where email = 'ここに自分のメール
   </li>
 </ol>
 <div class="note">
-  <b>仮パスワードの伝え方</b>
-  他の人に仮パスワードを伝えるときは、<b>初回ログイン後にすぐ自分で変えてもらってください</b>。
-  変え方は「管理」画面にあります（使い方マニュアルを参照）。
+  <b>ログイン情報の案内と変更</b>
+  管理者から本人へ、台帳のURLと認証情報を個別に案内します。メールアドレスやパスワードを変更する場合は、サイト所有者の承認後、管理者がSupabaseの管理用の経路で対応します。
 </div>
 <div class="goal">全員ぶんのログインができ、自分は管理者になりました。</div>
 
