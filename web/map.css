@@ -1,0 +1,69 @@
+/* Keep roads, line names, station labels and source credits legible. */
+.card.standmap,.card.standlist{padding:12px;min-width:0;color:#fff}
+.standmap .standline{display:grid;align-items:end;grid-template-columns:minmax(0,1fr) minmax(0,1.24fr) auto;gap:8px;margin:8px 0}
+.standline label{font-size:13px;line-height:1.45;min-width:0}
+.standmap .standline select.fsel{width:100%;min-width:0;display:block;margin:4px 0 0;min-height:42px;padding:0 5px;font-size:14px;appearance:auto;color:white;background:#192430;border:1px solid #53616d;border-radius:8px}
+.standmap .standline select.on{border-color:#ffd054}
+.standpoi{display:flex;align-items:center;justify-content:center;gap:5px;min-height:42px}
+.standpoi input{width:19px;height:19px;margin:0;accent-color:#ffd054}
+.standlocate{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;position:relative;margin-bottom:10px}
+#standFind,#standReset{min-width:0;border-radius:8px;border:1px solid #53616d;background:#131f2a;color:white;min-height:44px;font:inherit;font-size:16px;padding:0 10px}
+#standFind::placeholder{color:#fff;opacity:1;font-size:14px}
+#standReset{font-size:14px;background:#233647;font-weight:700}
+#standMatches{position:absolute;top:calc(100% + 3px);inset-inline:0;z-index:3;max-height:223px;overflow:auto;overscroll-behavior:contain;box-shadow:0 6px 24px #0007;border-radius:8px;padding:5px 10px;background:#12202d;color:white;font-size:14px}
+#standMatches button{display:flex;align-items:center;gap:6px;justify-content:space-between;text-align:left;width:100%;min-height:44px;background:none;color:#fff;border:0;border-bottom:1px solid #465562;padding:6px 2px;font:inherit}
+#standMatches button:focus,#standMatches button:hover{background:#2c4155}
+#standMatches small{flex-shrink:0;color:#ffda7f;font-size:12px}
+#pinMap.pinmap{isolation:isolate;z-index:0;height:clamp(320px,52vh,576px);height:clamp(320px,52svh,576px);width:100%;overflow:hidden;border-radius:9px;margin:0;scroll-margin-block:104px}
+.pinmap.leaflet-container .leaflet-tile-pane,.psmap.leaflet-container .leaflet-tile-pane{filter:none}
+#pinMap .leaflet-control-attribution{font-size:11px;background:#fffffff0;color:#163244;max-width:100%}
+#pinMap .pinspot span{margin:8px}
+#pinMap .leaflet-popup-content-wrapper{color:#152733;background:#fff}
+#pinMap .leaflet-popup-content{margin:14px 20px 12px 14px;line-height:1.42;font-size:14px}
+#pinMap .leaflet-popup-close-button{display:grid;place-items:center;right:0;top:0;width:40px;height:40px;color:#142532;font-size:24px;border-radius:12px;background:#fff}
+#pinMap .leaflet-popup-content>b:first-child,.standpop>strong{display:block;min-width:106px;margin-right:16px;overflow-wrap:anywhere;line-height:1.4;max-height:3em;overflow-y:auto}
+.standpop .standavg{font-size:13px;margin:3px 0 6px;font-weight:700;color:#065977}
+.standrecords{max-height:122px;overflow:auto;overscroll-behavior:contain;touch-action:pan-y}
+.standrecords>div{font-size:13px;line-height:1.4;padding:6px 0;border-top:1px solid #ccd6d9}
+.standrecords small{display:block;font-size:12px;margin-top:1px;color:#334553}
+.standpop button{width:100%;min-height:42px;background:#f0f7fc;border:0;border-bottom:1px solid #c1d9ec;padding:5px 6px;color:#064e72;text-align:left;font:inherit;font-weight:600}
+.standmap [hidden]{display:none!important}
+.standmap .map-state,.standmeta{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:5px;margin:7px 0 0}
+.standmap #pinMapState{flex:1 1 104px;line-height:1.4;font-size:12px;overflow-wrap:anywhere}
+.standmap .map-state button{min-height:40px;font-size:13px;flex-shrink:0}
+.standmeta{font-size:14px;border-top:1px solid #ffffff30;padding:10px 0 0}
+.standmeta span{font-size:13px;color:#ffdc84}
+.standbands{display:flex;flex-wrap:wrap;gap:5px 13px;font-size:12px;margin-bottom:6px;line-height:1.4}
+.standbands>span{display:flex;align-items:center;gap:5px}
+.standbands i{width:10px;height:10px;border-radius:50%;display:inline-block}
+.standmap .pinleg .pl1{font-size:13px}
+.standlist{scroll-margin-top:120px}
+.standtable table{width:100%;table-layout:fixed;font-size:14px;font-variant-numeric:tabular-nums}
+.standtable :is(td,th){padding:5px 3px;color:#fff;white-space:normal;vertical-align:middle;overflow-wrap:anywhere;text-align:right;line-height:1.42}
+.standtable :is(td,th):first-child{text-align:left}
+.standtable th:nth-child(2){width:3em}
+.standtable th:nth-child(3){width:4.7em}
+.standtable th:nth-child(4){width:5.7em}
+.standtable :is(td,th):nth-child(5){text-align:center;width:104px}
+.standtable td small{display:block;font-size:12px;line-height:1.45;overflow-wrap:anywhere}
+.standtable button.mini{display:inline-flex;justify-content:center;align-items:center;min-height:40px;min-width:42px;padding:4px;font-size:13px;margin:2px}
+.standlist .pmore{overflow-wrap:anywhere;white-space:normal;min-height:40px;gap:3px;max-width:100%}
+@media(max-width:480px){
+ .card.standmap,.card.standlist{padding:9px}
+ .standmap .standline{gap:6px}
+ .standtable table{font-size:13px}
+ .standtable :is(td,th):nth-child(5){width:50px}
+ .standtable th:nth-child(2){width:2.5em}
+ .standtable th:nth-child(3){width:4.5em}
+ .standtable th:nth-child(4){width:5.3em}
+ .standtable :is(td,th){padding:4px 1px}
+}
+@media(max-width:374px){
+ .standmap .standline{grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:3px 7px}
+ .standpoi{grid-column:1/-1;justify-content:flex-start}
+ #standFind,#standReset{padding-inline:6px}
+ .standtable table{font-size:12px}
+ .standtable td small{font-size:11.5px}
+ .standtable .pmore i{display:none}
+}
+.standperiod{font-size:13px;line-height:1.6;padding-top:8px;margin:8px 0 0;border-top:1px solid #ffffff30;overflow-wrap:anywhere}

@@ -2,101 +2,84 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
+<meta http-equiv="Content-Security-Policy" content="form-action 'none'">
 <title>ログイン｜TA卍I NOTE</title>
 <meta name="robots" content="noindex">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=20261208-19cdfcbc">
+<link rel="stylesheet" href="style.css?v=87dd15d34dbd">
+<link rel="stylesheet" href="login-guide.css?v=c521b09e10ba">
+<link rel="stylesheet" href="header.css?v=705e6a1397a8">
 </head>
-<body>
+<body class="login-page">
 <div class="login">
   <div class="box">
     <!-- ★台帳の画面と、同じ組み方にそろえます（ご指示・2026/11/11） -->
     <div class="head">
-      <h1 class="dn"><span class="l1">TA<span class="xg">卍</span>I</span><span class="l2">NOTE</span></h1>
+      <h1 class="dn"><span class="l1">TA<span class="xg">卍</span>I</span> <span class="l2">NOTE</span></h1>
       <div id="saymount" class="saymount"></div>
-      <div class="subline"><span class="sub">関係者だけが入れます</span></div>
+      <div class="subline"><span class="sub">登録済みの方専用</span></div>
     </div>
 
-    <!-- ふだんのログイン -->
-    <div class="card" id="signin">
-      <div class="grid" style="grid-template-columns:1fr">
+    <section class="rulebook" id="loginGuide" aria-labelledby="howTitle">
+      <div class="rulebook-head">
+        <h2 class="howhead" id="howTitle"><span lang="en">How to use it</span><span class="book-chapter" aria-label="第1章">I</span></h2>
+        <button type="button" class="rulebook-action" id="guideOpen"
+          aria-haspopup="dialog" aria-controls="guideDialog" hidden>文字を拡大</button>
+      </div>
+      <div class="rulebook-body" id="guideScroll" role="region" aria-label="台帳の使い方・全6項目">
+        <ol class="howlist">
+          <li><span class="rule-en" lang="en">Only known fares count.</span><span class="rule-ja">運賃を記した乗車だけが、<wbr><b>乗り場ごとの平均運賃</b>に<wbr>反映される。</span></li>
+          <li><span class="rule-en" lang="en">Record the place and time.</span><span class="rule-ja"><b>乗車場所と発車時刻</b>は<wbr>必ず記す。<br>待ち時間と運賃は、<wbr>空欄なら「不明」とする。</span></li>
+          <li><span class="rule-en" lang="en">The two clocks differ.</span><span class="rule-ja"><b>画面は朝7時</b>に切り替わる。<br>LINEは<b>16時から翌日15時59分まで</b>を<wbr>同じ営業日とする。<wbr>末尾の指定日を優先する。</span></li>
+          <li><span class="rule-en" lang="en">Only the writer may erase.</span><span class="rule-ja">仲間の記録も読めるが、<wbr><b>消せるのは自分の記録だけ</b>である。</span></li>
+          <li><span class="rule-en" lang="en">Three fares unlock a rank.</span><span class="rule-ja">同じ条件で<wbr><b>運賃が3件</b>そろうと、<wbr>その乗り場が<wbr>ランキングに載る。</span></li>
+          <li class="joke"><span class="rule-en" lang="en">The author weeps.</span><span class="rule-ja">記録を残さなければ、<wbr><span class="clock-example"><b>泣く（作者が）</b>。</span></span></li>
+        </ol>
+      </div>
+    </section>
+
+    <dialog class="rulebook-dialog" id="guideDialog" aria-labelledby="expandedHowTitle">
+      <div class="rulebook">
+        <div class="rulebook-head">
+          <h2 class="howhead" id="expandedHowTitle"><span lang="en">How to use it</span><span class="book-chapter" aria-label="第1章">I</span></h2>
+          <form method="dialog"><button class="rulebook-action" id="guideClose" autofocus>閉じる</button></form>
+        </div>
+        <div class="rulebook-scroll" id="expandedRules" tabindex="0" role="region" aria-label="台帳の使い方・全6項目"></div>
+      </div>
+    </dialog>
+
+
+    <form class="card" id="signin" method="post" aria-label="ログイン" novalidate>
+      <div class="grid">
         <div class="f">
           <label for="email">メールアドレス</label>
-          <input class="ja" id="email" type="email" autocomplete="username" inputmode="email" placeholder="you@example.com">
+          <input class="ja" id="email" type="email" autocomplete="username" inputmode="email" enterkeyhint="next" autocapitalize="none" spellcheck="false" required aria-describedby="msg" placeholder="you@example.com">
         </div>
         <div class="f">
           <label for="pw">パスワード</label>
-          <input id="pw" type="password" autocomplete="current-password" placeholder="••••••••">
+          <input id="pw" type="password" autocomplete="current-password" enterkeyhint="done" required aria-describedby="msg">
         </div>
       </div>
-      <div class="actions" style="flex-direction:column;align-items:stretch">
-        <button class="btn" id="go">ログイン</button>
-        <span class="msg" id="msg"></span>
+      <div class="actions">
+        <button class="btn" id="go" type="submit">ログイン</button>
       </div>
-    </div>
+    </form>
 
-    <!-- パスワード再設定メールの送信 -->
-    <div class="card" id="forgot" hidden>
-      <h2>パスワードの再設定</h2>
-      <p class="note">登録しているメールアドレスに、再設定用のリンクを送ります。届くまで数分かかることがあります。迷惑メールも見てください。</p>
-      <div class="f">
-        <label for="remail">メールアドレス</label>
-        <input class="ja" id="remail" type="email" inputmode="email" placeholder="you@example.com">
-      </div>
-      <div class="actions" style="flex-direction:column;align-items:stretch">
-        <button class="btn" id="send">再設定リンクを送る</button>
-        <span class="msg" id="msg2"></span>
-      </div>
-    </div>
-
-    <!-- メールのリンクから来たとき -->
-    <div class="card" id="reset" hidden>
-      <h2>新しいパスワードを決める</h2>
-      <p class="note">6文字以上。決めたら忘れないところに控えてください。</p>
-      <div class="f">
-        <label for="np">新しいパスワード</label>
-        <input id="np" type="password" autocomplete="new-password">
-      </div>
-      <div class="actions" style="flex-direction:column;align-items:stretch">
-        <button class="btn" id="save">このパスワードにする</button>
-        <span class="msg" id="msg3"></span>
-      </div>
-    </div>
-
-    <!-- ★デスノートの「HOW TO USE IT」にならった決まりがき
-         （まーく様のご指示・2026/11/11）。
-         走る前に読むものなので、ほんとうに役に立つことを
-         1つ目から4つ目に置き、笑いは最後に1つだけ置く。 -->
-    <div class="howto">
-      <div class="howhead">HOW TO USE IT</div>
-      <ol class="howlist">
-        <li>この <b>TAXI NOTE</b> に記録を書かれた乗車は、すべて1本の平均が暴かれる。</li>
-        <li>書くのは4つだけ。<b>つけた場所・待った分数・乗せた分数・金額</b>。
-          それ以外を書かなくても、ノートは効力を失わない。
-          また、<b>不明点は抜かしてもよい</b>。空のまま残した欄は「不明」となる。</li>
-        <li>時刻は「2530」でも「25:30」でもよい。
-          <b>0〜6時に書かれた時刻は、前日の夜（営業曜日）の続きとみなされる</b>。</li>
-        <li>他人の記録を見ることはできる。だが、<b>消せるのは自分の記録だけ</b>である。</li>
-        <li>3件たまるまで、その場所の数字を信じてはならない。
-          <b>1件は、たまたまの1本にすぎない</b>。</li>
-        <li class="joke">このノートに記録を書かないと、<b>泣く（作者が）</b>。</li>
-      </ol>
-    </div>
+    <div class="msg" id="msg" role="status" aria-live="polite"></div>
 
     <div class="foot" id="foot">
-      <a href="#" id="toForgot">パスワードを忘れた</a><br>
-      アカウントは管理者が作ります。新しく作りたいときは声をかけてください。
       <div class="copy">©ibakuzo!!!!!! Gevanni!!!!!! ~1night done~</div>
     </div>
   </div>
 </div>
 
+<script src="login-guide.js?v=0db4c01833d6"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="config.js?v=20261208-19cdfcbc"></script>
-<script src="shared.js?v=20261208-19cdfcbc"></script>
-<script src="login.js"></script>
+<script src="config.js?v=20261211-330d0bf8"></script>
+<script src="shared.js?v=5523dfda06b5"></script>
+<script src="login.js?v=9e929d30ff4f"></script>
 </body>
 </html>

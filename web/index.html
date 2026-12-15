@@ -2,14 +2,20 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>TA卍I NOTE</title>
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#121A28">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=20261208-19cdfcbc">
+<link rel="stylesheet" href="style.css?v=87dd15d34dbd">
+<link rel="stylesheet" href="dock.css?v=1583cc4666ae">
+<link rel="stylesheet" href="events.css?v=289ba9417ece">
+<link rel="stylesheet" href="row.css?v=189b33016a61">
+<link rel="stylesheet" href="road.css?v=b040a404641f">
+<link rel="stylesheet" href="map.css?v=9a57826e36c4">
+<link rel="stylesheet" href="header.css?v=705e6a1397a8">
 </head>
 <body>
 <div id="boot" class="boot">
@@ -27,7 +33,7 @@
   <!-- ★だれなのか分かるように、名前とひとことを出します -->
   <div class="bootwho"><b id="bootName">ダイスケ</b><i id="bootSay"></i></div>
   <div class="bootmsg">読み込んでいます…</div>
-  <div class="bootnote">※これはAIによるロイヤリティフリー画像のはずです</div>
+  <div class="bootnote"></div>
 </div>
 </div>
 
@@ -52,45 +58,12 @@
        1段目＝題と時計（下へ進むと消えます）／2段目＝メニュー（always 残ります）。 -->
   <header id="hdr">
     <div class="hmain">
-      <h1 class="dn"><span class="l1">TA<span class="xg">卍</span>I</span><span class="l2">NOTE</span></h1>
-      <!-- ★日付・曜日・時刻・秒を、動く時計で出します（ご指示・2026/11/24）。 -->
+      <h1 class="dn"><span class="l1">TA<span class="xg">卍</span>I</span> <span class="l2">NOTE</span></h1>
+      <div class="saymount brand-face" id="hFace"></div>
       <div class="hclock" id="hclock"><b>—</b></div>
-      <span class="hgap"></span>
-      <!-- ★自分の段（Lv）は、上の帯の右の空きに出します
-             （ご指示・2026/12/07「各自のlvですが、上部メニューの右側余白に
-               いれてください／タップするとトロフィーページへ移動」）。 -->
-      <!-- ★顔と、顔から出る字（ご指示・2026/12/07
-             「上部メニューに 顔のランダム配置と『ははは』という
-               フェードインフェードアウトの文字のやつを再び出して
-               lvの右横、？の左横くらいに設置してください」）。 -->
-      <span class="hface" id="hFace" hidden><span class="hahafx hhfx" aria-hidden="true"><i>は</i><i>は</i><i>は</i></span><img alt=""></span>
       <button class="lvchip" id="lvChip" data-goto="tro" type="button" hidden></button>
       <button class="hbtn" data-lead="1" type="button" aria-label="この画面の説明">?</button>
     </div>
-    <!-- ★上のメニューから外すのは【いま】だけです（ご指示・2026/12/06
-           「いまは、上部メニューから除外」）。
-         【いま】は【メニュー】の中から開けます。消してはいません。 -->
-    <nav id="tabs" class="topnav">
-      <button data-t="in" aria-selected="true"><b>記録</b><i>入れる・振り返る</i></button>
-      <!-- ★★★ 入口の名前は「何をする所か」にします（ご指摘・2026/12/08
-             「乗務員が選びたいのはグラフの形式より
-               『どの乗り場がよいか』『自分の乗務はどうだったか』です。
-               入口を『乗り場比較』『乗務の振り返り』にすると、
-               初見でも押す先が分かります」）。
-           中身は変えていません。グラフも割合も、そのままあります。 -->
-      <button data-t="g" aria-selected="false"><b>グラフ</b><i>表・棒・線</i></button>
-      <button data-t="ratio" aria-selected="false"><b>パーセント</b><i>乗り場の割合</i></button>
-      <button data-t="map" aria-selected="false"><b>地図</b><i>ピンで見る</i></button>
-      <!-- ★【みんな】は、やめました（ご指示・2026/12/07）。
-           日べつの記録は【記録】へ、立ち回りは【グラフ】へ移しています。 -->
-      <button id="fabMenu" type="button"><b>メニュー</b><em id="nowPg"></em></button>
-    </nav>    <!-- ★上の帯は いつも出したまま（ご指示・2026/11/25
-           「ロゴ、時間、？の部分も含めて、固定で出せるようにしてください、
-             折りたたみ機能も出してください」）。
-         下へ進んでも消えません。たたみたいときは、この つまみで。
-         たたんでも つまみは必ず残します（残さないと二度と戻せません）。 -->
-    <button class="hfold" id="hFold" type="button" aria-label="メニューをたたむ"><i>▲</i></button>
-    <div class="fabsheet" id="fabSheet" hidden></div>
     <div id="acctBox" hidden>
       <div class="subline"><b class="mytitle" id="me">—</b></div>
       <div class="hrow">
@@ -104,6 +77,18 @@
       </div>
     </div>
   </header>
+  <div class="dock" id="taxiDock">
+    <button class="hfold" id="hFold" type="button" aria-label="下部メニューをたたむ" aria-expanded="true" aria-controls="tabs"><i aria-hidden="true">▼</i></button>
+    <nav id="tabs" class="docknav" aria-label="乗務メニュー">
+      <button type="button" data-t="in" aria-current="page"><svg class="dockIcon" aria-hidden="true" focusable="false" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4H4v17h16V4h-3 M8 3h8v4H8z M8 12h8 M8 16h5"/></svg><b>記録</b><i>乗務記録を入力・確認</i></button>
+      <button type="button" data-t="g"><svg class="dockIcon" aria-hidden="true" focusable="false" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 20h18 M5 16v-5h3v5z M11 16V6h3v10z M17 16V3h3v13z"/></svg><b>グラフ</b><i>乗務実績を比較</i></button>
+      <button type="button" data-t="ratio"><svg class="dockIcon" aria-hidden="true" focusable="false" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19 19 5 M9 7a2.6 2.6 0 1 1-5.2 0A2.6 2.6 0 0 1 9 7 M20.2 17A2.6 2.6 0 1 1 15 17a2.6 2.6 0 1 1 5.2 0"/></svg><b>パーセント</b><i>乗り場別の運賃の割合</i></button>
+      <button type="button" data-t="map"><svg class="dockIcon" aria-hidden="true" focusable="false" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 6 9 3l6 3 7-3v15l-7 3-6-3-7 3z M9 3v15 M15 6v15"/></svg><b>地図</b><i>乗り場の位置と実績</i></button>
+      <button type="button" data-t="nippo"><svg class="dockIcon" aria-hidden="true" focusable="false" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 2.5h9L19 8v13.5H5z M14 3v5h5 M8 12h8 M8 16h8"/></svg><b>日報</b><i>写真で取り込む</i></button>
+      <button id="fabMenu" type="button" aria-controls="fabSheet" aria-expanded="false"><svg class="dockIcon" aria-hidden="true" focusable="false" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h6v6H4z M14 4h6v6h-6z M4 14h6v6H4z M14 14h6v6h-6z"/></svg><b>メニュー</b><em id="nowPg"></em></button>
+    </nav>
+  </div>
+  <div class="fabsheet" id="fabSheet" role="region" aria-label="その他のメニュー" hidden></div>
 
   <!-- ★「最多付け待ちの為〜」の一文は、やめました（ご指示・2026/11/24）。
          いま出ている警報・注意報があるときだけ、ここに出します。 -->
@@ -125,27 +110,13 @@
   <!-- ★【もっと】の中身（ご指示・2026/11/24）。
          イベントは ここへ移しました。天気のページは やめました。 -->
   <nav id="more" hidden>
-    <!-- ★【いま】と【先輩データ】は、ページとしては出しません
-           （ご指示・2026/12/07「いま、と、先輩データは ページとしてはいりません
-             データは過去データとしての記録として、データ分析用に組み込んでください」）。
-         先輩のデータは【パーセント】の乗り場ランキングに、参考として出します。 -->
-    <button data-t="ev"><b><span class="dot" id="evDot" hidden></span>イベント</b><i>今日・明日</i></button>
-    <!-- ★【特定】の入口は、やめました（ご指摘・2026/12/08
-           「『特定』という入口を覚えさせるより、乗り場比較の中で
-             『Uber × 関空』のように選べるほうが、実際の疑問に答えられます」）。
-         いまは【≡ 絞り込み】の中の「取り方」「特定」で選べます。
-         どの画面でも そのまま効きます。係（paneTok）は消していません。 -->
-    <button data-t="tro"><b><span class="dot" id="troDot" hidden></span>トロフィー</b><i>集めるもの</i></button>
-    <button data-t="nippo"><b>日報</b><i>写真で取り込む</i></button>
-    <button data-t="news"><b><span class="dot" id="newsDot" hidden></span>お知らせ</b><i>使い方</i></button>
-    <button data-t="fb"><b>フィードバック</b><i>意見を送る</i></button>
-    <button data-t="set"><b>設定</b><i>知らせ・ボタン位置</i></button>
-    <!-- ★Googleスクリプトの様子も、この台帳の中に出します
-           （ご指示・2026/11/25「別ページに飛ばすのではなく、
-             このTA卍I NOTE自体に載せてください」）。
-         まーく様だけに出します（app.js が出し入れします）。 -->
-    <!-- ★＊は「まーく様だけに出ている」しるしです（ご指示・2026/12/03） -->
-    <button data-t="sys" id="moSys" hidden><b><span class="onlyme">＊</span>仕組み</b><i>動いている様子</i></button>
+    <button type="button" data-t="recommend"><svg class="dockIcon" aria-hidden="true" focusable="false" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m12 2 3.1 6.3 6.9 1-5 4.9 1.2 6.8-6.2-3.2L5.8 21 7 14.2 2 9.3l6.9-1Z"/></svg><b>乗り場候補</b><i>今夜の待機先を比較</i></button>
+    <button data-t="ev"><svg class="dockIcon" aria-hidden="true" focusable="false" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h18v16H3z M3 10h18 M8 3v4 M16 3v4 M8 15h2 M14 15h2"/></svg><b><span class="dot" id="evDot" hidden></span>イベント</b><i>当日と過去7日間</i></button>
+    <button data-t="tro"><svg class="dockIcon" aria-hidden="true" focusable="false" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3h10v5c0 10-10 10-10 0z M7 5H3q0 6 5 6 M17 5h4q0 6-5 6 M12 16v5 M8 21h8"/></svg><b><span class="dot" id="troDot" hidden></span>トロフィー</b><i>集めるもの</i></button>
+    <button data-t="news"><svg class="dockIcon" aria-hidden="true" focusable="false" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 18h16l-2-4V9a6 6 0 0 0-12 0v5z M10 21h4 M12 1v2"/></svg><b><span class="dot" id="newsDot" hidden></span>お知らせ</b><i>使い方</i></button>
+    <button data-t="fb"><svg class="dockIcon" aria-hidden="true" focusable="false" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4h18v13H9l-5 4v-4H3z M7 9h10 M7 12h6"/></svg><b>フィードバック</b><i>意見を送る</i></button>
+    <button data-t="set"><svg class="dockIcon" aria-hidden="true" focusable="false" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h4m4 0h10 M3 12h10m4 0h4 M3 18h4m4 0h10 M11 6a2 2 0 1 1-4 0 2 2 0 1 1 4 0 M17 12a2 2 0 1 1-4 0 2 2 0 1 1 4 0 M11 18a2 2 0 1 1-4 0 2 2 0 1 1 4 0"/></svg><b>設定</b><i>知らせ・ボタン位置</i></button>
+    <button data-t="sys" id="moSys" hidden><svg class="dockIcon" aria-hidden="true" focusable="false" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4h18v13H3z M8 21h8 M12 17v4 M6 11h3l2-4 3 7 2-3h2"/></svg><b><span class="onlyme">＊</span>仕組み</b><i>動いている様子</i></button>
   </nav>
   <!-- ★≡ の一覧にあったものも、ここに並べました（ご指示・2026/11/16
          「三メニューにある 記録～お知らせまでを ページ内にも載せてください」）。
@@ -163,6 +134,7 @@
        目次の下にあると気づけません。目次は #panesTop の上に差し込まれるので、
        帯だけを さらに上の入れものに分けています。 -->
   <div id="wakeTop"></div>
+  <div id="ridesStatus" class="records-status" role="status" hidden><span></span><button type="button" class="mini">再読み込み</button></div>
   <div id="panesTop"></div>
   <!-- ★「過去の記録」は、いったん外しました（ご指示・2026/11/25
          「過去の記録はもういらないので、一旦除外してください」）。
@@ -189,9 +161,11 @@
      ★消してはいません。hidden を外せば、そのまま戻ります。 -->
 <button class="fab done" id="fabAdd" hidden data-off="1"><span class="lab"><span class="k">粛清<i>きろく</i></span>完了</span></button>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="config.js?v=20261208-19cdfcbc"></script>
-<script src="news.js?v=20261208-19cdfcbc"></script>
-<script src="shared.js?v=20261208-19cdfcbc"></script>
-<script src="app.js?v=20261208-19cdfcbc"></script>
+<script src="config.js?v=20261211-330d0bf8"></script>
+<script src="news.js?v=472dbb67f5a5"></script>
+<script src="shared.js?v=5523dfda06b5"></script>
+<script src="road.js?v=db3eb6e9d8fb"></script>
+<script src="app.js?v=302ca8667584"></script>
+<script src="dock.js?v=c520d756b056"></script>
 </body>
 </html>

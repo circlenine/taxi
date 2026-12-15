@@ -1,0 +1,103 @@
+/* One speech surface shared by personal lines and group unlocks */
+header#hdr {background:#10161f;border-bottom:1px solid #313b49;padding-top:env(safe-area-inset-top,0px)}
+header#hdr .hmain,body.sc header#hdr .hmain {
+ height:auto;min-height:55px;margin:auto;max-width:980px;opacity:1;pointer-events:auto;
+ padding:4px max(7px,env(safe-area-inset-right)) 4px max(7px,env(safe-area-inset-left));
+ display:grid;grid-template-columns:max-content minmax(0,1fr) auto;
+ grid-template-areas:"logo face level" "clock face help";column-gap:8px;row-gap:1px
+}
+#hdr .hmain .dn {white-space:nowrap;letter-spacing:.014em;--logo:clamp(16px,4.7vw,22px)}
+header#hdr .hclock{font:700 clamp(11.5px,3.2vw,14px)/1.25 system-ui,sans-serif;gap:.38em;letter-spacing:-.02em;
+ font-variant-numeric:tabular-nums;justify-self:center;color:white}
+header#hdr .hclock b,header#hdr .hclock i{font:inherit;letter-spacing:inherit;color:white}
+header#hdr .hclock s,header#hdr .hclock s.p5{font-size:1.13em;font-weight:900;text-decoration:none;color:#ffda75}
+header#hdr .hmain :is(.hbtn,.lvchip){min-height:24px;min-width:33px;justify-self:center;margin:0;padding:1px 3px;font-size:11px}
+header#hdr .hmain .hbtn{height:24px}
+header#hdr .hmain #hFace,.login-page .login .box>.head #saymount {
+ position:relative;display:grid;min-width:0;align-items:center;
+ grid-template-columns:max-content minmax(0,1fr);grid-template-rows:auto;gap:6px;isolation:isolate;overflow:visible;padding:0;margin:0
+}
+header#hdr #hFace .facebox,.login-page .login .box>.head #saymount .facebox{grid-row:1;grid-column:1}
+header#hdr #hFace .facebox{height:46px;width:36px}
+header#hdr #hFace .facebox .face{height:36px;width:36px;object-fit:contain;background:none;filter:none}
+header#hdr #hFace .facen{font:700 9px/1.2 system-ui;color:#fff}
+header#hdr #hFace .bubble,.login-page .login .box>.head #saymount .bubble{
+ grid-column:2;grid-row:1;align-self:center;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;
+ color:#fff;white-space:normal;text-align:left;min-width:0;max-height:none;height:auto;min-height:30px;padding:4px 7px;
+ border-radius:7px;line-height:1.32;word-break:normal;line-break:strict;overflow:visible
+}
+header#hdr #hFace .bubble .t,.login-page .login .box>.head #saymount .bubble .t{
+ font-size:clamp(11.5px,3.15vw,14px)!important;font-weight:600;line-height:1.32;white-space:normal;text-wrap:pretty;line-break:strict;
+ width:100%;letter-spacing:normal;overflow-wrap:anywhere;overflow:visible;-webkit-line-clamp:unset
+}
+header#hdr #hFace .bubble.news{border:1px solid #ffda75;background:#302718}
+header#hdr #hFace .bubble.news .unl{font-size:10px;color:#ffda75}
+header#hdr #hFace .bubble.news .t{font-size:12px!important;color:#fff1b9}
+header#hdr .hmain #hFace .hahafx,.login-page .login .box>.head #saymount .hahafx{
+ position:absolute;z-index:12;display:block;top:42%;left:21px;right:3px;grid-area:auto;pointer-events:none;
+ padding:0;line-height:1;white-space:normal;overflow:visible
+}
+header#hdr #hFace .hahafx i,.login-page .login .box>.head #saymount .hahafx i {
+ display:block;width:fit-content;max-width:100%;color:#fff;position:static;
+ font-size:clamp(11px,3.35vw,15px);line-height:1.1;font-weight:900;text-shadow:0 2px 3px #000,0 0 5px #000;
+ -webkit-text-stroke:3px #181015;paint-order:stroke fill;white-space:normal;transform-origin:0 50%;
+ animation:taxiSpeech 1.65s cubic-bezier(.21,.68,.36,1) both
+}
+@keyframes taxiSpeech {
+ 0%{opacity:0;transform:translate(-8px,6px) rotate(-8deg) scale(.66)}
+ 19%,62%{opacity:1;transform:translate(4px,-6px) rotate(-7deg) scale(1.01)}
+ 100%{opacity:0;transform:translate(10px,-13px) rotate(-7deg)}
+}
+@media(prefers-reduced-motion:reduce){
+ header#hdr #hFace .hahafx i,.login-page .login .box>.head #saymount .hahafx i{animation:taxiStill 1.6s step-end both}
+ @keyframes taxiStill{0%{opacity:1}100%{opacity:0}}
+}
+@media(min-width:760px){
+ header#hdr .hmain,body.sc header#hdr .hmain{grid-template-columns:auto minmax(0,1fr) auto auto auto;grid-template-areas:"logo face clock level help";gap:16px}
+ header#hdr .hmain :is(.hbtn,.lvchip){min-height:36px;min-width:36px}
+ header#hdr .hclock{font-size:16px}
+ header#hdr #hFace .bubble {width:fit-content;padding:5px 10px}
+}
+@media(max-width:390px){
+ header#hdr .hmain,body.sc header#hdr .hmain{column-gap:5px}
+ header#hdr #hFace .facebox{height:42px;width:31px}
+ header#hdr #hFace .facebox .face{height:31px;width:31px;min-width:31px}
+ header#hdr #hFace .bubble{padding:3px 4px}
+}
+@media(max-width:355px){
+ header#hdr .hmain,body.sc header#hdr .hmain{column-gap:4px}
+ header#hdr .hclock{font-size:10.8px}
+ #hdr .hmain .dn{--logo:15px}
+ header#hdr #hFace .bubble .t{font-size:11px!important}
+}
+.filt:not(.shut) .fbody {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:end;gap:7px 10px;padding-top:7px}
+.filt .fbody>.frow{min-width:0;display:grid;grid-template-columns:minmax(0,1fr);align-content:end;gap:3px;margin:0}
+.filt .fbody>.frow>label{font-size:12px;font-weight:600;line-height:1.25;white-space:normal}
+.filt .fbody>.frow>select,.filt .fbody>.frow>input{font-size:14px;padding:4px 6px;margin:0;height:41px;width:100%;min-width:0;max-width:100%}
+.filt .fbody>.frow>input{font-size:16px}
+.filt .fbody>.frow:has([data-filt="period"]),.filt .fbody>:not(.frow),.filt .fbody>.frow.one{grid-column:1/-1}
+.filt .fbody>.tn-date-scope {order:9;line-height:1.4;margin-top:1px;font-size:11.5px}
+.filt .fbody>.frow:has(#filter-sp){order:1}
+.filt .fhrow>.fhead{min-width:0}
+.filt .fhrow>.fhead i{min-width:0;white-space:normal}
+@media(min-width:620px){.filt:not(.shut) .fbody{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .filt .fbody>.frow:has([data-filt="period"]){grid-column:auto}}
+@media(min-width:900px){.filt:not(.shut) .fbody{grid-template-columns:repeat(5,minmax(0,1fr))}}
+@media(max-width:370px){
+ .filt .fbody>.frow>select{font-size:12.5px;padding-inline:3px}
+ .filt .fbody>.frow:has([data-filt="period"]){grid-column:1/-1}
+}
+/* Defer expensive layout for distant days without hiding rows or requiring a second tap. */
+@supports (content-visibility:auto){
+  .ledgerTable .ledgerDay{content-visibility:auto;contain-intrinsic-block-size:auto 360px}
+}
+header#hdr .hmain #hFace .hahafx i,.login-page .login .box>.head #saymount .hahafx i{
+  -webkit-text-stroke:0;color:white;-webkit-text-fill-color:white;
+  text-shadow:-1px -1px 1px #13070a,1px -1px 1px #13070a,-1px 1px 1px #13070a,1px 1px 1px #13070a,0 0 4px #13070a,0 1px 7px #000
+}
+#loginGuide .howhead .book-chapter {display:inline-block;font-size:.65em;margin-left:.5em}
+#loginGuide .howhead {white-space:nowrap}
+@media(max-width:370px){#loginGuide .howhead{font-size:17px}}
+#hdr .hmain #hFace .hahafx i,.login-page .login .box>.head #saymount .hahafx i{
+ background:#171018f2;border:1px solid #b19477;border-radius:5px;padding:2px 4px;box-shadow:0 1px 4px #0007
+}

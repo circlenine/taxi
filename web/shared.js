@@ -1,22 +1,109 @@
+if (typeof Element!=='undefined' && !Element.prototype.replaceChildren) {
+  Object.defineProperty(Element.prototype,'replaceChildren',{writable:true,configurable:true,value:function(...nodes){
+    const frag=document.createDocumentFragment();
+    frag.append(...nodes);
+    this.textContent='';
+    this.appendChild(frag);
+  }});
+}
 /* 共通処理：Supabase接続・ログイン確認・書式 */
 
-if (!window.supabase || !window.SUPABASE_URL) {
-  document.body.innerHTML = '<div class="boot">読み込みに失敗しました。通信状況を確かめて、ページを再読み込みしてください。</div>';
-  throw new Error('supabase-js or config missing');
-}
+// この台帳はパスワードでログインする。以前のメールから届いた認証情報を履歴に残さない。
+const rejectedAuthLink = (() => {
+  if (typeof location === 'undefined' || !location.href) return false;
+  const url = new URL(location.href);
+  const fragment = new URLSearchParams(url.hash.slice(1));
+  const fields = ['access_token', 'refresh_token', 'token_hash', 'code', 'error_code', 'error_description'];
+  const authTypes = ['recovery', 'signup', 'invite', 'magiclink', 'email', 'email_change'];
+  function isAuth(params) {
+    return fields.some(key => params.has(key)) || authTypes.includes(params.get('type'));
+  }
+  const inQuery = isAuth(url.searchParams);
+  const inHash = isAuth(fragment);
+  if (!inQuery && !inHash) return false;
+  if (inQuery) {
+    for (const key of [...fields, 'type', 'token', 'token_type', 'expires_at', 'expires_in', 'error']) {
+      url.searchParams.delete(key);
+    }
+  }
+  if (inHash) url.hash = '';
+  history.replaceState(history.state, '', url.pathname + url.search + url.hash);
+  return true;
+})();
 
-const db = window.supabase.createClient(window.SUPABASE_URL, window.SUPABASE_ANON_KEY, {
-  auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
-});
+const db = (() => {
+  try {
+    return window.supabase.createClient(window.SUPABASE_URL, window.SUPABASE_ANON_KEY, {
+      auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false }
+    });
+  } catch (error) {
+    if (document.getElementById('loginGuide')) return null;
+    document.body.innerHTML = '<div class="boot">台帳を読み込めませんでした。通信状況を確認してから、もう一度お試しください。<br><button type="button" class="mini" id="retryLoad">再読み込み</button></div>';
+    document.getElementById('retryLoad').addEventListener('click', () => location.reload());
+    throw error;
+  }
+})();
 
 /* ログインしていなければログイン画面へ。戻り値は { session, profile } */
+async function readWithTimeout_(request, ms = 15000){
+  const controller = typeof AbortController === 'function' ? new AbortController() : null;
+  if (controller && typeof request.abortSignal === 'function') request = request.abortSignal(controller.signal);
+  let timer;
+  try {
+    return await Promise.race([request, new Promise((_, reject) => {
+      timer = setTimeout(() => {
+        controller?.abort();
+        reject(new Error('読み込みがタイムアウトしました。'));
+      }, ms);
+    })]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
 async function requireLogin() {
-  const { data: { session } } = await db.auth.getSession();
-  if (!session) { location.replace('/login'); return null; }
-  const { data: profile } = await db
-    .from('profiles').select('id,display_name,title,is_admin').eq('id', session.user.id).maybeSingle();
-  return { session, user: session.user,
-           profile: profile || { display_name: session.user.email, title: '', is_admin: false } };
+  try {
+    const { data, error } = await readWithTimeout_(db.auth.getSession());
+    if (error) throw error;
+    const session = data && data.session;
+    if (!session) { location.replace('/login'); return null; }
+    const profileResult = await readWithTimeout_(db.from('profiles').select('id,display_name,title,is_admin').eq('id', session.user.id).maybeSingle());
+    if (profileResult.error) throw profileResult.error;
+    // Never render business records for an account missing its registered profile.
+    // A network or read error is handled separately and does not revoke a valid session.
+    if (!profileResult.data || profileResult.data.id !== session.user.id || !session.user.email || session.user.is_anonymous) {
+      const host = document.getElementById('boot') || document.body;
+      host.replaceChildren();
+      const msg = document.createElement('p');
+      msg.textContent = '登録情報を確認できませんでした。管理者にご確認ください。';
+      const retry = document.createElement('button');
+      retry.type = 'button'; retry.className = 'btn'; retry.textContent = '再読み込み';
+      retry.addEventListener('click', () => location.reload());
+      const exit = document.createElement('button');
+      exit.type = 'button'; exit.className = 'btn'; exit.textContent = 'ログイン画面へ戻る';
+      exit.addEventListener('click', async () => {
+        try {
+          const {error}=await db.auth.signOut({scope:'local'});
+          if(error) throw error;
+          location.replace('/login');
+        } catch (_) { msg.textContent='ログアウトできませんでした。通信環境をご確認ください。'; }
+      });
+      host.append(msg,retry,exit);
+      return null;
+    }
+    return { session, user:session.user, profile:profileResult.data };
+  } catch (error) {
+    const boot = document.getElementById('boot');
+    if (boot) {
+      boot.replaceChildren();
+      const message = document.createElement('p');
+      message.textContent = 'アカウントを確認できませんでした。通信が戻ったら再読み込みしてください。';
+      const retry = document.createElement('button');
+      retry.className = 'btn'; retry.type = 'button'; retry.textContent = '再読み込み';
+      retry.addEventListener('click', () => location.reload());
+      boot.append(message, retry);
+    }
+    return null;
+  }
 }
 
 async function signOut() {
@@ -34,14 +121,14 @@ function fmtD(s){ const [y,m,d] = s.split('-').map(Number); return `${m}/${d}(${
 /* 「2530」「25:30」「1:30」「1330」どれでも読む。0〜6時は翌日(24時以降)扱い */
 function parseT(str){
   if (str === null || str === undefined) return null;
-  let s = String(str).trim().replace(/[：.]/g, ':');
-  if (!s) return null;
+  const s = String(str).normalize('NFKC').trim().replace(/[：.]/g, ':');
+  const parts = /^(\d{1,2}):(\d{1,2})$/.exec(s);
   let h, m;
-  if (s.includes(':'))            { const p = s.split(':'); h = +p[0]; m = +p[1]; }
-  else if (/^\d{3,4}$/.test(s))   { h = +s.slice(0,-2); m = +s.slice(-2); }
-  else if (/^\d{1,2}$/.test(s))   { h = +s; m = 0; }
+  if (parts) { h = Number(parts[1]); m = Number(parts[2]); }
+  else if (/^\d{3,4}$/.test(s)) { h = Number(s.slice(0,-2)); m = Number(s.slice(-2)); }
+  else if (/^\d{1,2}$/.test(s)) { h = Number(s); m = 0; }
   else return null;
-  if (isNaN(h) || isNaN(m) || m < 0 || m > 59) return null;
+  if (m > 59) return null;
   /* ★0時〜6時に入れた時刻は、その夜の続き（24時以降）として数えます。
        まーく様のご指示（2026/11/11）
          「0時～11時ではなく、0時～06時に入力した時刻としてください」
@@ -93,8 +180,9 @@ const rate = r => {
  *     ずれていると、帰ってから入れた記録が
  *     スプシと台帳で ちがう日に入ってしまいます。
  */
-function bizToday(){ const d = new Date(); d.setHours(d.getHours() - 16);
-  return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+function bizToday(now = new Date()){
+  return new Date(now.getTime() + (9 - 16) * 3600000).toISOString().slice(0, 10);
+}
 const today = bizToday;
 
 /* ------------------------------------------------------------
@@ -116,7 +204,44 @@ const JP_HOLIDAYS = [
   '2027-07-19','2027-08-11','2027-09-20','2027-09-23',
   '2027-10-11','2027-11-03','2027-11-23'
 ];
-const isHoli = d => JP_HOLIDAYS.indexOf(String(d)) !== -1;
+// 公表済みの日付を優先。未公表年は現行の祝日ルールで推定する。
+// https://www8.cao.go.jp/chosei/shukujitsu/gaiyou.html
+const jpCalendar_ = new Set(JP_HOLIDAYS);
+const jpYears_ = new Set(JP_HOLIDAYS.map(d => Number(d.slice(0, 4))));
+function addHolidayYear_(y){
+  if (!Number.isInteger(y) || y < 2007 || y > 2099 || jpYears_.has(y)) return;
+  jpYears_.add(y);
+  const fmt = t => new Date(t).toISOString().slice(0, 10);
+  const day = 86400000;
+  const fixed = new Set();
+  const add = (m,d) => fixed.add(Date.UTC(y, m - 1, d));
+  const monday = (m,n) => 1 + (8 - new Date(Date.UTC(y,m-1,1)).getUTCDay()) % 7 + 7 * (n - 1);
+  const equinox = base => Math.floor(base + .242194 * (y - 1980) - Math.floor((y - 1980) / 4));
+  add(1,1); add(1,monday(1,2)); add(2,11);
+  if (y <= 2018) add(12,23);
+  if (y >= 2020) add(2,23);
+  add(3,equinox(20.8431)); add(4,29); add(5,3); add(5,4); add(5,5);
+  if (y === 2019) { add(5,1); add(10,22); }
+  if (y === 2020) { add(7,23); add(7,24); add(8,10); }
+  else if (y === 2021) { add(7,22); add(7,23); add(8,8); }
+  else { add(7,monday(7,3)); if (y >= 2016) add(8,11); add(10,monday(10,2)); }
+  add(9,monday(9,3)); add(9,equinox(23.2488)); add(11,3); add(11,23);
+  fixed.forEach(t => {
+    jpCalendar_.add(fmt(t));
+    if (fixed.has(t + 2 * day)) jpCalendar_.add(fmt(t + day));
+    if (new Date(t).getUTCDay() === 0) {
+      let next = t + day;
+      while (fixed.has(next)) next += day;
+      jpCalendar_.add(fmt(next));
+    }
+  });
+}
+function isHoli(d){
+  const key = String(d);
+  addHolidayYear_(Number(key.slice(0, 4)));
+  return jpCalendar_.has(key);
+}
+
 /** 前の日（営業日の文字列で返す） */
 function prevYmd(d){
   const [y,m,dd] = String(d).split('-').map(Number);
@@ -153,24 +278,25 @@ function dayName(d){
  *     昼の2時に見ているときに知りたいのは「今夜」のことです。
  *     営業曜日で数えると、昼の2時はまだ「前の日」なので、
  *     今夜のイベントが「きょう」と出なくなってしまいます。
- *   朝6時までは、まだ前の晩の続きとして数えます。
+ *   朝7時までは、まだ前の晩の続きとして数えます。
  */
-function evNight(){ const d = new Date(); d.setHours(d.getHours() - 6);
-  return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+function evNight(now = new Date()){
+  return new Date(now.getTime() + (9 - 7) * 3600000).toISOString().slice(0, 10);
+}
 
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 
 /* エラーを日本語に */
 function jaError(e){
   const m = (e && (e.message || e.error_description) || '').toLowerCase();
-  if (m.includes('invalid login credentials')) return 'メールアドレスかパスワードが違います。';
+  if (m.includes('invalid login credentials')) return 'ログインできませんでした。メールアドレスとパスワードをご確認ください。';
   if (m.includes('email not confirmed'))       return 'このアカウントはまだ有効化されていません。管理者に連絡してください。';
-  if (m.includes('rate limit') || m.includes('too many')) return '試行が多すぎます。少し時間をおいてください。';
+  if (m.includes('rate limit') || m.includes('too many')) return 'しばらく時間をおいてから、もう一度お試しください。';
   if (m.includes('signups not allowed') || m.includes('signup is disabled')) return '新規登録は受け付けていません。管理者にアカウントを作ってもらってください。';
   if (m.includes('password should be'))        return 'パスワードは6文字以上にしてください。';
-  if (m.includes('failed to fetch') || m.includes('networkerror')) return '通信できませんでした。電波を確かめて、もう一度お試しください。';
+  if (m.includes('failed to fetch') || m.includes('networkerror')) return '通信できませんでした。通信状況を確認してから、もう一度お試しください。';
   if (m.includes('new row violates row-level security')) return '保存できませんでした。一度ログインし直してください。';
-  return (e && e.message) ? e.message : 'うまくいきませんでした。もう一度お試しください。';
+  return '処理を完了できませんでした。もう一度お試しください。';
 }
 
 
@@ -400,7 +526,7 @@ function pick(a){
  *    ○○は、開き直すたびに下の中からでたらめに1人。
  *  ★「くん」が名前に入っているので、「さん」は重ねていません。
  * ---------------------------------------------------------- */
-const KIRA_NAMES = ['齋藤くん', '山敷くん', '山脇くん', '城越くん', '宮下くん', '加藤くん'];
+const KIRA_NAMES = ['ダイスケくん', 'シュンくん', 'カイトくん', 'アナルくん', 'ジンキチくん', 'ポンコツくん'];
 const KIRA_KEY = 'tsukemachi.kira';
 
 /* ★名前が変わるのは、1日に1回だけ（ご指示・2026/11/11）。
@@ -460,6 +586,7 @@ let _sayWidest = '';
  *   いる幅（字の幅）と ある幅（ふきだしの幅）の比で決めるので、1回で決まります。
  */
 function sayShrink(t, size){
+  if(t?.closest?.("#hFace, .head #saymount"))return;
   try {
     /* ★2行で出しているときは、ここは何もしません（2026/11/22）。
          ここは「1行に入るか」を幅で測る係です。
@@ -479,6 +606,7 @@ function sayShrink(t, size){
 }
 
 function sayFit(mount){
+  if(mount?.matches?.("#hFace, .head #saymount"))return;
   try {
     const bu = mount.querySelector('.bubble');
     const t  = bu && bu.querySelector('.t');
@@ -606,11 +734,14 @@ const FACES = [
   { k: 'dai',  n: 'ダイスケ', fx: 'あっとございまぁーす！' },
   { k: 'shun', n: 'シュン',   fx: 'いい人生でした･･･！' },
   { k: 'jin',  n: 'ジンキチ', fx: 'やんね？やんね？' },
-  /* ★城越さん（アナル）は「理解不能な記号文字」とのご指示です。
+  /* ★アナルさん（アナル）は「理解不能な記号文字」とのご指示です。
        どの機種にも入っている記号だけを並べます。
        珍しい字を使うと、豆腐（□）になって出ません。 */
   { k: 'ana',  n: 'アナル',   fx: '※◆§▲＠◇＃' }
 ];
+/* ログイン前に表示する既定のひとこと。台帳内の個人設定は FACES に反映します。 */
+const LOGIN_FACES = FACES.map(face => ({ ...face }));
+
 
 /*
  * ★顔の絵の置き場。
@@ -627,7 +758,7 @@ function faceDir_(){
 }
 function sayFaceSrc(k, small){
   const key = k || 'dai';
-  return faceDir_() + 'img/' + key + (small ? '_s' : '') + '.png';
+  return faceDir_() + 'img/' + key + '.png';
 }
 /*
  * ★顔から出る字は、各自で変えられます（ご指示・2026/11/22）。
@@ -724,7 +855,7 @@ try { bootFace(); } catch (e) {}
  */
 let _sayEl = null;
 function sayMount_(){
-  try { return document.getElementById('saymount'); } catch (e) { return null; }
+  try { return (document.getElementById('hFace') || document.getElementById('saymount')); } catch (e) { return null; }
 }
 function sayRoll() {
   /* ★画面の無いところ（検査など）でも落ちないようにします */
@@ -781,10 +912,52 @@ function sayWire_(mount){
   }
 }
 
+/* ログイン前後で同じ顔・名前・効果文字を使います。 */
+function faceMarkup_(fc) {
+  return '<span class="facebox">' +
+    '<img class="face kiraface" src="' + sayFaceSrc(fc.k, true) + '" alt="" decoding="async">' +
+    '<b class="facen"></b></span>' +
+    '<span class="hahafx" aria-hidden="true"><i></i></span>';
+}
+
+function bindFace_(mount, fc) {
+  mount.querySelector('.facen').textContent = fc.n;
+  mount.querySelector('.hahafx i').textContent = fc.fx;
+  const fimg = mount.querySelector('.facebox .face');
+  fimg.style.cursor = 'pointer';
+  fimg.setAttribute('role', 'button');
+  fimg.tabIndex = 0;
+  fimg.setAttribute('aria-label', fc.n + 'の顔とひとことを開く');
+  fimg.onclick = function (e){ e.stopPropagation(); faceBig(fc); };
+  fimg.onkeydown = function (e) {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      e.stopPropagation();
+      faceBig(fc);
+    }
+  };
+}
+
+function paintSpeech_(mount, fc, say) {
+  sayWire_(mount);
+  mount.innerHTML = faceMarkup_(fc) +
+    /*
+     * ★アンロックのお知らせは、黄色の字にして、
+     *   「アンロック解禁」の札を付けます（ご指示・2026/12/04）。
+     *   ふだんのひとことと まぎれて、気づけませんでした。
+     */
+    '<div class="bubble' + (say.good ? ' good' : '') + (say.news ? ' news' : '') + '">' +
+      (say.news ? '<b class="unl">アンロック解禁</b>' : '') +
+      '<span class="t"></span></div>';
+  bindFace_(mount, fc);
+  mount.querySelector('.bubble .t').textContent = say.t;
+  sayFit(mount);
+}
+
 /** いまの箱に、顔とひとことを入れます */
+function sayCommonLine_(){ return pick(Math.random() < .5 ? _sayB : _sayG); }
 function sayPut_(mount) {
-    if (!mount) return;
-    sayWire_(mount);
+    if (!mount || Number(mount.dataset?.driverSpeechUntil) > Date.now()) return;
     try {
       /* ★中の字は <span> に入れます。
            ふきだしの高さを2行ぶんに決め打ちするため、
@@ -806,35 +979,7 @@ function sayPut_(mount) {
         for (let i = 0; i < FACES.length; i++) if (FACES[i].k === say.face) fc = FACES[i];
       }
       if (!fc) fc = facePick();
-      mount.innerHTML =
-        '<span class="facebox">' +
-          '<img class="face kiraface" src="' + sayFaceSrc(fc.k, true) + '" alt="" decoding="async">' +
-          '<b class="facen"></b>' +
-        '</span>' +
-        '<span class="hahafx" aria-hidden="true"><i></i></span>' +
-        /*
-         * ★アンロックのお知らせは、黄色の字にして、
-         *   「アンロック解禁」の札を付けます（ご指示・2026/12/04）。
-         *   ふだんのひとことと まぎれて、気づけませんでした。
-         */
-        '<div class="bubble' + (say.good ? ' good' : '') + (say.news ? ' news' : '') + '">' +
-          (say.news ? '<b class="unl">アンロック解禁</b>' : '') +
-          '<span class="t"></span></div>';
-      /* ★名前と ふわっと出る字は、字として入れます。
-           組み立ての字に混ぜると、記号がそのまま出てしまいます。 */
-      mount.querySelector('.facen').textContent = fc.n;
-      mount.querySelector('.hahafx i').textContent = fc.fx;
-      mount.querySelector('.bubble .t').textContent = say.t;
-      /* ★顔を押すと、大きい絵が出ます（ご指示・2026/11/23
-           「画像をタップしたら ポップアップで拡大画像を出してください
-             画像上にでる、フェードインアウトのひとことも、
-             ポップアップと同時にだしてください」）。 */
-      const fimg = mount.querySelector('.facebox .face');
-      if (fimg) {
-        fimg.style.cursor = 'pointer';
-        fimg.onclick = function (e){ e.stopPropagation(); faceBig(fc); };
-      }
-      sayFit(mount);
+      paintSpeech_(mount, fc, say);
     } catch (e) {}
 }
 
@@ -856,7 +1001,7 @@ function sayRollGo_(){
    */
   setInterval(function () {
     const m = sayMount_();
-    if (!m) return;
+    if (!m || Number(m.dataset?.driverSpeechUntil) > Date.now()) return;
     try {
       m.classList.add('fade');                 // 消える
       setTimeout(function () {
@@ -911,7 +1056,7 @@ if (typeof document !== 'undefined' && document.addEventListener) {
   window.addEventListener('resize', function () {
     clearTimeout(_fitTimer);
     _fitTimer = setTimeout(function () {
-      const m = document.getElementById('saymount');
+      const m = (document.getElementById('hFace') || document.getElementById('saymount'));
       if (m) sayFit(m);
     }, 200);
   });
@@ -925,7 +1070,7 @@ if (typeof document !== 'undefined' && document.addEventListener) {
    */
   const refit = function () {
     _sayWidest = '';                     // 字が変わったので、測り直す
-    const m = document.getElementById('saymount');
+    const m = (document.getElementById('hFace') || document.getElementById('saymount'));
     if (m) sayFit(m);
   };
   try {

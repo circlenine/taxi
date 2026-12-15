@@ -1,0 +1,28 @@
+/* TAXI NOTE · 営業日とイベント履歴 */
+.tn-date-scope{display:flex;flex-wrap:wrap;gap:.15rem 1rem;grid-column:1/-1;color:#fff;font-size:.82rem;line-height:1.55;margin:.1rem 0 .45rem;min-width:0}
+.tn-date-scope>span{overflow-wrap:anywhere}
+.tn-event-week{margin:10px 0 12px}
+.tn-event-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:2px 12px;margin:0 0 8px;color:#fff}
+.tn-event-head span{font-size:.82rem}
+.tn-event-days{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.tn-event-days button{margin:0;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:54px;min-width:0;padding:5px 0;border-radius:9px;border:1px solid #545761;background:#16181e;color:#fff;font:inherit;line-height:1.4;cursor:pointer;touch-action:manipulation}
+.tn-event-days button span{font-size:clamp(12px,3.4vw,15px);font-weight:700;letter-spacing:0;font-variant-numeric:tabular-nums}
+.tn-event-days button small{font-size:12px;color:inherit;font-weight:500;letter-spacing:0}
+.tn-event-days button[aria-pressed=true]{border-color:#ffda7c;background:#ffda7c;color:#1b160e}
+.tn-event-days button:focus-visible{outline:2px solid white;outline-offset:1px}
+@media(min-width:800px){.tn-event-days{grid-template-columns:repeat(8,minmax(0,1fr))}}
+@media(max-width:345px){.tn-event-days{gap:4px}.tn-event-days button span,.tn-event-days button small{font-size:11px}}
+/* Keep the general tab grid from constraining the two children of this navigation. */
+#panes nav.tn-event-week{display:block;position:static;width:100%;max-width:none;height:auto;overflow:visible;padding:7px;border:1px solid #313b47;border-radius:10px;box-sizing:border-box}
+#panes .tn-event-week .tn-event-days{width:100%}
+#panes .tn-event-days button{width:auto;height:auto;min-width:0;white-space:nowrap;gap:2px}
+#panes .tn-event-days button span{color:inherit}
+@media(max-width:340px){#panes .tn-event-days button span{font-size:11px}#panes .tn-event-days{gap:4px}}
+
+/* Older WebViews may ignore the inset shorthand. Keep the dialog fixed
+   at the viewport origin and scroll only the event list. */
+.modal{top:0;right:0;bottom:0;left:0}
+#eventNotice .event-notice-head{position:relative;z-index:1}
+#eventNotice .event-notice-head #evClose{align-self:start;touch-action:manipulation}
+#eventNotice .modalbody{overflow-y:auto;-webkit-overflow-scrolling:touch}
+#eventNotice .modalfoot label,#eventNotice .modalfoot button{min-height:44px}

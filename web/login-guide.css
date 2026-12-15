@@ -1,0 +1,377 @@
+/* 標準表示は内容の高さで組み、文字拡大・エラー・キーボードで高さが足りない時はページ全体で読める。 */
+body.login-page{min-height:100dvh}
+.login-page .login{
+  min-height:100vh;min-height:100dvh;align-content:start;
+  padding:clamp(8px,1.5vh,18px) max(12px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));
+}
+.login-page .login .box{display:grid;grid-template-columns:minmax(0,1fr);max-width:480px;align-items:start;gap:8px}
+.login-page .login .box > .head,.login-page .login .box > .foot,.login-page .login .card{margin:0}
+.login-page .login .card{padding:11px 14px}
+.login-page #signin .grid{grid-template-columns:minmax(0,1fr);gap:7px}
+.login-page #signin .f{min-width:0}
+.login-page #signin label{margin:0}
+.login-page #signin input{min-width:0;width:100%;font-size:1rem}
+.login-page #signin .actions{display:grid;grid-template-columns:minmax(0,1fr);gap:4px;margin-top:7px}
+.login-page #signin .btn{min-height:36px;padding:5px 10px}
+#msg:empty{display:none}
+.login-page #msg{line-height:1.4;overflow-wrap:anywhere;min-width:0;margin:0}
+.login-page .login .foot{line-height:1.45}
+.login-page .foot .copy{margin:3px 0 0;padding:3px 0 0}
+.rulebook{
+  --book-edge:#615553;--book-ivory:#fff;
+  position:relative;isolation:isolate;display:flex;flex-direction:column;
+  min-width:0;min-height:118px;padding:12px 15px 12px 23px;
+  color:var(--book-ivory);border:1px solid var(--book-edge);border-radius:2px 5px 5px 2px;
+  background:linear-gradient(90deg,#0a090a 0,#373032 4px,#171416 7px,transparent 12px),
+    repeating-linear-gradient(170deg,transparent 0 3px,#ffffff03 3px 4px),
+    linear-gradient(112deg,#211d20,#141315 44%,#1b191b);
+  box-shadow:inset -3px 0 0 #252124,inset -4px 0 0 #514746,0 3px 12px #0006;
+}
+.rulebook::before{
+  content:"";position:absolute;top:-1px;right:17px;height:12px;width:9px;
+  background:#83313a;clip-path:polygon(0 0,100% 0,100% 100%,50% 74%,0 100%);
+}
+.rulebook-head{
+  position:relative;display:flex;align-items:center;justify-content:space-between;gap:8px;
+  flex:none;min-height:32px;margin:0 0 5px;padding-bottom:6px;border-bottom:3px double var(--book-edge);
+}
+.rulebook .howhead{
+  margin:0;padding:0;border:0;text-align:center;color:#fff;font-family:Georgia,"Times New Roman",serif;
+  font-style:italic;
+  font-size:clamp(19px,5vw,26px);font-weight:500;line-height:1.22;letter-spacing:.095em;
+}
+.book-chapter{display:block;font:500 12px/1 Georgia,serif;letter-spacing:0;color:#fff}
+.rulebook-head{display:grid;grid-template-columns:minmax(0,1fr) minmax(min-content,max-content) minmax(max-content,1fr)}
+.rulebook-head .howhead{grid-column:2}
+.rulebook-head > .rulebook-action,.rulebook-head form{grid-column:3;justify-self:end}
+.rulebook-head form{margin:0}
+.rulebook-action{
+  display:inline-flex;align-items:center;align-self:stretch;background:transparent;border:0;
+  color:#fff;min-height:32px;padding:2px 2px 2px 8px;font:600 12px/1.4 var(--body);cursor:pointer;
+  text-decoration:underline;text-decoration-color:#8d766e;text-underline-offset:4px;white-space:nowrap;
+}
+.rulebook-body{padding-bottom:1px}
+.rulebook-dialog .rulebook-scroll{
+  min-height:0;overflow:auto;overscroll-behavior-y:contain;
+  scrollbar-color:#776962 transparent;scrollbar-width:thin;
+}
+.rulebook .howlist{
+  margin:0;padding:0 3px 0 1.15em;list-style:circle;
+  font:500 14px/1.48 'Hiragino Mincho ProN','Yu Mincho','Noto Serif CJK JP',serif;
+  overflow-wrap:anywhere;color:var(--book-ivory);
+}
+.rulebook .howlist li{margin:0;padding:5px 0 5px 3px;border-bottom:1px solid #a396841f}
+.rulebook .howlist li::marker{font:600 .9em var(--goth);color:#fff}
+.rule-en{display:block;color:#fff;font:italic 500 12px/1.22 Georgia,serif;letter-spacing:.012em;word-break:normal;text-wrap:balance}
+/* 短い文節の境目を優先し、拡大表示で文節が枠より長いときだけ内部で折り返す。 */
+.rule-ja,.login-instruction{display:block;word-break:keep-all;line-break:strict;overflow-wrap:anywhere;text-wrap:balance}
+.rule-ja .clock-example{display:inline-block;max-inline-size:100%}
+.rulebook .howlist b{color:#ff747c;font-weight:700}
+.rulebook .howlist li.joke{margin:0;padding:6px 0 0 3px;border:0;color:#fff}
+.rulebook .howlist li.joke b{color:#ff747c}
+.rulebook-action:focus-visible,.rulebook-scroll:focus-visible{outline:2px solid #e7c1a1;outline-offset:-2px}
+.rulebook-dialog{width:min(94vw,540px);max-width:94vw;max-height:none;border:0;padding:0;background:transparent;color:#fff;overflow:visible}
+.rulebook-dialog::backdrop{background:rgba(4,3,5,.87)}
+.rulebook-dialog .rulebook{max-height:94vh;max-height:94dvh;padding-block:clamp(4px,2vh,18px);min-height:0}
+/* ヘッダーは本文のスクロール外。拡大時も「閉じる」に独立した列を確保する。 */
+.rulebook-dialog .rulebook-head{grid-template-columns:minmax(0,1fr) auto;gap:6px}
+.rulebook-dialog .howhead{grid-column:1;min-width:0;overflow-wrap:anywhere}
+.rulebook-dialog .rulebook-head form{grid-column:2}
+.rulebook-dialog .rulebook-action{min-width:44px;min-height:44px;padding:2px 5px;font-size:.875rem}
+.rulebook-dialog .howlist{font-size:1.2rem;line-height:1.58}
+.rulebook-dialog .rule-en{font-size:1.04rem;line-height:1.36}
+.rulebook-dialog .howlist li{padding-block:9px}
+
+/* 平置きの六箇条はひとつの文書。自動改行の位置は画面幅で決まる。 */
+#loginGuide .howlist li{margin:0}
+#loginGuide .howlist li.joke{margin:0}
+#loginGuide .rule-ja br{display:none}
+@media(min-width:390px) and (max-width:699px) and (min-height:720px){
+  .login-page #signin .f{display:grid;grid-template-columns:6.5em minmax(0,1fr);gap:8px;align-items:center}
+}
+
+/* 背の低い縦画面では両方の入力欄を並べ、本文に幅を戻す。 */
+@media(max-width:379px), (max-width:699px) and (max-height:790px), (min-width:400px) and (max-height:610px){
+  .login-page .login{padding:5px max(8px,env(safe-area-inset-right)) max(5px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left))}
+  .login-page .login .box{row-gap:5px}
+  .login-page .login .card{padding:6px 8px}
+  .login-page #signin .grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+  .login-page #signin .f{display:grid;grid-template-columns:minmax(0,1fr);gap:2px}
+  .login-page #signin label{font-size:.73rem;line-height:1.2}
+  .login-page #signin input{padding:4px 6px;height:auto;min-height:31px}
+  .login-page #signin .actions{margin-top:4px}
+  .login-page #signin .btn{min-height:31px}
+  #loginGuide{padding:5px 8px 6px 13px}
+  #loginGuide .rulebook-head{min-height:25px;margin-bottom:2px;padding-bottom:3px}
+  #loginGuide .howhead{font-size:1.2rem}
+  #loginGuide .book-chapter{display:inline;margin-left:.45em}
+  #loginGuide .rulebook-action{min-height:25px;font-size:.72rem}
+  #loginGuide .howlist{font-size:.8rem;line-height:1.29;padding-right:0;padding-left:.92em}
+  #loginGuide .howlist li,#loginGuide .howlist li.joke{padding:2px 0 2px 1px}
+  #loginGuide .rule-en{font-size:.72rem;line-height:1.14}
+  .login-page .foot{font-size:.67rem;line-height:1.35}
+  .login-page .foot .copy{padding-top:1px;margin-top:2px}
+}
+/* ロゴと登録者向け案内の横で、顔と台詞は2行分の高さを使える。 */
+@media(max-width:699px){
+  .login-page .login .head > #saymount{grid-row:1 / 3}
+  .login-page .login .head > h1{align-self:end}
+  .login-page .login .head > .subline{align-self:start}
+  #loginGuide .howlist li,#loginGuide .howlist li.joke{padding-block:2px}
+  #loginGuide .howlist{padding-left:1.05em}
+}
+@media(max-width:699px) and (min-height:741px) and (max-height:900px){
+  #loginGuide{padding:8px 10px 9px 16px}
+  #loginGuide .howlist{font-size:.85rem;line-height:1.33}
+  #loginGuide .rulebook-head{padding-bottom:3px;margin-bottom:3px}
+  #loginGuide .book-chapter{display:inline;margin-left:.5em}
+}
+@media(max-width:699px) and (max-height:640px), (min-width:400px) and (max-height:610px){
+  #loginGuide{padding:4px 6px 5px 11px}
+  #loginGuide .howlist{padding:0 2px;list-style:none}
+  #loginGuide .howlist li,#loginGuide .howlist li.joke{padding:2px 0;border-top:0}
+  #loginGuide .rulebook-head{min-height:23px;padding-bottom:2px;margin:0 0 2px}
+  #loginGuide .howhead{font-size:1.12rem}
+  #loginGuide .rulebook-action{min-height:24px}
+  #loginGuide .rule-en,#loginGuide .rule-ja{display:inline}
+  #loginGuide .rule-en{margin-right:.55em}
+  #loginGuide .rule-ja{text-wrap:pretty}
+}
+@media(max-height:535px) and (max-width:449px){
+  .login-page #signin{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 6px;align-items:end}
+  .login-page #signin .actions{display:contents}
+  .login-page #signin .actions .msg{grid-column:1 / -1}
+}
+
+@media(max-width:449px) and (max-height:535px), (min-width:400px) and (max-height:340px){
+  .login-page .login .box{row-gap:3px}
+  #loginGuide .howlist{font-size:.78rem;line-height:1.2}
+  #loginGuide .rule-en{font-size:.7rem;line-height:1.12}
+  #loginGuide .howlist li,#loginGuide .howlist li.joke{padding-block:1px}
+}
+@media(max-height:640px) and (max-width:350px), (orientation:landscape) and (max-height:375px){
+  .login-page .login .foot{font-size:.68rem;line-height:1.25}
+  .login-page .foot .login-instruction{word-break:normal;text-wrap:pretty}
+  .login-page .login .foot .copy{font-size:.62rem;line-height:1.13;letter-spacing:0}
+  #loginGuide{padding:3px 5px 4px 10px}
+  #loginGuide .howlist{padding:0;list-style:none}
+  #loginGuide .howlist li,#loginGuide .howlist li.joke{font-size:.77rem;line-height:1.25;padding:1px 0}
+  #loginGuide .rule-en{font-size:.7rem;line-height:1.14}
+  #loginGuide .rule-ja{word-break:normal}
+  #loginGuide .rule-ja b{word-break:keep-all}
+  #loginGuide .rulebook-head{padding:0;min-height:24px}
+}
+
+@media(min-width:390px) and (max-width:699px) and (orientation:portrait) and (min-height:650px){
+  #loginGuide .howlist{font-size:.875rem;line-height:1.4}
+  #loginGuide .rule-en{font-size:.78rem;line-height:1.23}
+  .login-page #signin input,.login-page #signin .btn{min-height:40px}
+}
+/* 文字幅、顔の台詞、状態メッセージの実寸が収まらない場合だけ使う配置。 */
+.login-page[data-fit] .login .box{row-gap:3px}
+.login-page[data-fit] #loginGuide{padding:3px 5px 4px 10px}
+.login-page[data-fit] #loginGuide .rulebook-head{min-height:24px;margin:0 0 2px;padding:0}
+.login-page[data-fit] #loginGuide .howhead{font-size:1.15rem}
+.login-page[data-fit] #loginGuide .book-chapter{display:inline;margin-left:.45em}
+.login-page[data-fit] #loginGuide .rulebook-action{min-height:24px}
+.login-page[data-fit] #loginGuide .howlist{padding:0;list-style:none}
+.login-page[data-fit] #loginGuide .howlist li,.login-page[data-fit] #loginGuide .howlist li.joke{
+  padding:1px 0;font-size:.77rem;line-height:1.25
+}
+.login-page[data-fit] #loginGuide .rule-en,.login-page[data-fit] #loginGuide .rule-ja{display:inline}
+.login-page[data-fit] #loginGuide .rule-en{font-size:.7rem;line-height:1.14;margin-right:.5em}
+.login-page[data-fit] #loginGuide .rule-ja{word-break:normal;text-wrap:pretty}
+.login-page[data-fit] #loginGuide .rule-ja b{word-break:keep-all}
+.login-page[data-fit] .login .foot{font-size:.67rem;line-height:1.22}
+.login-page[data-fit] .foot .login-instruction{word-break:normal;text-wrap:pretty}
+.login-page[data-fit] .login .foot .copy{font-size:.61rem;line-height:1.15;letter-spacing:0;padding-top:1px;margin-top:1px}
+
+@media(max-width:699px) and (orientation:portrait) and (max-height:620px){
+  .login-page[data-fit="short"] #signin{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 5px;align-items:end}
+  .login-page[data-fit="short"] #signin .actions{display:contents}
+  .login-page[data-fit="short"] .login{padding-block:2px}
+}
+@media(max-height:535px) and (max-width:620px){
+  .login-page[data-fit="short"] .login{padding-inline:max(4px,env(safe-area-inset-left)) max(4px,env(safe-area-inset-right))}
+  .login-page[data-fit="short"] .login .box{row-gap:2px}
+  .login-page[data-fit="short"] #loginGuide{padding-inline:8px 3px}
+  .login-page[data-fit="short"] #loginGuide .howlist li,.login-page[data-fit="short"] #loginGuide .howlist li.joke{padding-block:0}
+  .login-page[data-fit="short"] #loginGuide .rule-en{letter-spacing:0}
+  .login-page[data-fit="short"] .login .foot .copy{padding-top:0;margin-top:0}
+}
+/* 小さい画面では一般的な登録案内を、そのとき必要な認証メッセージに置き換える。 */
+@media(max-width:620px) and (max-height:540px){
+  .login-page .box:has(> #msg:not(:empty)) .login-instruction{display:none}
+  .login-page .login .box > #msg{font-size:.77rem;line-height:1.3}
+  .rulebook-body{padding-bottom:3px}
+}
+
+
+/* 読む順、キーボードでたどる順、操作する順は共通です。 */
+.login-page .login{display:flex;flex-direction:column;align-items:center}
+.login-page .login .box{gap:6px}
+.login-page #signin input{font-size:max(1rem,16px);scroll-margin-block:12px}
+.login-page #signin .btn{min-height:44px;scroll-margin-block:12px}
+.login-page .login #msg{
+  color:#fff;line-height:1.35;scroll-margin-block:12px
+}
+.login-page .login #msg.bad:not(:empty){border-inline-start:3px solid #ef9494;padding-inline-start:6px}
+.login-page #signin input[aria-invalid="true"]{border-color:#f1adad}
+.login-page .head .dn,.login-page .head .dn span,.login-page .head .sub,.login-page .head #saymount .facen,
+.login-page .head #saymount .bubble,.login-page .head #saymount .bubble .t,.login-page .head #saymount .hahafx i,
+.login-page .login .foot,.login-page .login .foot .copy,.login-page .login .foot a,.login-page #signin label,
+.login-page #signin input,.login-page #signin .btn,.login-page .rule-ja,.login-page .rule-en,.login-page .rulebook-action{
+  color:#fff
+}
+.login-page .login .foot,.login-page .login .foot .copy,.login-page .login .head .sub{opacity:1;font-weight:500}
+.login-page #signin input::placeholder{color:#fff;opacity:1;-webkit-text-fill-color:#fff}
+.login-page #signin :is(input,.btn):disabled{color:#fff;opacity:1;-webkit-text-fill-color:#fff}
+.login-page #signin input:disabled{background-color:#28313f}
+.login-page #signin .btn:disabled{background-color:#65333c}
+@media(orientation:portrait) and (max-width:699px){
+  .login-page .login .box{display:flex;flex:1;flex-direction:column;align-items:stretch}
+  .login-page .login #loginGuide{flex:1 0 auto}
+  #loginGuide .rulebook-body{display:flex;flex:1;flex-direction:column}
+  #loginGuide .howlist{display:flex;flex:1;flex-direction:column;justify-content:space-evenly}
+}
+@media(min-width:640px), (orientation:landscape) and (min-width:400px){
+  .login-page .login .box{display:grid;max-width:820px;grid-template-columns:minmax(0,1fr);grid-template-rows:auto;gap:8px}
+  .login-page .login .box > :where(.head,.rulebook,#signin,#msg,.foot){grid-column:1;grid-row:auto}
+  .login-page #loginGuide .howlist{
+    display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(3,auto);
+    grid-auto-flow:column;column-gap:clamp(18px,4vw,44px)
+  }
+  .login-page #signin{
+    display:grid;grid-template-columns:minmax(0,1fr) minmax(95px,.28fr);gap:10px;align-items:end;
+  }
+  .login-page #signin .grid{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:10px}
+  .login-page #signin .f{display:grid;grid-template-columns:minmax(0,1fr);gap:3px}
+  .login-page #signin .actions{display:contents}
+}
+@media(orientation:landscape) and (min-width:400px) and (max-height:540px){
+  .login-page .login .box{max-width:960px;grid-template-columns:minmax(96px,.3fr) minmax(0,1fr);row-gap:3px;column-gap:8px}
+  .login-page .login .box > .head{grid-column:1;grid-row:1;display:flex;flex-direction:column;align-items:stretch;gap:3px}
+  .login-page .login .box > .head h1{--logo:1rem;align-self:start}
+  .login-page .login .box > .head .sub{margin:0;line-height:1.25;text-align:left;white-space:normal}
+  .login-page .login .box > #loginGuide{grid-column:2;grid-row:1}
+  .login-page .login .box > :where(#signin,#msg,.foot){grid-column:1 / -1}
+  .login-page #loginGuide .howlist{display:block}
+  .login-page #signin{padding-block:4px;grid-template-columns:minmax(0,1fr) auto}
+  .login-page #signin :is(input,.btn){min-height:34px}
+  .login-page .login .foot{display:flex;justify-content:center;align-items:center;gap:6px;line-height:1.25}
+  .login-page .login .foot .copy{border:0;margin:0;padding:0;font-size:.64rem;letter-spacing:0;line-height:1.2}
+}
+@media(orientation:landscape) and (min-width:740px) and (max-height:540px){
+  .login-page #loginGuide .howlist{display:grid;column-gap:14px}
+}
+@media(max-height:540px) and (max-width:699px){
+  .login-page[data-fit="short"] .login .box{row-gap:2px}
+  .login-page #signin .btn{min-height:32px}
+}
+
+@media(orientation:portrait) and (min-width:390px) and (min-height:785px) and (max-width:699px){
+  #loginGuide .howlist{font-size:.97rem;line-height:1.44}
+  #loginGuide .rule-en{font-size:.85rem;line-height:1.26}
+}
+@media(orientation:portrait) and (min-width:700px) and (max-width:1024px),
+      (orientation:landscape) and (min-width:700px) and (max-width:1180px) and (min-height:650px){
+  .login-page .login .box{min-height:calc(85dvh - 12px);grid-template-rows:auto minmax(max-content,1fr) auto auto}
+  .login-page .login #loginGuide{align-self:stretch}
+  #loginGuide .rulebook-body{flex:1;display:flex;flex-direction:column}
+  .login-page #loginGuide .howlist{flex:1;align-content:space-evenly;font-size:1rem}
+  #loginGuide .rule-en{font-size:.89rem}
+}
+/* 短い横画面ではフォームを一番下の一列にまとめる。案内と状態はロゴ下の空きを使う。 */
+@media(orientation:landscape) and (min-width:400px) and (max-width:739px) and (max-height:400px){
+  .login-page .login .box{grid-template-columns:minmax(100px,.37fr) minmax(0,1fr);grid-template-rows:auto auto 1fr auto;gap:2px 6px}
+  .login-page .login .box > .head{grid-column:1;grid-row:1;min-width:0}
+  .login-page .login .box > #loginGuide{grid-column:2;grid-row:1 / 4}
+  .login-page .login .box > #msg{grid-column:1;grid-row:2;line-height:1.21}
+  .login-page .login .box > .foot{grid-column:1;grid-row:3;display:block;text-align:start;font-size:.65rem;line-height:1.2}
+  .login-page .login .box > .foot .copy{font-size:.61rem;line-height:1.18}
+  .login-page .login .box > #signin{grid-column:1 / -1;grid-row:4;gap:5px}
+  .login-page #signin .grid{gap:6px}
+  .login-page #signin .f{position:relative;display:block}
+  .login-page #signin label{position:absolute;top:-.5em;left:5px;z-index:1;background:var(--ink2);padding:0 3px;font-size:.72rem}
+  .login-page #signin input{margin-top:0;padding:5px 6px 1px;min-height:36px}
+  .login-page #signin .btn{min-height:36px}
+  .login-page .login #signin{padding:8px 6px 3px}
+}
+@media(orientation:landscape) and (min-width:400px) and (max-width:739px) and (max-height:400px){
+  .login-page .login .box > .head #saymount .facebox{grid-column:1;grid-row:1}
+  .login-page .login .box > .head #saymount .hahafx{align-self:center;grid-column:2;grid-row:1}
+  .login-page .login .box > .head #saymount .bubble{grid-column:1 / -1;grid-row:2}
+  .login-page .login #signin{padding-block:6px 2px}
+  .login-page[data-fit="short"] .login{padding-block:2px}
+}
+@media(orientation:landscape) and (min-width:450px) and (max-width:510px) and (max-height:355px){
+  .login-page .login .box{grid-template-columns:109px minmax(0,1fr)}
+}
+.login-page[data-keyboard] .login{padding-bottom:calc(var(--keyboard-inset) + max(8px,env(safe-area-inset-bottom)))}
+/* 最小の横幅で長い状態メッセージが来たら、フォーム横の空きを著作表記に渡す。 */
+@media(orientation:landscape) and (min-width:450px) and (max-width:510px) and (max-height:355px){
+  .login-page[data-fit="short"] .login .box:has(> #msg:not(:empty)) > .foot{grid-column:1;grid-row:4;align-self:center}
+  .login-page[data-fit="short"] .login .box:has(> #msg:not(:empty)) > #signin{grid-column:2;grid-row:4}
+}
+@media(orientation:portrait) and (min-width:375px) and (max-width:399px) and (min-height:640px){
+  .login-page[data-fit="compact"] #loginGuide .howlist li{font-size:.85rem;line-height:1.32}
+  .login-page[data-fit="compact"] #loginGuide .rule-en{font-size:.75rem}
+}
+@media(orientation:portrait) and (min-width:390px) and (max-width:699px) and (min-height:785px){
+  .login-page[data-fit="compact"] #loginGuide .howlist li{font-size:.97rem;line-height:1.4}
+  .login-page[data-fit="compact"] #loginGuide .rule-en{font-size:.85rem}
+}
+/* ブラウザの拡大で実効幅が狭まった場合は、横に押し出さず一列で読めるようにする。 */
+@media(max-width:299px){
+  .login-page .login .box > .head{display:flex;flex-direction:column;align-items:stretch;gap:3px}
+  .login-page .login .head > h1,.login-page .login .head > .subline{align-self:start}
+  #loginGuide .rulebook-head{grid-template-columns:minmax(0,1fr) auto;gap:4px}
+  #loginGuide .howhead{grid-column:1;overflow-wrap:anywhere}
+  #loginGuide .rulebook-action{grid-column:2}
+  .login-page .login .box > form#signin,.login-page #signin .grid{display:grid;grid-template-columns:minmax(0,1fr)}
+  .login-page #signin .btn{min-height:44px}
+}
+
+/* Keep the form after the six rules, including engines without :where(). */
+@media(orientation:landscape) and (min-width:400px) and (max-height:540px){
+  .login-page .login .box > #signin{grid-column:1/-1;grid-row:auto}
+  .login-page .login .box > .foot,.login-page .login .box > #msg{grid-column:1/-1}
+  .login-page .login .box > .head #saymount{display:flex;flex-direction:column;align-items:flex-start;gap:3px}
+  .login-page .login .box > .head #saymount .bubble{padding:3px 5px}
+  .login-page .login .box > .head #saymount .bubble .t{font-size:12px!important}
+  .login-page .login .box > .head #saymount .bubble::before,.login-page .login .box > .head #saymount .bubble::after{display:none}
+}
+@media(orientation:landscape) and (min-width:400px) and (max-height:400px){
+  .login-page .login .box{grid-template-columns:minmax(108px,.29fr) minmax(0,1fr);grid-template-rows:auto auto 1fr auto;gap:3px 7px}
+  .login-page .login .box > #loginGuide{grid-row:1/4}
+  .login-page .login .box > .foot{grid-column:1;grid-row:3;overflow-wrap:anywhere;text-align:left}
+  .login-page .login .box > #msg{grid-column:1;grid-row:2;line-height:1.2;font-size:.75rem}
+  .login-page .login .box > #signin{grid-row:4}
+  .login-page .login .box > .head #saymount .facebox{align-self:center}
+  .login-page .login .box > .head #saymount .hahafx{top:27px}
+  .login-page #signin .btn{min-height:38px}
+  .login-page #signin .f input{min-height:38px}
+  .login-page .login .box > .head .subline{display:none}
+  .login-page #loginGuide .rule-ja{word-break:normal}
+}
+@media(orientation:portrait) and (max-width:299px){
+  .login-page .login .box > form#signin .grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .login-page .login .box > .head{display:grid;grid-template-columns:99px minmax(0,1fr)}
+  .login-page .login .box > .head .dn{--logo:15px;letter-spacing:0}
+  .login-page #loginGuide .howhead{font-size:15px}
+}
+
+.login-page .login .head h1.dn{padding-right:.19em}
+@media(orientation:landscape) and (min-width:400px) and (max-width:739px) and (max-height:400px){
+  .login-page .login .box>.head #saymount.saymount{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto;gap:3px}
+  .login-page .login .box>.head #saymount.saymount .facebox{justify-self:center}
+  .login-page .login .box>.head #saymount.saymount .bubble{grid-column:1;grid-row:2}
+  .login-page .login .box>.head #saymount.saymount .bubble .t{font-size:12px!important}
+  .login-page .login .box>.head #saymount.saymount .hahafx{top:28px}
+  .login-page .login .box>.head #saymount.saymount .bubble::before,.login-page .login .box>.head #saymount.saymount .bubble::after{display:none}
+}
+@media(orientation:landscape) and (min-width:400px) and (max-height:310px){
+  .login-page .login{padding-top:2px;padding-bottom:2px}
+  .login-page #loginGuide .howlist li,.login-page #loginGuide .howlist li.joke{padding-block:0}
+  .login-page .login .box>#loginGuide .howlist li{line-height:1.20}
+}
