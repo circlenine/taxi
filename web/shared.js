@@ -37,6 +37,10 @@ const db = (() => {
       auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false }
     });
   } catch (error) {
+    // 通信が切れた状態で認証ライブラリを取得できなかった場合。
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      window.addEventListener('online', () => location.reload(), { once: true });
+    }
     if (document.getElementById('loginGuide')) return null;
     document.body.innerHTML = '<div class="boot">台帳を読み込めませんでした。通信状況を確認してから、もう一度お試しください。<br><button type="button" class="mini" id="retryLoad">再読み込み</button></div>';
     document.getElementById('retryLoad').addEventListener('click', () => location.reload());
@@ -53,24 +57,129 @@ async function readWithTimeout_(request, ms = 15000){
     return await Promise.race([request, new Promise((_, reject) => {
       timer = setTimeout(() => {
         controller?.abort();
-        reject(new Error('読み込みがタイムアウトしました。'));
+        const error = new Error('読み込みがタイムアウトしました。');
+        error.name = 'TimeoutError';
+        reject(error);
       }, ms);
     })]);
   } finally {
     clearTimeout(timer);
   }
 }
+
+// 自動でやり直すのはセッションとプロフィールの読み取りだけ。
+// 保存・認証情報の送信や、権限が拒否された操作は再送しない。
+function temporaryAccountError_(error) {
+  const status = Number(error?.status);
+  if (status >= 400) return status === 408 || status === 429 || (status >= 500 && status < 600);
+  return status === 0 ||
+    ['TimeoutError','AuthRetryableFetchError','NetworkError','AbortError'].includes(error?.name) ||
+    /failed to fetch|load failed|network ?error|network request failed|fetch failed|timed? ?out/i.test(error?.message || '');
+}
+
+function waitForConnection_(ms, signal) {
+  return new Promise(resolve => {
+    let timer;
+    const finish = () => {
+      clearTimeout(timer);
+      window.removeEventListener('online', wake);
+      window.removeEventListener('pageshow', wake);
+      document.removeEventListener('visibilitychange', wake);
+      signal?.removeEventListener('abort', finish);
+      resolve();
+    };
+    const wake = () => {
+      if (!document.hidden && navigator.onLine !== false) finish();
+    };
+    if (signal?.aborted) return finish();
+    window.addEventListener('online', wake);
+    window.addEventListener('pageshow', wake);
+    document.addEventListener('visibilitychange', wake);
+    signal?.addEventListener('abort', finish, {once:true});
+    if (ms != null) timer = setTimeout(wake, ms);
+  });
+}
+
+async function readAccount_(request, pending, signal) {
+  const delays = [1200, 3500, 10000, 30000, 120000];
+  let attempt = 0;
+  while (!signal?.aborted) {
+    try {
+      const result = await readWithTimeout_(request());
+      if (!result.error) return result;
+      if (result.status != null && result.error.status == null) {
+        const problem = new Error(result.error.message);
+        problem.status = result.status;
+        throw problem;
+      }
+      throw result.error;
+    } catch (error) {
+      if (signal?.aborted) return null;
+      if (typeof window === 'undefined' || !temporaryAccountError_(error)) throw error;
+      pending();
+      // 通信断・非表示時は復帰を待つ。長時間の障害時は最短でも2分おき。
+      const ms = delays[Math.min(attempt++, delays.length - 1)];
+      await waitForConnection_(ms, signal);
+    }
+  }
+  return null;
+}
+
+function watchAccount_(id) {
+  const guard = new AbortController();
+  if (typeof window === 'undefined') return guard;
+  function leave(signedOut) {
+    if (guard.signal.aborted) return;
+    guard.abort();
+    document.documentElement.style.visibility = 'hidden';
+    if (signedOut) location.replace('/login');
+    else location.reload();
+  }
+  db.auth.onAuthStateChange?.((event, current) => {
+    if (event === 'SIGNED_OUT') leave(true);
+    else if (current?.user && current.user.id !== id) leave(false);
+  });
+  // 戻る操作で別の利用者の古い画面を表示しない。
+  window.addEventListener('pagehide', e => {
+    if (e.persisted) document.documentElement.style.visibility = 'hidden';
+  });
+  window.addEventListener('pageshow', e => { if (e.persisted) leave(false); });
+  return guard;
+}
+
 async function requireLogin() {
+  let guard;
+  function pending() {
+    const boot = document.getElementById('boot');
+    if (!boot || boot.querySelector('[data-reconnect]')) return;
+    const msg = document.createElement('p');
+    msg.dataset.reconnect = 'true';
+    msg.setAttribute('role', 'status');
+    msg.textContent = '通信の回復を待っています。接続後に自動で再開します。';
+    const retry = document.createElement('button');
+    retry.type = 'button'; retry.className = 'btn'; retry.textContent = '再読み込み';
+    retry.addEventListener('click', () => location.reload());
+    boot.replaceChildren(msg, retry);
+  }
   try {
-    const { data, error } = await readWithTimeout_(db.auth.getSession());
-    if (error) throw error;
+    const { data } = await readAccount_(() => db.auth.getSession(), pending);
     const session = data && data.session;
     if (!session) { location.replace('/login'); return null; }
-    const profileResult = await readWithTimeout_(db.from('profiles').select('id,display_name,title,is_admin').eq('id', session.user.id).maybeSingle());
-    if (profileResult.error) throw profileResult.error;
+    if (!session.user?.id) throw new Error('Missing profile identifier');
+    guard = watchAccount_(session.user.id);
+    const profileResult = await readAccount_(
+      () => db.from('profiles').select('id,display_name,title,is_admin').eq('id', session.user.id).maybeSingle(),
+      pending, guard.signal);
+    if (guard.signal.aborted || !profileResult) return null;
+    // 再接続までに別タブでログアウトや利用者変更があった場合も再確認。
+    const current = await readAccount_(() => db.auth.getSession(), pending, guard.signal);
+    if (guard.signal.aborted || !current) return null;
+    const active = current.data?.session;
+    if (!active) { location.replace('/login'); return null; }
+    if (active.user?.id !== session.user.id) { location.reload(); return null; }
     // Never render business records for an account missing its registered profile.
     // A network or read error is handled separately and does not revoke a valid session.
-    if (!profileResult.data || profileResult.data.id !== session.user.id || !session.user.email || session.user.is_anonymous) {
+    if (!profileResult.data || profileResult.data.id !== session.user.id || !active.user.email || active.user.is_anonymous) {
       const host = document.getElementById('boot') || document.body;
       host.replaceChildren();
       const msg = document.createElement('p');
@@ -90,8 +199,9 @@ async function requireLogin() {
       host.append(msg,retry,exit);
       return null;
     }
-    return { session, user:session.user, profile:profileResult.data };
+    return { session:active, user:active.user, profile:profileResult.data };
   } catch (error) {
+    if (guard?.signal.aborted) return null;
     const boot = document.getElementById('boot');
     if (boot) {
       boot.replaceChildren();

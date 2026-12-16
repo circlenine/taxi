@@ -15,13 +15,34 @@ if (typeof db === 'undefined' || !db) {
 }
 
 function initLogin() {
+  const restore = new AbortController();
+  const notice = $('#msg');
+  const waiting = '通信の回復後にログイン状態を再確認します。';
+  function stopRestore() {
+    restore.abort();
+    if (notice.textContent === waiting) notice.textContent = '';
+  }
+  // 入力中に回線が戻っても、前のアカウントに勝手に切り替えない。
+  loginForm.addEventListener('input', stopRestore);
+  loginForm.addEventListener('submit', stopRestore);
   if (rejectedAuthLink) {
     $('#msg').textContent = 'メールのリンクからはログインできません。登録済みのメールアドレスとパスワードを入力してください。';
   } else {
-    db.auth.getSession().then(({data, error}) => {
-      if (!error && data?.session) location.replace('/');
+    readAccount_(() => db.auth.getSession(), () => {
+      notice.textContent = waiting;
+    }, restore.signal).then(result => {
+      if (restore.signal.aborted) return;
+      if (notice.textContent === waiting) notice.textContent = '';
+      if (result?.data?.session) location.replace('/');
     }).catch(() => {
-      $('#msg').textContent = 'ログイン状態を確認できませんでした。メールアドレスとパスワードを入力してください。';
+      if (!restore.signal.aborted) notice.textContent = 'ログイン状態を確認できませんでした。もう一度ログインしてください。';
+    });
+    db.auth.onAuthStateChange?.((event, current) => {
+      if (!restore.signal.aborted && event === 'SIGNED_IN' && current?.user) {
+        stopRestore();
+        location.replace('/');
+      }
+      if (event === 'SIGNED_OUT') stopRestore();
     });
   }
 

@@ -1,0 +1,108 @@
+'use strict';
+// Offline model of the two read-only account queries. No credentials or live endpoints.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const vm = require('node:vm');
+const fs = require('node:fs');
+const path = require('node:path');
+const load = file => fs.readFileSync(path.join(__dirname, '..', 'web', file), 'utf8');
+const src = load('shared.js');
+const shared = src.slice(src.indexOf('async function readWithTimeout_'), src.indexOf('async function signOut('));
+assert.ok(shared.includes('async function readAccount_'));
+const tick = () => new Promise(r=>setImmediate(r));
+const user={id:'first',email:'first@example.invalid'};
+const saved={data:{session:{user}}};
+const profile={data:{id:user.id,is_admin:false}};
+const offline={status:0,error:{message:'Failed to fetch'}};
+const busy={status:503,error:{message:'Busy'}};
+const blank={data:{session:null}};
+function element(){
+ const ev = new EventTarget();
+ return Object.assign(ev,{dataset:{},style:{},textContent:'',value:'',children:[],
+  setAttribute(){},append(...a){this.children.push(...a)},replaceChildren(...a){this.children=a},
+  querySelector(){return this.children.find(c=>c.dataset.reconnect)},
+  send(k,props={}){this.dispatchEvent(Object.assign(new Event(k),props))}});
+}
+function fixture({sessions=[saved],profiles=[profile],login=false,rejected=false}={}) {
+ const timers=new Map(),routes=[],handlers=[],ids={},counts={session:0,profile:0,submit:0,logout:0};
+ let id=0;
+ const window=element(),navigator={onLine:true};
+ const document=Object.assign(element(),{hidden:false,documentElement:element(),createElement:element,
+   getElementById(n){return ids[n]??=element()},querySelector(s){return this.getElementById(s.slice(1))}});
+ const location={replace:url=>routes.push(url),reload:()=>routes.push('reload')};
+ const pop=async list=>{const next=list.length>1?list.shift():list[0]; if(next instanceof Error) throw next;return next};
+ const db={auth:{
+  getSession(){counts.session++;return pop(sessions)},
+  signOut(){counts.logout++;return Promise.resolve({})},
+  onAuthStateChange(cb){handlers.push(cb)},
+  signInWithPassword(){counts.submit++;return Promise.resolve({error:new Error('no')})}},
+  from(name){assert.equal(name,'profiles');return {select(){return this},eq(k,v){assert.equal(k,'id');assert.equal(v,user.id);return this},
+   maybeSingle(){counts.profile++;return pop(profiles)}}}};
+ const ctx=vm.createContext({document,window,navigator,db,location,rejectedAuthLink:rejected,AbortController,
+  setTimeout(fn,ms){timers.set(++id,{fn,ms});return id},clearTimeout(n){timers.delete(n)},jaError:()=> '再確認'});
+ vm.runInContext(shared,ctx);
+ const result=vm.runInContext(login?load('login.js'):'requireLogin()',ctx);
+ function fire(ms){const match=[...timers.entries()].find(([i,a])=>a.ms===ms);assert.ok(match,'timer '+ms);
+   timers.delete(match[0]);match[1].fn()}
+ return {result,counts,ids,document,window,navigator,timers,fire,routes,auth:(e,s)=>handlers.forEach(cb=>cb(e,s))};
+}
+test('saved session uses the correct profile, no interactive login',async()=>{
+ const f=fixture();assert.equal((await f.result).profile,profile.data);assert.deepEqual(f.routes,[]);
+ assert.equal(f.counts.submit,0);assert.equal(f.timers.size,0);
+});
+test('no session goes to login',async()=>{
+ const f=fixture({sessions:[blank]});assert.equal(await f.result,null);assert.deepEqual(f.routes,['/login']);assert.equal(f.counts.profile,0);
+});
+test('offline, reconnect, repeated network events: single read in flight',async()=>{
+ const f=fixture({sessions:[offline,saved]}); f.navigator.onLine=false;await tick();f.fire(1200);await tick();
+ assert.equal(f.counts.session,1);f.navigator.onLine=true;f.window.send('online');f.window.send('online');
+ assert.ok(await f.result);assert.equal(f.counts.profile,1);assert.equal(f.counts.session,3);assert.equal(f.timers.size,0);
+});
+test('timeout, hidden, then foreground',async()=>{
+ const f=fixture({profiles:[new Promise(()=>{}),profile]});await tick();f.fire(15000);await tick();
+ f.document.hidden=true;f.fire(1200);await tick();assert.equal(f.counts.profile,1);
+ f.document.hidden=false;f.document.send('visibilitychange');assert.ok(await f.result);assert.equal(f.counts.logout,0);
+});
+test('server outage slows down automatically',async()=>{
+ const f=fixture({profiles:[busy,busy,busy,busy,busy,busy,profile]});
+ for(const delay of [1200,3500,10000,30000,120000,120000]){await tick();f.fire(delay)}
+ assert.ok(await f.result);assert.equal(f.counts.profile,7);assert.equal(f.counts.logout,0);
+});
+test('explicit permission denial never retried',async()=>{
+ const f=fixture({profiles:[{status:403,error:{message:'Denied'}}]});assert.equal(await f.result,null);
+ assert.equal(f.timers.size,0);assert.equal(f.counts.profile,1);assert.equal(f.counts.logout,0);
+});
+test('logout in another tab aborts recovery',async()=>{
+ const f=fixture({profiles:[offline]});await tick();f.auth('SIGNED_OUT',null);f.window.send('online');
+ assert.equal(await f.result,null);assert.equal(f.document.documentElement.style.visibility,'hidden');
+ assert.deepEqual(f.routes,['/login']);assert.equal(f.counts.profile,1);assert.equal(f.timers.size,0);
+});
+test('identity changes during read without an event',async()=>{
+ const f=fixture({sessions:[saved,{data:{session:{user:{id:'second'}}}}]});
+ assert.equal(await f.result,null);assert.deepEqual(f.routes,['reload']);
+});
+test('same identity refresh does not interrupt work, other user hides previous view',async()=>{
+ const f=fixture();await f.result;f.auth('TOKEN_REFRESHED',{user});f.auth('SIGNED_IN',{user});
+ assert.deepEqual(f.routes,[]);f.auth('SIGNED_IN',{user:{id:'second'}});assert.deepEqual(f.routes,['reload']);
+ assert.equal(f.document.documentElement.style.visibility,'hidden');
+});
+test('cached history restores only after revalidation',async()=>{
+ const f=fixture();await f.result;f.window.send('pagehide',{persisted:true});
+ assert.equal(f.document.documentElement.style.visibility,'hidden');f.window.send('pageshow',{persisted:true});assert.deepEqual(f.routes,['reload']);
+});
+test('session restored on login page on reconnect',async()=>{
+ const f=fixture({login:true,sessions:[new TypeError('Load failed'),saved]});await tick();assert.ok(f.ids.msg.textContent);
+ f.window.send('online');await tick();assert.deepEqual(f.routes,['/']);assert.equal(f.counts.submit,0);
+});
+test('entering data cancels automatic navigation even when the network returns',async()=>{
+ const f=fixture({login:true,sessions:[busy,saved]});await tick();f.ids.signin.send('input');f.window.send('online');f.auth('SIGNED_IN',{user});
+ await tick();assert.deepEqual(f.routes,[]);assert.equal(f.timers.size,0);assert.equal(f.counts.submit,0);
+});
+test('a revoked session or a rejected link does not create a new login',async()=>{
+ const f=fixture({login:true,sessions:[{error:{status:401}}]});await tick();assert.deepEqual(f.routes,[]);assert.equal(f.timers.size,0);
+ const a=fixture({login:true,rejected:true});await tick();assert.equal(a.counts.session,0);assert.deepEqual(a.routes,[]);
+});
+test('login started elsewhere reuses the new session, without resubmitting a password',async()=>{
+ const f=fixture({login:true,sessions:[blank]});await tick();f.auth('SIGNED_IN',{user});await tick();
+ assert.deepEqual(f.routes,['/']);assert.equal(f.counts.submit,0);
+});
