@@ -30,7 +30,16 @@
     ['ama','尼崎・臨海部',34.6940,135.3954,2200],
     ['koshien','甲子園',34.7213,135.3616,1060],
     ['takarazuka','宝塚',34.8074,135.3471,1750],
-    ['ashiya','芦屋',34.7344,135.3076,1700]
+    ['ashiya','芦屋',34.7344,135.3076,1700],
+    // Approximate landmarks for the illustration only. These are not boarding directions.
+    ['dojimahama','堂島浜',34.6956,135.5012,215],
+    ['umeshin','梅田新道',34.6981,135.5021,158],
+    ['midosuji','御堂筋・西天満',34.6971,135.5024,144],
+    ['ekimae','大阪駅前第3ビル',34.6986,135.4992,152],
+    ['bridge-west','道頓堀橋西側',34.6691,135.5001,106],
+    ['ohatsu','お初天神',34.6992,135.5009,210],
+    ['sennichi','千日前',34.6667,135.5035,170],
+    ['dojima','堂島・四つ橋筋',34.6969,135.4940,192]
   ];
   const districts=[
     ['tennoden','天王田・鴫野',34.691,135.547,1100],['hanaten','放出',34.690,135.565,1550],
@@ -48,9 +57,15 @@
   ];
   const catalog=new Set(regions.map(a=>a[0]));
   const stands=[
-    [/^(?:北?新地|北)\s*(?:7|17)(?!\d)|^7$|ガチマネ|マネープラザ/,'kita-west'],
-    [/^北?新地|^北\s*4(?!\d)|^4$/,'kita-east'],[/天満|天神橋筋/,'tenma'],[/お初|梅田|堂山/,'osaka'],
-    [/ドン|道頓堀|法善寺/,'doton'],[/アムザ|なんば|難波|マルイ/,'namba'],
+    [/^(?:(?:北?新地|北)\s*)?7(?:番|号|$|\s)/,'dojimahama'],
+    [/^(?:(?:北?新地|北)\s*)?4(?:番|号|$|\s)/,'umeshin'],
+    [/^(?:北?新地|北)\s*5(?!\d)/,'midosuji'],
+    [/^(?:北?新地|北)\s*17(?!\d)/,'ekimae'],
+    [/ガチマネ|マネープラザ|マネプラ/,'dojima'],
+    [/^北?新地/,'kita-east'],[/天満|天神橋筋/,'tenma'],[/お初/,'ohatsu'],[/梅田|堂山/,'osaka'],
+    [/(?:ドン|道頓堀|ミナミ|南地)\s*15(?!\d)/,'bridge-west'],
+    [/ドン|道頓堀|法善寺|(?:ミナミ|南地)\s*2(?!\d)/,'doton'],
+    [/アムザ|千日前/,'sennichi'],[/なんば|難波|マルイ/,'namba'],
     [/大丸|心斎橋/,'shinsaibashi'],[/江坂/,'esaka'],[/放出/,'hanaten'],[/新大阪/,'shinosaka'],
     [/関空|関西空港/,'kansai'],[/あべの|阿倍野|天王寺/,'harukas'],[/万博記念公園/,'expo']
   ];
@@ -64,6 +79,9 @@
       const name=String(pin.key||'').normalize('NFKC').trim();
       const hit=stands.find(([re])=>re.test(name));
       if(!hit)continue;
+      // GPS cannot reliably distinguish opposite sides of a bridge if
+      // the reported accuracy is wider than the road.
+      if(/ドン|道頓堀|ミナミ|南地/.test(name)&&(acc>25||m>68))continue;
       const ref=regions.find(x=>x[0]===hit[1])||districts.find(x=>x[0]===hit[1]);
       if(!ref||bnDistance_(la,lo,{la:ref[2],lo:ref[3]})>2200)continue;
       distance=m;
@@ -85,6 +103,9 @@
     const pin=standNearby(la,lo,accuracy);
     const point=nearest(regions,la,lo,accuracy);
     const existing=area.landmark;
+    // Keep the more general district view if the side of the bridge is unclear.
+    if(!pin && point?.art==='bridge-west' && (accuracy>25||lo>=135.50032))
+      return existing ? area : {...area,n:'道頓堀橋付近',far:false,landmark:{art:'doton',n:'道頓堀橋',near:true}};
     if(!pin&&existing&&(!point||bnDistance_(la,lo,existing)<point.d))return area;
     const ref=pin||point||nearest(districts,la,lo,accuracy);
     if(!ref)return area;
@@ -94,7 +115,8 @@
     const art=area?.landmark?.art;
     if(!catalog.has(art))return sceneBase(area,sky);
     const night=['dawn','night','deep'].includes(sky.k);
-    return {src:webAssetPath('img/area/'+art+(night?'-n':'-d')+'.webp'),tint:({dawn:.28,morn:.07,eve:.25,deep:.20})[sky.k]||0};
+    const picture={dojimahama:'kita-west',umeshin:'kita-east',midosuji:'kita-east',ekimae:'osaka','bridge-west':'doton',ohatsu:'kita-east',sennichi:'namba',dojima:'kita-west'}[art]||art;
+    return {src:webAssetPath('img/area/'+picture+(night?'-n':'-d')+'.webp'),tint:({dawn:.28,morn:.07,eve:.25,deep:.20})[sky.k]||0};
   };
   bnPlate_=function(area,sky){
     if(!catalog.has(area.landmark?.art))return plateBase(area,sky);

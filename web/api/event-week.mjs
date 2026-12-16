@@ -15,8 +15,8 @@ function clean(s) {
      /(?:[a-z\d_-]{32,}|[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}|\d(?:[\s().‐‑−-]*\d){9})/i.test(check))return '';
   return s.trim();
 }
-function programme(feed,d) {
-  if (typeof feed?.at!=='string' || feed.at.slice(0,10)!==d ||
+function programme(feed,d,source=d) {
+  if (typeof feed?.at!=='string' || feed.at.slice(0,10)!==source ||
       !/^\d{4}-\d\d-\d\d (?:[01]\d|2[0-3]):[0-5]\d$/.test(feed.at) ||
       !Array.isArray(feed.days)||feed.days.length>32)return;
   const matching=feed.days.filter(x=>x?.d===d&&!x.last);
@@ -30,6 +30,10 @@ function programme(feed,d) {
     const repeat=clean(x.r).match(/(?:\d{1,3}日(?:間)?中の?\s*)?(?:初日|最終日|\d{1,3}日目)/u);
     result.push({v,t:clean(x.t),k:x.k,s:clock(x.s),e:clock(x.e),g:x.g!==false,
       sk:tag(x.sk),ek:tag(x.ek),r:repeat?'📅 '+repeat[0]:''});
+  }
+  if(source!==d){
+    if(!result.some(x=>x.s||x.e))return;
+    return {d,at:feed.at,list:result,advance:true};
   }
   return {d,at:feed.at,list:result};
 }
@@ -52,12 +56,12 @@ async function readJSON(url,cap,deadline) {
 }
 async function collect(today,prior) {
   const deadline=AbortSignal.timeout(6500);
-  const earliest=date(today-7*day), current=date(today);
+  const firstSource=today-8*day, earliest=date(today-7*day), current=date(today);
   const saved=new Map(prior.filter(x=>x.d>=earliest&&x.d<current).map(x=>[x.d,x]));
   // One listing per cache fill. Fetch only pinned public file revisions, not repository trees.
   const url=new URL('https://api.github.com/repos/'+repo+'/commits');
   url.search=new URLSearchParams({sha:branch,path:file,per_page:'100',
-    since:new Date(today-7*day-9*hour-1000).toISOString(),
+    since:new Date(firstSource-9*hour-1000).toISOString(),
     until:new Date(today-9*hour).toISOString()});
   let rows=[];
   try {rows=await readJSON(url.href,1200000,deadline);}catch{}
@@ -67,20 +71,28 @@ async function collect(today,prior) {
     if(typeof row?.sha!=='string'||row.sha.length!==40||!/^[0-9a-f]{40}$/.test(row.sha)||
        typeof stamp!=='string'||!/^\d{4}-\d\d-\d\dT(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d{1,3})?Z$/.test(stamp))continue;
     const time=Date.parse(stamp);
-    if(!Number.isFinite(time)||time<today-7*day-9*hour||time>=today-9*hour||
+    if(!Number.isFinite(time)||time<firstSource-9*hour||time>=today-9*hour||
        date(time)!==stamp.slice(0,10))continue;
     const d=date(time+9*hour);
-    if(d>=earliest&&d<current&&(!picks.has(d)||time>picks.get(d).time))
+    if(d<current&&(!picks.has(d)||time>picks.get(d).time))
       picks.set(d,{time,sha:row.sha});
   }
-  const tasks=[...picks.entries()].sort((a,b)=>b[1].time-a[1].time);
+  // An eighth source can only fill the oldest gap. Never spend an extra raw request for it.
+  if(picks.has(earliest)||saved.get(earliest)?.at.startsWith(earliest))picks.delete(date(firstSource));
+  const tasks=[...picks.entries()].sort((a,b)=>b[1].time-a[1].time).slice(0,7);
+  function keep(item){
+    if(item&&item.d>=earliest&&item.d<current&&(!saved.has(item.d)||item.at>=saved.get(item.d).at))
+      saved.set(item.d,item);
+  }
   async function run(){
     while(tasks.length&&!deadline.aborted){
-      const [d,{sha}]=tasks.shift();
+      const [d,{sha,time}]=tasks.shift();
       try {
         const data=await readJSON('https://raw.githubusercontent.com/'+repo+'/'+sha+'/'+file,400000,deadline);
         const item=programme(data,d);
-        if(item&&(!saved.has(d)||item.at>=saved.get(d).at))saved.set(d,item);
+        keep(item);
+        const next=date(time+9*hour+day);
+        if(item&&next<current)keep(programme(data,next,d));
       } catch { /* keep other days and last known good copies */ }
     }
   }
@@ -93,7 +105,8 @@ async function historyFor(now) {
   if(memo.today===today&&memo.until>now)return memo;
   if(inFlight?.today!==today){
     const work=collect(today,memo.history).then(history=>{
-      const until=Math.min(today+day-2*hour,now+(history.length===7?3600000:900000));
+      const full=history.length===7&&history.every(x=>!x.advance);
+      const until=Math.min(today+day-2*hour,now+(full?3600000:900000));
       const entry={today,until,history};
       if(memo.today===null||today>=memo.today)memo=entry;
       return entry;
