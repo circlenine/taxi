@@ -106,3 +106,31 @@ test('login started elsewhere reuses the new session, without resubmitting a pas
  const f=fixture({login:true,sessions:[blank]});await tick();f.auth('SIGNED_IN',{user});await tick();
  assert.deepEqual(f.routes,['/']);assert.equal(f.counts.submit,0);
 });
+
+const logoutSrc=src.slice(src.indexOf('async function signOut('),src.indexOf('/* ---- 書式・計算'));
+function logoutFixture(signOut) {
+ const routes=[],alerts=[],button={disabled:false},style={};
+ const ctx=vm.createContext({document:{documentElement:{style}},window:{alert:msg=>alerts.push(msg)},
+  location:{replace:path=>routes.push(path)},db:{auth:{signOut}}});
+ vm.runInContext(logoutSrc,ctx);
+ return {routes,alerts,button,style,click:()=>ctx.signOut({currentTarget:button})};
+}
+test('unsuccessful sign-out is visible and never redirects to automatic login',async()=>{
+ let n=0;
+ const f=logoutFixture(async()=>{
+  if (++n===1) return {error:new Error('offline')};
+  if (n===2) throw new Error('network');
+  return {error:null};
+ });
+ await f.click();await f.click();
+ assert.equal(f.alerts.length,2);assert.equal(f.button.disabled,false);assert.deepEqual(f.routes,[]);
+ await f.click();assert.deepEqual(f.routes,['/login']);assert.equal(n,3);
+});
+test('repeated sign-out taps and signed-out callback do not duplicate requests or redirects',async()=>{
+ let release,attempts=0;
+ const f=logoutFixture(()=>{attempts++;return new Promise(resolve=>{release=resolve})});
+ const first=f.click();await f.click();
+ assert.equal(f.button.disabled,true);assert.equal(attempts,1);
+ f.style.visibility='hidden';release({error:null});await first;
+ assert.deepEqual(f.alerts,[]);assert.deepEqual(f.routes,[]);
+});

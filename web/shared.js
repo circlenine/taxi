@@ -216,9 +216,22 @@ async function requireLogin() {
   }
 }
 
-async function signOut() {
-  await db.auth.signOut();
-  location.replace('/login');
+async function signOut(event) {
+  // 失敗時は有効なセッションが残り得るため、ログイン画面に遷移させない。
+  if (signOut.pending) return;
+  const button = event?.currentTarget;
+  signOut.pending = true;
+  if (button) button.disabled = true;
+  try {
+    const { error } = await db.auth.signOut();
+    if (error) throw error;
+    if (document.documentElement.style.visibility !== 'hidden') location.replace('/login');
+  } catch (_) {
+    window.alert('ログアウトが完了していません。通信状況を確認して、もう一度ログアウトしてください。');
+  } finally {
+    if (button) button.disabled = false;
+    signOut.pending = false;
+  }
 }
 
 /* ---- 書式・計算 ---- */
