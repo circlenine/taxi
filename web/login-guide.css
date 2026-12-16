@@ -288,3 +288,28 @@ body[data-hand="l"] .rulebook-dialog .rulebook-head .howhead{grid-column:2;text-
 }
 
 .rulebook-dialog .rulebook-scroll{padding-right:4px}
+
+/* The Japanese heading identifies the LINE registration guide at first glance. */
+.rulebook-head .howhead {
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;
+  letter-spacing:normal;white-space:nowrap;line-height:1.15
+}
+.rulebook-head .guide-en {
+  font:italic 500 .48em/1.12 Georgia,"Times New Roman",serif;letter-spacing:.1em;color:#fff
+}
+.rulebook-head .guide-title {
+  font:700 .81em/1.25 "Hiragino Sans","Yu Gothic",Meiryo,sans-serif;letter-spacing:.015em;color:#fff;white-space:nowrap
+}
+.rulebook-dialog .rulebook-head .howhead {align-items:flex-start}
+body[data-hand="l"] .rulebook-dialog .rulebook-head .howhead {align-items:flex-end}
+@media (max-height:549px) and (min-width:450px) and (orientation:landscape){
+  #loginGuide .howhead {flex-direction:row;align-items:baseline;gap:7px}
+}
+@media(max-width:369px){
+  #loginGuide .rulebook-head .guide-title{font-size:.77em}
+}
+@media (max-height:355px) and (min-width:450px) and (orientation:landscape){
+  .login-page[data-fit="short"] #loginGuide .howlist{line-height:1.2}
+  .login-page[data-fit="short"] #loginGuide .rulebook-head .howhead{font-size:18px}
+  .login-page[data-fit="short"] #loginGuide .rulebook-head{padding-block:0}
+}
