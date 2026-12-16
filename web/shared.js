@@ -125,6 +125,43 @@ async function readAccount_(request, pending, signal) {
   return null;
 }
 
+// Supabase owns the only copy of the session. This marker contains no user
+// identifier or credential. It only allows a short settling period on resume.
+const sessionHintKey_='tn.session.seen.v1';
+function hadSession_(){
+  try{return localStorage.getItem(sessionHintKey_)==='1'}catch(_){return false}
+}
+function sessionHint_(active){
+  try{
+    if(active)localStorage.setItem(sessionHintKey_,'1');
+    else localStorage.removeItem(sessionHintKey_);
+  }catch(_){}
+}
+function preferPersistentStorage_(){
+  if(typeof navigator==='undefined' || !navigator.storage?.persist || !navigator.storage.persisted)return;
+  // Skip browsers that can add a separate permission prompt to every login.
+  if(/Firefox\//.test(navigator.userAgent||''))return;
+  try{
+    const key='tn.storage.attempt.v1';
+    if(localStorage.getItem(key))return;
+    localStorage.setItem(key,'1');
+    Promise.resolve(navigator.storage.persisted())
+      .then(already=>already || navigator.storage.persist()).catch(()=>{});
+  }catch(_){}
+}
+async function resumeSession_(pending,signal){
+  let result=await readAccount_(()=>db.auth.getSession(),pending,signal);
+  for(const ms of [250,950]){
+    if(signal?.aborted || result?.data?.session || !hadSession_())break;
+    if(navigator.onLine===false)pending();
+    await waitForConnection_(ms,signal);
+    if(signal?.aborted)return null;
+    if(!hadSession_())return result;
+    result=await readAccount_(()=>db.auth.getSession(),pending,signal);
+  }
+  if(result && !result.data?.session && !signal?.aborted)sessionHint_(false);
+  return result;
+}
 function watchAccount_(id) {
   const guard = new AbortController();
   if (typeof window === 'undefined') return guard;
@@ -132,13 +169,36 @@ function watchAccount_(id) {
     if (guard.signal.aborted) return;
     guard.abort();
     document.documentElement.style.visibility = 'hidden';
-    if (signedOut) location.replace('/login');
+    if (signedOut) { sessionHint_(false);location.replace('/login'); }
     else location.reload();
   }
   db.auth.onAuthStateChange?.((event, current) => {
     if (event === 'SIGNED_OUT') leave(true);
     else if (current?.user && current.user.id !== id) leave(false);
   });
+  // iOS may suspend the page for hours. Ask the SDK to resume once; do not
+  // perform a competing token rotation or replay a password from the page.
+  let activeCheck=false;
+  const resume=async()=>{
+    if(activeCheck || guard.signal.aborted || document.hidden || navigator.onLine===false)return;
+    activeCheck=true;
+    try{
+      const current=await resumeSession_(()=>{},guard.signal);
+      if(guard.signal.aborted)return;
+      const next=current?.data?.session?.user;
+      if(!next)return leave(true);
+      if(next.id!==id)return leave(false);
+      // Recheck membership on foreground, including a changed or removed profile.
+      const profile=await readAccount_(
+        ()=>db.from('profiles').select('id').eq('id',id).maybeSingle(),()=>{},guard.signal);
+      if(!guard.signal.aborted && profile && profile.data?.id!==id)leave(false);
+    }catch(e){
+      // A denial must hide the old view. A transient read error is not a logout.
+      if(e?.status===401 || e?.status===403)leave(false);
+    }finally{activeCheck=false;}
+  };
+  document.addEventListener('visibilitychange',resume);
+  window.addEventListener('online',resume);
   // 戻る操作で別の利用者の古い画面を表示しない。
   window.addEventListener('pagehide', e => {
     if (e.persisted) document.documentElement.style.visibility = 'hidden';
@@ -162,7 +222,7 @@ async function requireLogin() {
     boot.replaceChildren(msg, retry);
   }
   try {
-    const { data } = await readAccount_(() => db.auth.getSession(), pending);
+    const data = (await resumeSession_(pending))?.data;
     const session = data && data.session;
     if (!session) { location.replace('/login'); return null; }
     if (!session.user?.id) throw new Error('Missing profile identifier');
@@ -172,7 +232,7 @@ async function requireLogin() {
       pending, guard.signal);
     if (guard.signal.aborted || !profileResult) return null;
     // 再接続までに別タブでログアウトや利用者変更があった場合も再確認。
-    const current = await readAccount_(() => db.auth.getSession(), pending, guard.signal);
+    const current = await resumeSession_(pending, guard.signal);
     if (guard.signal.aborted || !current) return null;
     const active = current.data?.session;
     if (!active) { location.replace('/login'); return null; }
@@ -199,6 +259,7 @@ async function requireLogin() {
       host.append(msg,retry,exit);
       return null;
     }
+    sessionHint_(true);preferPersistentStorage_();
     return { session:active, user:active.user, profile:profileResult.data };
   } catch (error) {
     if (guard?.signal.aborted) return null;
@@ -223,8 +284,9 @@ async function signOut(event) {
   signOut.pending = true;
   if (button) button.disabled = true;
   try {
-    const { error } = await db.auth.signOut();
+    const { error } = await db.auth.signOut({scope:'local'});
     if (error) throw error;
+    if (typeof sessionHint_==='function')sessionHint_(false);
     if (document.documentElement.style.visibility !== 'hidden') location.replace('/login');
   } catch (_) {
     window.alert('ログアウトが完了していません。通信状況を確認して、もう一度ログアウトしてください。');
@@ -476,7 +538,7 @@ const SAY_BAD = [
   'ﾌｩｰﾝ、そうだねｪｰ',
   'おぅ、しばくぞぉ？',
   'ドパらせてくれぇ！',
-  '松田ァー！誰を乗せてるゥー！',
+  'おいィー！誰を乗せてるゥー！',
   'ロングゥー？ふざけるなァ！',
   /* ここから下は、まーく様が後から足されたものです（2026/11/15） */
   'おらァ！教習所からやり直せ！',
@@ -768,7 +830,7 @@ function sayFit(mount){
      * ★最後に、**いま出す字そのもの**でも、もう一度 確かめます（2026/11/14）。
      *   「いちばん幅を食うもの」を覚えておく形だけだと、
      *   覚えたときと今とで条件が変わっていたときに、取りこぼします。
-     *   実際に「松田ァー！誰を乗せてるゥ…」と切れていました。
+     *   実際に「おいィー！誰を乗せてるゥ…」と切れていました。
      *   覚えたほうは「大きさをそろえる」ため、こちらは「切らない」ためです。
      */
     t.textContent = keep;
@@ -781,7 +843,7 @@ function sayFit(mount){
      * ★それでも はみ出していたら、計算で一発で合わせます（2026/11/14）。
      *   少しずつ小さくするやり方は、測るときの作りが整っていないと
      *   「入っている」と思い込んで、そのまま終わってしまいます。
-     *   実際に「松田ァー！誰を乗せてるゥ…」と切れる回がありました。
+     *   実際に「おいィー！誰を乗せてるゥ…」と切れる回がありました。
      *   いる幅と ある幅の比で、必要な大きさを直に出します。
      */
     /* ================================================================
@@ -1016,7 +1078,7 @@ function sayWire_(mount){
      * ★ふきだしの幅が決まった「そのとき」に、合わせ直します（2026/11/14）。
      *   画面を組み立てている途中に測ると、まだ幅が決まっておらず、
      *   「広いから そのままでよい」と思い込んで、大きいまま残ります。
-     *   実際に「松田ァー！誰を乗せてるゥ…」と切れる回がありました。
+     *   実際に「おいィー！誰を乗せてるゥ…」と切れる回がありました。
      *   幅が変わったことを教えてもらう形にすれば、取りこぼしません。
      */
     try {

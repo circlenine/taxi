@@ -23,7 +23,7 @@ function element(){
   querySelector(){return this.children.find(c=>c.dataset.reconnect)},
   send(k,props={}){this.dispatchEvent(Object.assign(new Event(k),props))}});
 }
-function fixture({sessions=[saved],profiles=[profile],login=false,rejected=false}={}) {
+function fixture({sessions=[saved],profiles=[profile],login=false,rejected=false,previous=false}={}) {
  const timers=new Map(),routes=[],handlers=[],ids={},counts={session:0,profile:0,submit:0,logout:0};
  let id=0;
  const window=element(),navigator={onLine:true};
@@ -38,7 +38,9 @@ function fixture({sessions=[saved],profiles=[profile],login=false,rejected=false
   signInWithPassword(){counts.submit++;return Promise.resolve({error:new Error('no')})}},
   from(name){assert.equal(name,'profiles');return {select(){return this},eq(k,v){assert.equal(k,'id');assert.equal(v,user.id);return this},
    maybeSingle(){counts.profile++;return pop(profiles)}}}};
- const ctx=vm.createContext({document,window,navigator,db,location,rejectedAuthLink:rejected,AbortController,
+ const values=new Map(previous?[['tn.session.seen.v1','1']]:[]);
+ const localStorage={getItem(k){return values.get(k)||null},setItem(k,v){values.set(k,v)},removeItem(k){values.delete(k)}};
+ const ctx=vm.createContext({localStorage,document,window,navigator,db,location,rejectedAuthLink:rejected,AbortController,
   setTimeout(fn,ms){timers.set(++id,{fn,ms});return id},clearTimeout(n){timers.delete(n)},jaError:()=> '再確認'});
  vm.runInContext(shared,ctx);
  const result=vm.runInContext(login?load('login.js'):'requireLogin()',ctx);
@@ -133,4 +135,39 @@ test('repeated sign-out taps and signed-out callback do not duplicate requests o
  assert.equal(f.button.disabled,true);assert.equal(attempts,1);
  f.style.visibility='hidden';release({error:null});await first;
  assert.deepEqual(f.alerts,[]);assert.deepEqual(f.routes,[]);
+});
+
+test('previously signed-in user tolerates a transient empty session at boot',async()=>{
+ const f=fixture({previous:true,sessions:[blank,saved]});await tick();
+ assert.deepEqual(f.routes,[]);f.fire(250);await tick();
+ assert.equal((await f.result).profile,profile.data);
+ assert.equal(f.counts.submit,0);assert.equal(f.counts.logout,0);assert.deepEqual(f.routes,[]);
+});
+test('missing session after the grace period returns to sign-in without a loop',async()=>{
+ const f=fixture({previous:true,sessions:[blank]});await tick();f.fire(250);await tick();f.fire(950);
+ assert.equal(await f.result,null);assert.equal(f.counts.session,3);assert.deepEqual(f.routes,['/login']);
+});
+test('resume after a suspended tab coalesces events and refreshes profile',async()=>{
+ const f=fixture({sessions:[saved,saved,offline,saved]});await f.result;
+ f.document.hidden=true;f.document.send('visibilitychange');await tick();assert.equal(f.counts.session,2);
+ f.document.hidden=false;f.document.send('visibilitychange');f.window.send('online');await tick();
+ assert.equal(f.counts.session,3);f.fire(1200);await tick();
+ assert.equal(f.counts.session,4);assert.equal(f.counts.profile,2);assert.equal(f.counts.submit,0);assert.deepEqual(f.routes,[]);
+});
+test('on foreground a removed profile or changed account never reuses the old view',async()=>{
+ const f=fixture({profiles:[profile,{data:null}]});await f.result;
+ f.document.send('visibilitychange');await tick();
+ assert.equal(f.document.documentElement.style.visibility,'hidden');assert.deepEqual(f.routes,['reload']);
+ const g=fixture({sessions:[saved,saved,{data:{session:{user:{id:'second'}}}}]});
+ await g.result;g.window.send('online');await tick();
+ assert.deepEqual(g.routes,['reload']);assert.equal(g.counts.profile,1);
+});
+test('login page automatically resumes after fast refresh, never resends a password',async()=>{
+ const f=fixture({login:true,sessions:[blank]});await tick();
+ f.auth('TOKEN_REFRESHED',{user});await tick();
+ assert.deepEqual(f.routes,['/']);assert.equal(f.counts.submit,0);
+});
+test('manual logout affects only this session across its tabs',async()=>{
+ let scope;const f=logoutFixture(async opts=>{scope=opts.scope;return {error:null}});
+ await f.click();assert.equal(scope,'local');assert.deepEqual(f.routes,['/login']);
 });

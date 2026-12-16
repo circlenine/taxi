@@ -1,0 +1,212 @@
+// Integration is one-way: only complete, authenticated, unfiltered snapshots
+// enter the reward rules. Purchases, previews and racing never mutate rides.
+(() => {
+  'use strict';
+  const engine=window.TNCrew, lane=document.getElementById('panesTop');
+  if(!lane || !engine || typeof bannerCard!=='function' || typeof syncRides_!=='function')return;
+  const listeners=new Set(), colors={};
+  let key='',driver,level=1,saved,cups=[],host,race,observed,canSave=false,problem='',syncing=false;
+  function human(){
+    const member=engine.member(names[ME?.user?.id]) || engine.member(ME?.profile?.display_name);
+    if(member)return member;
+    const key=typeof whoCls==='function' && whoCls(ME?.user?.id);
+    const id=({'w-dai':'dai','w-shun':'shun','w-kaito':'kai','w-ana':'ana','w-jin':'jin','w-mark':'pon'})[key];
+    return engine.crew.find(d=>d.id===id) || {id:'dai',name:'自分',plate:'1'};
+  }
+  const image=d=>colors[d.id]||(['kai','pon'].includes(d.id)?'':sayFaceSrc(d.id,false));
+  const look=d=>({...d,face:image(d)});
+  function read(preview) {
+    if(!saved || !driver)return null;
+    return {...engine.snapshot(saved,look(driver),level,cups,problem||'この端末のブラウザに保存',preview),canSave};
+  }
+  function lineup(){
+    const mine=read().driver;
+    return engine.crew.map(c=>c.id===mine.id?mine:{...look(c),gear:{},stats:engine.stats({})});
+  }
+  function openGarage(section='car'){
+    if(!saved || !window.TNGarage)return;
+    window.TNGarage.open(api,typeof section==='string'?section:'car');
+  }
+  const api={
+    read:()=>read(),preview:id=>read(id).driver,
+    subscribe:fn=>{listeners.add(fn);return ()=>listeners.delete(fn)},
+    act:(action,value)=>transact({action,value})
+  };
+  const event=()=>document.documentElement.classList.contains('tn-guiding');
+  function finish(){
+    if(!saved || event() || (saved.daily.finishes && saved.daily.day===engine.dayAt(Date.now())))return;
+    transact({finish:true});
+  }
+  function update(external=true){
+    if(!saved)return;
+    if(race)race.update({drivers:lineup(),userId:driver.id});
+    if(external)for(const fn of listeners)fn();
+    headerPortrait();
+  }
+  function headerPortrait(){
+    const img=document.querySelector('#hFace .facebox img.face');
+    if(!img || !driver || !saved || !window.TNArt)return;
+    const face=img.closest('.facebox');
+    if(engine.member(face.querySelector('.facen')?.textContent)?.id!==driver.id)return;
+    const d=read().driver;
+    let badge=face.querySelector('.tnHeadGear');
+    if(!['earrings','glasses','mask','hat'].some(k=>d.gear[k])){
+      badge?.remove();img.style.removeProperty('opacity');return;
+    }
+    if(!badge){
+      badge=document.createElement('canvas');badge.className='tnHeadGear';badge.width=badge.height=128;
+      badge.setAttribute('aria-hidden','true');face.appendChild(badge);
+    }
+    const g=badge.getContext('2d');
+    if(!g)return;
+    g.clearRect(0,0,128,128);TNArt.face(g,d,64,65,50,'neutral');img.style.opacity='0';
+  }
+  const changed = document.getElementById('hFace');
+  if(changed)new MutationObserver(headerPortrait).observe(changed,{childList:true});
+  document.addEventListener('tn-art-ready',headerPortrait);
+  const noSave='このブラウザでは保存できません。空き容量とサイトデータの設定を確認してください。';
+  const unable=message=>({ok:false,message});
+  function readState(k){
+    const raw=localStorage.getItem(k);
+    if(raw===null)return null;
+    const s=JSON.parse(raw);
+    if(s?.version!==1 || !Number.isSafeInteger(s.points) || s.points<0 || !Array.isArray(s.seen) ||
+       !Array.isArray(s.owned) || !s.slots || !s.daily || !Array.isArray(s.daily.paid) || !Array.isArray(s.daily.spots) ||
+       !Number.isSafeInteger(s.top) || (s.plate&&!/^\d{1,4}$/.test(s.plate)))throw Error('Invalid garage');
+    return s;
+  }
+  // Always re-read under the origin lock. One storage write commits draws, expenses
+  // and the deduplication index together. Never overwrite a damaged save with zeros.
+  function transact({action,value,rows,finish=false}={}){
+    const k=key;
+    const work=()=>{
+      if(!k || key!==k || !ME?.user?.id || k!==accountKey_('tn.garage.v1'))return unable('再読み込みしてください。');
+      if(action && event())return unable('見学中はポイントを使えません。');
+      try{
+        let s=readState(k);
+        const before=s&&JSON.stringify(s);
+        if(!s && (!rows || saved?.ready))throw Error('Storage no longer available');
+        const now=Date.now();
+        if(!s)s=engine.initial(level,now);
+        const bonus=engine.advance(s,rows,level,now,finish);
+        const result=action?engine.act(s,cups,action,value):{ok:true};
+        const raw=JSON.stringify(s);
+        if(raw!==before)localStorage.setItem(k,raw);
+        saved=s;canSave=true;problem='';
+        update(!action);
+        const pts=bonus.rides+bonus.level+bonus.quests;
+        if(pts && !event()){
+          const notice=document.getElementById('tnReward');
+          if(notice) {
+            notice.textContent='+'+pts.toLocaleString('ja-JP')+' pt　'+(bonus.rides?'乗車記録':'')+
+              (bonus.level?'  Lvアップ':'')+(bonus.quests?'  クエスト達成':'');
+            notice.hidden=false;clearTimeout(notice.timer);
+            notice.timer=setTimeout(()=>{notice.hidden=true},4200);
+          }
+        }
+        return result;
+      }catch(_){
+        canSave=false;problem=noSave;
+        if(!saved)saved=engine.initial(level,Date.now());
+        update(true);
+        return unable(noSave);
+      }
+    };
+    if(navigator.locks?.request)return navigator.locks.request(k,work).catch(()=>unable(noSave));
+    return Promise.resolve().then(work);
+  }
+  async function sync(){
+    if(!ME?.user?.id || !lastRideLoad || rideLoadFailed || syncing)return;
+    const k=accountKey_('tn.garage.v1');
+    if(k===key && observed===records && saved?.daily.day===engine.dayAt(Date.now()) && canSave)return;
+    syncing=true;
+    try{
+      if(k!==key){
+        key=k;saved=null;driver=human();
+        for(const c of engine.crew)window.tnPortrait?.(c.id)?.then(url=>{
+          if(url){colors[c.id]=url;if(saved)update(false);}
+        });
+      }
+      observed=records;
+      driver=human();
+      const all=troAll();cups=engine.trophies(all);
+      level=troLv(cups.length).lv;
+      const rows=engine.prepare(records,ME.user.id);
+      await transact({rows});
+    }finally{
+      syncing=false;
+      if(observed!==records)queueMicrotask(sync);
+    }
+  }
+  function connect(){
+    const fresh=document.getElementById('tnRace');
+    if(fresh===host && race)return;
+    if(!fresh){
+      race?.destroy();race=null;host=null;
+      return;
+    }
+    if(race && host && !host.isConnected){
+      // Background reconciliation rebuilds panels. Keep the same race while editing.
+      fresh.replaceWith(host);return;
+    }
+    host=fresh;
+    if(!saved || !window.TNRace || !window.TNArt)return;
+    try {
+      race=window.TNRace.mount(host,{drivers:lineup(),userId:driver.id,openGarage,onFinish:finish,paused:funOff()});
+    } catch(_){
+      host.innerHTML='<button type="button" class="tnWorkshop" data-tn-workshop="car">ガレージを開く</button>';
+    }
+  }
+  function paint(){
+    sync().then(connect).catch(()=>{});
+  }
+  const originalSync=syncRides_;
+  syncRides_=async function(...args){
+    const value=await originalSync.apply(this,args);
+    paint();return value;
+  };
+  window.addEventListener('storage',e=>{
+    if(!key || e.key!==key && e.key!==null)return;
+    try{
+      const next=readState(key);
+      if(!next)throw Error();
+      saved=next;canSave=true;problem='';
+    }catch(_){canSave=false;problem=noSave;}
+    update();
+  });
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)paint()});
+  setInterval(()=>{if(!document.hidden && saved && saved.daily.day!==engine.dayAt(Date.now()))paint();},15000);
+  // Keep location, weather and planned shifts independent from the fictional course.
+  const base=bannerCard;
+  bnPlate_=()=>'';
+  bannerSvg=()=>'<div id="tnRace"></div><div id="tnReward" class="tnEarned" role="status" hidden></div>';
+  bnDrawMap_=()=>{};
+  bannerCard=function(){
+    return base().replace('class="bncard"','class="bncard tnTrack"')
+      .replace(/<div class="bncaption"[^>]*>[^<]*<\/div>/,'');
+  };
+  refreshDriveSky_=function(){
+    const where=document.getElementById('bnWhereName');
+    if(!where)return;
+    where.textContent=bnWhere_(bnDriveArea_());
+    const label=document.getElementById('bnSkyName');
+    if(label)label.textContent=bnSky(new Date().getHours()).n;
+    const foot=document.querySelector('.bnfoot');
+    const state=bnPosState+(bnPosRough_()?'-rough':'-located');
+    if(foot && foot.dataset.geo!==state){foot.innerHTML=bnGeoControl_();foot.dataset.geo=state;}
+  };
+  // The session can resolve while the last script files are still streaming.
+  const previous=lane.querySelector('.bncard');
+  if(previous && !previous.querySelector('#tnRace'))previous.outerHTML=bannerCard();
+  new MutationObserver(paint).observe(lane,{childList:true});
+  document.addEventListener('click',e=>{
+    const b=e.target.closest?.('[data-tn-workshop]');
+    if(b)openGarage(b.dataset.tnWorkshop);
+  });
+  if(typeof APP_GUIDE!=='undefined')APP_GUIDE.push({i:'🏁',h:'レースとガレージ',l:[
+    '記録画面のレースは自動で進みます。停車中は「手動」で操作できます。ほかの5台はコンピューターが運転します。',
+    '「ガレージ」では車や顔、ナンバーを変更できます。所持品とポイントはこのブラウザに保存されます。',
+    '初回は10,000pt。新しい乗車記録1件とレベルアップ1回につき各100pt。ガチャは1回100ptです。']});
+  window.TNTrack={openGarage};
+  paint();
+})();

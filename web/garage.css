@@ -1,0 +1,414 @@
+/* Night garage. Only the item shelf scrolls; the driver's view, purchase
+   price and close button retain the same positions as the list changes. */
+html.tn-garage-open {overflow:hidden;overscroll-behavior:none}
+#tnGarage{
+  --gg-ice:#85efff;--gg-gold:#ffda80;--gg-line:#303e50;
+  --gg-gap:clamp(10px,3.2vw,18px);
+  position:fixed;top:0;right:0;bottom:0;left:0;margin:auto;padding:0;border:1px solid #394858;border-radius:18px;
+  width:min(928px,98vw);height:min(834px,95vh);height:min(834px,95dvh);
+  max-width:none;max-height:none;z-index:2147483000;overflow:hidden;
+  background:#0a111c;color:white;box-shadow:0 12px 100px #000c;
+  font:500 14px/1.42 -apple-system,BlinkMacSystemFont,"Hiragino Sans","Noto Sans CJK JP",system-ui,sans-serif;
+  font-variant-numeric:tabular-nums;letter-spacing:0;text-align:left;color-scheme:dark;
+}
+#tnGarage[open]{display:flex;flex-direction:column;isolation:isolate}
+#tnGarage::backdrop{background:#02070ed9;backdrop-filter:blur(6px)}
+#tnGarage *{box-sizing:border-box;min-width:0}
+#tnGarage button,#tnGarage summary{
+  cursor:pointer;color:white;background:none;border:0;box-shadow:none;display:flex;align-items:center;justify-content:center;
+  padding:0;line-height:1.3;font:inherit;font-weight:650;letter-spacing:0;appearance:none;touch-action:manipulation;
+  text-align:center;overflow-wrap:anywhere;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:#88ccff25
+}
+#tnGarage button:disabled{cursor:default;opacity:.62}
+#tnGarage button:not(:disabled):active{filter:brightness(.86)}
+#tnGarage :focus-visible{outline:2px solid var(--gg-ice);outline-offset:-3px}
+#tnGarage h2,#tnGarage h3,#tnGarage p{margin:0;color:white;letter-spacing:0}
+#tnGarage h3{font-size:17px;font-weight:750}
+#tnGarage .gg-head,#tnGarage .gg-tabs,#tnGarage .gg-actions,#tnGarage .gg-quest>div,
+#tnGarage .gg-quest-title,#tnGarage .gg-list-head,#tnGarage .gg-attr>div:first-child{
+  display:flex;align-items:center;justify-content:space-between;gap:8px
+}
+#tnGarage .gg-head,#tnGarage .gg-tabs,#tnGarage .gg-actions,#tnGarage .gg-slots{flex:none}
+#tnGarage .gg-head{
+  min-height:56px;padding:5px var(--gg-gap);gap:0;
+  background:linear-gradient(115deg,#1a3041,#142232 35%,#111b2a);border-bottom:1px solid #2d4053
+}
+#tnGarage .gg-head h2{
+  display:flex;align-items:center;gap:0;white-space:nowrap;font-weight:850;font-size:19px;letter-spacing:.04em
+}
+#tnGarage .gg-head h2::before{
+  content:'';transform:skew(-18deg);width:16px;height:16px;margin:0 8px 0 2px;
+  background:linear-gradient(90deg,var(--gg-ice) 0 32%,transparent 32% 45%,#3f9db5 45% 65%,transparent 65% 78%,#427284 78% 97%,transparent 97%)
+}
+#tnGarage [data-g-points]{margin-left:auto;min-height:44px;color:var(--gg-gold);gap:0;white-space:nowrap;font-size:13px}
+#tnGarage [data-g-points] b{font-size:18px;letter-spacing:.01em;margin-right:3px}
+#tnGarage [data-g-points]::before{
+  content:'';width:13px;height:13px;margin-right:5px;border-radius:50%;box-shadow:0 0 9px #ffc85955;
+  border:1px solid #ffe8a9;background:linear-gradient(140deg,#fffae4 4%,#ffd56b 35%,#c58534 60%,#fff0b6);
+  outline:1px solid #ba7d34;outline-offset:-4px
+}
+#tnGarage [data-g-close]{border-radius:9px;min-height:44px;margin-left:12px;padding:0 11px;background:#263346;border:1px solid #4e6076}
+#tnGarage .gg-tabs{background:#101a29;gap:0;border-bottom:1px solid var(--gg-line)}
+#tnGarage [data-g-tab]{position:relative;flex:1;min-height:46px;font-weight:700;font-size:15px;white-space:nowrap}
+#tnGarage [data-g-tab][aria-pressed=true]{
+  color:var(--gg-ice);background:linear-gradient(0deg,#6ae2ff1e,transparent 92%)
+}
+#tnGarage [data-g-tab][aria-pressed=true]::after{
+  content:'';position:absolute;bottom:0;left:7%;right:7%;height:3px;box-shadow:0 0 13px #5bfcff66;
+  border-radius:3px 3px 0 0;background:var(--gg-ice)
+}
+#tnGarage .gg-coach,#tnGarage .gg-storage{
+  padding:8px var(--gg-gap);font-size:13px;color:var(--gg-gold);background:#402e18
+}
+#tnGarage .gg-storage{background:#3b202d;color:#ffb0bf}
+#tnGarage .gg-body{display:flex;flex-direction:column;flex:auto;min-height:0}
+#tnGarage .gg-stage{
+  position:relative;display:flex;flex:none;height:clamp(145px,26vh,238px);height:clamp(145px,26dvh,238px);
+  background:#0c1420;isolation:isolate;border-bottom:1px solid var(--gg-line);overflow:hidden
+}
+#tnGarage .gg-stage:empty,#tnGarage .gg-actions:empty,#tnGarage .gg-slots:empty{display:none}
+#tnGarage .gg-bay{
+  flex:auto;position:relative;overflow:hidden;isolation:isolate;
+  background:radial-gradient(ellipse at 50% 17%,#61c7e345 0%,transparent 60%),
+    linear-gradient(180deg,#121c2ded 0%,#0f1e2e96 46%,#0e1f31ba 63%,#0c1420 100%),
+    url("img/area/osaka-n.webp") center/cover no-repeat,#16253b;
+  box-shadow:inset -12px 0 18px -6px #0c1420
+}
+#tnGarage .gg-bay::before{
+  position:absolute;content:'';top:0;right:0;bottom:0;left:0;pointer-events:none;z-index:-1;
+  background:linear-gradient(90deg,#060d16 0%,transparent 22%,transparent 78%,#08111d 100%),
+    linear-gradient(0deg,transparent 31%,#091523 31% 33%,#7feeff99 33% 33.8%,transparent 33.8%);
+}
+#tnGarage .gg-bay::after{
+  position:absolute;content:'';width:58%;height:2px;background:#d4faff;top:5%;left:21%;
+  box-shadow:0 0 3px #aff7ff,0 0 12px 1px #63dfff,0 9px 24px 4px #8efcff6b;border-radius:50%;z-index:-1
+}
+#tnGarage .gg-floor{position:absolute;bottom:0;left:0;right:0;height:31%;overflow:hidden;z-index:-1;
+  background:radial-gradient(ellipse at 50% 70%,#6991aa80 0%,transparent 68%),linear-gradient(180deg,#23394b,#0b141f)}
+#tnGarage .gg-floor::before{
+  content:'';position:absolute;top:0;right:-50%;bottom:-100%;left:-50%;
+  transform-origin:top;transform:perspective(90px) rotateX(48deg);
+  background:repeating-linear-gradient(90deg,#c0eeff1e 0 1px,transparent 1px 8.333%),
+      repeating-linear-gradient(#c0eeff1c 0 1px,transparent 1px 13px),
+      linear-gradient(90deg,transparent 41%,#91edff80 41% 41.5%,transparent 41.5% 58.5%,#91edff80 58.5% 59%,transparent 59%)
+}
+#tnGarage .gg-show{display:block;position:absolute;width:100%;height:100%;inset:0}
+#tnGarage .gg-demo{position:absolute;bottom:3px;left:5px;color:var(--gg-ice);font-size:12px;font-weight:750;
+  background:#07131ee3;padding:2px 6px;border-radius:4px}
+#tnGarage .gg-tune{
+  position:relative;z-index:1;width:40%;max-width:280px;flex:none;
+  display:flex;flex-direction:column;justify-content:center;gap:0;padding:5px var(--gg-gap) 5px 3px;
+}
+#tnGarage .gg-caption{font-size:13px;color:#dcf6ff;white-space:nowrap;line-height:1.25}
+#tnGarage .gg-bars{display:grid;gap:clamp(4px,.85vh,8px);margin:clamp(4px,1vh,10px) 0}
+#tnGarage .gg-attr>div:first-child{gap:0;font-size:13px;line-height:1.4}
+#tnGarage .gg-attr b{letter-spacing:-.02em;font-size:14px;line-height:1.3}
+#tnGarage .gg-attr b span{font-size:11px;margin-right:4px}
+#tnGarage .gg-gain{color:#68f4b5}
+#tnGarage .gg-loss{color:#ff96a5}
+#tnGarage .gg-rail{
+  height:6px;position:relative;background:#2c3847;border-radius:2px;overflow:hidden;margin-top:3px
+}
+#tnGarage .gg-rail i{
+  display:block;height:100%;background:linear-gradient(90deg,#2297bf,var(--gg-ice));box-shadow:0 0 6px #5dfeff66
+}
+#tnGarage .gg-attr:nth-child(2) .gg-rail i{background:linear-gradient(90deg,#4667ce,#96b2ff)}
+#tnGarage .gg-attr:nth-child(3) .gg-rail i{background:linear-gradient(90deg,#d77234,var(--gg-gold))}
+#tnGarage .gg-attr .gg-rail::after{
+  position:absolute;content:'';top:0;right:0;bottom:0;left:0;background:repeating-linear-gradient(90deg,transparent 0 calc(10% - 2px),#0c1420 0 10%)
+}
+#tnGarage .gg-plate{
+  align-self:stretch;font-size:13px;min-height:39px;background:#1c2b3e;border:1px solid #39536b;border-radius:6px;padding:3px 5px;white-space:nowrap
+}
+#tnGarage .gg-plate span{font-size:17px;color:var(--gg-ice);line-height:1;margin-left:5px}
+#tnGarage .gg-shop{flex:auto;display:flex;flex-direction:column;min-height:0;overflow:hidden}
+#tnGarage .gg-slots{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;padding:10px var(--gg-gap);border-bottom:1px solid #243143}
+#tnGarage .gg-slots[data-cols="4"]{grid-template-columns:repeat(4,1fr)}
+#tnGarage [data-g-slot]{background:#172231;min-height:38px;border:1px solid #2a394b;border-radius:7px;font-size:13px;padding:2px}
+#tnGarage [data-g-slot][aria-pressed=true],#tnGarage .gg-filter[aria-pressed=true]{background:#153444;color:var(--gg-ice);border-color:#5cb6cd}
+#tnGarage .gg-scroll{
+  overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#4b637c transparent;
+  flex:auto;min-height:0;position:relative;overflow-anchor:none;padding:0 var(--gg-gap) 18px;
+  background:linear-gradient(170deg,#111d2c,#0a101b 80%)
+}
+#tnGarage .gg-list-head{min-height:44px;font-size:13px}
+#tnGarage .gg-filter{gap:0;min-height:34px;padding:0 9px;border:1px solid #34465e;border-radius:8px;font-size:12px}
+#tnGarage .gg-filter::before{content:'';width:11px;height:11px;margin-right:6px;border:1px solid #8a9fb6;border-radius:3px}
+#tnGarage .gg-filter[aria-pressed=true]::before{background:#85efff;box-shadow:inset 0 0 0 2px #143139;border-color:var(--gg-ice)}
+#tnGarage .gg-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,103px),1fr));gap:8px}
+#tnGarage .gg-grid.gg-cups{grid-template-columns:repeat(auto-fill,minmax(min(100%,149px),1fr))}
+#tnGarage .gg-item{
+  flex-direction:column;justify-content:flex-start;position:relative;gap:2px;border:1px solid #344457;
+  padding:10px 4px 7px;background:radial-gradient(ellipse at 50% 30%,#334459,#172334 69%);border-radius:10px;
+  box-shadow:inset 0 1px 0 #ffffff09;font-size:13px;line-height:1.36;overflow:hidden
+}
+#tnGarage .gg-item[aria-pressed=true]{border-color:var(--gg-ice);background:linear-gradient(160deg,#233849,#112939);
+  box-shadow:inset 0 0 0 1px var(--gg-ice),0 0 12px #64ebfb19}
+#tnGarage .gg-item strong{flex:auto;font-weight:700}
+#tnGarage .gg-item .gg-price{font-size:13px;color:var(--gg-gold);font-weight:650}
+#tnGarage .gg-item[data-equipped=true] .gg-price{color:var(--gg-ice)}
+#tnGarage .gg-tier{
+  position:absolute;top:4px;left:5px;color:var(--gg-tier);font-size:11px;line-height:1;font-weight:850;letter-spacing:.02em;
+  text-shadow:0 1px 4px #000;background:#0b1420d6;padding:2px 4px;border-radius:4px
+}
+#tnGarage .gg-thumb{display:block;width:100%;height:73px}
+#tnGarage .gg-cup{
+  width:27px;height:24px;position:relative;margin:3px 0;
+  background:linear-gradient(120deg,#b5b9c1,var(--gg-tier) 32%,#fff 50%,var(--gg-tier) 65%,#61707f);
+  clip-path:polygon(13% 0,87% 0,86% 8%,100% 8%,100% 34%,88% 51%,76% 53%,67% 64%,56% 66%,56% 80%,75% 86%,75% 100%,25% 100%,25% 86%,44% 80%,44% 66%,33% 64%,24% 53%,12% 51%,0 34%,0 8%,14% 8%,16% 20%,9% 20%,9% 32%,17% 42%,22% 42%,13% 0,87% 0,78% 42%,83% 42%,91% 32%,91% 20%,84% 20%,87% 0)
+}
+#tnGarage .gg-empty{padding:24px 0 16px;font-size:15px}
+#tnGarage .gg-actions{gap:0;padding:10px var(--gg-gap);background:#111b29;border-top:1px solid #354760;min-height:69px}
+#tnGarage .gg-main,#tnGarage .gg-soft{
+  min-height:46px;padding:7px 14px;font-size:15px;font-weight:800;border-radius:9px;flex:1;
+  color:#071421;background:linear-gradient(120deg,#abfaff,#6addf4);box-shadow:0 3px 16px #63efff15,inset 0 1px #ffffff5e
+}
+#tnGarage .gg-main.gg-gold{background:linear-gradient(120deg,#ffe9a3,#ffbf58);color:#211501}
+#tnGarage .gg-soft{background:#203149;color:white;border:1px solid #465e7d;box-shadow:none}
+#tnGarage .gg-choice{display:grid;gap:1px;flex:0 1 40%;overflow-wrap:anywhere;line-height:1.32}
+#tnGarage .gg-choice small{font-size:12px;color:var(--gg-ice)}
+#tnGarage .gg-help{margin:auto;text-align:center;font-size:14px}
+#tnGarage .gg-status:not(:empty){
+  position:absolute;bottom:calc(80px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%);
+  max-width:92%;width:max-content;font-weight:700;text-align:center;background:#102c39f5;color:#b1f5ff;
+  padding:9px 16px;border:1px solid #65b7ce;border-radius:8px;z-index:3;pointer-events:none;box-shadow:0 4px 26px #0006
+}
+#tnGarage .gg-status[data-err="1"]{background:#47202e;color:#ffccd2;border-color:#ff7c8e}
+#tnGarage #ggPlateForm{display:grid;grid-template-columns:1fr auto;align-items:center;gap:10px;padding:14px 0}
+#tnGarage #ggPlateForm label,#tnGarage #ggPlateForm p{grid-column:1/-1}
+#tnGarage #ggPlateForm label{font-weight:700;font-size:17px;color:white;letter-spacing:.01em}
+#tnGarage #ggPlateNo{padding:10px;border:1px solid #50c2d9;width:100%;font-size:20px;line-height:1.3;min-height:44px;border-radius:8px;color:white;background:#102332;text-align:center;font-weight:700}
+#tnGarage .gg-reset{padding:0 10px;min-height:44px;border-radius:8px;border:1px solid #3c4f6a}
+/* Capsule chamber and the parts list use the same tier colours. */
+#tnGarage[data-view=draw] .gg-stage{
+  background:radial-gradient(ellipse at 50% 95%,#355873 0%,#1c3753 27%,#101d30 65%,#0a111d 92%);
+  align-items:center;justify-content:center
+}
+#tnGarage .gg-prize{
+  width:100%;height:100%;display:grid;place-items:center;isolation:isolate;
+  background:repeating-linear-gradient(110deg,#ffffff03 0 1px,transparent 2px 9px)
+}
+#tnGarage .gg-prize::before{
+  content:'';position:absolute;bottom:3%;left:23%;width:54%;height:11%;border:1px solid var(--gg-tier);
+  background:#0c172c;box-shadow:0 0 14px var(--gg-tier),inset 0 0 17px var(--gg-tier);border-radius:50%;z-index:-1
+}
+#tnGarage .gg-rings{
+  position:absolute;top:50%;left:50%;width:min(65%,280px);transform:translate(-50%,-50%);z-index:-1;
+  border-radius:50%;border:1px solid var(--gg-tier);opacity:.72;box-shadow:0 0 44px -20px var(--gg-tier)
+}
+#tnGarage .gg-rings::before{content:'';display:block;padding-top:100%}
+#tnGarage .gg-rings::after{
+  content:'';position:absolute;top:-8%;right:-8%;bottom:-8%;left:-8%;border-radius:50%;
+  background:repeating-conic-gradient(var(--gg-tier) 0deg 1deg,transparent 1deg 6deg);
+  -webkit-mask-image:radial-gradient(circle,transparent 57%,#000 58%,#000 60%,transparent 61%);
+  mask-image:radial-gradient(circle,transparent 57%,#000 58%,#000 60%,transparent 61%);
+}
+#tnGarage .gg-capsule{
+  height:min(62%,176px);aspect-ratio:1;position:relative;transform:rotate(-18deg);
+  width:min(16vh,176px);width:min(16dvh,176px);border-radius:50%;color:var(--gg-ice);
+  background:radial-gradient(ellipse at 28% 20%,#fff 0%,#c3faff 4%,#1e91bb 26%,#1d435e 42%,#071324 67%,#477184 91%);
+  box-shadow:inset 2px 2px 3px #c7f7ff,0 10px 28px #0007,0 0 34px #7cdef957;overflow:hidden
+}
+#tnGarage .gg-capsule::before{
+  content:'';position:absolute;top:50%;right:0;bottom:0;left:0;
+  background:linear-gradient(100deg,#051127 0%,#405774 19%,#243d59 31%,#11182c 68%,#051123);
+  box-shadow:inset 2px -3px 7px #92c5ef6e
+}
+#tnGarage .gg-capsule i{
+  position:absolute;top:41%;height:17%;width:100%;background:linear-gradient(#6f838e,#102337 21%,#000d1d 45%,#9af9fa 52%,#154764 66%,#040917);
+  box-shadow:0 0 6px #0a2338
+}
+#tnGarage .gg-capsule b{
+  position:absolute;left:27%;top:27%;width:46%;height:46%;display:grid;place-items:center;
+  border-radius:50%;background:linear-gradient(145deg,#fff8d5,#e69d29 60%,#ffd55b);
+  border:3px solid #243b50;box-shadow:0 3px 8px #000a,inset 0 0 0 2px #ffe8a5
+}
+#tnGarage .gg-capsule b::before{content:'?';font-size:clamp(24px,5vh,48px);line-height:1;font-weight:950;color:#211929}
+#tnGarage .gg-won{position:absolute;top:5%;bottom:5%;left:0;right:0;width:100%;height:90%;filter:drop-shadow(0 1px 6px #ffffff40)}
+#tnGarage .gg-reveal .gg-won{animation:ggPrizeIn .8s both}
+#tnGarage .gg-reveal .gg-capsule{animation:ggBurst .54s both}
+#tnGarage .gg-reveal .gg-rings{animation:ggBeam .85s both}
+@keyframes ggBurst{
+  0%{transform:rotate(-18deg)}
+  44%{transform:translateY(-8%) rotate(18deg) scale(.86)}
+  70%{transform:rotate(-8deg) scale(1.1)}
+  100%{transform:scale(.12);opacity:0}
+}
+@keyframes ggBeam{
+  0%{transform:translate(-50%,-50%) scale(.8);opacity:.3}
+  60%{transform:translate(-50%,-50%) rotate(110deg) scale(1.6);opacity:1}
+  100%{transform:translate(-50%,-50%) rotate(156deg);opacity:.72}
+}
+@keyframes ggPrizeIn{
+  0%,50%{transform:scale(.3);opacity:0}
+  82%{transform:scale(1.08);opacity:1}
+  100%{transform:scale(1);opacity:1}
+}
+#tnGarage .gg-result{padding:14px 0;text-align:center;border-bottom:1px solid var(--gg-line)}
+#tnGarage .gg-result strong{font-size:20px;line-height:1.25;color:var(--gg-tier)}
+#tnGarage .gg-result p{font-size:14px;margin-top:5px}
+#tnGarage .gg-draw-info>p,#tnGarage .gg-mission>p{font-size:14px;line-height:1.6;margin:12px 0}
+#tnGarage .gg-odds{margin-top:5px}
+#tnGarage .gg-odds details{border-bottom:1px solid var(--gg-line)}
+#tnGarage .gg-odds summary{justify-content:space-between;gap:14px;min-height:44px;font-size:14px}
+#tnGarage .gg-odds summary::-webkit-details-marker{display:none}
+#tnGarage .gg-odds summary b{color:var(--gg-tier);width:38px;text-align:left}
+#tnGarage .gg-odds summary strong{margin-left:auto;color:var(--gg-tier);font-size:16px}
+#tnGarage .gg-odds summary::after{
+  content:'';width:7px;height:7px;border-right:2px solid white;border-bottom:2px solid white;
+  transform:rotate(45deg);margin:-4px 6px 0 12px
+}
+#tnGarage .gg-odds details[open] summary::after{transform:rotate(225deg);margin-top:4px}
+#tnGarage .gg-odds details div{display:flex;flex-wrap:wrap;gap:5px 12px;font-size:13px;padding:4px 0 12px}
+#tnGarage .gg-mission{width:min(100%,650px);margin:auto;padding:17px 0}
+#tnGarage .gg-quest-title b{font-size:13px;color:var(--gg-ice)}
+#tnGarage .gg-quest{
+  border:1px solid #30475f;border-radius:10px;padding:13px 14px;margin-bottom:9px;
+  background:linear-gradient(108deg,#19283b,#142032)
+}
+#tnGarage .gg-quest[data-done=true]{border-color:#2b676b;background:linear-gradient(108deg,#11323b,#101f2d)}
+#tnGarage .gg-quest b{color:var(--gg-gold);flex:none;font-size:15px}
+#tnGarage .gg-quest strong{font-size:15px}
+#tnGarage .gg-quest>div+div{margin-top:8px}
+#tnGarage .gg-quest span{font-size:13px;min-width:56px}
+#tnGarage .gg-quest[data-done=true] span{color:var(--gg-ice)}
+#tnGarage .gg-quest .gg-rail{flex:1;margin:0}
+#tnGarage .gg-mission>h3{margin-top:22px}
+#tnGarage .gg-mission dl{display:grid;grid-template-columns:1fr auto;gap:8px;border-block:1px solid var(--gg-line);padding:12px 0}
+#tnGarage .gg-mission dd{margin:0;font-weight:700;color:var(--gg-gold);text-align:right}
+#tnGarage .gg-mission .gg-save{color:var(--gg-ice)}
+body[data-hand=l] #tnGarage [data-g-close]{order:-1;margin-left:0;margin-right:10px}
+body[data-hand=l] #tnGarage .gg-actions,body[data-hand=l] #tnGarage .gg-list-head{flex-direction:row-reverse}
+
+@media(max-width:739px),(max-height:530px){
+  #tnGarage{
+    width:100%;height:100vh;height:100dvh;border:0;border-radius:0;
+    padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)
+  }
+}
+@media(max-width:389px),(max-height:660px){
+  #tnGarage .gg-grid{grid-template-columns:repeat(auto-fill,minmax(min(100%,98px),1fr));gap:6px}
+  #tnGarage .gg-head{min-height:48px;padding-block:2px;gap:8px}
+  #tnGarage .gg-head h2{font-size:16px;gap:0}
+  #tnGarage [data-g-points] b{font-size:16px}
+  #tnGarage [data-g-close]{font-size:13px;padding:0 8px}
+  #tnGarage [data-g-tab]{font-size:14px;min-height:40px}
+  #tnGarage .gg-slots{padding-block:6px;gap:4px}
+  #tnGarage [data-g-slot]{min-height:35px;font-size:12px}
+  #tnGarage .gg-actions{padding-block:6px;min-height:58px}
+  #tnGarage .gg-main,#tnGarage .gg-soft{padding:6px 8px;font-size:14px}
+  #tnGarage .gg-item{font-size:12px}
+  #tnGarage .gg-thumb{height:60px}
+  #tnGarage .gg-help{font-size:13px}
+  #tnGarage .gg-choice{font-size:13px}
+  #tnGarage .gg-list-head{min-height:40px}
+}
+@media(max-width:359px){
+  #tnGarage .gg-caption{font-size:12px}
+  #tnGarage .gg-plate{font-size:12px;padding:1px;min-height:34px}
+  #tnGarage .gg-attr>div:first-child,#tnGarage .gg-attr b{font-size:12px}
+  #tnGarage .gg-tune{width:42%;padding-right:7px;gap:0}
+  #tnGarage .gg-head h2{letter-spacing:0}
+  #tnGarage .gg-head h2::before,#tnGarage [data-g-points]::before{display:none}
+  #tnGarage .gg-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+  #tnGarage .gg-grid.gg-cups{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #tnGarage .gg-item{padding-inline:2px}
+  #tnGarage .gg-thumb{height:56px}
+  #tnGarage .gg-slots[data-cols="4"]{grid-template-columns:repeat(2,1fr)}
+  #tnGarage .gg-actions .gg-main{font-size:13px}
+}
+@media(max-height:660px){
+  #tnGarage .gg-stage{height:148px}
+  #tnGarage .gg-tune{gap:0}
+  #tnGarage .gg-plate{min-height:32px}
+  #tnGarage .gg-bars{gap:3px;margin:4px 0}
+  #tnGarage .gg-coach{font-size:12px;padding-block:4px}
+}
+@media(min-width:740px),(min-width:480px) and (max-height:530px){
+  #tnGarage .gg-body{flex-direction:row}
+  #tnGarage .gg-stage{
+    width:46%;height:auto;flex-direction:column;border-bottom:0;
+    border-right:1px solid var(--gg-line);
+  }
+  #tnGarage .gg-tune{width:100%;max-width:none;padding:18px 24px;gap:0}
+  #tnGarage .gg-caption{font-size:16px}
+  #tnGarage .gg-attr>div:first-child,#tnGarage .gg-attr b{font-size:15px}
+  #tnGarage .gg-bars{gap:12px;margin:14px 0}
+  #tnGarage .gg-rail{height:8px}
+  #tnGarage .gg-bay{min-height:108px}
+  #tnGarage .gg-plate{min-height:44px;font-size:15px}
+  #tnGarage .gg-actions{justify-content:flex-end}
+  #tnGarage .gg-main,#tnGarage .gg-soft{max-width:270px}
+  #tnGarage .gg-choice{margin-right:auto}
+  body[data-hand=l] #tnGarage .gg-choice{margin-left:auto;margin-right:0}
+  #tnGarage .gg-draw-info{padding-top:8px}
+  #tnGarage .gg-capsule{height:min(16vh,176px)}
+  #tnGarage .gg-prize::before{bottom:24%}
+}
+@media(min-width:480px) and (max-height:530px),(min-width:740px) and (max-height:665px){
+  #tnGarage .gg-stage{width:44%;overflow:auto}
+  #tnGarage .gg-tune{padding:5px 10px;display:grid;grid-template-columns:1fr auto;gap:5px}
+  #tnGarage .gg-bars{grid-column:1/-1;grid-row:2;margin:0;grid-template-columns:repeat(3,1fr);gap:6px}
+  #tnGarage .gg-attr>div:first-child{display:block;text-align:center;font-size:11px}
+  #tnGarage .gg-attr b{display:block;font-size:13px}
+  #tnGarage .gg-caption{font-size:12px}
+  #tnGarage .gg-plate{min-height:34px;font-size:12px;white-space:normal}
+  #tnGarage .gg-bay{min-height:78px}
+  #tnGarage .gg-prize::before{bottom:14%}
+  #tnGarage .gg-slots{padding-inline:5px}
+  #tnGarage .gg-coach{font-size:12px}
+}
+@media(max-height:430px){
+  #tnGarage .gg-head{min-height:40px;padding-block:0}
+  #tnGarage [data-g-close],#tnGarage [data-g-points],#tnGarage [data-g-tab],#tnGarage [data-g-slot]{min-height:34px}
+  #tnGarage .gg-actions{min-height:45px;padding-block:4px}
+  #tnGarage .gg-main,#tnGarage .gg-soft{min-height:36px}
+  #tnGarage .gg-body{overflow:auto}
+  #tnGarage .gg-shop{overflow:auto}
+  #tnGarage .gg-slots{display:flex;flex-wrap:wrap;padding:4px;gap:4px;justify-content:stretch}
+  #tnGarage [data-g-slot]{flex:1 1 29%;font-size:12px}
+  #tnGarage .gg-scroll{min-height:92px}
+  #tnGarage .gg-capsule{height:94px;width:94px}
+}
+@media(max-height:479px) and (max-width:479px){
+  #tnGarage .gg-body{overflow:auto}
+  #tnGarage .gg-shop{overflow:visible;min-height:auto}
+  #tnGarage .gg-scroll{overflow:visible;min-height:auto}
+}
+@media(prefers-reduced-motion:reduce){
+  #tnGarage *,#tnGarage *::before,#tnGarage *::after{animation:none!important;transition:none!important}
+}
+
+#tnGarage .gg-actions>:first-child:not(:last-child){margin-right:10px}
+body[data-hand=l] #tnGarage .gg-actions>:first-child:not(:last-child){margin-right:0;margin-left:10px}
+#tnGarage .gg-odds details div>span{margin-right:6px}
+#tnGarage .gg-choice small{margin-bottom:1px}
+#tnGarage .gg-won{max-height:390px;margin:auto}
+#tnGarage [data-g-points]:focus-visible{outline-offset:0}
+#tnGarage.gg-keyboard{
+  top:var(--kbd-top);bottom:auto;height:var(--kbd-h);padding-bottom:4px;
+  margin-top:0;max-height:100vh;max-height:100dvh
+}
+#tnGarage.gg-keyboard .gg-stage,#tnGarage.gg-keyboard .gg-slots,#tnGarage.gg-keyboard .gg-tabs{display:none}
+#tnGarage.gg-keyboard .gg-shop{min-height:0}
+#tnGarage.gg-keyboard .gg-scroll{min-height:0;overflow:auto}
+#tnGarage.gg-keyboard .gg-body{min-height:0;overflow:hidden}
+#tnGarage.gg-keyboard #ggPlateForm{padding-top:8px;gap:6px}
+#tnGarage.gg-keyboard #ggPlateForm label{font-size:15px}
+#tnGarage.gg-keyboard .gg-head{min-height:38px;padding-block:2px}
+#tnGarage.gg-keyboard [data-g-close],#tnGarage.gg-keyboard [data-g-points]{min-height:36px}
+#tnGarage.gg-keyboard .gg-actions{min-height:46px;padding-block:4px}
+#tnGarage.gg-keyboard .gg-actions button{min-height:38px}
+#tnGarage.gg-keyboard .gg-status:not(:empty){bottom:54px}
+@media(prefers-contrast:more){
+  #tnGarage .gg-item,#tnGarage [data-g-slot]{border-color:#7990a8}
+  #tnGarage .gg-item[aria-pressed=true]{border-color:var(--gg-ice)}
+}
+#tnGarage .gg-coach span,#tnGarage .gg-item strong>span{display:inline-block}
+#tnGarage .gg-item strong{overflow-wrap:anywhere}
+#tnGarage .gg-drop{animation:ggPrizeLabel .65s both}
+@keyframes ggPrizeLabel{0%,58%{opacity:0;transform:translateY(6px)}100%{opacity:1;transform:translateY(0)}}
+@media(max-height:660px) and (max-width:479px){
+  #tnGarage .gg-tune{padding-block:1px}
+  #tnGarage .gg-attr>div:first-child{line-height:1.25}
+}

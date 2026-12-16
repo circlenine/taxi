@@ -1,0 +1,44 @@
+/* A stationary dashboard below the road keeps thumbs clear of race traffic. */
+#tnRace,.tnrx{min-width:0;width:100%;position:relative;isolation:isolate}
+.tnrx{color:white;font:600 13px/1.32 var(--body,sans-serif);background:#080f1b;touch-action:pan-y pinch-zoom;-webkit-touch-callout:none;user-select:none;-webkit-user-select:none;letter-spacing:0}
+.tnrx .tnrx-stage{height:clamp(181px,51vw,274px);position:relative;overflow:hidden;background:#0e192b}
+.tnrx canvas{display:block;width:100%;height:100%;margin:0;padding:0;max-width:none}
+.tnrx button{appearance:none;cursor:pointer;border:1px solid #34435b;border-radius:8px;color:#fff;background:#121f33;box-sizing:border-box;display:grid;place-items:center;font:700 13px/1.25 var(--body,sans-serif);letter-spacing:0;margin:0;min-width:0;min-height:38px;padding:2px 5px;touch-action:manipulation;white-space:nowrap;box-shadow:none}
+.tnrx button:focus-visible{outline:2px solid #ffde83;outline-offset:-2px}
+.tnrx button:active{background:#374d6c;transform:translateY(1px)}
+.tnrx button:disabled{color:#bac6d5;background:#131c28;cursor:default}
+.tnrx .tnrx-toolbar{display:grid;grid-template-columns:minmax(88px,1fr) 40px 40px minmax(68px,1fr);gap:5px;padding:5px 6px;max-width:572px;margin:auto;align-items:center}
+.tnrx .tnrx-toolbar>div{display:grid;grid-template-columns:1fr 1fr}
+.tnrx .tnrx-toolbar [data-race-auto]{border-radius:8px 0 0 8px}
+.tnrx .tnrx-toolbar [data-race-manual]{border-radius:0 8px 8px 0}
+.tnrx button[aria-pressed=true]{background:#16415a;color:#aaf7ff;border-color:#4597b2}
+.tnrx button[data-race-garage],.tnrx button[data-race-start]{color:#14100b;background:linear-gradient(140deg,#ffe795,#ffc263);border-color:#ffd27a;font-weight:800}
+.tnrx button[data-race-pause]::after{content:"";box-sizing:border-box;width:12px;height:14px;border:solid white;border-width:0 4px}
+.tnrx button[data-race-pause].tnrx-resume::after{width:0;height:0;border:8px solid transparent;border-width:8px 0 8px 13px;border-left-color:white}
+.tnrx [data-race-expand] span{display:block;width:16px;height:16px;border:2px solid #fff;clip-path:polygon(0 0,40% 0,40% 40%,60% 40%,60% 0,100% 0,100% 40%,60% 40%,60% 60%,100% 60%,100% 100%,60% 100%,60% 60%,40% 60%,40% 100%,0 100%,0 60%,40% 60%,40% 40%,0 40%)}
+.tnrx .tnrx-ask{position:absolute;left:0;right:0;top:0;bottom:0;inset:0;background:#050d1fea;text-align:center;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:8px;color:#fff;padding:6px 12px;white-space:normal}
+.tnrx .tnrx-ask strong{font-size:16px;color:#ffdc8b;margin-bottom:4px}
+.tnrx .tnrx-ask span{font-size:12px;line-height:1.48}
+.tnrx .tnrx-ask div{margin-top:5px}
+.tnrx .tnrx-ask div button+button{margin-inline-start:8px}
+.tnrx .tnrx-ask div{display:flex;gap:9px}
+.tnrx .tnrx-ask button{min-width:90px;min-height:42px}
+body[data-hand=l] .tnrx .tnrx-ask div{flex-direction:row-reverse}
+.tnrx .tnrx-pad{display:grid;grid-template-columns:1fr 1fr minmax(69px,1.2fr) minmax(92px,1.7fr);gap:5px;padding:6px 6px 0;max-width:680px;margin:auto;touch-action:none}
+.tnrx .tnrx-pad button{touch-action:none;min-height:48px;font-size:12px}
+.tnrx .tnrx-pad [data-race-key=left],.tnrx .tnrx-pad [data-race-key=right]{font-size:21px;color:#bdfaff}
+.tnrx .tnrx-pad [data-race-key=brake]{color:#ffb8a9}
+.tnrx .tnrx-pad [data-race-item]:enabled{color:#122237;background:#79efff}
+.tnrx [hidden]{display:none!important}
+#tnRaceWide[open]{display:grid;place-items:center;position:fixed;left:0;right:0;top:0;bottom:0;inset:0;width:100%;max-width:none;height:100%;height:100dvh;max-height:none;z-index:1000000;background:#020714;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);border:0;margin:0;box-sizing:border-box;overflow:auto;overscroll-behavior:contain}
+#tnRaceWide::backdrop{background:#020714}
+#tnRaceWide .tnrx{max-width:1260px;border-radius:14px;overflow:hidden}
+#tnRaceWide .tnrx-stage{height:min(96vw,calc(100vh - 120px));min-height:170px}
+@supports (height:100dvh){#tnRaceWide .tnrx-stage{height:min(96vw,calc(100dvh - 120px - env(safe-area-inset-top) - env(safe-area-inset-bottom)))}}
+#tnRaceWide .tnrx-pad button{min-height:54px}
+#tnRaceWide [data-race-expand] span{clip-path:none;position:relative;height:2px}
+@media(max-width:350px){
+ .tnrx .tnrx-toolbar{grid-template-columns:minmax(80px,1fr) 38px 38px minmax(65px,.95fr);padding:5px 4px;gap:4px}
+ .tnrx .tnrx-toolbar button{font-size:12px;padding:2px 3px}
+ .tnrx .tnrx-pad button{padding:2px}
+}

@@ -7,42 +7,7 @@
   handPref();
   window.addEventListener('storage', e => { if (e.key === 'tsukemachi.hand') handPref(); });
 
-  // Keep the old, unboxed effect independent from the quotation. Fit the latter
-  // to the existing header, even for a longer quote or an unlock announcement.
-  const mount = document.getElementById('hFace');
-  if (mount) {
-    let frame=0;
-    function fit() {
-      frame=0;
-      const t=mount.querySelector('.bubble .t');
-      if (!t || !mount.clientWidth) return;
-      const bubble=t.parentElement;
-      bubble.classList.remove('two');
-      t.style.removeProperty('font-size');
-      t.style.removeProperty('letter-spacing');
-      const label=bubble.querySelector('.unl');
-      const available=bubble.clientHeight-(label?.offsetHeight||0)-5;
-      let size=parseFloat(getComputedStyle(t).fontSize);
-      while (size>11 && t.scrollHeight>available+1) {
-        size-=.5;
-        t.style.setProperty('font-size',size+'px','important');
-      }
-      const long=t.scrollHeight>available+1;
-      t.setAttribute('title',t.textContent);
-      if (long) t.setAttribute('tabindex','0'); else t.removeAttribute('tabindex');
-      t.classList.toggle('scroll-quote',long);
-    }
-    const schedule=()=>{if (!frame) frame=requestAnimationFrame(fit)};
-    new MutationObserver(schedule).observe(mount,{childList:true,subtree:true,characterData:true});
-    if (window.ResizeObserver) new ResizeObserver(schedule).observe(mount);
-    const clock=document.getElementById('hclock');
-    const markSecond=()=>{
-      const s=clock?.querySelector('s');
-      if (s) s.classList.toggle('p5',/:(?:5[5-9]|00)$/.test(s.textContent));
-    };
-    if(clock)new MutationObserver(markSecond).observe(clock,{childList:true,subtree:true,characterData:true});
-    markSecond();schedule();
-  }
+  // The header and clock are measured together in cockpit.js.
   if(!document.getElementById('taxiDock'))return;
   let installed=false;
   function install() {

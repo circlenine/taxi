@@ -1,0 +1,69 @@
+/* Clock and wordmark own one column; the other two cannot resize it. */
+header#hdr {--bar-height:66px}
+header#hdr .hmain,body.sc header#hdr .hmain{
+  grid-template-columns:max-content minmax(0,1fr) 46px;
+  grid-template-areas:"logo face level" "clock face help";
+  grid-template-rows:24px 40px;
+  padding:1px max(5px,env(safe-area-inset-right)) 1px max(5px,env(safe-area-inset-left));
+  gap:0 4px;align-items:center;transition:none
+}
+header#hdr .hmain h1.dn{--logo:clamp(15px,4.7vw,22px);margin:0;align-self:end;justify-self:start;transform:translateY(6px);padding:0;line-height:1.14}
+header#hdr .hmain .hclock{
+  width:0;min-width:100%;justify-self:start;align-self:start;max-width:100%;margin-top:9px;display:flex;
+  align-items:baseline;justify-content:space-between;gap:0;overflow:visible;font-family:system-ui,sans-serif;
+  line-height:1.25;letter-spacing:-.03em;font-size:var(--clockSize,11px);font-weight:700;white-space:nowrap
+}
+header#hdr .hmain .hclock>*{flex:none}
+header#hdr .hmain .hclock :is(b,i,s){font:inherit;font-variant-numeric:tabular-nums;letter-spacing:inherit;color:#fff}
+header#hdr .hmain .hclock i s.p5{color:#ff8bc1}
+header#hdr .hmain #hFace{gap:4px;min-width:0;padding-block:3px;box-sizing:border-box;grid-template-columns:35px minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
+header#hdr .hmain #hFace .facebox{position:relative;min-width:0;width:35px;height:47px}
+header#hdr .hmain #hFace .facebox img.face{width:34px;height:34px;min-width:34px}
+#hFace .tnHeadGear{position:absolute;width:39px;height:39px;left:-2px;top:-4px;pointer-events:none}
+header#hdr .hmain #hFace .facen{letter-spacing:0;font-size:9px;padding:0;line-height:1.25}
+header#hdr .hmain #hFace .bubble{align-self:center;justify-self:stretch;width:100%;min-width:0;max-width:none;
+  height:100%;min-height:0;padding:2px 6px;box-sizing:border-box;letter-spacing:0;line-height:1.3}
+header#hdr .hmain #hFace .bubble .t{width:100%;max-width:none;text-align:left;line-height:1.25;line-break:strict;
+  overflow-wrap:break-word;word-break:normal;white-space:normal;scrollbar-width:none;padding:0;margin:0;text-indent:0}
+#hFace .t .tnQuoteLine{display:block;white-space:pre;line-height:inherit;color:inherit;letter-spacing:inherit;font:inherit}
+#hFace .bubble .t::-webkit-scrollbar{display:none}
+header#hdr .hmain .lvchip,header#hdr .hmain .hbtn{
+  box-sizing:border-box;min-width:0;width:100%;touch-action:manipulation;line-height:1;letter-spacing:0;
+  font-family:system-ui,sans-serif;display:flex;align-items:center;justify-content:center;margin:0;padding:0
+}
+header#hdr .hmain #lvChip{height:24px;color:#ffdf92;background:none;box-shadow:none;border:0;font-size:12px;font-weight:800;font-variant-numeric:tabular-nums}
+header#hdr .hmain #lvChip[hidden]{display:none}
+header#hdr .hmain .hbtn{height:39px;min-height:39px;border:1px solid #536782;border-radius:11px;
+  font-weight:800;font-size:21px;background:linear-gradient(#283c50,#1a283b);color:#fff;align-self:start;box-shadow:inset 0 1px #ffffff13}
+header#hdr .hmain .hbtn:active{background:#39576b}
+header#hdr .hmain button:focus-visible{outline:2px solid #90efff;outline-offset:-2px}
+@media(max-width:355px){
+ header#hdr .hmain,body.sc header#hdr .hmain{column-gap:3px;grid-template-columns:max-content minmax(0,1fr) 44px}
+ header#hdr .hmain #hFace{grid-template-columns:31px minmax(0,1fr);gap:4px}
+ header#hdr .hmain #hFace .facebox{width:31px;height:43px}
+ header#hdr .hmain #hFace .facebox img.face{width:31px;min-width:31px;height:31px}
+ header#hdr .hmain #hFace .bubble{padding-inline:4px}
+ header#hdr .hmain #hFace .facen{font-size:8px}
+ #hFace .tnHeadGear{width:35px;height:35px}
+}
+@media(min-width:600px){
+ header#hdr .hmain,body.sc header#hdr .hmain{grid-template-areas:"logo face level help" "clock face level help";
+  grid-template-columns:max-content minmax(0,1fr) 54px 46px;column-gap:7px}
+ header#hdr .hmain #lvChip,header#hdr .hmain .hbtn{height:44px;align-self:center}
+ header#hdr .hmain #lvChip{font-size:15px;border:1px solid #8f774c;background:#302719;border-radius:10px}
+}
+.tnTrack.bncard{background:#101924;border:1px solid #304052;isolation:isolate}
+.tnTrack.bncard .bnover{position:static;display:flex;pointer-events:auto;gap:0;align-items:center;justify-content:space-between;padding:4px 10px 0}
+.tnTrack.bncard .bnwho{width:100%;max-width:100%;display:flex;flex-direction:row;align-items:center;gap:5px;justify-content:space-between}
+.tnTrack.bncard .bnwhere{border:0;padding:2px 0;min-height:30px;white-space:normal;background:none;line-height:1.32;text-align:left}
+.tnTrack.bncard .bnwhen{white-space:nowrap;flex:none;color:#d1e1f1;background:transparent;padding:0}
+.tnTrack.bncard .bnwhen i{display:none}
+.tnTrack.bncard .bnwx{padding:3px 10px 6px}
+.tnTrack.bncard .bnfoot:empty{display:none}
+.tnWorkshop{appearance:none;display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 12px;
+  margin:10px 0 5px;min-height:44px;width:100%;color:#ffe498;font-weight:700;line-height:1.4;font-size:14px;background:#14202d;border-radius:10px;border:1px solid #57677a}
+.tnWorkshop span{color:#ffe498;font-size:21px}
+.tnEarned:not([hidden]){position:absolute;z-index:3;pointer-events:none;top:5px;left:50%;transform:translateX(-50%);background:#061e2bf5;
+  padding:6px 10px;border:1px solid #ffe0a5;border-radius:8px;text-align:center;color:#ffe0a5;font-size:12px;font-weight:700;max-width:94%;width:max-content}
+header#hdr .hmain #hFace{min-height:0;max-height:100%;height:100%;box-sizing:border-box}
+header#hdr .hmain #hFace .bubble,header#hdr .hmain #hFace .bubble.news{max-height:56px;box-sizing:border-box;grid-row:1;align-self:center}

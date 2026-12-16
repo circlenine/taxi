@@ -1,0 +1,146 @@
+/* Match the map table across the record and graph tabs. */
+.card.standlist,.tnLedger.card {color:#fff;background:#11141a;scroll-margin-top:calc(var(--topH,62px) + 8px)}
+.card.standlist .standtable table {font-family:var(--body);--st-n:3.35em;--st-wait:5.1em;--st-fare:6em}
+.card.standlist .standtable .pmore,.card.standlist .standtable button.mini,
+.card.standlist .standtable a.tnPin {min-height:38px;line-height:1.36;cursor:pointer}
+.card.standlist .standtable .pmore {
+  font-weight:650;display:flex;text-wrap:balance;text-decoration:underline;text-decoration-color:#8d9eb1;text-underline-offset:3px
+}
+.card.standlist .standtable .pmore i {font-size:16px}
+.card.standlist .standtable .tnPin,.tnLedger .ledgerRide .ledgerMap,#panesTop .bsel .mini {
+  background:#1b2d41;color:#d8eeff;border:1px solid #3f5972;display:inline-flex;
+  align-items:center;justify-content:center;gap:1px;padding:2px 5px;border-radius:6px;white-space:nowrap;
+  text-decoration:none;font:650 13px/1.4 var(--body);letter-spacing:0
+}
+.card.standlist .standtable .tnPin {min-width:54px}
+.card.standlist .standtable .tnPin span,.tnLedger .ledgerRide .ledgerMap span {display:none}
+.tnPlaces .standtable [hidden] {display:none!important}
+.tnPlaces .standtable tbody+tbody tr:nth-child(even) td {background:#131720}
+.tnPlaces .standtable tbody+tbody tr:nth-child(odd) td {background:#1b2029}
+.tnPlaces .tnShowPlaces {
+  display:block;color:#ffde9e;background:#242322;border:1px solid #655940;border-radius:7px;
+  font:650 13px/1.3 var(--body);min-height:42px;margin:6px 0 0;width:100%;cursor:pointer;touch-action:manipulation
+}
+.card.standlist .note {font-size:12px;line-height:1.52;margin:7px 0 0;color:#fff}
+.tnPlaces .tnShowPlaces:focus-visible,.card.standlist a:focus-visible,.tnLedger .ledgerMap:focus-visible,
+.tnLedger .ledgerTable:focus-visible {outline:2px solid #ffdc94;outline-offset:-2px}
+.tnStandAvg {margin:0 0 8px;color:#ffde9e;font-weight:650;font-size:14px}
+.tnStandDetail {margin:0;padding:0;list-style:none;font-variant-numeric:tabular-nums}
+.tnStandDetail li {
+  display:grid;grid-template-columns:minmax(0,1.5fr) minmax(3.1em,.73fr) minmax(4.4em,.9fr) minmax(4.5em,1fr);
+  gap:2px 5px;border-top:1px solid #454a54;background:#131720;color:white;
+  font:500 13px/1.45 var(--body);overflow-wrap:anywhere;padding:7px 5px
+}
+.tnStandDetail li:nth-child(even) {background:#1b2029}
+.tnStandDetail strong {justify-self:end}
+.tnStandDetail small {grid-column:1/-1;font-size:12px}
+@media(max-width:480px) {
+  .card.standlist .standtable table {--st-n:3em;--st-wait:4.65em;--st-fare:5.6em}
+  .card.standlist .standtable .tnPin {font-size:12px}
+}
+@media(max-width:374px) {
+  .card.standlist .standtable table {--st-n:2.7em;--st-wait:4.5em;--st-fare:5.15em;--st-act:70px}
+  .card.standlist .standtable .tnPin {min-width:42px}
+  .tnStandDetail li {font-size:12px;padding-inline:3px;gap:2px 3px}
+}
+@media(max-width:330px) {
+  .tnStandDetail li {grid-template-columns:auto 1fr auto}
+  .tnStandDetail li>span:first-child {grid-column:1/-1;color:#ffde9e}
+  .card.standlist .standtable table {--st-act:44px}
+  .card.standlist .standtable td button.mini {display:flex;width:100%;margin:2px 0}
+}
+@media(max-width:290px) {
+  .card.standlist .standtable table {font-size:11px;--st-act:40px}
+  .card.standlist .standtable .tnPin {min-width:0}
+}
+
+/* Keep all 9 sortable fields and their order. Match table baselines, colour,
+   touch targets and alignment with the stand table. */
+.tnLedger.card {
+  --sheet-top:#302e2a;--sheet-line:#393f4a;
+  --sheet-width:627px;--sheet-cols:46px 56px 46px 39px 46px 68px minmax(118px,1fr) minmax(68px,.6fr) minmax(140px,1.3fr)
+}
+.tnLedger .tnSheet {border-color:#3d4350}
+.tnLedger .ledgerLine {font-family:var(--body);font-variant-numeric:tabular-nums}
+.tnLedger .ledgerLabels>span {border-color:#464745}
+.tnLedger .ledgerLabels button {
+  color:#ffde9e;display:flex;align-items:center;justify-content:center;font-size:13px;min-height:39px;
+  line-height:1.3;letter-spacing:0;white-space:nowrap;touch-action:manipulation
+}
+.tnLedger .ledgerLabels .lr-place button,.tnLedger .ledgerLabels .lr-memo button {justify-content:flex-start}
+.tnLedger .ledgerLabels .lr-fare button {justify-content:flex-end;padding-right:5px}
+.tnLedger .ledgerLabels button:hover,.tnLedger .ledgerLabels [aria-sort]:not([aria-sort=none]) button {
+  background:#4a402e;color:#ffebbb;box-shadow:inset 0 -2px #ffd382
+}
+.tnLedger .ledgerLabels button:focus-visible {outline-color:#ffde9e}
+.tnLedger .ledgerLabels i {font-size:11px;margin-left:0}
+.tnLedger .ledgerRide {background:#131720}
+.tnLedger .ledgerRide:nth-child(odd) {background:#1b2029}
+.tnLedger .ledgerRide>span {min-height:40px}
+.tnLedger .ledgerRide>.lr-fare {padding-right:5px;font-weight:700}
+.tnLedger .ledgerRide>.lr-who,.tnLedger .ledgerLabels>.lr-who {background:inherit;box-shadow:1px 0 0 #525868}
+.tnLedger .ledgerRide>.lr-place {padding-right:4px}
+.tnLedger .ledgerRide>.lr-place>span:not(.lr-key) {font-weight:650;line-height:1.36}
+.tnLedger .ledgerRide a.ledgerMap {font-size:12px;min-height:36px;min-width:36px;flex:none}
+.tnLedger .lr-total>div {background:#26303e;color:#fff;min-height:32px;line-height:1.38}
+.tnLedger .lr-total strong {font-size:14px}
+@media(min-width:720px) {
+  .tnLedger.card {--sheet-width:668px;--sheet-cols:52px 62px 51px 45px 51px 75px minmax(120px,1fr) minmax(70px,.6fr) minmax(142px,1.3fr)}
+  .tnLedger .ledgerLabels button {font-size:14px}
+}
+@media(max-width:419px) {
+  .tnLedger.card {--sheet-width:594px;--sheet-cols:42px 53px 42px 37px 42px 65px minmax(111px,1fr) minmax(64px,.6fr) minmax(138px,1.3fr)}
+  .tnLedger .ledgerLabels button {font-size:12px}
+  .tnLedger .ledgerRide>.lr-fare {padding-right:3px}
+}
+@media(max-width:359px) {
+  .tnLedger.card {--sheet-width:573px;--sheet-cols:40px 50px 39px 35px 39px 62px minmax(108px,1fr) minmax(62px,.6fr) minmax(138px,1.3fr)}
+  .tnLedger .ledgerLabels i {font-size:9px}
+  .tnLedger .ledgerRide>.lr-fare {padding-right:2px}
+}
+#panesTop .bsel {display:grid;grid-template-columns:minmax(0,1fr) minmax(62px,24%) auto;gap:6px}
+#panesTop .bsel .ktfind {min-width:0;margin:0}
+#panesTop .bsel .fsel,#panesTop .bsel input {font-size:16px;min-width:0;width:100%;padding-inline:7px;min-height:44px}
+#panesTop .bsel .fsel {font-weight:650;color:#ffe1a8;border:1px solid #ad9163;border-radius:8px}
+#panesTop .bsel .mini {min-height:44px}
+#panesTop .bsel .ktfind:last-child {grid-column:2/-1}
+#panesTop .btlist .btrow {border-bottom:1px solid #3d4350;min-height:41px;background:#131720;border-radius:0}
+#panesTop .btlist .btrow:nth-child(even) {background:#1b2029}
+#panesTop .btlist .btrow.top {background:#302c24;box-shadow:inset 3px 0 #ffd382}
+#panesTop .btrow.top .bth {color:#ffde9e}
+.tnRanking .rrName {line-height:1.35;text-decoration:underline;text-underline-offset:3px;text-decoration-color:#8d9eb1}
+.tnRanking .rrName>span {color:#ffde9e}
+
+/* The dock measures its height and keyboard overlap in dock.js. */
+#tnSwipeGuide {
+  position:fixed;z-index:1609;left:50%;bottom:calc(var(--dockSpace,85px) + 8px);display:flex;
+  align-items:center;max-width:calc(100vw - 24px);padding:5px 11px;border:1px solid #88724c;
+  border-radius:30px;background:#10141bf5;color:#fff;box-shadow:0 2px 10px #0009;
+  font:650 12px/1.25 var(--body);letter-spacing:0;white-space:nowrap;pointer-events:none;
+  transform:translate(-50%,6px);opacity:0;transition:opacity .33s ease,transform .33s ease
+}
+#tnSwipeGuide.shown {opacity:1;transform:translate(-50%,0);transition-duration:.18s}
+#tnSwipeGuide b {margin-right:7px;font:700 17px/1 var(--body);color:#ffde9e}
+#tnSwipeGuide span {margin-left:7px;position:relative;display:block;width:clamp(48px,20vw,112px);height:5px;background:#4d515c;border-radius:10px}
+#tnSwipeGuide i {position:absolute;top:0;bottom:0;border-radius:inherit;background:#ffde9e}
+html.tn-guiding #tnSwipeGuide,body.modalon #tnSwipeGuide,body.dockOpen #tnSwipeGuide {visibility:hidden}
+@media(prefers-reduced-motion:reduce) {
+  #tnSwipeGuide,#tnSwipeGuide.shown {transition:none;transform:translate(-50%,0)}
+}
+
+.card.standlist[data-tn-places=map] .standtable .tnPin {
+  margin:0 1px;padding:0;width:calc(50% - 4px);min-width:0;font-size:13px;vertical-align:middle
+}
+.card.standlist[data-tn-places=map] .standtable .mini {vertical-align:middle}
+@media(max-width:374px) {
+  .card.standlist[data-tn-places=map] .standtable .tnPin {width:calc(50% - 2px);font-size:12px}
+}
+@media(max-width:330px) {
+  .card.standlist[data-tn-places=map] .standtable .tnPin {display:flex;width:100%;margin:2px 0}
+}
+#panes .scroll.tbl.fit th {font-size:13px;font-weight:700;color:#ffde9e;background:#302e2a}
+#panes .scroll.tbl.fit td {font-size:13px;color:#fff;vertical-align:middle;border-color:#3d4350}
+#panes .scroll.tbl.fit tr:nth-child(odd) td {background:#131720}
+#panes .scroll.tbl.fit tr:nth-child(even) td {background:#1b2029}
+#panes .scroll.tbl.fit td .pmore {min-height:36px;line-height:1.36}
+#panes .scroll.tbl.fit td .pmore i {color:#ffde9e}

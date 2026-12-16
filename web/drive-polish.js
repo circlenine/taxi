@@ -90,14 +90,7 @@
   }
   const cache=new Map();
   const selector='img.kiraface, img#bootFace, .facebig img.fbimg, image.bnportrait';
-  function apply(el) {
-    const svg=el.namespaceURI==='http://www.w3.org/2000/svg';
-    const attr=svg?'href':'src';
-    const src=el.getAttribute(attr);
-    if(!src || src.length>256) return;
-    const match=src.match(/(?:^|\/)img\/(dai|shun|jin|ana)\.png(?:\?[^#]*)?$/i);
-    if(!match || new URL(src,document.baseURI).origin!==location.origin) return;
-    const p=profiles[match[1].toLowerCase()];
+  function colour(src,p) {
     if(!cache.has(src)){
       const pending=new Promise(resolve=>{
         const image=new Image();
@@ -107,7 +100,18 @@
       });
       cache.set(src,pending);
     }
-    cache.get(src).then(color=>{
+    return cache.get(src);
+  }
+  window.tnPortrait = key => profiles[key] ? colour(sayFaceSrc(key,false),profiles[key]) : Promise.resolve('');
+  function apply(el) {
+    const svg=el.namespaceURI==='http://www.w3.org/2000/svg';
+    const attr=svg?'href':'src';
+    const src=el.getAttribute(attr);
+    if(!src || src.length>256) return;
+    const match=src.match(/(?:^|\/)img\/(dai|shun|jin|ana)\.png(?:\?[^#]*)?$/i);
+    if(!match || new URL(src,document.baseURI).origin!==location.origin) return;
+    const p=profiles[match[1].toLowerCase()];
+    colour(src,p).then(color=>{
       if(!color || !el.isConnected || el.getAttribute(attr)!==src) return;
       el.setAttribute(attr,color);
       if(svg) el.setAttributeNS('http://www.w3.org/1999/xlink','xlink:href',color);

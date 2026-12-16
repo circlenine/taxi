@@ -138,3 +138,65 @@ body[data-hand="l"] .tn-guide .tg-controls #tutSkip{margin-right:0;margin-left:a
   .tn-guide .tg-controls button{padding:2px 9px}
   body[data-hand="l"] .tn-guide .tg-pane{flex-direction:row-reverse}
 }
+/* The spotlight follows the actual control, including a menu item below the fold. */
+.modal.tn-guide {inset:0;height:100%;height:100dvh;max-height:none;min-height:0;padding:0}
+html.tn-guiding body #app::after {height:100vh}
+html.tn-guiding #fabSheet.fabsheet {bottom:var(--tg-under,var(--dockSpace));max-height:var(--tg-room,42vh)}
+html.tn-guiding #fabSheet .dockContent{scroll-behavior:auto}
+html.tn-guiding #pinMap.pinmap{height:clamp(220px,var(--tg-room,42vh),420px)!important;min-height:0!important}
+html.tn-guiding #pinMap .leaflet-popup-content{max-height:max(56px,calc(var(--tg-room,42vh) - 56px));overflow:auto}
+.tn-guide .tg-ring[hidden]{background:#04070dab}
+.tn-guide .tg-hit {
+  position:absolute;border:0;outline:none;padding:0;min-height:0;min-width:0;transform:none;
+  background:transparent;color:transparent;box-shadow:none;margin:0;touch-action:manipulation;cursor:pointer;
+  -webkit-tap-highlight-color:transparent
+}
+.tn-guide .tg-hit:active {background:#ffda851f;border-radius:10px}
+.tn-guide .tg-pane{border-radius:14px;gap:9px;padding:10px 12px}
+.tn-guide .tg-head h2{padding-inline-end:5px;min-width:0}
+.tn-guide .tg-menu{position:relative;flex:none;margin:0 0 0 auto;display:flex;align-items:center;justify-content:center;
+  padding:0 8px;border-radius:9px;border:1px solid #5f5541;background:#2b281f;min-height:34px}
+.tn-guide .tg-menu .tg-step {margin:0;color:#ffdd94;font:700 13px/1.2 system-ui,sans-serif;white-space:nowrap}
+.tn-guide .tg-menu .tg-step::after {content:" ▾"}
+.tn-guide .tg-menu select {position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%;
+  appearance:none;padding:0;margin:0;min-height:0;font-size:16px}
+.tn-guide .tg-menu:focus-within {outline:2px solid white}
+.tn-guide .tg-controls{gap:6px}
+.tn-guide .tg-controls button{font-size:14px;min-height:44px;padding:3px 10px;min-width:44px}
+.tn-guide .tg-controls #tutNext{min-width:68px}
+.tn-guide .tg-controls #tutPrev {margin:0}
+.tn-guide .tg-controls #tutTry {border-color:#ffd77f;color:#ffde97;background:#342c20}
+.tn-guide .tg-view{position:absolute;margin:0 auto;max-width:546px;overflow:auto;overscroll-behavior:contain;
+  color:white;background:#161a22;border:2px solid var(--tg-gold);box-shadow:0 3px 24px #0009;border-radius:12px}
+.tn-guide .tg-view .modalbox {width:100%;max-width:100%;max-height:none;overflow:visible;display:block;
+  border:none;box-shadow:none;margin:0}
+.tn-guide .tg-view .modalbox .modalbody{max-height:none;overflow:visible}
+.tn-guide .tg-view .modalbox > h2 {position:sticky;top:0;background:var(--ink2);z-index:1;padding:9px 12px;font-size:15px}
+.tn-guide .tg-view .nvrow button:disabled {opacity:1}
+.tn-guide .tg-view:focus-visible {outline:1px solid white;outline-offset:2px}
+@media (max-width:374px) {
+  .tn-guide .tg-pane{padding:8px}
+  .tn-guide .tg-controls{gap:4px}
+  .tn-guide .tg-controls button{font-size:13px;padding:3px 7px}
+  .tn-guide .tg-controls #tutNext{min-width:52px}
+  .tn-guide .tg-head img{width:30px;height:30px}
+}
+@media (max-height:500px) {
+  .tn-guide .tg-pane{max-width:740px;gap:4px;padding:5px 8px}
+  .tn-guide .tg-head .tg-menu{min-height:25px}
+  .tn-guide .tg-controls button {min-height:38px;font-size:13px;padding:2px 8px}
+  html.tn-guiding #fabSheet .msclose {display:none}
+  html.tn-guiding #fabSheet .dockContent .msrow {min-height:40px;padding:5px 7px}
+  html.tn-guiding #fabSheet .dockContent {padding:4px}
+  html.tn-guiding #fabSheet .dockContent .msrow i {display:none}
+}
+@media (max-height:440px) and (min-width:560px) {
+  .tn-guide .tg-pane{flex-direction:row;align-items:center;gap:8px}
+  .tn-guide .tg-talk{min-width:0;flex:1 1 auto;align-self:stretch}
+  .tn-guide .tg-controls{display:grid;grid-template-columns:repeat(2,minmax(60px,1fr));gap:4px}
+  .tn-guide .tg-controls #tutSkip,.tn-guide .tg-controls #tutNext,.tn-guide .tg-controls #tutTry {margin:0;width:100%}
+  .tn-guide .tg-controls #tutNext{grid-row:2;grid-column:2}
+  body[data-hand="l"] .tn-guide .tg-controls{direction:rtl}
+  body[data-hand="l"] .tn-guide .tg-controls button{direction:ltr}
+  body[data-hand="l"] .tn-guide .tg-pane{flex-direction:row-reverse}
+}

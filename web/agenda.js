@@ -14,7 +14,8 @@
     prefs.set(name,value);
     try{localStorage.setItem(name,value);}catch(_){}
   }
-  const detail=()=>read('mode')==='full';
+  // The tour can show both real views without changing this member's stored choice.
+  const detail=()=>(document.documentElement.dataset.tnTourMode || read('mode'))==='full';
   const labels={barasi:'バラシ',event:'公演',hanyu:'搬入',hotel:'宴会'};
   function dayNote(x){
     const note=String(x.r||'').replace(/^\s*📅\s*/u,'').trim();
