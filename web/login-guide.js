@@ -1,4 +1,4 @@
-/* ログインや通信に関係なく本文を読めます。拡大画面には同じ六箇条を使います。 */
+/* ログインや通信に関係なく本文を読めます。拡大画面には同じ説明と送信例を使います。 */
 (() => {
   const open = document.getElementById('guideOpen');
   const dialog = document.getElementById('guideDialog');

@@ -243,56 +243,126 @@
     }
     return p;
   }
-  // Tear the *current* street image along a fractured edge. Falling pieces retain
-  // the street's original textures, including the different mobile/desktop crops.
-  function facade(card,W,X) {
+  // Sample the visible crop and anchor the break to textured masonry or lights.
+  // A soft displacement of the actual facade keeps windows and signage aligned.
+  function facade(card,W,impact) {
     const img=card.querySelector('.bnplate img');
-    const photo=canvas(W*2,300);
-    const g=photo.getContext('2d');
-    if (img?.complete && img.naturalWidth) {
-      const outer=card.querySelector('.bnplate').getBoundingClientRect(), r=img.getBoundingClientRect();
-      const scale=Math.max(r.width/img.naturalWidth,r.height/img.naturalHeight);
-      const w=img.naturalWidth*scale,h=img.naturalHeight*scale;
-      const k=300/outer.height;
-      g.drawImage(img, (r.left-outer.left+(r.width-w)*.5)*k,(r.top-outer.top+(r.height-h)*.5)*k,w*k,h*k);
+    if (!img?.complete || !img.naturalWidth) return null;
+    const outer=card.querySelector('.bnplate').getBoundingClientRect();
+    const r=img.getBoundingClientRect();
+    if (!r.width || !r.height || !outer.height) return null;
+    const k=150/outer.height;
+    const cover=typeof getComputedStyle!=='function' || getComputedStyle(img).objectFit==='cover';
+    const scale=(cover?Math.max:Math.min)(r.width/img.naturalWidth,r.height/img.naturalHeight);
+    const w=img.naturalWidth*scale, h=img.naturalHeight*scale;
+    const lx=(r.left-outer.left+(r.width-w)*.5)*k, ly=(r.top-outer.top+(r.height-h)*.5)*k;
+    const L=Math.max(0,lx,(r.left-outer.left)*k),R=Math.min(W,lx+w*k,(r.left+r.width-outer.left)*k);
+    if (R-L<45) return null;
+    const ref=canvas(W*2,300), g=ref.getContext('2d');
+    if(!g) return null;
+    g.drawImage(img,2*lx,2*ly,2*w*k,2*h*k);
+    let pixels;
+    try { pixels=g.getImageData(0,0,ref.width,ref.height).data; }
+    catch (_) { return null; }
+    function light(x,y) {
+      const n=4*(Math.round(2*x)+Math.round(2*y)*ref.width);
+      return (.24*pixels[n]+.67*pixels[n+1]+.09*pixels[n+2])*pixels[n+3]/255;
     }
-    const chunks=[];
-    const rows=times(7,j=>times(7,i=>[X+(i-3)*13+rand(-5,5),15+j*17+rand(-6,6)]));
-    const breaks=times(6,()=>rand(.13,.47));
-    for(let j=0;j<6;j++) for(let i=0;i<6;i++) {
-      if (Math.hypot(i-2.6,j-2.8)>rand(2.3,3.7)) continue;
-      const outline=[...rows[j][i],...rows[j][i+1],...rows[j+1][i+1],...rows[j+1][i]];
-      const x=X+(i-2.5)*13, y=23+j*17;
-      chunks.push({x,y,outline,wait:breaks[i]*Math.abs(j-3)/2+rand(0,.22),spin:rand(-2,2),vx:rand(-18,18)});
-    }
-    return (ctx,t)=>{
-      for (const c of chunks) {
-        const a=t-c.wait;
-        if (a<0) continue;
-        ctx.save();ctx.globalAlpha*=clamp(a*14);
-        path(ctx,c.outline);ctx.clip();
-        ctx.fillStyle=grad(ctx,c.x-7,c.y-8,c.x+7,c.y+6,'#161d22','#2b2c2d','#121416');
-        ctx.fillRect(c.x-20,c.y-21,40,42);
-        line(ctx,'#6e6b63',1.35,c.x-13,c.y+3,c.x+15,c.y+Math.sin(c.x)*6);
-        line(ctx,'#0e1318',2.3,c.x+4,c.y-24,c.x+Math.cos(c.y)*7,c.y+20);
-        line(ctx,'#896755',.72,c.x+2,c.y-19,c.x+5,c.y,c.x,c.y+7);
-        if (c.vx>0) glow(ctx,c.x-2,c.y,11,'#ed862f95');
-        if (c.spin<0) poly(ctx,'#0c141b',c.x-14,c.y+12,c.x-14,c.y-14,c.x+17,c.y+7);
-        ctx.restore();
+    // Smooth sky, water and empty edge strips are left untouched.
+    function detail(x,y) {
+      let amount=0;
+      for(let u=x-8;u<=x+8;u+=2)for(let v=y-9;v<=y+9;v+=3){
+        const a=light(u,v);
+        amount+=Math.min(105,Math.abs(a-light(u+1.5,v))+Math.abs(a-light(u,v+1.5)));
       }
-      for(const c of chunks) {
-        const a=t-c.wait;
-        if(a<0) continue;
-        const dy=Math.min(127-c.y,198*a*a);
-        const dx=c.vx*Math.min(.78,a);
-        ctx.save();ctx.translate(c.x+dx,c.y+dy);ctx.rotate(c.spin*Math.min(.72,a));
-        ctx.scale(1,Math.max(.2,1-.72*ease((a-.57)*2)));ctx.translate(-c.x,-c.y);
-        path(ctx,c.outline);ctx.clip();
-        ctx.drawImage(photo,0,0,W,150);
-        ctx.fillStyle='rgba(65,54,39,'+(.4*clamp(a*2))+')';
-        ctx.fillRect(c.x-21,c.y-22,42,44);
-        line(ctx,'#d8c7af9c',1.1,...c.outline);
-        ctx.restore();
+      return amount/63;
+    }
+    let X=0,Y=0,high=8;
+    for(let x=Math.max(L+22,impact-43);x<=Math.min(R-22,impact+43);x+=5){
+      for(let y=47;y<95;y+=6){
+        const score=detail(x,y)/(1+Math.abs(x-impact)*.024+Math.abs(y-77)*.009);
+        if(score>high){X=x;Y=y;high=score}
+      }
+    }
+    if(!X) return null;
+    const radius=Math.min(32,R-X,X-L);
+    // Feathered, local, pre-rendered shear of the source. No generic black
+    // rectangles appear behind the moving fragments.
+    const area=canvas(160,190), a=area.getContext('2d');
+    if(!a) return null;
+    const x0=X-40,y0=Y-47;
+    for(let j=0;j<95;j++){
+      const t=j/95;
+      const slit=1.2*Math.sin(j*.28)+.63*Math.sin(j*1.33);
+      const u=Math.sin(Math.PI*t);
+      const fall=6.6*u+slit*.36;
+      a.drawImage(ref,x0*2+(slit+3*u)*2,(y0+j-fall)*2,160,2,0,j*2,160,2.1);
+    }
+    a.save();a.scale(2,2);
+    glow(a,40,48,37,'#0a1119c4',1.28);
+    const scars=[];
+    for (let i=0;i<18;i++) {
+      const theta=2*PI*i/18, reach=rand(.52,1.05);
+      const p=times(7,j=>{
+        const distance=(j+1)/7*reach;
+        return [40+cos(theta)*distance*radius+rand(-2,2),47+sin(theta)*distance*35+rand(-1,1)];
+      }).flat();
+      line(a,'#0a0c10ac',rand(.35,1.7),...p);
+      line(a,'#ffcf962b',.46,...p.map((v,j)=>j%2?v+.7:v));
+      scars.push({x:X+p[6]-40,y:Y+p[7]-47,size:rand(1.1,3.8),phase:rand(0,2*PI)});
+    }
+    a.globalCompositeOperation='destination-in';
+    const mask=a.createRadialGradient(40,47,3,40,47,radius);
+    mask.addColorStop(0,'#000');mask.addColorStop(.42,'#000e');mask.addColorStop(1,'#0000');
+    a.translate(40,47);a.scale(1,1.28);a.translate(-40,-47);
+    a.fillStyle=mask;a.fillRect(0,0,80,95);a.restore();
+    const grit=times(63,(_,i)=>{
+      const t=rand(0,2*PI),r=rand(.04,.94),x=X+r*radius*cos(t),y=Y+r*26*sin(t);
+      const edge=rand(1.05,i%4?3.8:7.8),v=rand(.5,1.4);
+      const shape=times(5,j=>{
+        const angle=j*PI*.4;
+        return [cos(angle)*edge*rand(.45,1.05),sin(angle)*edge*v*rand(.44,1)];
+      }).flat();
+      return {x,y,shape,edge,wait:.04+r*.24+rand(0,.2),spin:rand(-6,6),
+        vx:(x-X)*rand(.4,1.8)+rand(-15,15),lift:rand(7,48),fade:rand(.43,.85),
+        reflection:i%4===0?'#abc6d4ba':'#c3b19373'};
+    });
+    const powder=plume(true), soot=plume(false);
+    const billows=times(18,(_,i)=>({
+      x:X+rand(-19,19),y:Y+rand(-12,15),delay:rand(.01,.64),radius:rand(20,48),
+      drift:rand(-11,11),rise:rand(-7,23),spin:rand(-1.5,1.5),dark:i%3===0
+    }));
+    return (ctx,t)=>{
+      ctx.save();
+      ctx.globalAlpha*=ease(t*4.9);
+      ctx.drawImage(area,x0,y0,80,95);
+      for(const scar of scars) {
+        const heat=clamp(1.2-t*.52);
+        if(heat>0)glow(ctx,scar.x,scar.y,heat*scar.size*(.86+.17*sin(t*17+scar.phase)),'#ffab52a1');
+      }
+      ctx.restore();
+      for(const c of grit) {
+        const age=t-c.wait;
+        if(age<0||age>c.fade)continue;
+        const y=c.y+age*(170*age-c.lift);
+        if(y>125)continue;
+        const x=c.x+c.vx*age;
+        ctx.save();ctx.translate(x,y);ctx.rotate(c.spin*age);
+        ctx.globalAlpha*=clamp((c.fade-age)*5)*clamp((125-y)*.08);
+        ctx.scale(.46+.54*Math.abs(cos(age*c.spin)),1);
+        path(ctx,c.shape);ctx.closePath();ctx.clip();
+        const size=c.edge*1.55;
+        ctx.drawImage(ref,(c.x-size)*2,(c.y-size)*2,size*4,size*4,-size,-size,size*2,size*2);
+        ctx.fillStyle='#18243148';ctx.fillRect(-size,-size,size*2,size*2);
+        line(ctx,c.reflection,.48,...c.shape.slice(0,6));ctx.restore();
+      }
+      for(const p of billows){
+        const age=t-p.delay;
+        if(age<0 || age>2.9) continue;
+        const speed=1-Math.exp(-age*2.5);
+        const size=p.radius*(.62+age*.78)*ease(age*5);
+        smoke(ctx,p.dark?soot:powder,p.x+p.drift*speed+4*age,p.y-p.rise*age,size,p.spin*age,
+          (.34+.12*speed)*clamp(1.14-age*.45));
       }
     };
   }

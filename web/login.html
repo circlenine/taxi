@@ -10,13 +10,14 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css?v=87dd15d34dbd">
-<link rel="stylesheet" href="login-guide.css?v=c521b09e10ba">
+<link rel="stylesheet" href="login-guide.css?v=46cc85dac236">
 <link rel="stylesheet" href="header.css?v=705e6a1397a8">
+<link rel="stylesheet" href="shift.css?v=cfcd5840f2e7">
+<link rel="stylesheet" href="drive-polish.css?v=e1318154a4d8">
 </head>
 <body class="login-page">
 <div class="login">
   <div class="box">
-    <!-- ★台帳の画面と、同じ組み方にそろえます（ご指示・2026/11/11） -->
     <div class="head">
       <h1 class="dn"><span class="l1">TA<span class="xg">卍</span>I</span> <span class="l2">NOTE</span></h1>
       <div id="saymount" class="saymount"></div>
@@ -25,18 +26,38 @@
 
     <section class="rulebook" id="loginGuide" aria-labelledby="howTitle">
       <div class="rulebook-head">
-        <h2 class="howhead" id="howTitle"><span lang="en">How to use it</span><span class="book-chapter" aria-label="第1章">I</span></h2>
+        <h2 class="howhead" id="howTitle" lang="en">How to use it</h2>
         <button type="button" class="rulebook-action" id="guideOpen"
-          aria-haspopup="dialog" aria-controls="guideDialog" hidden>文字を拡大</button>
+          aria-haspopup="dialog" aria-controls="guideDialog" hidden>拡大</button>
       </div>
-      <div class="rulebook-body" id="guideScroll" role="region" aria-label="台帳の使い方・全6項目">
+      <div class="rulebook-body" id="guideScroll">
         <ol class="howlist">
-          <li><span class="rule-en" lang="en">Only known fares count.</span><span class="rule-ja">運賃を記した乗車だけが、<wbr><b>乗り場ごとの平均運賃</b>に<wbr>反映される。</span></li>
-          <li><span class="rule-en" lang="en">Record the place and time.</span><span class="rule-ja"><b>乗車場所と発車時刻</b>は<wbr>必ず記す。<br>待ち時間と運賃は、<wbr>空欄なら「不明」とする。</span></li>
-          <li><span class="rule-en" lang="en">The two clocks differ.</span><span class="rule-ja"><b>画面は朝7時</b>に切り替わる。<br>LINEは<b>16時から翌日15時59分まで</b>を<wbr>同じ営業日とする。<wbr>末尾の指定日を優先する。</span></li>
-          <li><span class="rule-en" lang="en">Only the writer may erase.</span><span class="rule-ja">仲間の記録も読めるが、<wbr><b>消せるのは自分の記録だけ</b>である。</span></li>
-          <li><span class="rule-en" lang="en">Three fares unlock a rank.</span><span class="rule-ja">同じ条件で<wbr><b>運賃が3件</b>そろうと、<wbr>その乗り場が<wbr>ランキングに載る。</span></li>
-          <li class="joke"><span class="rule-en" lang="en">The author weeps.</span><span class="rule-ja">記録を残さなければ、<wbr><span class="clock-example"><b>泣く（作者が）</b>。</span></span></li>
+          <li class="guide-write">
+            <span class="rule-en" lang="en">One ride, one message.</span>
+            <p class="rule-ja">LINEは<b>1件1通</b>。<wbr><span class="phrase">項目ごとに改行。</span></p>
+            <figure class="chat-samples" aria-label="LINEの送信例。吹き出し1つが1通です。">
+              <div class="chat-labels" aria-hidden="true"><span>乗車場所</span><span>発車時刻</span><span>運賃（円）</span><span>待ち時間</span><span>追加欄</span></div>
+              <div class="chat-example"><span>通常</span><p class="chat-text">新地4<br>2315<br>3200<br>5分</p></div>
+              <div class="chat-example"><span>バラシ</span><p class="chat-text">新地7<br>2240<br>1500<br>10分<br><strong>バラシ</strong></p></div>
+              <div class="chat-example"><span>関空</span><p class="chat-text">梅田<br>0510<br>18500<br>0分<br><strong>関空</strong></p></div>
+              <div class="chat-example"><span>別日分</span><p class="chat-text">ドン2<br>0104<br>900<br>1分<br><strong>12/13</strong></p></div>
+              <figcaption>上から乗車場所、発車時刻、運賃（円）、待ち時間、必要に応じて追加欄。2315は23時15分。</figcaption>
+            </figure>
+            <p class="guide-tip">通常の例は、<wbr>新地4で5分待ち、<wbr>23時15分に発車。<wbr><span class="phrase">運賃は3,200円。</span></p>
+          </li>
+          <li class="guide-tail">
+            <span class="rule-en" lang="en">The last line matters.</span>
+            <p class="rule-ja"><b>バラシ</b>・<b>関空</b>は<wbr><span class="phrase">必ず最終行に書く。</span></p>
+            <p class="rule-ja">別日なら、<wbr><span class="phrase">末尾に<b>月/日</b>だけを書く。</span></p>
+            <p class="rule-ja">併記する場合は<wbr><b>日付が一番下</b>。</p>
+            <p class="guide-tip">12月13日分なら<b>12/13</b>と書く。<wbr>「分」は付けない。</p>
+          </li>
+          <li class="guide-clock">
+            <span class="rule-en" lang="en">The workday starts at 4 p.m.</span>
+            <p class="rule-ja">日付がなければ、<wbr><span class="phrase">LINEの<b>送信時刻</b>が基準。</span><br><b>16:00〜翌日15:59</b><span class="phrase">が同じ営業日。</span></p>
+            <p class="shift-example"><span>12/14 16:00 〜 12/15 15:59</span><span>→ <b>12/14分</b></span></p>
+            <p class="rule-ja">画面の曜日とイベントは<wbr><span class="phrase"><b>朝7時</b>に切り替わる。</span></p>
+          </li>
         </ol>
       </div>
     </section>
@@ -44,19 +65,18 @@
     <dialog class="rulebook-dialog" id="guideDialog" aria-labelledby="expandedHowTitle">
       <div class="rulebook">
         <div class="rulebook-head">
-          <h2 class="howhead" id="expandedHowTitle"><span lang="en">How to use it</span><span class="book-chapter" aria-label="第1章">I</span></h2>
+          <h2 class="howhead" id="expandedHowTitle" lang="en">How to use it</h2>
           <form method="dialog"><button class="rulebook-action" id="guideClose" autofocus>閉じる</button></form>
         </div>
-        <div class="rulebook-scroll" id="expandedRules" tabindex="0" role="region" aria-label="台帳の使い方・全6項目"></div>
+        <div class="rulebook-scroll" id="expandedRules" tabindex="0" role="region" aria-label="LINEの書き方と営業日"></div>
       </div>
     </dialog>
-
 
     <form class="card" id="signin" method="post" aria-label="ログイン" novalidate>
       <div class="grid">
         <div class="f">
           <label for="email">メールアドレス</label>
-          <input class="ja" id="email" type="email" autocomplete="username" inputmode="email" enterkeyhint="next" autocapitalize="none" spellcheck="false" required aria-describedby="msg" placeholder="you@example.com">
+          <input class="ja" id="email" type="email" autocomplete="username" inputmode="email" enterkeyhint="next" autocapitalize="none" spellcheck="false" required aria-describedby="msg">
         </div>
         <div class="f">
           <label for="pw">パスワード</label>
@@ -71,15 +91,17 @@
     <div class="msg" id="msg" role="status" aria-live="polite"></div>
 
     <div class="foot" id="foot">
-      <div class="copy">©ibakuzo!!!!!! Gevanni!!!!!! ~1night done~</div>
+      <div class="copy">© TA卍I NOTE</div>
     </div>
   </div>
 </div>
 
-<script src="login-guide.js?v=0db4c01833d6"></script>
+<script src="login-guide.js?v=111d791fba0d"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="config.js?v=20261211-330d0bf8"></script>
 <script src="shared.js?v=403799c2ce14"></script>
+<script src="shift.js?v=65a116a31472"></script>
 <script src="login.js?v=e080efd349e4"></script>
+<script src="drive-polish.js?v=131cf5f0ed77"></script>
 </body>
 </html>

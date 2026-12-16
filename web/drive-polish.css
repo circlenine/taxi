@@ -1,0 +1,14 @@
+/* 147-unit radius in the 1831-unit artwork. The round roof sign now
+   has the same projected diameter as the round lights in the 600px cabs. */
+.bncard .taxi625-body .taxi625-sign {
+  transform-box:view-box;
+  transform-origin:55.76% 34.12%;
+  transform:scale(.45);
+}
+.bncard .bnsvg .bncar .bnhead .bnportrait.tn-rendered-color{
+  filter:drop-shadow(-.4px .45px .5px #030712ac) drop-shadow(.18px -.16px .12px #e5f3ff8c);
+}
+.bncard .bnsvg:is([data-sky="night"],[data-sky="deep"]) .bncar .bnhead .bnportrait.tn-rendered-color{
+  filter:brightness(1.08) saturate(1.12) drop-shadow(-.6px .5px .55px #010615cc) drop-shadow(.23px -.2px .16px #9fd3ffac);
+}
+.bncard .bncar .bndrv .bnzoom {transform-origin:50% 88%}

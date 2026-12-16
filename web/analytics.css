@@ -1,0 +1,142 @@
+/* Record entry stays within thumb reach just below the road illustration. */
+#tnRecordForm.card{padding:0 11px 12px;border:1px solid #5e9d98;background:var(--ink2,#12191c);overflow:visible}
+#tnRecordForm.card.fold{padding-bottom:0}
+#tnRecordForm.card>h2{min-height:46px;line-height:1.35;background:linear-gradient(100deg,#124d49,#102f31);border:0;border-radius:11px 11px 0 0;margin:0 -11px 10px;padding:5px 12px 5px 15px;color:white;font-size:15px}
+#tnRecordForm.card.fold>h2{border-radius:11px;margin-bottom:0}
+#tnRecordForm.card>h2 .fmark{border-color:#a1d2ca;margin-right:2px;width:32px;height:32px}
+body[data-hand="l"] #tnRecordForm.card>h2 .fmark{order:-1;margin:0 4px 0 0}
+#tnRecordForm .actions{justify-content:flex-end}
+#tnRecordForm #add{order:1}
+#tnRecordForm .msg{order:2;width:100%}
+body[data-hand="l"] #tnRecordForm .actions{justify-content:flex-start}
+body[data-hand="l"] #tnRecordForm #add{order:-1}
+#tnRecordForm,#tnRecordForm h2,.tnRanking,.tnLedger,.tnGraph,.tnHourChart{scroll-margin-top:calc(var(--topH,72px) + 6px)}
+#panesTop .filt .fhead i,.tnGraph .filt .fhead i,.tnRanking .filt .fhead i{white-space:normal;overflow-wrap:anywhere;line-height:1.4;opacity:1}
+.tnEmptyFilter .filt{margin-top:0}
+
+/* Sheets-style: one record per row. Header and name column stay readable while comparing. */
+.tnLedger.card{padding:10px 5px 6px;overflow:visible;--sheet-line:#41454e;--sheet-top:#ffcc77;--sheet-width:595px;--sheet-cols:45px 51px 43px 36px 43px 66px minmax(112px,1.3fr) minmax(65px,.7fr) minmax(132px,1.5fr)}
+.tnLedger.card>h2,.tnLedger .tnLedgerHint{margin-left:6px;margin-right:6px}
+.tnLedger .tnLedgerHint{font-size:12px;line-height:1.5;color:white;margin-bottom:8px;text-wrap:pretty}
+.tnLedger .tnSwipe{display:inline-block;color:#ffe1a6}
+.tnLedger .tnSwipe[hidden],.tnGraph [hidden]{display:none}
+.tnLedger .tnSheet{position:relative;isolation:isolate;border:1px solid var(--sheet-line);font-variant-numeric:tabular-nums}
+.tnLedger .tnSheetHead{position:sticky;top:var(--topH,64px);overflow-x:auto;overflow-y:hidden;scrollbar-width:none;overscroll-behavior-inline:contain;z-index:4;box-shadow:0 1px 5px #0006;background:var(--sheet-top)}
+.tnLedger .tnSheetHead::-webkit-scrollbar{display:none}
+.tnLedger .ledgerTable{container-type:normal;margin:0;overflow-x:auto;max-width:100%;scrollbar-width:thin;scrollbar-color:#a99063 #26272a;overscroll-behavior-inline:contain;-webkit-overflow-scrolling:touch}
+.tnLedger .ledgerDay{display:block;min-width:var(--sheet-width);width:100%;contain-intrinsic-block-size:auto 390px}
+.tnLedger .ledgerLine{display:grid;grid-template-columns:var(--sheet-cols);min-width:var(--sheet-width);font-size:13px;line-height:1.35;width:100%;align-items:stretch;letter-spacing:0}
+.tnLedger .ledgerLine>span{display:flex;grid-column:auto;min-width:0;align-items:center;justify-content:center;gap:0;padding:2px 1px;border-right:1px solid var(--sheet-line);border-top:0;line-height:1.4;font-size:inherit}
+.tnLedger .ledgerLine>span:last-child{border-right:none}
+.tnLedger .ledgerLine .lr-key{display:none}
+.tnLedger .ledgerLabels{position:relative;top:auto;color:#21190b;background:var(--sheet-top);box-shadow:none}
+.tnLedger .ledgerLabels>span{border-color:#ba8c43;padding:0}
+.tnLedger .ledgerLabels button{display:block;background:transparent;color:#21190b;width:100%;padding:2px 0;font-weight:800;font-size:14px;min-height:36px;border:0;cursor:pointer;line-height:1.4}
+.tnLedger .ledgerLabels .lr-place button,.tnLedger .ledgerLabels .lr-memo button{text-align:left;padding-left:8px}
+.tnLedger .ledgerLabels button:focus-visible{outline:2px solid #231b11;outline-offset:-3px}
+.tnLedger .ledgerLabels button:hover,.tnLedger .ledgerLabels [aria-sort]:not([aria-sort=none]) button{background:#ffdb99}
+.tnLedger .ledgerLabels i{font-weight:700;font-size:12px;font-style:normal;margin-left:1px}
+.tnLedger .ledgerRide{border-top:1px solid var(--sheet-line);background:#14161b;line-height:1.35}
+.tnLedger .ledgerRide:nth-child(odd){background:#1c1f26}
+.tnLedger .ledgerRide:hover{background:#242d37}
+.tnLedger .ledgerRide>.lr-who,.tnLedger .ledgerLabels>.lr-who{position:sticky;left:0;z-index:1;background:inherit;box-shadow:1px 0 2px #0004}
+.tnLedger .lr-who b{font-size:13px;overflow-wrap:anywhere;letter-spacing:0;font-weight:750}
+.tnLedger .lr-fare,.tnLedger .lr-depart{font-weight:750}
+.tnLedger .ledgerRide>.lr-fare{justify-content:flex-end;padding-right:3px;font-size:13px}
+.tnLedger .lr-fare .lr-wide{font-size:11px}
+.tnLedger .ledgerRide .lr-day{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:center;font-size:12px;font-weight:600}
+.tnLedger .ledgerRide .lr-day small{display:inline-block;font-size:.92em;margin-left:1px}
+.tnLedger .lr-wait small{font-size:10px}
+.tnLedger .ledgerRide>.lr-place,.tnLedger .ledgerRide>.lr-method,.tnLedger .ledgerRide>.lr-memo{justify-content:flex-start;text-align:left;gap:3px;padding:2px 5px;font-size:13px;overflow-wrap:anywhere}
+.tnLedger .ledgerRide>.lr-place{padding:0 2px 0 4px;flex-wrap:nowrap}
+.tnLedger .ledgerRide>.lr-place>span:not(.lr-key){flex:1;min-width:0;font-weight:700;white-space:pre-wrap}
+.tnLedger .ledgerRide a.ledgerMap{background:none;border:none;padding:0 1px;border-radius:0;min-height:36px;gap:0;font-size:11px;color:#c7e4ff}
+.tnLedger .ledgerMap span{font-size:12px}
+.tnLedger .lr-total{background:#25303b;border-top:1px solid #636f80}
+.tnLedger .lr-total>div{position:sticky;left:0;display:flex;align-items:center;width:var(--sheet-visible,280px);box-sizing:border-box;padding:4px 6px;gap:2px 8px;font-size:12px;line-height:1.4;background:none;border-top:0}
+.tnLedger .lr-total strong{color:#ffda93;font-size:13px;margin-left:auto}
+@media(min-width:720px){
+ .tnLedger.card{--sheet-width:640px;--sheet-cols:52px 58px 49px 42px 49px 77px minmax(112px,1.3fr) minmax(65px,.7fr) minmax(132px,1.5fr)}
+ .tnLedger .ledgerLine,.tnLedger .ledgerRide>.lr-fare,.tnLedger .lr-who b{font-size:14px}
+ .tnLedger .ledgerRide .lr-day{font-size:13px}
+ .tnLedger .lr-total>div{font-size:13px}
+}
+@media(max-width:380px){
+ .tnLedger.card{--sheet-width:577px;--sheet-cols:41px 47px 39px 33px 39px 62px minmax(112px,1.3fr) minmax(65px,.7fr) minmax(132px,1.5fr)}
+ .tnLedger .ledgerLine,.tnLedger .ledgerRide>.lr-fare,.tnLedger .lr-who b,.tnLedger .ledgerRide .lr-day{font-size:12px}
+}
+
+/* Chart controls share the same picker/search layout as the record page. */
+.tnGraphPicker{display:grid;grid-template-columns:auto minmax(0,1fr) minmax(70px,26%);align-items:center;gap:7px}
+.tnGraphPicker label{font-size:13px;font-weight:700;color:white}
+.tnGraphPicker select,.tnGraphPicker input{min-width:0;width:100%;min-height:44px;border-radius:8px;line-height:1.3;font-size:16px}
+.tnGraphPicker .fsel{font-weight:700;border:1px solid #ad9163;color:#ffe1a8;max-width:100%;text-overflow:ellipsis}
+.tnGraphPicker input{padding-inline:8px}
+.tnGraphResults{display:flex;flex-wrap:wrap;gap:5px;margin:8px 0 2px;color:white}
+.tnGraphResults .chip{min-height:40px;white-space:normal;overflow-wrap:anywhere}
+.tnGraphOptions,.tnSelection{display:flex;align-items:center;gap:5px;flex-wrap:wrap;margin:8px 0}
+.tnGraphOptions b,.tnSelection b{margin-right:auto;font-size:14px}
+.tnGraphOptions .chip{min-height:36px}
+.tnGraph .note,.tnGraph .tnEmpty{font-size:13px;margin:6px 0 0;line-height:1.5}
+.tnGraph .tnEmpty{overflow-wrap:anywhere}
+.tnGraph .tnEmpty + button{margin-top:9px;min-height:42px}
+.tnGraph .scroll.fb{margin:0;padding:0;width:100%;max-width:100%}
+.tnGraph .scroll>svg{display:block;margin:0 auto;max-width:100%;height:auto}
+.tnGraph .gdot{r:3px}
+.tnGraph .glab,.tnGraph .axis{paint-order:stroke;stroke:#171f2c;stroke-width:2px;pointer-events:none}
+.tnGraphStats .mnx span{white-space:normal;overflow-wrap:anywhere;line-height:1.35;font-size:11px}
+.tnGraphStats .mnplot.hourly .mnsegment{overflow-x:auto}
+.tnGraphStats .mnplot.hourly .mnbars,.tnGraphStats .mnplot.hourly .mnx{min-width:calc(34px * var(--slots))}
+.tnGraphStats .mnbar .n{font-size:11px}
+.tnGraphStats .mnhead .sub{margin-inline-start:5px}
+.tnGraphStats .mnbar .n{left:0;right:0}
+@media(max-width:370px){
+ .tnGraphPicker{grid-template-columns:minmax(0,1fr) 72px;gap:5px}
+ .tnGraphPicker label{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+ .tnGraphOptions b{font-size:12px}
+ .tnGraphOptions .chip{padding-inline:6px;font-size:12px}
+}
+
+/* Per-area departure windows and per-hour performance. */
+.tnRanking .rrArea,.tnHourChart .rrArea{--area:#ffd181;--bar:#7c5523}
+.tnRanking .tnArea0,.tnHourChart .tnArea0{--area:#92ceff;--bar:#205379}
+.tnRanking .tnArea1,.tnHourChart .tnArea1{--area:#9ee4c0;--bar:#1a6045}
+.tnRanking .rrArea h3,.tnHourChart .rrArea h3{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;padding:6px 8px 6px 10px;border-left:4px solid var(--area);background:#1d2129;color:#fff;font-size:17px;margin:14px 0 6px;line-height:1.35}
+.tnRanking .rrArea h3 small,.tnHourChart .rrArea h3 small{font-size:12px;font-weight:600;color:#fff}
+.tnRanking .rrArea h3 small:last-child{margin-left:auto}
+.tnRanking .rrContext,.tnRanking .rrHelp{font-size:12px}
+.tnRanking .rrHelp button{min-height:40px}
+.tnRanking .rrHelp [data-tn-jump]{color:#ffdc99;border-color:#745b37;background:#2e271f}
+.tnRanking .rrItem{border-radius:8px;min-width:0;padding-bottom:9px}
+.tnRanking .rrList{gap:7px}
+.tnRanking .rrTop{border:none;padding:0;gap:6px}
+.tnRanking .rrName{min-width:0;font-size:16px;overflow-wrap:anywhere}
+.tnRanking .rrNo,.tnRanking .rrPrimary strong{color:var(--area)}
+.tnRanking .tnTimeSpan{border-bottom:1px solid #434956;font-size:13px;font-weight:700;line-height:1.4;color:var(--area);padding-bottom:6px}
+.tnRanking .rrMetrics{margin:7px -4px}
+.tnRanking .rrMetrics>div{grid-template-rows:auto 29px auto;}
+.tnRanking .tnHitTimes{display:flex;flex-wrap:wrap;align-items:center;font-size:12px;margin-top:7px;line-height:1.45}
+.tnRanking .tnHitTimes>*{margin:2px 8px 1px 0}
+.tnRanking .tnHitTimes b{font-size:11px;color:var(--area)}
+.tnRanking .tnHitTimes span{font-variant-numeric:tabular-nums;white-space:nowrap}
+.tnRanking .tnTimeDetail{border-top:1px solid #424753;margin-top:8px;padding:3px 0 0}
+.tnRanking .tnTimeDetail summary{color:var(--area);font-size:12px;line-height:1.45;font-weight:650;min-height:36px;padding-top:8px;cursor:pointer}
+.tnRanking .tnSelection button{min-height:38px}
+.tnHourChart .rrHour{grid-template-columns:minmax(96px,1.15fr) minmax(55px,1.3fr) minmax(58px,.7fr) minmax(60px,.8fr);min-height:44px;font-size:13px;font-variant-numeric:tabular-nums;gap:5px}
+.tnHourChart .rrHour span{min-width:0;overflow-wrap:anywhere}
+.tnHourChart .rrHourTrack{padding:4px 5px}
+.tnHourChart .rrHourTrack i{background:var(--bar)}
+.tnHourChart .rrHourHead{font-size:12px;min-height:31px}
+.tnHourChart .rrHour.selected{outline:1px solid var(--area)}
+@media(min-width:840px){
+ .tnRanking .rrList{grid-template-columns:repeat(auto-fit,minmax(300px,1fr))}
+}
+@media(max-width:390px){
+ .tnHourChart .rrHour{grid-template-columns:minmax(90px,1.25fr) minmax(48px,1fr) minmax(41px,.74fr) minmax(52px,.78fr);font-size:12px;gap:3px}
+ .tnHourChart .rrHourHead{font-size:11px}
+}
+@media(max-width:320px){
+ .tnHourChart .rrHour{grid-template-columns:1.45fr .9fr .74fr .88fr;font-size:11.5px}
+ .tnHourChart .rrHourHead{font-size:11px}
+ .tnRanking .rrArea h3 small:last-child{margin-left:0}
+}

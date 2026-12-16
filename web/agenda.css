@@ -1,0 +1,32 @@
+.tn-ev-mode{
+ display:flex;gap:3px;align-items:stretch;padding:3px;background:#0d121a;border:1px solid #435168;border-radius:12px;
+ margin:10px 0 7px;width:fit-content;max-width:100%;margin-left:auto
+}
+body[data-hand=l] .tn-ev-mode{margin-left:0;margin-right:auto}
+.tn-ev-mode button{
+ font:inherit;font-weight:700;font-size:14px;padding:7px 18px;line-height:1.25;min-height:40px;
+ border:0;border-radius:9px;background:transparent;color:#fff;cursor:pointer;touch-action:manipulation
+}
+.tn-ev-mode [aria-pressed=true]{background:#ffda7c;color:#191608}
+.tn-ev-mode button:focus-visible{outline:2px solid #fff;outline-offset:3px}
+.tn-agenda{margin:10px 0 3px;border:1px solid #3c4858;border-radius:9px;overflow:hidden}
+.tn-agenda table{margin:0;table-layout:fixed;width:100%;border:0;border-collapse:collapse;font-variant-numeric:tabular-nums}
+.tn-agenda table th,.tn-agenda table td{padding:7px 6px;line-height:1.38;color:#fff;font-weight:600;vertical-align:middle;white-space:normal;word-break:normal;overflow-wrap:anywhere;text-align:left;font-size:14px;border:0;border-bottom:1px solid #37414e}
+.tn-agenda table thead th{color:#fff;background:#273140;position:static;text-align:center;font-size:13px}
+.tn-agenda table thead th:first-child{text-align:left}
+.tn-agenda thead th+th{width:clamp(55px,16vw,97px)}
+.tn-agenda tbody tr:last-child>*{border-bottom:0}
+.tn-agenda tbody tr:nth-child(even){background:rgba(125,161,197,.08)}
+.tn-agenda table td{text-align:center;white-space:nowrap;font-size:clamp(14px,3.7vw,18px)}
+.tn-agenda .tn-end b{color:#ffdc88;font-weight:800}
+.tn-agenda .tn-end.estimated b{color:#fff}
+.tn-agenda small{display:block;color:#a9dbff;font-size:12px;line-height:1.35;font-weight:700}
+.tn-agenda .tn-end small{color:#c0d4eb}
+.tn-agenda table td span{font-size:12px;font-weight:500}
+.tn-agenda .tn-evt-title{display:block;max-width:100%;font-size:12px;font-weight:400;line-height:1.38;margin-top:2px;color:#f5f6f9;overflow-wrap:anywhere}
+.tn-agenda .tn-evt-title:not(:only-child){display:none}
+.tn-agenda td{border-left:1px solid #35404c}
+@media(max-width:355px){
+ .tn-agenda table th,.tn-agenda table td{font-size:13px;padding:6px 3px}
+ .tn-agenda thead th+th{width:48px}
+}

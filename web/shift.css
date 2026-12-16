@@ -1,0 +1,72 @@
+/* Stable navigation geometry, including short and long dialogue. */
+#hdr {--bar-height:62px}
+header#hdr .hmain,body.sc header#hdr .hmain{
+ height:var(--bar-height);min-height:var(--bar-height);max-height:var(--bar-height);
+ box-sizing:border-box;grid-template-rows:minmax(0,1fr) minmax(0,1fr);row-gap:0;align-items:center
+}
+#hdr .hmain #hFace{height:100%;max-height:100%;min-height:0;grid-template-rows:minmax(0,1fr);overflow:visible}
+header#hdr #hFace .bubble,header#hdr #hFace .bubble.two,header#hdr #hFace .bubble.news{
+ box-sizing:border-box;margin:0;min-height:0;max-height:100%;max-width:100%;padding:2px 6px;align-items:stretch;overflow:visible;
+ border-radius:8px;display:flex;flex-direction:column;justify-content:center
+}
+header#hdr #hFace .bubble .t,header#hdr #hFace .bubble.two .t{
+ display:block;min-height:0;max-height:100%;text-overflow:clip;overflow-y:auto;overflow-x:hidden;white-space:normal;
+ line-height:1.29;overflow-wrap:anywhere;overscroll-behavior:contain;-webkit-line-clamp:unset;scrollbar-width:thin
+}
+header#hdr #hFace .bubble .t.scroll-quote{justify-content:flex-start;scrollbar-color:#8e98aa transparent}
+header#hdr #hFace .bubble.news .unl{flex:none;font-size:10px;line-height:1.15}
+header#hdr .hclock b,header#hdr .hclock i,header#hdr .hclock i s,header#hdr .hclock i s.p5{
+ font:inherit;font-variant-numeric:tabular-nums;letter-spacing:inherit;color:#fff;text-decoration:none
+}
+header#hdr .hclock i s.p5{color:#ff83b9}
+header#hdr .hclock{white-space:nowrap}
+@media(min-width:760px){
+ header#hdr .hmain,body.sc header#hdr .hmain{grid-template-rows:minmax(0,1fr)}
+}
+@media(max-width:355px){#hdr{--bar-height:64px}}
+/* Original rising one-liner, rendered in front of the bubble. */
+#hdr .hmain #hFace .hahafx,.login-page .login .box>.head #saymount .hahafx{
+ z-index:20;left:18px;top:31%;right:2px;isolation:isolate;pointer-events:none;overflow:visible
+}
+#hdr .hmain #hFace .hahafx i,.login-page .login .box>.head #saymount .hahafx i{
+ background:none;border:0;box-shadow:none;border-radius:0;padding:0;margin:0;
+ color:#fff;font-size:clamp(12px,3.2vw,15px);font-weight:900;font-style:normal;white-space:nowrap;
+ text-shadow:0 0 5px #ff5849,0 0 8px #a61a16,0 1px 2px #060000,-1px -1px 1px #470907,1px 1px 1px #470907;
+ animation:tn-aside 1.5s ease-out 1 both
+}
+@keyframes tn-aside{
+ 0%{opacity:0;transform:translate(0,4px) scale(.6)}
+ 25%{opacity:1;transform:translate(2px,-4px) rotate(-7deg) scale(1.1)}
+ 60%{opacity:.95;transform:translate(6px,-9px) rotate(-7deg)}
+ 100%{opacity:0;transform:translate(12px,-16px) rotate(-7deg) scale(.9)}
+}
+@media(prefers-reduced-motion:reduce){
+ #hdr .hmain #hFace .hahafx i,.login-page .login .box>.head #saymount .hahafx i{animation:none;display:none}
+}
+body[data-hand]:not(.login-page) .actions,body[data-hand] .modalfoot{justify-content:flex-end}
+body[data-hand]:not(.login-page) .actions>.msg{min-width:0;flex:1 1 115px;order:-2}
+body[data-hand]:not(.login-page) .actions>.msg:empty{display:none}
+body[data-hand]:not(.login-page) .actions>.btn:not(.ghost):not(.sub),body[data-hand] .modalfoot .btn:not(.ghost):not(.sub){order:3;margin-left:auto;margin-right:0}
+body[data-hand] .modalfoot .btn.ghost{margin:0}
+body[data-hand=l]:not(.login-page) .actions,body[data-hand=l] .modalfoot{justify-content:flex-start}
+body[data-hand=l]:not(.login-page) .actions>.btn:not(.ghost):not(.sub),body[data-hand=l] .modalfoot .btn:not(.ghost):not(.sub){order:-3;margin-left:0;margin-right:auto}
+body[data-hand=l]:not(.login-page) .actions>.msg{order:2}
+body[data-hand=l] .modalfoot .btn{margin-left:0;margin-right:auto}
+body[data-hand] .modalbox>form[method=dialog]{display:flex;justify-content:flex-end}
+body[data-hand=l] .modalbox>form[method=dialog]{justify-content:flex-start}
+body[data-hand=l] .event-notice-head{grid-template-columns:auto minmax(0,1fr)}
+body[data-hand=l] #evClose{grid-row:1;grid-column:1}
+body[data-hand=l] #eventNoticeTitle{grid-column:2}
+body[data-hand] #eventNotice .modalfoot{justify-content:space-between}
+body[data-hand=l] #eventNotice .modalfoot{flex-direction:row-reverse}
+body[data-hand=l] .setrow.btns .setb{order:-1;margin-right:auto;margin-left:0}
+body[data-hand]:not(.login-page) .actions button,body[data-hand] .modalfoot .btn{min-height:44px;touch-action:manipulation}
+body[data-hand] .bnwx button.bnrain{
+ order:3;display:inline-flex;justify-content:space-between;align-items:center;gap:9px;
+ margin-left:auto;margin-right:0;max-width:100%;padding:5px 10px;min-height:38px;white-space:normal;text-align:left;line-height:1.4;border-radius:10px
+}
+body[data-hand] .bnwx button.bnrain .rmore{font-size:13px;white-space:nowrap;color:#fff}
+body[data-hand=l] .bnwx button.bnrain{order:-1;margin-left:0;margin-right:auto;flex-direction:row-reverse}
+body[data-hand=l] .bnwx button.bnrain .rmore{order:0}
+body[data-hand] #fb::placeholder{opacity:1;color:#969eab}
+body[data-hand] .tn-fb-note{border-left:2px solid #d9b86d;line-height:1.6;padding-left:.8em;color:#fff;overflow-wrap:anywhere}
