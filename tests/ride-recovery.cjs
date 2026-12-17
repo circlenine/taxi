@@ -7,6 +7,7 @@ const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
 const src=file=>fs.readFileSync(path.join(__dirname,'../web',file),'utf8');
 const app=src('app.js');
 const reader=app.slice(app.indexOf('let lastRideLoad ='),app.indexOf('/*',app.indexOf('function watchRides_()')));
+const conversion=app.slice(app.indexOf('const rowToRec ='),app.indexOf('\n});',app.indexOf('const rowToRec ='))+4);
 const recovery=src('ride-recovery.js');
 const id=n=>'r'+String(n).padStart(6,'0');
 function ride(n){return {id:id(n),user_id:'me',work_date:'2026-12-13',dep:21,fare:900,place:'A'};}
@@ -30,7 +31,7 @@ function model(size=700,install=true){
               count:opts?.count==='exact'?available.length:null,
               data:opts?.head?null:available.slice(0,Math.min(limit,data.cap||Infinity)).map(r=>fields==='id'?{id:r.id}:{...r})
             };
-            const info={table,fields,head:!!opts?.head,after};
+            const info={table,fields,head:!!opts?.head,after,confirmation:table==='rides' && limit===1000};
             calls.push(info);
             await data.intercept?.(info,result);
             resolve(result);
@@ -41,13 +42,13 @@ function model(size=700,install=true){
   };
   const ctx=vm.createContext({
     window:win,document:doc,navigator:{onLine:true},ME:{user:{id:'me'}},db,records:[],names:{},
-    rowToRec:r=>({...r,date:r.work_date,rawPlace:r.place}),fillRides:rows=>rows,
+    fillRides:rows=>rows,
     readWithTimeout_:req=>Promise.resolve(req),troGotClear_(){},
     render(){paints.push(ctx.records.map(r=>r.id))},
     setTimeout(fn,ms){const token={};timers.set(token,{fn,ms});return token;},
     clearTimeout(token){timers.delete(token);}
   });
-  vm.runInContext(reader+'\nrequestRidePaint_=render;',ctx);
+  vm.runInContext(conversion+'\n'+reader+'\nrequestRidePaint_=render;',ctx);
   if(install)vm.runInContext(recovery,ctx);
   vm.runInContext('watchRides_()',ctx);
   return {
@@ -77,7 +78,7 @@ test('growth behind cursor and unstable ID checks keep the last good list',async
     if(fields==='*'&&after)f.data.rides.push(ride(0));
   };
   await f.load();assert.equal(f.failed(),true);assert.equal(f.ctx.records,old);
-  f.data.intercept=({fields},res)=>{if(fields==='id')res.error=Error('offline')};
+  f.data.intercept=({confirmation},res)=>{if(confirmation)res.error=Error('offline')};
   await f.load();assert.equal(f.failed(),true);assert.equal(f.ctx.records,old);
   delete f.data.intercept;await f.load();assert.equal(f.ctx.records.length,701);
 });
@@ -86,7 +87,7 @@ test('separate rides sharing the same person, day, time, place and fare survive 
   await f.load();
   assert.equal(f.failed(),false);assert.equal(f.ctx.records.length,1540);
   assert.equal(new Set(f.ctx.records.map(x=>x.id)).size,1540);
-  assert.equal(f.calls.filter(x=>x.fields==='id').length,Math.ceil(1540/173));
+  assert.equal(f.calls.filter(x=>x.confirmation).length,Math.ceil(1540/173));
   const n=f.calls.length;await f.poll();
   assert.equal(f.calls.length,n+1);assert.equal(f.calls.at(-1).head,true);
 });
@@ -108,7 +109,7 @@ test('version-guarded full reads skip the extra ID pass and reject stale revisio
   const old=f.ctx.records;
   f.data.intercept=({fields})=>{if(fields==='*')digest='updated'};
   await f.load();assert.equal(f.failed(),true);assert.equal(f.ctx.records,old);
-  assert.equal(f.calls.some(x=>x.fields==='id'),false);
+  assert.equal(f.calls.some(x=>x.confirmation),false);
 });
 test('missing active profile cannot be published as a fresh ledger',async()=>{
   const f=model(2);await f.load();const old=f.ctx.records;
@@ -117,11 +118,11 @@ test('missing active profile cannot be published as a fresh ledger',async()=>{
   f.data.profiles=[{id:'me',display_name:'Test'}];
   await f.load();assert.equal(f.failed(),false);assert.equal(f.ctx.records.length,0);
 });
-test('truncated ID responses and repeating cursors are never treated as a complete list',async()=>{
+test('truncated confirmation responses and repeating cursors are never treated as a complete list',async()=>{
   for(const mode of ['short','repeat']){
     const f=model(1200);
-    f.data.intercept=({fields,after},res)=>{
-      if(fields==='id'&&after){
+    f.data.intercept=({confirmation,after},res)=>{
+      if(confirmation&&after){
         if(mode==='short')res.data=[];
         else res.data[0]={id:after};
       }
@@ -147,7 +148,7 @@ test('a late-loaded reader supersedes an in-flight startup fetch before publishi
   };
   await f.load();
   assert.equal(f.ctx.records.length,3);assert.equal(f.paints.length,1);
-  assert.equal(f.calls.filter(x=>x.fields==='id').length,1);
+  assert.equal(f.calls.filter(x=>x.confirmation).length,1);
 });
 test('phone clock rollback forces reconciliation even when a fare edit leaves the row count unchanged',async()=>{
   const f=model(2);await f.load();
@@ -160,7 +161,7 @@ test('a proxy omitting totals requires a final empty page, not a guessed page ca
   f.data.intercept=(_,res)=>{res.count=null};
   await f.load();
   assert.equal(f.failed(),false);assert.equal(f.ctx.records.length,1200);
-  assert.equal(f.calls.filter(x=>x.fields==='id').length,7);
+  assert.equal(f.calls.filter(x=>x.confirmation).length,7);
   const old=f.ctx.records;f.data.rides=[];
   await f.load();assert.equal(f.failed(),true);assert.equal(f.ctx.records,old);
   delete f.data.intercept;await f.retry();
@@ -184,11 +185,44 @@ test('the real garage only observes verified snapshots; reconnect and replay can
   await f.load();assert.equal(balance(),10000);
   const extra={...ride(701),source_key:'synthetic'};
   f.data.rides.push(extra);
-  f.data.intercept=({fields},res)=>{if(fields==='id')res.data.pop()};
+  f.data.intercept=({confirmation},res)=>{if(confirmation)res.data.pop()};
   await f.load();assert.equal(f.failed(),true);assert.equal(balance(),10000);
   delete f.data.intercept;await f.retry();
   assert.equal(f.failed(),false);assert.equal(balance(),10130);
   extra.id=id(702);await f.load();assert.equal(balance(),10130);
   f.win.dispatchEvent(new Event('offline'));f.win.dispatchEvent(new Event('online'));
   await f.poll();assert.equal(balance(),10130);
+});
+
+test('a same-ID manual correction during pagination cannot be certified as current',async()=>{
+ for(const [field,value] of Object.entries({
+   fare:1700,work_date:'2026-12-14',dep:21.5,wait_min:12,ride_min:11,place:'B',
+   note:'corrected',method:'other',source_key:'new-source',user_id:'other'
+ })){
+  const f=model(510);await f.load();const before=f.ctx.records;
+  f.data.intercept=({fields,after,confirmation})=>{
+   if(fields!=='*'||!after||confirmation)return;
+   delete f.data.intercept;f.data.rides[0][field]=value;
+  };
+  await f.load();assert.equal(f.failed(),true,field);assert.equal(f.ctx.records,before,field);
+  await f.retry();assert.equal(f.failed(),false,field);assert.notEqual(f.ctx.records,before,field);
+  const row=f.ctx.records.find(r=>r.id===id(1));
+  const raw={work_date:'date',wait_min:'wait',ride_min:'rawRide',place:'rawPlace'};
+  assert.equal(row[raw[field]||field],value,field);
+ }
+});
+test('verification ignores derived labels and ride estimates',async()=>{
+ const f=model(12);
+ f.ctx.fillRides=rows=>rows.map(r=>({...r,place:'display alias',ride:55}));
+ await f.load();await f.load();
+ assert.equal(f.failed(),false);assert.equal(f.ctx.records[0].ride,55);
+ assert.equal(f.ctx.records[0].rawPlace,'A');
+});
+test('an invalidated account cannot publish a delayed ledger response',async()=>{
+ const f=model(12);const account=new AbortController();
+ f.ctx.ME.accountSignal=account.signal;
+ f.data.intercept=({confirmation})=>{if(confirmation)account.abort()};
+ await f.load();assert.equal(f.failed(),true);
+ assert.equal(f.ctx.records.length,0);assert.equal(f.paints.some(rows=>rows.length),false);
+ const n=f.calls.length;await f.retry();assert.equal(f.calls.length,n);
 });

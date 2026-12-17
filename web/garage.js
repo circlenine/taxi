@@ -111,8 +111,9 @@
       if(message)clearNotice=setTimeout(()=>{el.textContent='';},err?5200:2800);
     }
     function balances() {
-      q('[data-g-points]').innerHTML='<b>'+fmt(state.points)+'</b> pt';
-      q('[data-g-points]').setAttribute('aria-label','残高 '+pt(state.points)+'。獲得方法を表示');
+      const unavailable=state.canSave===false;
+      q('[data-g-points]').innerHTML='<b>'+(unavailable?'—':fmt(state.points))+'</b> pt';
+      q('[data-g-points]').setAttribute('aria-label',(unavailable?'残高未確認':'残高 '+pt(state.points))+'。獲得方法を表示');
       const warning=q('.gg-storage');
       warning.hidden=!(state.canSave===false||/できません|失敗|未保存|保存不可|一時|本登録が必要/.test(state.storage||''));
       warning.textContent=warning.hidden?'':(state.storage||'この端末には保存できません');
@@ -165,7 +166,7 @@
         footer.innerHTML='<span class="gg-help">'+(slot()==='trophy'?'獲得済みのトロフィーを車に飾れます。':'アイテムをタップして'+(tab==='face'?'試着':'仕上がりを確認'))+'</span>';
         return;
       }
-      const short=state.points<i.price&&!i.owned;
+      const short=state.canSave!==false && state.points<i.price&&!i.owned;
       const title=i.equipped?'外す':i.owned?'装着する':short?'あと'+pt(i.price-state.points):pt(i.price)+'で購入・装着';
       const desc=i.equipped?'装着中':i.owned?'所持中':'未購入';
       footer.innerHTML=`<div class="gg-choice" aria-live="polite"><small>${desc}</small><strong>${esc(i.name)}</strong></div>`+
@@ -250,7 +251,7 @@
         <div class="gg-odds">${odds}</div>
         <p>レア度をタップすると中身を確認できます。同じレア度ではどのアイテムも同じ確率です。</p>
       </div>`;
-      const short=state.points<state.cost;
+      const short=state.canSave!==false && state.points<state.cost;
       footer.innerHTML=(win&&!win.equipped?action('wear','装着する',block(),'gg-soft'):'')+
         action('draw',short?'あと'+pt(state.cost-state.points):((win?'もう1回':'1回引く')+'　'+pt(state.cost)),block()||short,'gg-main gg-gold');
       if(animate)box.scrollTop=0;
@@ -272,8 +273,9 @@
         <h3>ポイントの貯め方</h3>
         <dl><dt>初回プレゼント</dt><dd>10,000 pt</dd>
           <dt>自分の新しい乗車記録 1件</dt><dd>+100 pt</dd>
-          <dt>トロフィーLvが1上がるごとに</dt><dd>+100 pt</dd></dl>
-        <p>ポイントはガレージ専用です。課金はありません。</p>
+          <dt>トロフィーのレベルが1上がるごとに</dt><dd>+100 pt</dd></dl>
+        <p>初回読み込み時の過去の記録や、同じ記録の編集・再読み込みは対象外です。ポイントはガレージ専用で、課金はありません。</p>
+        <p>装備やポイントはほかの端末とは共有されません。ブラウザのサイトデータを消すと失われます。</p>
         <p class="gg-save">${device()}</p>
         </div>`;
       footer.innerHTML='';
@@ -417,7 +419,8 @@
       pendingRefresh=false;
       state=api.read();
       if(!state?.driver){close();return;}
-      if(slot()==='plate'&&q('#ggPlateNo')===document.activeElement){
+      if(slot()==='plate'&&q('#ggPlateNo') && (q('#ggPlateNo')===document.activeElement ||
+        q('#ggPlateNo').value!==q('#ggPlateNo').defaultValue)){
         balances();
         all('[data-g-act]').forEach(el=>{el.disabled=block()});
         return;

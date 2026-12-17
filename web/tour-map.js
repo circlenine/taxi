@@ -27,20 +27,21 @@
   // submit feedback, request a photo or spend points.
   const chapters = [
     ['in','記録',[
-      ['はじめに','#tabs','俺、シロタク。停車中に一緒に試そか。「次へ」で進んでな。右上の「▾」で見たいページを選べるで。'],
+      ['はじめに','#tabs','俺はシロタク。停車中に一緒に試そか。「次へ」で順番に進めるで。この案内の右上にある「▾」を押せば、好きなページから始められるで。'],
       ['天気と雨の見通し','.bncard .bnwx','気温と雨の予報はここや。「詳しく」が出てたら、押して時間ごとの降水確率を見てみよか。',{button:'雨の予報', detail:'[data-rain]'}],
       ['レースを見る','#tnRace','右上がコース、左上がみんなの順位や。ふだんは自動やから、そのまま眺めて楽しんでな。'],
       ['自分で走る','[data-race-manual]','車を止めてから「手動」を選んでな。加速は自動や。左右に曲がったり、ブレーキやアイテムを使ったりできるで。'],
       ['ガレージ','[data-race-garage]','顔や車の着せ替え、ガチャ、クエストはここや。見学中はポイントを使わへんで。閉じたら案内に戻れるわ。',{button:'見学する', action:'garage'}],
       ['新規の記録','#tnRecordForm > h2','記録するときは車の下の見出しを押すんや。光ってるとこを押してみてな。もう一度押すと閉じるで。',{action:'advance'}],
-      ['LINEの営業日は16時から','#f_date','ここが営業日や。LINEで日付を省いたら、送信時刻で決まるで。土曜の朝8時なら金曜分。土曜16時から日曜15時59分までが土曜分や。',{label:true}],
+      ['記録の営業日は16時から','#f_date','ここで記録する営業日を選ぶんや。LINEで日付を省いたら、送信時刻で決まるで。土曜の16時から日曜の15時59分までは土曜分や。',{label:true}],
       ['乗車場所','#f_place','乗せた場所をここに入れるんや。よく使う乗り場は、下に名前が出てたら押すだけでええで。',{label:true}],
       ['発車時間','#f_dep','23時15分なら「2315」や。乗車場所と発車時間は必須やで。運賃や待ち時間が分からんときは空欄でええよ。',{label:true}],
       ['記録を保存','#tnRecordForm #add','営業日と入力内容を確かめてから、ここで保存や。今は練習やから、記録は増えへんで。'],
       ['絞り込み','#fHead','ここを押すと、誰の記録を見るか、曜日やエリア、期間を選べるで。まず開いてみよか。',{action:'advance'}],
-      ['朝7時に何が変わる？','#filter-day','画面の曜日と集計期間は朝7時に切り替わるんや。土曜の朝7時から日曜の朝6時59分までは土曜分やで。LINEの区切りは16時や。',{row:'.frow'}],
+      ['朝7時に何が変わる？','#filter-day','朝7時に、絞り込みの営業曜日と期間、イベントの「今日」が切り替わるんや。土曜の朝8時なら、画面は土曜。日付なしでLINEを送ると、まだ金曜分やで。',{row:'.frow'}],
+      ['「自動」で比べる期間','#filterFields [data-filt="period"]','毎月15日が締め日や。16日から月末までは、直前の15日で締めた1か月分を表示するで。1〜15日は、今月分に過去の同じ締め月も加えて比べるんや。',{row:'.frow'}],
       ['乗り場別の実績','.standtable [data-tn-place-detail]','乗り場の名前を押して、待ち時間や運賃の内訳を見てみよか。地図の一覧も同じ並びやで。',{button:'内訳を見る',detail:'self'}],
-      ['乗車記録一覧','.tnLedger .tnSheet','「付」は付けた時刻、「待」は待ち時間、「発」は発車時刻や。列の見出しで並べ替えられるで。',{action:'swipe',button:'右の列へ', slice:155}]
+      ['乗車記録一覧','.tnLedger .tnSheet','「付」は付けた時刻、「待」は待ち時間、「発」は発車時刻や。横に続く表は光ってるところを左右に動かしてみてな。',{action:'swipe',button:'右の列へ', slice:155}]
     ]],
     ['g','グラフ',[
       ['乗り場を選ぶ','.tnGraphPicker','最初は「新地4」や。乗り場を選び直したり、隣の「探す」に名前を入れたりできるで。'],
@@ -51,7 +52,7 @@
       ['時間帯別の割合','.rrHourChart [data-tn-time]','こっちは1万円以上の割合や。エリアごとに、気になる時間帯の行を押すと、平均運賃や乗り場まで分かるで。',{button:'時間の内訳',detail:'self',context:'.rrTimeGroup'}]
     ]],
     ['map','地図',[
-      ['地図を拡大する','#pinMap','地図の左上にある「＋」で拡大、「−」で縮小や。光ってるところを押して、道の見え方を変えてみよか。',{action:'zoom',button:'拡大する'}],
+      ['地図を拡大する','#pinMap','地図の左上にある「＋」で拡大、「−」で縮小や。光ってる「＋」を押して、道の見え方を変えてみよか。',{action:'zoom',button:'拡大する'}],
       ['ピンの見方','#pinMap','ピンの数字は件数、円の色は運賃の内訳や。光ってるピンを押して、どの乗り場の記録か見てみてな。',{action:'pin',button:'ピンを見る'}],
       ['乗り場別の実績','.standtable [data-standinfo]','名前を押したら内訳が出るで。場所を見たいときは同じ行の「地図」や。',{detail:'self',button:'内訳を見る',context:'.standtable'}]
     ]],
@@ -180,6 +181,8 @@
     function finish() {
       if (current!==shell) return;
       release();
+      // The header is tucked away on very short landscape screens during the tour.
+      if (typeof barPad_==='function') barPad_();
       tab=previous.tab;
       render();
       if (previous.formOpen && $('#tnRecordForm.fold')) $('#tnRecordForm > h2')?.click();
@@ -224,6 +227,7 @@
         view.hidden=true;
         view.replaceChildren();
         practice.hidden=hit.hidden=ring.hidden=true;
+        practiceTarget=null;action='';
         zoomed=slid=viewingDay=eventPreview=false;
         clearMark();
         if (!sheet.hidden) menu.click();
@@ -329,14 +333,16 @@
         }
         const note=!ready ? (refused?'今は地図を読み込めへんみたいや。下の乗り場一覧でも確認できるで。':'地図を読み込んでるで。少し待つか、次の案内に進んでな。') :
           !node?'ここに表示できるピンはまだないみたいや。条件を広げて、また試してな。' :
+          step.action==='zoom' && zoomed?'拡大したで。道の見え方が変わったやろ？　光ってる「−」を押せば、元の縮尺に戻せるで。' :
           node.matches('.leaflet-popup')?'これがピンの中身や。近くに複数の乗り場があるときは、候補の一覧が出るで。' : step.text;
         if(line.textContent!==note)line.textContent=note;
       }
       practiceTarget=node;
+      hit.classList.toggle('tg-swipe',action==='swipe');
       practice.hidden=!button || !node;
       if(button && practice.textContent!==button)practice.textContent=button;
     }
-    function act() {
+    function act(direction) {
       if (busy || current!==shell) return;
       const step=steps[pos], el=practiceTarget;
       if (!view.hidden) {
@@ -365,7 +371,7 @@
             break;
           }
           case 'swipe':
-            slid=!slid;
+            slid=typeof direction==='boolean'?direction:!slid;
             el.scrollTo({left:slid?el.scrollWidth:0,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
             line.textContent=slid?'ほら、右には乗車場所や種類、メモがあるで。表を左右にスワイプして見比べるんや。':step.text;
             break;
@@ -405,9 +411,11 @@
       const step=steps[pos], el=find(step), vv=window.visualViewport;
       const x0=vv?.offsetLeft||0, x1=x0+(vv?.width||innerWidth), y0=vv?.offsetTop||0, y1=y0+(vv?.height||innerHeight);
       const navTop=Math.min(y1,dock.getBoundingClientRect().top);
+      const safe=getComputedStyle(shell);
+      const safeL=parseFloat(safe.paddingLeft)||0, safeR=parseFloat(safe.paddingRight)||0;
       const minY=Math.max(y0,hdr.getBoundingClientRect().bottom)+8;
       const screen=shell.getBoundingClientRect();
-      Object.assign(panel.style,{left:(x0+6)+'px',right:Math.max(6,screen.width-x1+6)+'px',
+      Object.assign(panel.style,{left:(x0+safeL+6)+'px',right:Math.max(6,screen.width-x1+safeR+6)+'px',
         bottom:(screen.bottom-navTop+5)+'px',maxHeight:Math.max(76,navTop-minY-54)+'px'});
       if (tracked!==el) {
         if (tracked)observer?.unobserve(tracked);
@@ -424,7 +432,7 @@
       ring.hidden=hit.hidden=true;
       if(!view.hidden) {
         Object.assign(view.style,{top:(minY-screen.top)+'px',maxHeight:space+'px',
-          left:(x0+8)+'px',right:Math.max(8,screen.width-x1+8)+'px'});
+          left:(x0+safeL+8)+'px',right:Math.max(8,screen.width-x1+safeR+8)+'px'});
         return;
       }
       if(!el) {
@@ -433,6 +441,17 @@
         return;
       }
       const inDock=dock.contains(el);
+      // Scroll to the same rectangle that will receive the outline. For example the
+      // day button can be well below the top of the event list in landscape mode.
+      const node=eventCard || (step.target==='#pinMap' && practiceTarget ? practiceTarget :
+        ['day','mode','detail'].includes(action) && practiceTarget ? practiceTarget : el);
+      const input=step.label && $(step.target);
+      const bounds=()=>{
+        const box=node.getBoundingClientRect(), field=input?.getBoundingClientRect?.();
+        if(!field)return box;
+        const top=field.bottom-box.top>space ? field.top : Math.min(box.top,field.top);
+        return {top,bottom:field.bottom,height:field.bottom-top,left:Math.min(box.left,field.left),right:Math.max(box.right,field.right)};
+      };
       if(step.nested) {
         const scroll=sheet.querySelector('.dockContent');
         if(scroll) {
@@ -441,7 +460,7 @@
           if(Math.abs(dy)>1)scroll.scrollTop+=dy;
         }
       } else if(!inDock) {
-        const r=(eventCard||el).getBoundingClientRect();
+        const r=step.target==='#pinMap'?el.getBoundingClientRect():bounds();
         const context=step.context && el.closest(step.context);
         const heading=context?.getBoundingClientRect().top;
         const offset=Number.isFinite(heading) && r.bottom-heading<space ? Math.min(r.top-heading,space*.35) : 0;
@@ -450,19 +469,16 @@
         const dy=r.top-yTarget;
         if(Math.abs(dy)>1)window.scrollBy(0,Math.round(dy));
       }
-      const node=eventCard || (step.target==='#pinMap' && practiceTarget ? practiceTarget :
-        ['day','mode','detail'].includes(action) && practiceTarget ? practiceTarget : el);
       if (step.target==='#pinMap' && node!==el) {
         const r=node.getBoundingClientRect();
         if (r.bottom>maxY || r.top<minY) window.scrollBy(0,Math.round(r.top-minY-Math.max(0,(space-r.height)/2)));
       }
-      const box=node.getBoundingClientRect();
-      const field=step.label && $(step.target)?.getBoundingClientRect();
+      const box=bounds();
       const clip=step.nested?sheet.querySelector('.dockContent')?.getBoundingClientRect():null;
       const low=inDock ? navTop : Math.max(minY,clip?.top||0);
       const high=inDock ? y1 : Math.min(maxY,clip?.bottom||maxY);
-      let y=Math.max(low,box.top), end=Math.min(high,step.slice ? box.top+step.slice : field?.bottom || box.bottom);
-      let x=Math.max(x0+4,Math.min(box.left,field?.left ?? box.left)), right=Math.min(x1-4,Math.max(box.right,field?.right ?? box.right));
+      let y=Math.max(low,box.top), end=Math.min(high,step.slice ? box.top+step.slice : box.bottom);
+      let x=Math.max(x0+4,box.left), right=Math.min(x1-4,box.right);
       if(end-y<4 || right-x<4) return;
       setBounds(ring,x-3,y-3,right+3,end+3);
       ring.style.clipPath=inDock?'none':'inset(-150vmax -150vmax '+Math.floor(end+3-navTop)+'px -150vmax)';
@@ -476,7 +492,25 @@
     skip.onclick=finish;
     prev.onclick=()=>{if(historySteps.length)move(historySteps.pop(),true);};
     next.onclick=()=>move(pos+1);
-    practice.onclick=hit.onclick=act;
+    practice.onclick=()=>act();
+    let drag=null, swiped=false;
+    hit.onpointerdown=e=>{
+      swiped=false;
+      if(action!=='swipe' || !e.isPrimary)return;
+      drag={id:e.pointerId,x:e.clientX,y:e.clientY};
+      hit.setPointerCapture?.(e.pointerId);
+    };
+    hit.onpointercancel=()=>{drag=null};
+    hit.onpointerup=e=>{
+      if(!drag || drag.id!==e.pointerId)return;
+      const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
+      drag=null;
+      if(action==='swipe' && Math.abs(dx)>=24 && Math.abs(dx)>Math.abs(dy)){
+        swiped=true;
+        act(dx<0);
+      }
+    };
+    hit.onclick=()=>{if(!swiped)act();swiped=false;};
     jump.onchange=()=>move(Number(jump.value));
     // Don't let the app's click-away handler dismiss a menu during a guided step.
     for(const evt of ['click','focusin'])shell.addEventListener(evt,e=>e.stopPropagation());
@@ -501,6 +535,8 @@
     const panes=[$('#panes'),$('#panesTop')].filter(Boolean);
     for(const node of [panel,dock,hdr,...panes])observer?.observe(node);
     for(const node of panes)changes.observe(node,{childList:true,subtree:true});
+    listen(app,'scroll',schedule,true);
+    listen(app,'transitionend',schedule,true);
     listen(window,'resize',schedule);
     listen(window,'scroll',schedule);
     listen(window.visualViewport,'resize',schedule);

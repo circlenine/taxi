@@ -24,28 +24,36 @@
   }
   const cv=document.createElement('canvas').getContext('2d');
   const segmenter=typeof Intl.Segmenter==='function'?new Intl.Segmenter('ja',{granularity:'word'}):null;
+  const graphemes=segmenter?new Intl.Segmenter('ja',{granularity:'grapheme'}):null;
   // Prefer sentence boundaries, then particles. Avoid line starts such as 「、」「を」,
   // split times, decimal amounts, small kana and trailing one-character fragments.
-  const tail=/[、。，！？…?!♪♫♬\)」』）ー・っぁぃぅぇぉァィゥェォッャュョヵヶ゛゜ﾞﾟｰ〜～]/;
+  const tail=/^[、。，！？…?!♪♫♬\)」』）ー・･っぁぃぅぇぉゃゅょァィゥェォッャュョヵヶ゛゜ﾞﾟｰ〜～]/;
   const numeral=/[0-9０-９a-zA-Zａ-ｚＡ-Ｚ:：,.／/]/;
   const quoteBreaks=text=>{
-    const parts=Array.from(text);
+    const parts=graphemes?Array.from(graphemes.segment(text),v=>v.segment):Array.from(text);
     const boundaries=new Set();
     if(segmenter){
-      let pos=0;
-      for(const v of segmenter.segment(text)){pos+=Array.from(v.segment).length;boundaries.add(pos);}
+      for(const v of segmenter.segment(text))boundaries.add(v.index);
     }
+    const keep=new Set();
+    // Positions refer to the original string, so emoji and kana with diacritics
+    // don't move the word boundaries or get cut into separate lines.
+    for(const m of text.matchAll(/[0-9０-９]+(?:[月時:：/／.,][0-9０-９]+)*(?:時|分|日|月|円|回|件|本|人|個|万)?|なら|から|まで|として|てな|ねん|やで|です|ます|ください|くれへん|ときは|行ってきて|では|てる|ました|ません/g)){
+      for(let i=1;i<m[0].length;i++)keep.add(m.index+i);
+    }
+    let pos=0;
     const penalty=parts.map((ch,i)=>{
       const prev=parts[i-1]||'';
+      pos+=prev.length;
       if(!i)return 0;
-      if(tail.test(ch)||/[「『（(【]/.test(prev)||numeral.test(prev)&&numeral.test(ch)||
+      if(keep.has(pos)||tail.test(ch)||/[「『（(【]/.test(prev)||numeral.test(prev)&&numeral.test(ch)||
           /[0-9０-９]/.test(prev)&&/[件本時分日円回人個万]/.test(ch))return 500;
       if(/[、。…！？!?♬♪）)」』]/.test(prev))return 0;
-      if(/[はがのをにもへとでやねよぞな]/.test(ch))return 90;
-      if(/[はがをにでとへもやねよな]/.test(prev))return 4;
+      if(/[はがのをにもへとでやねよぞなて]/.test(ch))return 90;
+      if(/[はがをにでとへもやねよなて]/.test(prev))return 4;
       if(/[ァ-ヶーｦ-ﾟ]/.test(prev)&&/[ァ-ヶーｦ-ﾟ]/.test(ch))return 190;
       if(/[一-龥]/.test(prev)&&/[一-龥]/.test(ch))return 100;
-      if(segmenter && !boundaries.has(i))return 80;
+      if(segmenter && !boundaries.has(pos))return 80;
       return 24;
     });
     return {parts,penalty};
@@ -63,7 +71,7 @@
         width+=advance[j];
         if(width>max && j>i)break;
         const last=j+1===a.length;
-        const cost=score[j+1]+80+(last?(i&&j===i?90:0):penalty[j+1]+Math.pow(1-width/max,2)*180);
+        const cost=score[j+1]+80+(last?(i&&j===i?160:i&&j-i<=2?48:0):penalty[j+1]+Math.pow(1-width/max,2)*180);
         if(cost<=score[i]){score[i]=cost;breakAt[i]=j+1;}
       }
     }

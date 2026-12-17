@@ -240,7 +240,8 @@
       const box=canvas.getBoundingClientRect();
       if(!box.width||!box.height)return;
       w=box.width;h=box.height;
-      u=clamp(Math.min(w/370,h/195),.85,1.85);
+      // Leave room for all six places even on compact landscape displays.
+      u=clamp(Math.min(w/370,h/195),.72,1.85);
       dpr=Math.min(2.5,window.devicePixelRatio||1,Math.sqrt(1900000/(w*h)));
       canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);
       g.setTransform(canvas.width/w,0,0,canvas.height/h,0,0);
@@ -661,6 +662,7 @@
     function ui(){
       btn('auto').setAttribute('aria-pressed',String(!manual));
       btn('manual').setAttribute('aria-pressed',String(manual));
+      shell.toggleAttribute('data-manual',manual);
       pad.hidden=!manual;
       pause.classList.toggle('tnrx-resume',paused);pause.setAttribute('aria-label',paused?'レースを再開':'一時停止');
       expand.setAttribute('aria-label',dialog?'レースを縮小':'レースを拡大');
@@ -670,12 +672,23 @@
     function mode(value){
       ask.hidden=true;manual=value;clear();ui();
     }
+    function fitControls(){
+      if(dialog||dead||!host.isConnected)return;
+      const top=Math.max(0,document.getElementById('hdr')?.getBoundingClientRect().bottom||0)+3;
+      const bottom=Math.min(window.innerHeight,document.getElementById('taxiDock')?.getBoundingClientRect().top??Infinity)-3;
+      const box=shell.getBoundingClientRect();
+      // Only move the page in response to an explicit request for manual play.
+      if(box.height>bottom-top){enlarge();return;}
+      const shift=box.top<top?box.top-top:box.bottom>bottom?box.bottom-bottom:0;
+      if(shift)window.scrollBy({top:shift,behavior:'instant'});
+    }
     function close(){
       if(!dialog)return;
       const current=dialog;dialog=null;
       if(host.isConnected)host.append(shell);
       if(current.open)current.close?.();
       current.remove();
+      document.documentElement.classList.remove('tn-race-open');
       if(!dead){ui();resize();expand.focus({preventScroll:true});}
     }
     function enlarge(){
@@ -684,8 +697,9 @@
       dialog.id='tnRaceWide';
       dialog.setAttribute('aria-label','タクシーレース 拡大表示');
       dialog.append(shell);document.body.append(dialog);
+      document.documentElement.classList.add('tn-race-open');
       dialog.addEventListener('cancel',e=>{e.preventDefault();close();});
-      dialog.addEventListener('close',close);
+      dialog.addEventListener('close',e=>{if(e.target===dialog)close();});
       if(dialog.showModal)dialog.showModal();else dialog.setAttribute('open','');
       ui();resize();expand.focus({preventScroll:true});
     }
@@ -693,9 +707,9 @@
       const button=e.target.closest('button');if(!button)return;
       if(button===btn('auto')){mode(false);setPaused(false);}
       else if(button===btn('manual')&&!manual){
-        unwatch();ask.hidden=false;btn('start').focus({preventScroll:true});
+        unwatch();ask.hidden=false;fitControls();btn('start').focus({preventScroll:true});
       }else if(button===btn('back')){ask.hidden=true;ui();btn('manual').focus({preventScroll:true});}
-      else if(button===btn('start')){mode(true);setPaused(false);btn('manual').focus({preventScroll:true});}
+      else if(button===btn('start')){mode(true);setPaused(false);fitControls();btn('manual').focus({preventScroll:true});}
       else if(button===pause){ask.hidden=true;setPaused(!paused);}
       else if(button===expand)enlarge();
       else if(button===item&&manual&&!paused){sim.use();paint();}

@@ -1,0 +1,17 @@
+@supabase/supabase-js@2.120.1
+https://registry.npmjs.org/@supabase/supabase-js/-/supabase-js-2.120.1.tgz
+npm package integrity: sha512-l1a9R/CWyEzjoxhEiYOr80RnX2znPHOZBJetxDjOV/CqJx+O0KPLXY9plsahFL7rs0OgNYQB4gOfijDAL7x9QQ==
+Bundled browser file: package/dist/umd/supabase.js
+Local file: supabase-2.120.1.js (unmodified)
+SHA-256: cd6b2c20154d569a06b18f3e73493db0e2d59b2ae44dd8317a046a8613ca5246
+SRI: sha384-FwcSWLQVADltHPNUvAcFYVAWQOxfo21+ooyn1d4/w2k41CctUzs4Fn9o3nO11RE7
+See LICENSE.txt for package and dependency notices.
+
+To reproduce, run in a clean temporary directory:
+  npm pack --ignore-scripts @supabase/supabase-js@2.120.1
+  tar -xzf supabase-supabase-js-2.120.1.tgz package/dist/umd/supabase.js
+  sha256sum package/dist/umd/supabase.js
+
+For updates, review authentication and storage behavior in a browser,
+refresh the license notices, and update the versioned URL and integrity
+in index.html, login.html and admin.html together.

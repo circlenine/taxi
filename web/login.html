@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css?v=87dd15d34dbd">
-<link rel="stylesheet" href="login-guide.css?v=2a28bfcf97e3">
+<link rel="stylesheet" href="login-guide.css?v=b493f84bdd77">
 <link rel="stylesheet" href="header.css?v=705e6a1397a8">
 <link rel="stylesheet" href="shift.css?v=cfcd5840f2e7">
 <link rel="stylesheet" href="drive-polish.css?v=e1318154a4d8">
@@ -34,7 +34,7 @@
         <ol class="howlist">
           <li class="guide-write">
             <span class="rule-en" lang="en">One ride, one message.</span>
-            <p class="rule-ja">グループLINEからTAXINOTEへ記録。<wbr><span class="phrase"><b>1件1通</b>、項目ごとに改行。</span></p>
+            <p class="rule-ja"><span class="phrase">グループLINEに<b>1件ずつ</b>送信。</span><wbr><span class="phrase">下の例のように改行。</span></p>
             <figure class="chat-samples" aria-label="LINEの送信例。吹き出し1つが1通です。">
               <div class="chat-labels" aria-hidden="true"><span>乗車場所</span><span>発車時刻</span><span>運賃（円）</span><span>待ち時間</span><span>追加欄</span></div>
               <div class="chat-example"><span>通常</span><p class="chat-text">新地4<br>2315<br>3200<br>5分</p></div>
@@ -47,16 +47,17 @@
           </li>
           <li class="guide-tail">
             <span class="rule-en" lang="en">The last line matters.</span>
-            <p class="rule-ja"><b>バラシ</b>・<b>関空</b>は<wbr><span class="phrase">末尾に書く。</span></p>
-            <p class="rule-ja">別日は<wbr><span class="phrase">最終行に<b>月/日</b>のみ（「分」不要）。</span></p>
-            <p class="rule-ja">併記する場合も<wbr><b>日付は最終行</b>。</p>
-            <p class="guide-tip">12月13日分なら<b>12/13</b>と書く。<wbr>「分」は付けない。</p>
+            <p class="rule-ja"><span class="phrase">該当する場合は、</span><wbr><span class="phrase">最後の行に<b>バラシ</b>か<b>関空</b>。</span></p>
+            <p class="rule-ja"><span class="phrase">別の営業日は</span><wbr><span class="phrase">最後の行に<b>月/日</b>だけを書く。</span></p>
+            <p class="rule-ja"><span class="phrase">両方書くときは</span><wbr><span class="phrase"><b>日付を一番下</b>にする。</span></p>
+            <p class="guide-tip">12月13日分なら<b>12/13</b>と書く。「分」は付けない。</p>
           </li>
           <li class="guide-clock">
             <span class="rule-en" lang="en">The workday starts at 4 p.m.</span>
-            <p class="rule-ja">日付がなければ、<wbr><span class="phrase">LINEの<b>送信時刻</b>が基準。</span><br><b>16:00〜翌日15:59</b><span class="phrase">が同じ営業日。</span></p>
+            <p class="rule-ja"><span class="phrase">日付がなければ、</span><wbr><span class="phrase">LINEの<b>送信時刻</b>が基準。</span><br><b>16:00〜翌日15:59</b><span class="phrase">が同じ営業日。</span></p>
             <p class="shift-example"><span>12/14 16:00 〜 12/15 15:59</span><span>→ <b>12/14分</b></span></p>
-            <p class="rule-ja"><span class="phrase">※画面は朝7時切替（LINEとは別）。</span></p>
+            <p class="rule-ja"><span class="phrase">画面の営業曜日とイベントは</span><wbr><span class="phrase"><b>朝7時</b>に切り替わる。</span></p>
+            <p class="guide-tip">12月15日朝8時なら、画面は15日。日付を書かずにLINEで送ると、14日分の記録になる。</p>
           </li>
         </ol>
       </div>
@@ -96,12 +97,12 @@
   </div>
 </div>
 
-<script src="login-guide.js?v=111d791fba0d"></script>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="login-guide.js?v=7c5b2b3344d0"></script>
+<script src="vendor/supabase/supabase-2.120.1.js" integrity="sha384-FwcSWLQVADltHPNUvAcFYVAWQOxfo21+ooyn1d4/w2k41CctUzs4Fn9o3nO11RE7"></script>
 <script src="config.js?v=20261211-330d0bf8"></script>
-<script src="shared.js?v=882753f88a16"></script>
+<script src="shared.js?v=0f235901eefd"></script>
 <script src="shift.js?v=249d28edb44f"></script>
-<script src="login.js?v=0f4e7d3d33eb"></script>
+<script src="login.js?v=8b7763142aff"></script>
 <script src="drive-polish.js?v=5610b3573945"></script>
 </body>
 </html>

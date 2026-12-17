@@ -15,7 +15,7 @@ if (typeof db === 'undefined' || !db) {
 }
 
 function initLogin() {
-  const restore = new AbortController();
+  let restore = new AbortController();
   const notice = $('#msg');
   const waiting = '通信の回復後にログイン状態を再確認します。';
   function stopRestore() {
@@ -28,31 +28,43 @@ function initLogin() {
   if (rejectedAuthLink) {
     $('#msg').textContent = 'メールのリンクからはログインできません。登録済みのメールアドレスとパスワードを入力してください。';
   } else {
-    let running=false;
+    let running=null;
     const resume=async()=>{
-      if(running || restore.signal.aborted)return;
-      running=true;
+      const {signal}=restore;
+      if(running===signal || signal.aborted)return;
+      running=signal;
       try{
-        const result=await resumeSession_(()=>{notice.textContent=waiting;}, restore.signal);
-        if(restore.signal.aborted)return;
+        const result=await resumeSession_(()=>{notice.textContent=waiting;}, signal);
+        if(signal.aborted)return;
         if(notice.textContent===waiting)notice.textContent='';
         if(result?.data?.session?.user?.id){
           stopRestore();
           location.replace('/');
         }
       }catch(_){
-        if(!restore.signal.aborted)notice.textContent='ログイン状態を確認できませんでした。通信環境をご確認ください。';
-      }finally{running=false;}
+        if(!signal.aborted)notice.textContent=accountDenied_(_)
+          ? 'ログインの有効期限が切れたか、利用権限を確認できませんでした。もう一度ログインしてください。'
+          : 'ログイン状態を確認できませんでした。通信環境をご確認ください。';
+      }finally{if(running===signal)running=null;}
     };
     resume();
     window.addEventListener('pageshow',e=>{if(e.persisted)resume()});
+    window.addEventListener('online',resume);
+    window.addEventListener('storage',e=>{
+      if(e.key===sessionChangeKey_ && e.newValue==='changed')resume();
+    });
     document.addEventListener('visibilitychange',()=>{if(!document.hidden)resume()});
     db.auth.onAuthStateChange?.((event, current) => {
       if (!restore.signal.aborted && (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED') && current?.user?.id) {
         stopRestore();
         location.replace('/');
       }
-      if (event === 'SIGNED_OUT') {sessionHint_(false);stopRestore();}
+      if (event === 'SIGNED_OUT' && !restore.signal.aborted) {
+        sessionHint_(false);
+        stopRestore();
+        // Discard an old read, but allow a later login in another tab.
+        restore=new AbortController();
+      }
     });
   }
 
@@ -92,7 +104,7 @@ function initLogin() {
     }
     if (!await submit($('#go'), m, 'ログイン中…',
       () => db.auth.signInWithPassword({ email, password: pw }))) return;
-    sessionHint_(true);preferPersistentStorage_();
+    sessionHint_(true,true);preferPersistentStorage_();
     location.replace('/');
   }
   loginForm.addEventListener('submit', signIn);

@@ -38,9 +38,8 @@ const db = (() => {
     });
   } catch (error) {
     // 通信が切れた状態で認証ライブラリを取得できなかった場合。
-    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-      window.addEventListener('online', () => location.reload(), { once: true });
-    }
+    // A cellular handoff can fail the script request before the offline event.
+    window.addEventListener('online', () => location.reload(), { once: true });
     if (document.getElementById('loginGuide')) return null;
     document.body.innerHTML = '<div class="boot">台帳を読み込めませんでした。通信状況を確認してから、もう一度お試しください。<br><button type="button" class="mini" id="retryLoad">再読み込み</button></div>';
     document.getElementById('retryLoad').addEventListener('click', () => location.reload());
@@ -72,9 +71,16 @@ async function readWithTimeout_(request, ms = 15000){
 function temporaryAccountError_(error) {
   const status = Number(error?.status);
   if (status >= 400) return status === 408 || status === 429 || (status >= 500 && status < 600);
-  return status === 0 ||
+  return status === 0 || error?.isAcquireTimeout === true ||
+    error?.name === 'NavigatorLockAcquireTimeoutError' ||
     ['TimeoutError','AuthRetryableFetchError','NetworkError','AbortError'].includes(error?.name) ||
     /failed to fetch|load failed|network ?error|network request failed|fetch failed|timed? ?out/i.test(error?.message || '');
+}
+
+function accountDenied_(error) {
+  return [401,403].includes(Number(error?.status)) ||
+    ['session_not_found','session_expired','refresh_token_not_found','refresh_token_already_used',
+     'user_banned','user_not_found','bad_jwt','PGRST301','PGRST303'].includes(error?.code);
 }
 
 function waitForConnection_(ms, signal) {
@@ -84,16 +90,22 @@ function waitForConnection_(ms, signal) {
       clearTimeout(timer);
       window.removeEventListener('online', wake);
       window.removeEventListener('pageshow', wake);
+      window.removeEventListener('focus', wake);
       document.removeEventListener('visibilitychange', wake);
       signal?.removeEventListener('abort', finish);
       resolve();
     };
     const wake = () => {
-      if (!document.hidden && navigator.onLine !== false) finish();
+      if (!document.hidden && navigator.onLine !== false) return finish();
+      // Safari may miss "online" while suspended. Check only the local flag
+      // until connectivity returns. Do not poll a server while offline.
+      clearTimeout(timer);
+      if (!document.hidden) timer = setTimeout(wake, 30000);
     };
     if (signal?.aborted) return finish();
     window.addEventListener('online', wake);
     window.addEventListener('pageshow', wake);
+    window.addEventListener('focus', wake);
     document.addEventListener('visibilitychange', wake);
     signal?.addEventListener('abort', finish, {once:true});
     if (ms != null) timer = setTimeout(wake, ms);
@@ -110,12 +122,13 @@ async function readAccount_(request, pending, signal) {
       if (result.status != null && result.error.status == null) {
         const problem = new Error(result.error.message);
         problem.status = result.status;
+        problem.code = result.error.code;
         throw problem;
       }
       throw result.error;
     } catch (error) {
       if (signal?.aborted) return null;
-      if (typeof window === 'undefined' || !temporaryAccountError_(error)) throw error;
+      if (typeof window === 'undefined' || accountDenied_(error) || !temporaryAccountError_(error)) throw error;
       pending();
       // 通信断・非表示時は復帰を待つ。長時間の障害時は最短でも2分おき。
       const ms = delays[Math.min(attempt++, delays.length - 1)];
@@ -128,13 +141,20 @@ async function readAccount_(request, pending, signal) {
 // Supabase owns the only copy of the session. This marker contains no user
 // identifier or credential. It only allows a short settling period on resume.
 const sessionHintKey_='tn.session.seen.v1';
+const sessionChangeKey_='tn.session.change.v1';
 function hadSession_(){
   try{return localStorage.getItem(sessionHintKey_)==='1'}catch(_){return false}
 }
-function sessionHint_(active){
+function sessionHint_(active,interactive=false){
   try{
     if(active)localStorage.setItem(sessionHintKey_,'1');
     else localStorage.removeItem(sessionHintKey_);
+    // Signal an explicit change even if the previous account was signed in.
+    // No ID or credential is copied and no permanent change history is kept.
+    if(interactive){
+      localStorage.setItem(sessionChangeKey_,'changed');
+      localStorage.removeItem(sessionChangeKey_);
+    }
   }catch(_){}
 }
 function preferPersistentStorage_(){
@@ -172,31 +192,50 @@ function watchAccount_(id) {
     if (signedOut) { sessionHint_(false);location.replace('/login'); }
     else location.reload();
   }
-  db.auth.onAuthStateChange?.((event, current) => {
-    if (event === 'SIGNED_OUT') leave(true);
-    else if (current?.user && current.user.id !== id) leave(false);
+  window.addEventListener('storage',event=>{
+    // Fallback for browsers without BroadcastChannel or a suspended SDK.
+    if(event.key===null || (event.key===sessionChangeKey_ && event.newValue==='changed')) leave(false);
   });
   // iOS may suspend the page for hours. Ask the SDK to resume once; do not
   // perform a competing token rotation or replay a password from the page.
-  let activeCheck=false;
+  let activeCheck=false, scheduled=null;
   const resume=async()=>{
-    if(activeCheck || guard.signal.aborted || document.hidden || navigator.onLine===false)return;
+    if(!guard.profile || activeCheck || guard.signal.aborted || document.hidden || navigator.onLine===false)return;
     activeCheck=true;
     try{
       const current=await resumeSession_(()=>{},guard.signal);
       if(guard.signal.aborted)return;
       const next=current?.data?.session?.user;
       if(!next)return leave(true);
-      if(next.id!==id)return leave(false);
+      if(next.id!==id || !next.email || next.is_anonymous)return leave(false);
       // Recheck membership on foreground, including a changed or removed profile.
       const profile=await readAccount_(
-        ()=>db.from('profiles').select('id').eq('id',id).maybeSingle(),()=>{},guard.signal);
-      if(!guard.signal.aborted && profile && profile.data?.id!==id)leave(false);
+        ()=>db.from('profiles').select('id,is_admin').eq('id',id).maybeSingle(),()=>{},guard.signal);
+      if(guard.signal.aborted)return;
+      if(profile?.data?.id!==id || !!profile.data.is_admin!==!!guard.profile.is_admin)return leave(false);
+      // The profile read may have waited for a connection while another tab
+      // changed accounts. Check the SDK again without rotating tokens ourselves.
+      const final=await resumeSession_(()=>{},guard.signal);
+      if(guard.signal.aborted)return;
+      const user=final?.data?.session?.user;
+      if(!user)return leave(true);
+      if(user.id!==id || !user.email || user.is_anonymous)leave(false);
     }catch(e){
       // A denial must hide the old view. A transient read error is not a logout.
-      if(e?.status===401 || e?.status===403)leave(false);
+      if(accountDenied_(e))leave(false);
     }finally{activeCheck=false;}
   };
+  db.auth.onAuthStateChange?.((event, current) => {
+    if (event === 'SIGNED_OUT') return leave(true);
+    if (current?.user && (current.user.id !== id || current.user.is_anonymous)) return leave(false);
+    // Keep the SDK callback synchronous. Refreshing an active tab also checks
+    // membership when there was no background/foreground transition.
+    if(!guard.profile || guard.signal.aborted || activeCheck || scheduled!==null)return;
+    if(event==='TOKEN_REFRESHED' || event==='USER_UPDATED'){
+      scheduled=setTimeout(()=>{scheduled=null;resume();},0);
+    }
+  });
+  guard.signal.addEventListener('abort',()=>clearTimeout(scheduled),{once:true});
   document.addEventListener('visibilitychange',resume);
   window.addEventListener('online',resume);
   // 戻る操作で別の利用者の古い画面を表示しない。
@@ -253,25 +292,36 @@ async function requireLogin() {
         try {
           const {error}=await db.auth.signOut({scope:'local'});
           if(error) throw error;
-          location.replace('/login');
+          sessionHint_(false,true);
+          if(!guard.signal.aborted)location.replace('/login');
         } catch (_) { msg.textContent='ログアウトできませんでした。通信環境をご確認ください。'; }
       });
       host.append(msg,retry,exit);
       return null;
     }
+    guard.profile=profileResult.data;
     sessionHint_(true);preferPersistentStorage_();
-    return { session:active, user:active.user, profile:profileResult.data };
+    return { session:active, user:active.user, profile:profileResult.data, accountSignal:guard.signal };
   } catch (error) {
     if (guard?.signal.aborted) return null;
     const boot = document.getElementById('boot');
     if (boot) {
       boot.replaceChildren();
       const message = document.createElement('p');
-      message.textContent = 'アカウントを確認できませんでした。通信が戻ったら再読み込みしてください。';
+      const denied=accountDenied_(error);
+      message.textContent = denied
+        ? 'ログインの有効期限または利用権限を確認できませんでした。再読み込みしても解決しない場合は、ログインし直してください。'
+        : 'アカウントを確認できませんでした。通信が戻ったら再読み込みしてください。';
       const retry = document.createElement('button');
       retry.className = 'btn'; retry.type = 'button'; retry.textContent = '再読み込み';
       retry.addEventListener('click', () => location.reload());
       boot.append(message, retry);
+      if(denied){
+        const exit=document.createElement('button');
+        exit.type='button';exit.className='btn';exit.textContent='ログアウトしてログイン画面へ';
+        exit.addEventListener('click',event=>signOut(event));
+        boot.append(exit);
+      }
     }
     return null;
   }
@@ -286,7 +336,7 @@ async function signOut(event) {
   try {
     const { error } = await db.auth.signOut({scope:'local'});
     if (error) throw error;
-    if (typeof sessionHint_==='function')sessionHint_(false);
+    if (typeof sessionHint_==='function')sessionHint_(false,true);
     if (document.documentElement.style.visibility !== 'hidden') location.replace('/login');
   } catch (_) {
     window.alert('ログアウトが完了していません。通信状況を確認して、もう一度ログアウトしてください。');

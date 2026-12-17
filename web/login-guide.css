@@ -247,7 +247,7 @@ body[data-hand="l"] .rulebook-dialog .rulebook-head .howhead{grid-column:2;text-
 .rulebook .howlist .guide-tip{margin:.6em 0 0;font-size:.95em;text-wrap:pretty}
 #loginGuide .guide-tip{display:none}
 @media (min-height:800px) and (min-width:375px), (min-height:650px) and (min-width:700px){
-  .login-page:not([data-fit]) #loginGuide .guide-tip{display:block}
+  .login-page:not([data-fit]):not([data-basic]) #loginGuide .guide-tip{display:block}
 }
 @media (min-width:700px) and (min-height:730px){
   .login-page .login .box{margin-top:min(1vh,12px)}
@@ -312,4 +312,22 @@ body[data-hand="l"] .rulebook-dialog .rulebook-head .howhead {align-items:flex-e
   .login-page[data-fit="short"] #loginGuide .howlist{line-height:1.2}
   .login-page[data-fit="short"] #loginGuide .rulebook-head .howhead{font-size:18px}
   .login-page[data-fit="short"] #loginGuide .rulebook-head{padding-block:0}
+}
+/* Fit very short screens with an inline error, without hiding the explanation or preventing zoom. */
+@media(max-width:389px) and (max-height:550px) {
+  .login-page[data-fit="short"] .login .foot {display:none}
+  .login-page[data-fit="short"] .login {padding-block:2px;--gap:2px}
+  .login-page[data-fit="short"] #loginGuide {--rule-gap:2px}
+  .login-page[data-fit="short"] #loginGuide .howlist {line-height:1.27}
+  .login-page[data-fit="short"] #loginGuide .shift-example {margin:1px 0}
+}
+@media(max-width:305px) {
+  .login-page[data-fit="short"] .login .box>#signin {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;align-items:end}
+  .login-page[data-fit="short"] #signin .actions {display:contents}
+  .login-page[data-fit="short"] #signin label {font-size:.7rem}
+  .login-page[data-fit="short"] #signin .btn {font-size:.82rem;padding:3px 5px}
+  .login-page[data-fit="short"] #loginGuide {--type:.74rem;--sample:.74rem;padding-inline:9px 5px}
+  body[data-hand="l"].login-page[data-fit="short"] .login .box>#signin {grid-template-columns:auto minmax(0,1fr)}
+  body[data-hand="l"] #signin .grid {grid-column:2;grid-row:1}
+  body[data-hand="l"] #signin .btn {grid-column:1;grid-row:1}
 }

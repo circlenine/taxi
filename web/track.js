@@ -15,8 +15,9 @@
   }
   const image=d=>colors[d.id]||(['kai','pon'].includes(d.id)?'':sayFaceSrc(d.id,false));
   const look=d=>({...d,face:image(d)});
+  const own=()=>!!(key && ME?.user?.id && key===accountKey_('tn.garage.v1'));
   function read(preview) {
-    if(!saved || !driver)return null;
+    if(!saved || !driver || !own())return null;
     return {...engine.snapshot(saved,look(driver),level,cups,problem||'この端末のブラウザに保存',preview),canSave};
   }
   function lineup(){
@@ -28,24 +29,24 @@
     window.TNGarage.open(api,typeof section==='string'?section:'car');
   }
   const api={
-    read:()=>read(),preview:id=>read(id).driver,
+    read:()=>read(),preview:id=>read(id)?.driver,
     subscribe:fn=>{listeners.add(fn);return ()=>listeners.delete(fn)},
     act:(action,value)=>transact({action,value})
   };
   const event=()=>document.documentElement.classList.contains('tn-guiding');
   function finish(){
-    if(!saved || event() || (saved.daily.finishes && saved.daily.day===engine.dayAt(Date.now())))return;
+    if(!saved || !canSave || !own() || event() || (saved.daily.finishes && saved.daily.day===engine.dayAt(Date.now())))return;
     transact({finish:true});
   }
   function update(external=true){
-    if(!saved)return;
+    if(!saved || !own())return;
     if(race)race.update({drivers:lineup(),userId:driver.id});
     if(external)for(const fn of listeners)fn();
     headerPortrait();
   }
   function headerPortrait(){
     const img=document.querySelector('#hFace .facebox img.face');
-    if(!img || !driver || !saved || !window.TNArt)return;
+    if(!img || !driver || !saved || !own() || !window.TNArt)return;
     const face=img.closest('.facebox');
     if(engine.member(face.querySelector('.facen')?.textContent)?.id!==driver.id)return;
     const d=read().driver;
@@ -70,29 +71,53 @@
     const raw=localStorage.getItem(k);
     if(raw===null)return null;
     const s=JSON.parse(raw);
-    if(s?.version!==1 || !Number.isSafeInteger(s.points) || s.points<0 || !Array.isArray(s.seen) ||
-       !Array.isArray(s.owned) || !s.slots || !s.daily || !Array.isArray(s.daily.paid) || !Array.isArray(s.daily.spots) ||
-       !Number.isSafeInteger(s.top) || (s.plate&&!/^\d{1,4}$/.test(s.plate)))throw Error('Invalid garage');
+    const count=n=>Number.isSafeInteger(n)&&n>=0;
+    const strings=a=>Array.isArray(a)&&a.every(v=>typeof v==='string');
+    const date=s?.daily?.day;
+    if(s?.version!==1 || !count(s.points) || !strings(s.seen) || typeof s.ready!=='boolean' ||
+       !strings(s.owned) || !s.slots || typeof s.slots!=='object' || Array.isArray(s.slots) ||
+       !/^\d{4}-\d{2}-\d{2}$/.test(date) || new Date(date).toISOString().slice(0,10)!==date ||
+       !strings(s.daily.paid) || !strings(s.daily.spots) || !count(s.daily.rides) ||
+       !count(s.daily.wait) || !count(s.daily.finishes) || !count(s.top) ||
+       (s.plate&&!/^\d{1,4}$/.test(s.plate)))throw Error('Invalid garage');
     return s;
   }
   // Always re-read under the origin lock. One storage write commits draws, expenses
   // and the deduplication index together. Never overwrite a damaged save with zeros.
   function transact({action,value,rows,finish=false}={}){
     const k=key;
+    const expected=action && saved;
     const work=()=>{
       if(!k || key!==k || !ME?.user?.id || k!==accountKey_('tn.garage.v1'))return unable('再読み込みしてください。');
       if(action && event())return unable('見学中はポイントを使えません。');
+      let result,bonus;
       try{
         let s=readState(k);
         const before=s&&JSON.stringify(s);
         if(!s && (!rows || saved?.ready))throw Error('Storage no longer available');
+        // A different tab may have spent points or changed the selected part
+        // while this click was waiting for the lock. Do not toggle it back.
+        const stale=action && (!expected || !canSave || s.points!==expected.points ||
+          s.plate!==expected.plate || JSON.stringify(s.slots)!==JSON.stringify(expected.slots) ||
+          JSON.stringify(s.owned)!==JSON.stringify(expected.owned));
         const now=Date.now();
         if(!s)s=engine.initial(level,now);
-        const bonus=engine.advance(s,rows,level,now,finish);
-        const result=action?engine.act(s,cups,action,value):{ok:true};
+        bonus=engine.advance(s,rows,level,now,finish);
+        result=stale?unable('別の画面で変更されました。残高と装備を確認してください。'):
+          action?engine.act(s,cups,action,value):{ok:true};
+        if(!Number.isSafeInteger(s.points) || s.points<0)throw Error('Invalid balance');
         const raw=JSON.stringify(s);
         if(raw!==before)localStorage.setItem(k,raw);
         saved=s;canSave=true;problem='';
+      }catch(_){
+        canSave=false;problem=noSave;
+        if(!saved)saved=engine.initial(level,Date.now());
+        try{update(true);}catch(_){}
+        return unable(noSave);
+      }
+      // UI failures after persistence must never make a successful spend look
+      // like it failed and encourage the user to repeat the purchase.
+      try{
         update(!action);
         const pts=bonus.rides+bonus.level+bonus.quests;
         if(pts && !event()){
@@ -104,13 +129,8 @@
             notice.timer=setTimeout(()=>{notice.hidden=true},4200);
           }
         }
-        return result;
-      }catch(_){
-        canSave=false;problem=noSave;
-        if(!saved)saved=engine.initial(level,Date.now());
-        update(true);
-        return unable(noSave);
-      }
+      }catch(_){}
+      return result;
     };
     if(navigator.locks?.request)return navigator.locks.request(k,work).catch(()=>unable(noSave));
     return Promise.resolve().then(work);
@@ -122,7 +142,9 @@
     syncing=true;
     try{
       if(k!==key){
-        key=k;saved=null;driver=human();
+        window.TNGarage?.close();
+        race?.destroy();race=null;host=null;
+        key=k;saved=null;driver=human();canSave=false;problem='';
         for(const c of engine.crew)window.tnPortrait?.(c.id)?.then(url=>{
           if(url){colors[c.id]=url;if(saved)update(false);}
         });
@@ -150,7 +172,7 @@
       fresh.replaceWith(host);return;
     }
     host=fresh;
-    if(!saved || !window.TNRace || !window.TNArt)return;
+    if(!saved || !own() || !window.TNRace || !window.TNArt)return;
     try {
       race=window.TNRace.mount(host,{drivers:lineup(),userId:driver.id,openGarage,onFinish:finish,paused:funOff()});
     } catch(_){
@@ -166,7 +188,7 @@
     paint();return value;
   };
   window.addEventListener('storage',e=>{
-    if(!key || e.key!==key && e.key!==null)return;
+    if(!own() || e.key!==key && e.key!==null)return;
     try{
       const next=readState(key);
       if(!next)throw Error();

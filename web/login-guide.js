@@ -2,7 +2,7 @@
 (() => {
   const open = document.getElementById('guideOpen');
   const dialog = document.getElementById('guideDialog');
-  if (typeof dialog.showModal !== 'function') return;
+  if (!open || typeof dialog?.showModal !== 'function') return;
 
   const expanded = document.getElementById('expandedRules');
   const list = document.querySelector('#guideScroll ol');
@@ -11,6 +11,11 @@
   open.addEventListener('click', () => {
     dialog.showModal();
     expanded.scrollTop = 0;
+  });
+  // Close inside the document even if the browser blocks form submission.
+  document.getElementById('guideClose')?.addEventListener('click', event => {
+    event.preventDefault();
+    dialog.close();
   });
   dialog.addEventListener('close', () => open.focus({preventScroll:true}));
 })();
@@ -24,9 +29,13 @@
   function fit() {
     pending = 0;
     delete page.dataset.fit;
+    delete page.dataset.basic;
     const height = document.documentElement.clientHeight;
     const fits = () => layout.getBoundingClientRect().height <= height + .25 &&
       document.documentElement.scrollHeight <= height;
+    if (fits()) return;
+    // Keep comfortable type and full-width fields before trying smaller layouts.
+    page.dataset.basic = '';
     if (fits()) return;
     page.dataset.fit = 'compact';
     if (!fits()) page.dataset.fit = 'short';

@@ -152,7 +152,8 @@ test('resume after a suspended tab coalesces events and refreshes profile',async
  f.document.hidden=true;f.document.send('visibilitychange');await tick();assert.equal(f.counts.session,2);
  f.document.hidden=false;f.document.send('visibilitychange');f.window.send('online');await tick();
  assert.equal(f.counts.session,3);f.fire(1200);await tick();
- assert.equal(f.counts.session,4);assert.equal(f.counts.profile,2);assert.equal(f.counts.submit,0);assert.deepEqual(f.routes,[]);
+ /* Includes the post-profile identity check. */
+ assert.equal(f.counts.session,5);assert.equal(f.counts.profile,2);assert.equal(f.counts.submit,0);assert.deepEqual(f.routes,[]);
 });
 test('on foreground a removed profile or changed account never reuses the old view',async()=>{
  const f=fixture({profiles:[profile,{data:null}]});await f.result;
@@ -170,4 +171,77 @@ test('login page automatically resumes after fast refresh, never resends a passw
 test('manual logout affects only this session across its tabs',async()=>{
  let scope;const f=logoutFixture(async opts=>{scope=opts.scope;return {error:null}});
  await f.click();assert.equal(scope,'local');assert.deepEqual(f.routes,['/login']);
+});
+
+test('lost online event after a network change recovers without offline requests',async()=>{
+ const f=fixture({sessions:[offline,saved]});f.navigator.onLine=false;
+ await tick();f.fire(1200);await tick();f.fire(30000);await tick();
+ assert.equal(f.counts.session,1);assert.equal(f.counts.profile,0);
+ f.navigator.onLine=true;f.fire(30000);
+ assert.ok(await f.result);assert.equal(f.counts.profile,1);
+ assert.equal(f.counts.logout,0);assert.equal(f.timers.size,0);
+});
+test('foreground focus wakes a lost connection without submitting credentials',async()=>{
+ const f=fixture({login:true,sessions:[offline,saved]});f.navigator.onLine=false;
+ await tick();f.fire(1200);await tick();
+ f.navigator.onLine=true;f.window.send('focus');await tick();
+ assert.deepEqual(f.routes,['/']);assert.equal(f.counts.submit,0);assert.equal(f.timers.size,0);
+});
+test('a contended SDK session lock recovers through the read queue',async()=>{
+ for(const err of [{isAcquireTimeout:true},{name:'NavigatorLockAcquireTimeoutError'}]){
+  const f=fixture({sessions:[{error:err},saved]});await tick();f.fire(1200);
+  assert.ok(await f.result);assert.equal(f.counts.session,3);
+  assert.equal(f.counts.submit,0);assert.equal(f.counts.logout,0);
+ }
+});
+test('refresh refusal is not retried as a transport failure or forcibly signed out',async()=>{
+ const f=fixture({sessions:[{status:0,error:{code:'session_not_found',message:'Load failed'}}]});
+ assert.equal(await f.result,null);assert.equal(f.counts.session,1);
+ assert.equal(f.timers.size,0);assert.equal(f.counts.logout,0);
+ assert.match(f.ids.boot.children[0].textContent,/利用権限/);
+ assert.match(f.ids.boot.children[2].textContent,/ログアウト/);
+});
+test('a role change on a token refresh hides admin content before navigation',async()=>{
+ const f=fixture({profiles:[{data:{id:'first',is_admin:true}},profile]});
+ const access=await f.result;
+ f.auth('TOKEN_REFRESHED',{user});f.auth('TOKEN_REFRESHED',{user});
+ assert.equal(f.counts.profile,1);assert.equal(f.timers.size,1);
+ f.fire(0);await tick();assert.equal(f.counts.profile,2);
+ assert.equal(access.accountSignal.aborted,true);
+ assert.equal(f.document.documentElement.style.visibility,'hidden');assert.deepEqual(f.routes,['reload']);
+});
+test('revocation while waiting for the connection cancels the old view',async()=>{
+ const f=fixture({profiles:[profile,offline,{status:401,error:{message:'Denied'}}]});
+ const access=await f.result;f.window.send('online');await tick();
+ f.window.send('online');await tick();assert.equal(access.accountSignal.aborted,true);
+ assert.deepEqual(f.routes,['reload']);assert.equal(f.counts.logout,0);assert.equal(f.timers.size,0);
+});
+test('an account switch without a broadcast during a slow foreground check is caught',async()=>{
+ const other={data:{session:{user:{id:'second',email:'second@example.invalid'}}}};
+ const f=fixture({profiles:[profile,busy,profile],sessions:[saved,saved,saved,other]});
+ const access=await f.result;f.window.send('online');await tick();
+ f.fire(1200);await tick();
+ assert.deepEqual(f.routes,['reload']);assert.equal(access.accountSignal.aborted,true);
+});
+test('storage signal invalidates a stale tab even without an auth event',async()=>{
+ for(const ev of [{key:'tn.session.change.v1',newValue:'changed'},{key:null}]){
+  const f=fixture();const access=await f.result;
+  f.window.send('storage',{key:'unrelated'});assert.equal(access.accountSignal.aborted,false);
+  f.window.send('storage',ev);f.window.send('storage',ev);
+  assert.equal(access.accountSignal.aborted,true);assert.deepEqual(f.routes,['reload']);
+ }
+});
+test('login page rechecks a cross-tab signal but respects a user typing',async()=>{
+ const ev={key:'tn.session.change.v1',newValue:'changed'};
+ const f=fixture({login:true,sessions:[blank,saved]});await tick();
+ f.window.send('storage',ev);await tick();assert.deepEqual(f.routes,['/']);assert.equal(f.counts.submit,0);
+ const g=fixture({login:true,sessions:[blank,saved]});await tick();
+ g.ids.signin.send('input');g.window.send('storage',ev);await tick();
+ assert.equal(g.counts.session,1);assert.deepEqual(g.routes,[]);
+});
+test('a login page can follow a new sign-in after discarding a delayed pre-logout read',async()=>{
+ let release;
+ const f=fixture({login:true,sessions:[new Promise(resolve=>release=resolve),saved]});
+ f.auth('SIGNED_OUT',null);release(saved);await tick();assert.deepEqual(f.routes,[]);
+ f.auth('SIGNED_IN',{user});await tick();assert.deepEqual(f.routes,['/']);assert.equal(f.counts.submit,0);
 });

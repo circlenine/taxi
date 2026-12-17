@@ -3,7 +3,7 @@ header#hdr {--bar-height:66px}
 header#hdr .hmain,body.sc header#hdr .hmain{
   grid-template-columns:max-content minmax(0,1fr) 46px;
   grid-template-areas:"logo face level" "clock face help";
-  grid-template-rows:24px 40px;
+  grid-template-rows:20px 44px;
   padding:1px max(5px,env(safe-area-inset-right)) 1px max(5px,env(safe-area-inset-left));
   gap:0 4px;align-items:center;transition:none
 }
@@ -31,9 +31,9 @@ header#hdr .hmain .lvchip,header#hdr .hmain .hbtn{
   box-sizing:border-box;min-width:0;width:100%;touch-action:manipulation;line-height:1;letter-spacing:0;
   font-family:system-ui,sans-serif;display:flex;align-items:center;justify-content:center;margin:0;padding:0
 }
-header#hdr .hmain #lvChip{height:24px;color:#ffdf92;background:none;box-shadow:none;border:0;font-size:12px;font-weight:800;font-variant-numeric:tabular-nums}
+header#hdr .hmain #lvChip{height:20px;min-height:20px;color:#ffdf92;background:none;box-shadow:none;border:0;font-size:12px;font-weight:800;font-variant-numeric:tabular-nums}
 header#hdr .hmain #lvChip[hidden]{display:none}
-header#hdr .hmain .hbtn{height:39px;min-height:39px;border:1px solid #536782;border-radius:11px;
+header#hdr .hmain .hbtn{height:44px;min-height:44px;border:1px solid #536782;border-radius:11px;
   font-weight:800;font-size:21px;background:linear-gradient(#283c50,#1a283b);color:#fff;align-self:start;box-shadow:inset 0 1px #ffffff13}
 header#hdr .hmain .hbtn:active{background:#39576b}
 header#hdr .hmain button:focus-visible{outline:2px solid #90efff;outline-offset:-2px}

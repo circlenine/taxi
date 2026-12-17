@@ -42,3 +42,56 @@ body[data-hand=l] .tnrx .tnrx-ask div{flex-direction:row-reverse}
  .tnrx .tnrx-toolbar button{font-size:12px;padding:2px 3px}
  .tnrx .tnrx-pad button{padding:2px}
 }
+/* On short screens keep the steering buttons in the same frame as the
+   track. The dock and header are measured by the app, including safe areas. */
+@media (min-width:480px) and (max-height:540px){
+  #tnRace .tnrx,#tnRaceWide .tnrx{
+    --rx-side:106px;
+    --rx-height:clamp(146px,calc(100vh - var(--topH,66px) - var(--dockSpace,86px) - 20px),274px);
+    display:grid;grid-template-columns:minmax(0,1fr) var(--rx-side);
+    grid-template-rows:1fr 1fr;grid-template-areas:"road tools" "road tools";
+    height:var(--rx-height);
+  }
+  @supports (height:100dvh){
+    #tnRace .tnrx{--rx-height:clamp(146px,calc(100dvh - var(--topH,66px) - var(--dockSpace,86px) - 20px),274px)}
+  }
+  #tnRace .tnrx{
+    box-sizing:border-box;
+    padding-left:max(0px,calc(env(safe-area-inset-left,0px) - 12px));
+    padding-right:max(0px,calc(env(safe-area-inset-right,0px) - 12px))
+  }
+  #tnRaceWide .tnrx{
+    height:100%;max-height:485px;min-height:158px;
+  }
+  #tnRace .tnrx[data-manual],#tnRaceWide .tnrx[data-manual]{
+    --rx-side:clamp(170px,24vw,224px);
+    grid-template-areas:"road tools" "road pad"
+  }
+  body[data-hand=l] :is(#tnRace,#tnRaceWide) .tnrx{
+    grid-template-columns:var(--rx-side) minmax(0,1fr);
+    grid-template-areas:"tools road" "tools road"
+  }
+  body[data-hand=l] :is(#tnRace,#tnRaceWide) .tnrx[data-manual]{grid-template-areas:"tools road" "pad road"}
+  :is(#tnRace,#tnRaceWide) .tnrx .tnrx-stage{grid-area:road;height:100%;min-height:0;min-width:0}
+  .tnrx .tnrx-toolbar,.tnrx .tnrx-pad{
+    grid-area:tools;align-items:stretch;min-width:0;min-height:0;margin:0;padding:4px;gap:4px;
+    grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(3,1fr)
+  }
+  .tnrx .tnrx-toolbar>div,.tnrx .tnrx-toolbar [data-race-garage]{grid-column:1/-1}
+  .tnrx[data-manual] .tnrx-toolbar,.tnrx .tnrx-pad{
+    grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr))
+  }
+  .tnrx[data-manual] .tnrx-toolbar{padding-bottom:2px}
+  .tnrx[data-manual] .tnrx-toolbar>div{grid-column:span 2}
+  .tnrx .tnrx-pad{grid-area:pad;padding-top:2px}
+  .tnrx .tnrx-pad [data-race-key=brake]{grid-column:span 2}
+  .tnrx .tnrx-pad [data-race-item]{grid-column:1/-1}
+  :is(#tnRace,#tnRaceWide) .tnrx button{min-height:0;padding:1px}
+  :is(#tnRace,#tnRaceWide) .tnrx-ask button{min-height:41px}
+  .tnrx .tnrx-ask{gap:3px;padding-block:2px}
+}
+@media (min-width:480px) and (max-height:330px){
+  #tnRace .tnrx[data-manual]{min-height:158px}
+}
+body[data-hand=l] .tnrx .tnrx-ask div button+button{margin-inline-start:0}
+html.tn-race-open{overflow:hidden;overscroll-behavior:none}
