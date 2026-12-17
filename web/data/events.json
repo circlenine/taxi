@@ -1,164 +1,6 @@
 {
- "at": "2026-12-17 00:23",
+ "at": "2026-12-17 15:08",
  "days": [
-  {
-   "d": "2026-12-16",
-   "list": [
-    {
-     "v": "パナソニックスタジアム",
-     "t": "2026/27シーズン明治安田J1リーグ ガンバ大阪 VS 柏レイソル",
-     "k": "event",
-     "s": "19:00",
-     "e": "21:00",
-     "g": true,
-     "sk": "",
-     "ek": "",
-     "a": "",
-     "r": "",
-     "u": "https://suitacityfootballstadium.jp/schedule/",
-     "al": [],
-     "au": "20代から50代が中心で、男性が約6割、女性が4割。",
-     "kn": "新監督体制で攻撃的なパスサッカーへの転換が期待されています。今季補強した新戦力の連携が勝敗の鍵を握るでしょう。",
-     "av": "柏レイソルとの過去の対戦における守備のミスや、苦手意識に関する話題。",
-     "cap": 0
-    },
-    {
-     "v": "インテックス大阪 5号館",
-     "t": "にじさんじ（搬入（初日））　📅 公演は 12/19 から2日間［コンサート］",
-     "k": "hanyu",
-     "s": "",
-     "e": "",
-     "g": false,
-     "sk": "",
-     "ek": "",
-     "a": "",
-     "r": "",
-     "u": "https://onetoone-jp.com/schedule.php",
-     "al": [
-      {
-       "l": "name",
-       "u": "",
-       "n": "にじさんじ"
-      },
-      {
-       "l": "公式サイト",
-       "u": "https://nijisanji.ichikara.co.jp/"
-      },
-      {
-       "l": "X",
-       "u": "https://x.com/nijisanji_app"
-      },
-      {
-       "l": "Instagram",
-       "u": "https://www.instagram.com/nijisanji_en/"
-      },
-      {
-       "l": "YouTube",
-       "u": "https://www.youtube.com/channel/UCX7YkU9nEeaoZbkVLVajcMg"
-      }
-     ],
-     "au": "10代から20代が中心で、男女比は女性がやや多め。",
-     "kn": "今回はバーチャルライバーたちが一堂に会する大型コンサートです。最新のAR技術を駆使したステージ演出が見どころです。",
-     "av": "特定のライバーの卒業や活動休止に関する話題は避けましょう。",
-     "cap": 0
-    },
-    {
-     "v": "Zepp Osaka Bayside",
-     "t": "CHOI集会 〜ごちそうさま〜 全国!? Zeppツアー in クリスマス 2026",
-     "k": "event",
-     "s": "17:00",
-     "e": "19:30",
-     "g": true,
-     "sk": "開演",
-     "ek": "",
-     "a": "",
-     "r": "📅 2日中の最終日",
-     "u": "https://www.zepp.co.jp/hall/osakabayside/schedule/",
-     "al": [],
-     "au": "",
-     "kn": "",
-     "av": "",
-     "cap": 2882
-    },
-    {
-     "v": "フェスティバルホール",
-     "t": "大阪芸術大学 特別演奏会2026",
-     "k": "event",
-     "s": "18:30",
-     "e": "21:00",
-     "g": true,
-     "sk": "開演",
-     "ek": "",
-     "a": "",
-     "r": "",
-     "u": "https://www.festivalhall.jp/events/list/2026/12/",
-     "al": [],
-     "au": "",
-     "kn": "",
-     "av": "",
-     "cap": 2700
-    },
-    {
-     "v": "Zepp Namba",
-     "t": "CHANMINA New Album「LEGEND」Release Party",
-     "k": "event",
-     "s": "18:00",
-     "e": "20:00",
-     "g": true,
-     "sk": "開演",
-     "ek": "",
-     "a": "",
-     "r": "",
-     "u": "https://www.zepp.co.jp/hall/namba/schedule/",
-     "al": [],
-     "au": "10代後半から20代が中心で、女性比率が非常に高いのが特徴です。",
-     "kn": "今回のイベントは、約4年ぶりとなる待望のアルバム「LEGEND」のリリースを記念したものです。",
-     "av": "",
-     "cap": 2200
-    },
-    {
-     "v": "舞洲アリーナ",
-     "t": "大阪エヴェッサ（バスケ）",
-     "k": "event",
-     "s": "19:05",
-     "e": "21:05",
-     "g": true,
-     "sk": "",
-     "ek": "",
-     "a": "",
-     "r": "",
-     "u": "https://www.evessa.com/schedule/",
-     "al": [
-      {
-       "l": "name",
-       "u": "",
-       "n": "大阪エヴェッサ"
-      },
-      {
-       "l": "公式サイト",
-       "u": "http://www.evessa.com/"
-      },
-      {
-       "l": "X",
-       "u": "https://x.com/osakaevessa"
-      },
-      {
-       "l": "Instagram",
-       "u": "https://www.instagram.com/osaka_evessa/"
-      },
-      {
-       "l": "YouTube",
-       "u": "https://www.youtube.com/channel/UCPytCQcUxSYcKzMrZs552Dw"
-      }
-     ],
-     "au": "20代から50代、男女比は半々程度。家族連れも多いです。",
-     "kn": "今シーズンは新加入の選手たちが躍動し、チームの攻撃力が格段に上がっています。",
-     "av": "現在苦戦している直近の試合結果については触れないほうが無難です。",
-     "cap": 7000
-    }
-   ],
-   "last": true
-  },
   {
    "d": "2026-12-17",
    "list": [
@@ -181,64 +23,6 @@
      "cap": 16000
     },
     {
-     "v": "京セラドーム大阪",
-     "t": "LE SSERAFIM（搬入（初日））　📅 公演は 12/19 から2日間［コンサート］",
-     "k": "hanyu",
-     "s": "",
-     "e": "",
-     "g": false,
-     "sk": "",
-     "ek": "",
-     "a": "",
-     "r": "",
-     "u": "https://onetoone-jp.com/schedule.php",
-     "al": [
-      {
-       "l": "name",
-       "u": "",
-       "n": "LE SSERAFIM"
-      },
-      {
-       "l": "公式サイト",
-       "u": "https://le-sserafim.com"
-      },
-      {
-       "l": "X",
-       "u": "https://x.com/le_sserafim"
-      },
-      {
-       "l": "Instagram",
-       "u": "https://www.instagram.com/le_sserafim/"
-      },
-      {
-       "l": "YouTube",
-       "u": "https://www.youtube.com/channel/UCs-QBT4qkj_YiQw1ZntDO3g"
-      }
-     ],
-     "au": "10代から20代の女性が中心で、男性ファンも増えています。",
-     "kn": "最新曲の「CRAZY」のダンスがSNSで大流行しています。今回の公演は日本でのツアーファイナルにあたります。",
-     "av": "過去のメンバー脱退に関する話題は避けましょう。",
-     "cap": 36000
-    },
-    {
-     "v": "Zepp Osaka Bayside",
-     "t": "A Perfect Circleplus Special Guest PUSCIFER",
-     "k": "event",
-     "s": "19:00",
-     "e": "21:00",
-     "g": true,
-     "sk": "開演",
-     "ek": "",
-     "a": "",
-     "r": "",
-     "u": "https://www.zepp.co.jp/hall/osakabayside/schedule/",
-     "al": [],
-     "au": "30代から50代が中心で、男女比は6:4程度。",
-     "kn": "ボーカルのメイナードが率いる2つのバンドが共演する非常に貴重なツアーです。最新のアルバム制作や、二つのバンドを行き来するステージ構成が話題です。",
-     "av": "",
-     "cap": 2882
-    },
-    {
      "v": "インテックス大阪 5号館",
      "t": "にじさんじ（搬入（初日））　📅 公演は 12/19 から2日間［コンサート］",
      "k": "hanyu",
@@ -276,24 +60,6 @@
      "au": "10代から20代が中心で、男女比は女性がやや多め。",
      "kn": "今回はバーチャルライバーたちが一堂に会する大型コンサートです。最新のAR技術を駆使したステージ演出が見どころです。",
      "av": "特定のライバーの卒業や活動休止に関する話題は避けましょう。",
-     "cap": 0
-    },
-    {
-     "v": "クールジャパンパーク大阪 WWホール",
-     "t": "ミュージカル「HUNGER』（搬入（初日））　📅 公演は 12/19 から2日間［舞台］",
-     "k": "hanyu",
-     "s": "",
-     "e": "",
-     "g": false,
-     "sk": "",
-     "ek": "",
-     "a": "",
-     "r": "",
-     "u": "https://onetoone-jp.com/schedule.php",
-     "al": [],
-     "au": "20代から40代が中心で、女性の比率が8割程度と推測されます。",
-     "kn": "韓国で話題となった作品の日本初演であり、豪華キャストの共演が注目されています。",
-     "av": "",
      "cap": 0
     },
     {
@@ -333,6 +99,24 @@
      "cap": 2700
     },
     {
+     "v": "Zepp Osaka Bayside",
+     "t": "A Perfect Circleplus Special Guest PUSCIFER",
+     "k": "event",
+     "s": "19:00",
+     "e": "21:00",
+     "g": true,
+     "sk": "開演",
+     "ek": "",
+     "a": "",
+     "r": "",
+     "u": "https://www.zepp.co.jp/hall/osakabayside/schedule/",
+     "al": [],
+     "au": "30代から50代が中心で、男女比は6:4程度。",
+     "kn": "ボーカルのメイナードが率いる2つのバンドが共演する非常に貴重なツアーです。最新のアルバム制作や、二つのバンドを行き来するステージ構成が話題です。",
+     "av": "",
+     "cap": 2882
+    },
+    {
      "v": "フェニーチェ堺",
      "t": "沢田蒼梧ピアノリサイタル",
      "k": "event",
@@ -355,6 +139,42 @@
   {
    "d": "2026-12-18",
    "list": [
+    {
+     "v": "大阪城ホール",
+     "t": "コブクロ（搬入（初日））　📅 公演は 12/19［コンサート］",
+     "k": "hanyu",
+     "s": "",
+     "e": "",
+     "g": false,
+     "sk": "",
+     "ek": "",
+     "a": "",
+     "r": "",
+     "u": "https://onetoone-jp.com/schedule.php",
+     "al": [
+      {
+       "l": "name",
+       "u": "",
+       "n": "コブクロ"
+      },
+      {
+       "l": "公式サイト",
+       "u": "http://kobukuro.com/"
+      },
+      {
+       "l": "X",
+       "u": "https://x.com/TeamKobukuro"
+      },
+      {
+       "l": "YouTube",
+       "u": "https://www.youtube.com/channel/UC73Cla79COot99ltD8wuH0w"
+      }
+     ],
+     "au": "30代から50代が中心で、女性の比率がやや高い傾向です。",
+     "kn": "今年で結成25周年を迎え、ファン待望の大阪公演となります。",
+     "av": "",
+     "cap": 16000
+    },
     {
      "v": "Zepp Osaka Bayside",
      "t": "ゲスの極み乙女 TOUR 2026「おかしなダンス」",
@@ -394,82 +214,6 @@
      "kn": "川谷絵音の独創的な歌詞やジャンルにとらわれない楽曲の世界観が、ファンの間で絶大な支持を得ています。",
      "av": "メンバーの過去の脱退騒動や、私生活に関するスキャンダルは避けるのが無難です。",
      "cap": 2882
-    },
-    {
-     "v": "大阪城ホール",
-     "t": "コブクロ（搬入（初日））　📅 公演は 12/19［コンサート］",
-     "k": "hanyu",
-     "s": "",
-     "e": "",
-     "g": false,
-     "sk": "",
-     "ek": "",
-     "a": "",
-     "r": "",
-     "u": "https://onetoone-jp.com/schedule.php",
-     "al": [
-      {
-       "l": "name",
-       "u": "",
-       "n": "コブクロ"
-      },
-      {
-       "l": "公式サイト",
-       "u": "http://kobukuro.com/"
-      },
-      {
-       "l": "X",
-       "u": "https://x.com/TeamKobukuro"
-      },
-      {
-       "l": "YouTube",
-       "u": "https://www.youtube.com/channel/UC73Cla79COot99ltD8wuH0w"
-      }
-     ],
-     "au": "30代から50代が中心で、女性の比率がやや高い傾向です。",
-     "kn": "今年で結成25周年を迎え、ファン待望の大阪公演となります。",
-     "av": "",
-     "cap": 16000
-    },
-    {
-     "v": "京セラドーム大阪",
-     "t": "LE SSERAFIM（搬入（初日））　📅 公演は 12/19 から2日間［コンサート］",
-     "k": "hanyu",
-     "s": "",
-     "e": "",
-     "g": false,
-     "sk": "",
-     "ek": "",
-     "a": "",
-     "r": "",
-     "u": "https://onetoone-jp.com/schedule.php",
-     "al": [
-      {
-       "l": "name",
-       "u": "",
-       "n": "LE SSERAFIM"
-      },
-      {
-       "l": "公式サイト",
-       "u": "https://le-sserafim.com"
-      },
-      {
-       "l": "X",
-       "u": "https://x.com/le_sserafim"
-      },
-      {
-       "l": "Instagram",
-       "u": "https://www.instagram.com/le_sserafim/"
-      },
-      {
-       "l": "YouTube",
-       "u": "https://www.youtube.com/channel/UCs-QBT4qkj_YiQw1ZntDO3g"
-      }
-     ],
-     "au": "10代から20代の女性が中心で、男性ファンも増えています。",
-     "kn": "最新曲の「CRAZY」のダンスがSNSで大流行しています。今回の公演は日本でのツアーファイナルにあたります。",
-     "av": "過去のメンバー脱退に関する話題は避けましょう。",
-     "cap": 36000
     },
     {
      "v": "インテックス大阪 5号館",
@@ -528,24 +272,6 @@
      "kn": "主演の元乃木坂46・高山一実さんの小説を原作とした、冬の切ない青春物語です。",
      "av": "",
      "cap": 910
-    },
-    {
-     "v": "クールジャパンパーク大阪 WWホール",
-     "t": "ミュージカル「HUNGER』（搬入（初日））　📅 公演は 12/19 から2日間［舞台］",
-     "k": "hanyu",
-     "s": "",
-     "e": "",
-     "g": false,
-     "sk": "",
-     "ek": "",
-     "a": "",
-     "r": "",
-     "u": "https://onetoone-jp.com/schedule.php",
-     "al": [],
-     "au": "20代から40代が中心で、女性の比率が8割程度と推測されます。",
-     "kn": "韓国で話題となった作品の日本初演であり、豪華キャストの共演が注目されています。",
-     "av": "",
-     "cap": 0
     },
     {
      "v": "インテックス大阪",
