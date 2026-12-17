@@ -177,7 +177,8 @@ run('all six local profiles show the selected rear plate, face accessories, rank
       await p.evaluate(()=>{
         const k=accountKey_('tn.garage.v1');
         const s=JSON.parse(localStorage.getItem(k));
-        TNCrew.act(s,[],'buy','hat-1');TNCrew.act(s,[],'buy','paint-2');
+        s.owned.push('hat-1');
+        TNCrew.act(s,[],'equip','hat-1');TNCrew.act(s,[],'equip','paint-2');
         localStorage.setItem(k,JSON.stringify(s));
         window.dispatchEvent(new StorageEvent('storage',{key:k}));
       });

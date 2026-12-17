@@ -35,23 +35,28 @@ test('07:00 JST daily rollover and repeat finish protection',()=>{
  assert.equal(s.points,10030);c.advance(s,null,8,now+1000,true);assert.equal(s.points,10060);
  assert.equal(s.daily.day,'2026-12-17');c.advance(s,null,8,now,true);assert.equal(s.points,10060);
 });
-test('all catalog entries are reachable at the stated rarity; duplicates are refunded once',()=>{
+test('all paid draws are reachable at the stated rarity; duplicates are refunded once',()=>{
  const s=start(), seen=new Set();
  for(let i=0;i<100;i++)for(let j=0;j<100;j++){
   const vals=[(i+.5)/100,(j+.5)/100];const pick=c.draw(()=>vals.shift());seen.add(pick.id);
   assert.equal(pick.tier,i<55?1:i<82?2:i<94?3:i<99?4:5);
  }
- assert.equal(seen.size,c.catalog.length);
+ assert.deepEqual(seen,new Set(c.catalog.filter(x=>!x.free).map(x=>x.id)));
  assert.equal(c.act(s,[],'draw',null,()=>0).duplicate,false);
  assert.equal(c.act(s,[],'draw',null,()=>0).duplicate,true);assert.equal(s.points,9830);
  s.points=99;assert.equal(c.act(s,[],'draw').ok,false);assert.equal(s.points,99);
 });
-test('try-on never spends or equips, purchases charge once, equipment can be removed',()=>{
+test('try-on never spends or equips, the draw charges once and equipment can be removed',()=>{
  const s=start(), x=c.catalog.find(x=>x.slot==='wing');
  assert.ok(snapshot(s,x.id).driver.stats.speed>50);assert.deepEqual(s.slots,{});assert.equal(s.points,10000);
  assert.equal(c.act(s,[],'equip',x.id).ok,false);
- assert.ok(c.act(s,[],'buy',x.id).ok);assert.equal(c.act(s,[],'buy',x.id).ok,false);
- assert.equal(s.points,10000-x.price);assert.ok(snapshot(s).driver.stats.speed>50);
+ assert.equal(c.act(s,[],'buy',x.id).ok,false);
+ const pool=snapshot(s).draws.find(d=>d.id==='parts').items.filter(i=>i.tier===x.tier);
+ const vals=[0,(pool.findIndex(i=>i.id===x.id)+.5)/pool.length];
+ assert.equal(c.act(s,[],'draw','parts',()=>vals.shift()).item.id,x.id);
+ assert.equal(s.slots.wing,undefined);
+ assert.ok(c.act(s,[],'equip',x.id).ok);
+ assert.equal(s.points,9900);assert.ok(snapshot(s).driver.stats.speed>50);
  c.act(s,[],'equip',x.id);assert.equal(snapshot(s).driver.stats.speed,50);
 });
 test('only earned trophies are wearable; revoked trophy and unsafe plate are refused',()=>{

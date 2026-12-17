@@ -10,7 +10,7 @@ const stock={dai:'crown',shun:'crown',kai:'crown',jin:'jpn',pon:'jpn',ana:'sient
 const fresh=()=>crew.initial(1,Date.parse('2026-12-17T02:00:00Z'));
 const vehicle=(s,user,preview)=>crew.snapshot(s,user,1,[],'',preview).driver;
 
-test('the six taxis start black, with their own body, plate and no purchased chassis',()=>{
+test('the six taxis start black, with their own body, plate and no additional chassis',()=>{
   assert.equal(crew.crew.length,6);
   assert.deepEqual(crew.crew.map(d=>d.id).sort(),Object.keys(stock).sort());
   for(const d of crew.crew){
@@ -31,7 +31,7 @@ test('50 unique bodies in five categories are all possible 100pt draws and dupli
   assert.deepEqual([...groups].sort(),['国産スポーツ','輸入車','人気車','働く車','空と鉄道'].sort());
   const odds=crew.snapshot(fresh(),crew.crew[0],1,[],'').odds;
   for(const item of bodies){
-    const pool=crew.catalog.filter(x=>x.tier===item.tier);
+    const pool=crew.catalog.filter(x=>!x.free&&x.tier===item.tier);
     const chance=(odds.slice(0,item.tier-1).reduce((sum,n)=>sum+n,0)+odds[item.tier-1]*.5)/100;
     const own=fresh();
     const spin=()=>{
@@ -51,9 +51,10 @@ test('50 unique bodies in five categories are all possible 100pt draws and dupli
   }
 });
 
-test('trying on, buying, storing and removing a body keeps paint, accessories and number plates intact',()=>{
-  const starting=fresh(),buy=(s,i)=>crew.act(s,[],'buy',i);
-  for(const part of ['paint-2','wing-1','hat-1'])assert.ok(buy(starting,part).ok);
+test('trying on, redeeming, storing and removing a body keeps paint, accessories and number plates intact',()=>{
+  const starting=fresh(),redeem=(s,i)=>crew.act(s,[],'redeem',i);
+  starting.owned.push('wing-1','hat-1');
+  for(const part of ['paint-2','wing-1','hat-1'])assert.ok(crew.act(starting,[],'equip',part).ok);
   assert.ok(crew.act(starting,[],'plate','０４２').ok);
   const saved=JSON.stringify(starting);
   for(const d of crew.crew)for(const it of bodies){
@@ -65,15 +66,16 @@ test('trying on, buying, storing and removing a body keeps paint, accessories an
     assert.notDeepEqual(preview.stats,original.stats);
     assert.ok(!crew.act(s,[],'equip',it.id).ok);
     assert.equal(JSON.stringify(s),saved);
-    assert.ok(Number.isSafeInteger(it.price)&&it.price>0);
-    s.points=it.price-1;
+    assert.equal(it.need,[0,5,8,12,18,25][it.tier]);
+    s.stamps=it.need-1;
     const broke=JSON.stringify(s);
-    assert.ok(!buy(s,it.id).ok);
+    assert.ok(!redeem(s,it.id).ok);
+    assert.ok(!crew.act(s,[],'buy',it.id).ok);
     assert.equal(JSON.stringify(s),broke);
-    s.points=it.price*2;
-    assert.ok(buy(s,it.id).ok);
-    assert.ok(!buy(s,it.id).ok);
-    assert.equal(s.points,it.price);
+    s.stamps=it.need*2;
+    assert.ok(redeem(s,it.id).ok);
+    assert.ok(!redeem(s,it.id).ok);
+    assert.equal(s.stamps,it.need);assert.equal(s.points,starting.points);
     const reloaded=JSON.parse(JSON.stringify(s));
     const owned=vehicle(reloaded,d);
     assert.equal(owned.model,preview.model);
@@ -82,7 +84,7 @@ test('trying on, buying, storing and removing a body keeps paint, accessories an
     assert.deepEqual(owned.stats,preview.stats);
     assert.ok(crew.act(reloaded,[],'equip',it.id).ok);
     assert.deepEqual(vehicle(reloaded,d),original);
-    assert.equal(reloaded.points,it.price);
+    assert.equal(reloaded.stamps,it.need);assert.equal(reloaded.points,starting.points);
     assert.equal(reloaded.owned.filter(x=>x===it.id).length,1);
   }
 });
@@ -93,12 +95,12 @@ const executablePath=process.env.CHROME_BIN||(fs.existsSync('/usr/lib/chromium/c
 const enabled=chromium&&(executablePath||fs.existsSync(chromium.executablePath()));
 const run=(title,fn)=>test(title,{skip:enabled?false:'Requires Playwright Chromium'},fn);
 const read=f=>fs.readFileSync(path.join(__dirname,'../web',f),'utf8');
-const scripts=['crew','garage','car-sports','car-service','car-special','race-art','race-night','race-fx','race','track'];
+const scripts=['roof-signs','crew','garage','car-sports','car-service','car-special','race-art','race-night','race-fx','race','track'];
 const errors=[];
 let browser;
 before(async()=>{if(enabled)browser=await chromium.launch({headless:true,executablePath})});
 after(async()=>{await browser?.close();assert.deepEqual(errors,[])});
-async function open(){
+async function open(stamps=0){
   const page=await browser.newPage({isMobile:true,hasTouch:true,viewport:{width:430,height:932},reducedMotion:'reduce'});
   page.on('pageerror',e=>errors.push(e.message));
   const shell=read('index.html');
@@ -121,6 +123,11 @@ async function open(){
   page.setDefaultTimeout(5000);
   await page.goto('https://test.invalid/');
   await page.waitForSelector('#tnRace canvas');
+  if(stamps)await page.evaluate(stamps=>{
+    const key=accountKey_('tn.garage.v1');
+    localStorage.setItem(key,JSON.stringify({...store(),stamps}));
+    window.dispatchEvent(new StorageEvent('storage',{key}));
+  },stamps);
   return page;
 }
 
@@ -169,7 +176,7 @@ run('full size and compact rear art has distinct renders and visible paint on ev
             poster.fillText(TNArt.modelName(d),x+125,y+258,232);
           }
           // Give every car the same colour so paint alone cannot distinguish models.
-          TNCrew.act(state,[],'buy','paint-2');
+          TNCrew.act(state,[],'equip','paint-2');
           const b=paint(view(),w);
           if(a.hash===b.hash)errors.push([name,w,'paint invisible']);
           if(seen.has(b.hash))errors.push([name,w,'identical body',seen.get(b.hash)]);
@@ -185,7 +192,7 @@ run('full size and compact rear art has distinct renders and visible paint on ev
 });
 
 run('mobile garage previews, cancels, switches cars and repaints on the track after reload',async()=>{
-  const page=await open();
+  const page=await open(25);
   const tap=selector=>page.locator(selector).tap();
   const action=key=>tap('[data-g-act="'+key+'"]');
   const saved=()=>page.evaluate(()=>store());
@@ -221,13 +228,13 @@ run('mobile garage previews, cancels, switches cars and repaints on the track af
     await page.waitForFunction(()=>store()?.plate==='042');
     await tap('[data-g-slot="paint"][aria-pressed]');
     await tap('[data-g-item="paint-2"]');
-    await action('buy');
+    await action('equip');
     await page.waitForFunction(()=>store()?.slots.paint==='paint-2');
     await onTrack(stockCar);
 
     await tap('[data-g-tab="body"]');
     const before=await saved();
-    assert.equal(before.points,10000-paint.price);
+    assert.equal(before.points,10000);assert.equal(before.stamps,25);
     assert.deepEqual(await cards(),bodies.map(i=>i.id).sort());
     await tap('[data-g-owned][aria-pressed]');
     assert.deepEqual(await cards(),[]);
@@ -245,16 +252,16 @@ run('mobile garage previews, cancels, switches cars and repaints on the track af
     await onTrack(stockCar);
 
     await action('review');
-    await action('buy');
+    await action('redeem');
     await onTrack(customCar);
     const paid=await saved();
-    assert.equal(paid.points,before.points-item.price);
+    assert.equal(paid.points,before.points);assert.equal(paid.stamps,before.stamps-item.need);
     assert.deepEqual(paid.slots,{paint:paint.id,body:item.id});
     await tap('[data-g-close]');
     await page.reload();
     await watch();
     await onTrack(customCar);
-    assert.equal((await saved()).points,paid.points);
+    assert.equal((await saved()).points,paid.points);assert.equal((await saved()).stamps,paid.stamps);
     await tap('[data-race-garage]');
     await tap('[data-g-tab="body"]');
     await action('stock');
@@ -265,11 +272,11 @@ run('mobile garage previews, cancels, switches cars and repaints on the track af
     await tap('[data-g-item="'+item.id+'"]');
     await action('equip');
     await onTrack(customCar);
-    assert.equal((await saved()).points,paid.points);
+    assert.equal((await saved()).points,paid.points);assert.equal((await saved()).stamps,paid.stamps);
   }finally{await page.close()}
 });
 
-test('setting a goal is free, never auto-buys, and clears when purchased or won',()=>{
+test('setting a goal is free, never auto-redeems, and clears when exchanged or won',()=>{
   const s=fresh(),first=bodies[0],later=bodies.at(-1);
   const goal=()=>crew.snapshot(s,crew.crew[0],1,[],'').goal?.id;
   const set=id=>crew.act(s,[],'goal',id).ok;
@@ -278,11 +285,12 @@ test('setting a goal is free, never auto-buys, and clears when purchased or won'
   assert.ok(set(later.id));assert.equal(goal(),later.id);
   assert.ok(set(later.id));assert.equal(goal(),undefined);
   assert.equal(s.points,10000);assert.deepEqual(s.slots,{});assert.deepEqual(s.owned,[]);
-  assert.ok(set(later.id));assert.ok(crew.act(s,[],'buy',later.id).ok);
+  s.stamps=later.need;assert.ok(set(later.id));assert.equal(s.stamps,later.need);
+  assert.ok(crew.act(s,[],'redeem',later.id).ok);
   assert.equal(goal(),undefined);assert.ok(!set(later.id));
-  assert.equal(s.points,10000-later.price);
+  assert.equal(s.points,10000);assert.equal(s.stamps,0);
   assert.ok(set(first.id));
-  const pool=crew.catalog.filter(x=>x.tier===first.tier);
+  const pool=crew.catalog.filter(x=>!x.free&&x.tier===first.tier);
   const rolls=[.58,(pool.indexOf(first)+.5)/pool.length];
   const result=crew.act(s,[],'draw',null,()=>rolls.shift());
   assert.equal(result.item.id,first.id);assert.equal(goal(),undefined);
@@ -308,7 +316,7 @@ test('10 and 20 unique records pay each quest once, retries, edits and old recor
 });
 
 run('a saved goal links back from quests, and a missing artwork file cannot cost points',async()=>{
-  const p=await open(), tap=s=>p.locator(s).tap();
+  const p=await open(25), tap=s=>p.locator(s).tap();
   try{
     await tap('[data-race-garage]');
     await tap('[data-g-group="空と鉄道"]');
@@ -323,11 +331,150 @@ run('a saved goal links back from quests, and a missing artwork file cannot cost
     assert.equal(await p.getAttribute('[data-g-item="body-shuttle"]','aria-pressed'),'true');
     await tap('[data-g-act=review]');
     await p.evaluate(()=>{window.TNSpecialCars=undefined});
-    await tap('[data-g-act=buy]');
+    await tap('[data-g-act=redeem]');
     await p.waitForFunction(()=>document.querySelector('.gg-status').textContent.includes('再読み込み'));
     await tap('[data-g-tab=draw]');
     await tap('[data-g-act=draw]');
     assert.equal(await p.evaluate(()=>store().points),10000);
+    assert.equal(await p.evaluate(()=>store().stamps),25);
     assert.deepEqual(await p.evaluate(()=>store().owned),[]);
+  }finally{await p.close()}
+});
+
+run('mobile gacha can select a different pool after every draw, then wear its actual result',async()=>{
+  const p=await open(),tap=s=>p.locator(s).tap();
+  try{
+    await tap('[data-race-garage]');
+    await tap('[data-g-tab="draw"]');
+    // Force the item, NOT the category. The UI must pass its own selected pool
+    // to the real engine; the wallet and storage still go through track.js.
+    await p.evaluate(()=>{
+      window.rolls=[];
+      const original=TNCrew.act;
+      TNCrew.act=function(s,cups,act,value,...rest){
+        return act==='draw'?original(s,cups,act,value,()=>rolls.shift()):original(s,cups,act,value,...rest);
+      };
+    });
+    const pools=crew.snapshot(fresh(),crew.crew[0],1,[],'').draws;
+    let points=10000,stamps=0;
+    const slots={};
+    for(const [kind,id] of [['all','wing-1'],['face','hat-1'],['body','body-jet'],
+                            ['parts','lamp-625'],['parts','paint-galaxy'],['parts','paint-galaxy']]){
+      const pool=pools.find(d=>d.id===kind);
+      const item=pool.items.find(i=>i.id===id);
+      const group=pool.items.filter(i=>i.tier===item.tier);
+      const lower=pool.odds.slice(0,item.tier-1).reduce((a,b)=>a+b,0);
+      const rolls=[(lower+pool.odds[item.tier-1]/2)/100,(group.indexOf(item)+.5)/group.length];
+      const before=await p.evaluate(()=>store());
+      await tap('[data-g-draw-kind="'+kind+'"]');
+      assert.equal(await p.getAttribute('[data-g-draw-kind][aria-pressed=true]','aria-label'),pool.name);
+      assert.deepEqual(await p.evaluate(()=>store()),before);
+      await p.evaluate(values=>{window.rolls=values},rolls);
+      await tap('[data-g-act=draw]');
+      points-=before.owned.includes(id)?70:100;
+      if(kind==='all'||kind==='body')stamps++;
+      await p.waitForFunction(n=>store().points===n,points);
+      await p.waitForFunction(()=>!document.querySelector('#tnGarage').hasAttribute('aria-busy'));
+      assert.equal(await p.textContent('.gg-result strong'),item.name);
+      const won=await p.evaluate(()=>store());
+      assert.equal(won.stamps,stamps);assert.deepEqual(won.slots,slots);
+      assert.equal(won.owned.filter(x=>x===id).length,1);
+      assert.equal(await p.locator('[data-g-draw-kind]').count(),4);
+      if(!before.owned.includes(id)){
+        await tap('[data-g-act=wear]');
+        slots[item.slot]=id;
+        await p.waitForFunction(([slot,id])=>store().slots[slot]===id,[item.slot,id]);
+      }else assert.match(await p.textContent('.gg-result'),/30.*還元/);
+      assert.deepEqual(await p.evaluate(()=>store().slots),slots);
+    }
+    await tap('[data-g-close]');
+    await p.reload();await p.waitForSelector('#tnRace canvas');
+    const saved=await p.evaluate(()=>store());
+    assert.equal(saved.points,points);assert.equal(saved.stamps,stamps);
+    assert.deepEqual(saved.slots,slots);
+    await tap('[data-race-garage]');
+    await tap('[data-g-tab="car"]');
+    await tap('[data-g-slot="lamp"]');
+    assert.equal(await p.getAttribute('[data-g-item="lamp-625"]','aria-pressed'),'true');
+    assert.match(await p.textContent('[data-g-act=equip]'),/元の行灯/);
+    await tap('[data-g-act=equip]');
+    await p.waitForFunction(()=>!store().slots.lamp);
+    delete slots.lamp;
+    assert.deepEqual(await p.evaluate(()=>store().slots),slots);
+    assert.equal(await p.evaluate(()=>store().points),points);
+  }finally{await p.close()}
+});
+
+run('locked item previews route to the correct pool without spending or equipping',async()=>{
+  const p=await open(),tap=s=>p.locator(s).tap();
+  try{
+    await tap('[data-race-garage]');
+    const before=await p.evaluate(()=>store());
+    for(const [tab,slot,id,pool] of [['body',null,'body-r32','body'],['car','lamp','lamp-625','parts'],
+      ['car','effect','paint-cyber','parts'],['face',null,'hat-1','face']]){
+      await tap('[data-g-tab="'+tab+'"]');
+      if(slot)await tap('[data-g-slot="'+slot+'"]');
+      await tap('[data-g-item="'+id+'"]');
+      await tap('[data-g-pool="'+pool+'"]');
+      assert.equal(await p.getAttribute('[data-g-draw-kind][aria-pressed=true]','data-g-draw-kind'),pool);
+      assert.deepEqual(await p.evaluate(()=>store()),before);
+    }
+  }finally{await p.close()}
+});
+
+run('lamp replacements and animated finishes render on all models, and reduced motion stays still',async()=>{
+  const p=await open();
+  try{
+    await p.emulateMedia({reducedMotion:'no-preference'});
+    const checks=await p.evaluate(()=>{
+      const c=document.createElement('canvas');c.width=158;c.height=168;
+      const ctx=c.getContext('2d',{willReadFrequently:true});
+      const lamps=TNCrew.catalog.filter(i=>i.slot==='lamp');
+      const fx=TNCrew.catalog.filter(i=>i.effect);
+      const normal=TNCrew.catalog.find(i=>i.id==='paint-2');
+      const stock=TNCrew.crew.filter((who,i)=>TNCrew.crew.findIndex(d=>d.model===who.model)===i);
+      const fleet=stock.concat(TNCrew.catalog.filter(i=>i.slot==='body').map(body=>({...stock[0],gear:{body}})));
+      const errors=[];
+      window.vehicleHash=(who,gear,time,still=false)=>{
+        ctx.clearRect(0,0,c.width,c.height);
+        const d={...who,gear:{...who.gear,...gear}},w=92;
+        TNArt.car(ctx,d,79,150,w,{time,still});
+        const pixels=ctx.getImageData(0,0,c.width,c.height).data;
+        let hash=2166136261,top=168;
+        for(let j=0;j<pixels.length;j+=4){
+          if(pixels[j+3]<154)continue;
+          if(top===168)top=Math.floor(j/4/c.width);
+          for(let k=0;k<3;k++)hash=Math.imul(hash^pixels[j+k],16777619);
+        }
+        if(top===168||Math.abs((150-top)/w-TNArt.heightRatio(d))>.08)
+          errors.push([d.gear.body?.id||d.model,d.gear.lamp?.id,'height',top,TNArt.heightRatio(d)]);
+        return hash;
+      };
+      const forms=new Set(lamps.map(lamp=>vehicleHash(stock[0],{lamp},0)));
+      if(forms.size!==lamps.length)errors.push(['signs not distinct',forms.size,lamps.length]);
+      const lamp=lamps.find(t=>t.style==='mk')||lamps.at(-1);
+      for(const who of fleet){
+        const model=who.gear?.body.id||who.model;
+        const stockView=vehicleHash(who,{paint:normal},0);
+        const custom=vehicleHash(who,{paint:normal,lamp},0);
+        if(custom===stockView)errors.push([model,'lamp invisible']);
+        if(custom!==vehicleHash(who,{paint:normal,lamp},777))errors.push([model,'ordinary colour moves']);
+        if(stockView!==vehicleHash(who,{paint:normal},0))errors.push([model,'default lamp not restored']);
+        for(const paint of fx){
+          const gear={paint,lamp};
+          if(vehicleHash(who,gear,111)===vehicleHash(who,gear,1311))
+            errors.push([model,paint.id,'effect static']);
+        }
+      }
+      window.staticHash=ms=>fx.map(paint=>vehicleHash(stock[0],{paint,lamp},ms));
+      for(const paint of fx)if(vehicleHash(stock[0],{paint},100,true)!==vehicleHash(stock[0],{paint},700,true))
+        errors.push([paint.id,'static thumbnail moves']);
+      return {n:fleet.length,finishes:fx.length,errors:errors.slice(0,10)};
+    });
+    assert.equal(checks.n,53);assert.equal(checks.finishes,10);assert.deepEqual(checks.errors,[]);
+    await p.emulateMedia({reducedMotion:'reduce'});
+    await p.waitForFunction(()=>matchMedia('(prefers-reduced-motion: reduce)').matches);
+    const [before,after]=await p.evaluate(()=>[staticHash(100),staticHash(1100)]);
+    assert.deepEqual(after,before);
   }finally{await p.close()}
 });

@@ -27,7 +27,7 @@
         gadget:style==='boost'?[f+5,1,f]:style==='shield'?[1,f+4,f]:[f,2,f+5]
       };
       catalog.push({id:slot+'-'+(i+1), name, slot, color:'#'+color, style:style||slot, tier,
-        price:[0,200,400,800,1600,3200][tier], stats:mods[slot]||[0,0,0]});
+        stats:mods[slot]||[0,0,0]});
     }
   }
   add('paint',[
@@ -37,6 +37,33 @@
     ['御堂筋の夜桜','ff8dbb','pearl',3],['堀江ライム','b3f142','neon',3],['道頓堀ネオン','06dfed','neon',4],
     ['朱雀レッド','f52d28','fire',4],['黒曜パープル','422576','metal',4],['黄金の浪花','ffcb54','gold',5]
   ]);
+  // Preserve every original paint ID. Standard finishes are always free,
+  // even on old saves whose inventory does not mention them.
+  const solid=(name,hex)=>catalog.push({id:'paint-'+(catalog.length+1),name,slot:'paint',style:'metal',
+    color:'#'+hex,tier:1,stats:[1,1,1]});
+  for(const [name,hex] of [
+    ['漆黒','090a0c'],['墨色','252832'],['ガンメタ','535b66'],['真珠ホワイト','f9fbff'],
+    ['ミルクティー','c8ad8c'],['ショコラ','65332b'],['銅色','bd663e'],['深夜の紺','10244e'],['桜色','fabecf']
+  ])solid(name,hex);
+  for(const [kind,high,low] of [['パステル',255,169],['ビビッド',249,36],['深み',156,20],['夜色',88,10]]){
+    const hues=['レッド','オレンジ','イエロー','ライム','グリーン','ミント','シアン','ブルー','藍','バイオレット','マゼンタ','ローズ'];
+    const mid=Math.round((high+low)/2);
+    const rgb=[[high,low,low],[high,mid,low],[high,high,low],[mid,high,low],[low,high,low],[low,high,mid],
+      [low,high,high],[low,mid,high],[low,low,high],[mid,low,high],[high,low,high],[high,low,mid]];
+    hues.forEach((h,i)=>solid(kind+'・'+h,rgb[i].map(x=>x.toString(16).padStart(2,'0')).join('')));
+  }
+  for(const item of catalog){item.free=true;item.price=0}
+  for(const [effect,name,hex,tier] of [
+    ['sparkle','シャンパンの輝き','ad6b1e',2],['galaxy','銀河の渦','311372',5],
+    ['cyber','サイバー回路','05334c',4],['aurora','極光のカーテン','00584e',4],
+    ['prism','虹のプリズム','453097',5],['electric','紫電の稲妻','221d77',4],
+    ['solar','太陽フレア','b02315',3],['meteor','星降る夜','0d234d',3],
+    ['frost','氷晶のきらめき','4c97c5',2],['liquid','水面のゆらぎ','1f5076',3]
+  ])catalog.push({id:'paint-'+effect,slot:'paint',effect,name,color:'#'+hex,style:effect,tier,stats:[1,1,1]});
+  const roof=root.TNRoofSigns || (typeof module!=='undefined' && module.exports ? require('./roof-signs.js') : null);
+  for(const {style,name,color,tier} of roof?.list||[]){
+    catalog.push({id:'lamp-'+style,name,style,color,tier,slot:'lamp',stats:[0,0,0]});
+  }
   add('wing',[
     ['薄型スポイラー','75879e','duck',1],['深紅のリップ','ef5457','duck',2],['青い風切り羽','6da3ff','fin',2],
     ['カーボンGT','465b76','gt',3],['白銀の双翼','cbeeff','fin',3],['翡翠エアロ','43ffcc','gt',4],
@@ -88,7 +115,7 @@
       // never gives an automatic win. There is no real-world spending here.
       const stats=base.map((v,i)=>v+(i===(tier%3)?Math.min(3,tier-1):0));
       catalog.push({id:'body-'+style,slot:'body',series,style,group,name,tier,
-        color:'#'+hex,price:[0,600,1400,2800,5200,9000][tier],stats});
+        color:'#'+hex,need:[0,5,8,12,18,25][tier],stats});
     }
   }
   fleet('国産スポーツ','sport',[
@@ -152,11 +179,22 @@
     ['bullet','新幹線','edf4fc',5,'sprint']
   ]);
   const byId=new Map(catalog.map(x=>[x.id,x]));
-  const pools=odds.map((_,i)=>catalog.filter(x=>x.tier===i+1));
-  function draw(rnd) {
+  // A pool has a single source of truth for the picker and the odds UI.
+  // The free colour palette and earned trophies never dilute a draw.
+  const faceSlots=['hat','glasses','mask','earrings'];
+  const banners=[
+    ['all','全部おまかせガチャ'],['body','車本体ガチャ'],
+    ['parts','車パーツガチャ'],['face','顔アクセサリーガチャ']
+  ];
+  for(const i of catalog)if(!i.free)i.pool=i.slot==='body'?'body':faceSlots.includes(i.slot)?'face':'parts';
+  const pools=new Map(banners.map(([id])=>[id,odds.map((_,j)=>catalog.filter(x=>
+    !x.free && (id==='all'||x.pool===id) && x.tier===j+1))]));
+  function draw(rnd=Math.random,kind='all') {
+    const groups=pools.get(kind??'all');
+    if(!groups||groups.some(g=>!g.length))return;
     let roll=rnd()*100, i=0;
     while(i<odds.length-1 && roll>=odds[i]) roll-=odds[i++];
-    const group=pools[i];
+    const group=groups[i];
     return group[Math.floor(rnd()*group.length)];
   }
   function trophies(unlocked){
@@ -208,7 +246,7 @@
     return result;
   }
   function initial(level,now){
-    return {version:1,points:10000,top:level,owned:[],slots:{},plate:'',since:now,seen:[],daily:daily(dayAt(now)),ready:false};
+    return {version:1,points:10000,stamps:0,top:level,owned:[],slots:{},plate:'',since:now,seen:[],daily:daily(dayAt(now)),ready:false};
   }
   function advance(s,rows,level,now,finish=false){
     const day=dayAt(now);
@@ -243,7 +281,7 @@
     const owned=new Set(s.owned);
     const gear={};
     const items=catalog.concat(cups).map(x=>{
-      const acquired=!!x.owned||owned.has(x.id);
+      const acquired=!!x.owned||!!x.free||owned.has(x.id);
       const equipped=acquired && s.slots[x.slot]===x.id;
       if(equipped)gear[x.slot]=x;
       return {...x,owned:acquired,equipped};
@@ -254,7 +292,10 @@
     }
     const driver={...who,plate:s.plate||who.plate,gear,stats:stats(gear),
       model:gear.body?.style||who.model||'crown',paint:gear.paint?.color||gear.body?.color||who.paint||'#090a0c'};
+    const draws=banners.map(([id,name])=>({id,name,cost,refund,odds,
+      items:items.filter(x=>x.pool&&(id==='all'||x.pool===id))}));
     return {points:s.points,level,driver,items,quests:quests(s.daily),odds,cost,refund,storage,
+      draws,progress:s.stamps??0,
       goal:items.find(x=>x.id===s.goal && x.slot==='body' && !x.owned)};
   }
   const fail=message=>({ok:false,message});
@@ -267,26 +308,30 @@
     }
     if(action==='draw'){
       if(s.points<cost)return fail('ポイントが足りません。');
-      const item=draw(rnd),duplicate=s.owned.includes(item.id);
+      const kind=value??'all';
+      const item=draw(rnd,kind);
+      if(!item)return fail('ガチャの種類を選んでください。');
+      const duplicate=s.owned.includes(item.id);
+      if(kind==='all'||kind==='body')s.stamps=(s.stamps??0)+1;
       s.points-=cost;
       if(item.id===s.goal)delete s.goal;
       if(duplicate)s.points+=refund;else s.owned.push(item.id);
-      return {ok:true,item:{...item,owned:true,equipped:s.slots[item.slot]===item.id},duplicate,
+      return {ok:true,kind,item:{...item,owned:true,equipped:s.slots[item.slot]===item.id},duplicate,
         message:duplicate?'重複分の30ptを還元しました。':item.name+'を獲得しました。'};
     }
     const item=byId.get(value)||cups.find(x=>x.id===value);
     if(!item)return fail('このアイテムは現在使えません。');
-    const owned=item.owned||s.owned.includes(item.id);
+    const owned=item.free||item.owned||s.owned.includes(item.id);
     if(action==='goal'){
       if(owned || item.slot!=='body')return fail('未所有の車種から選んでください。');
       if(s.goal===item.id){delete s.goal;return {ok:true,message:'目標を解除しました。'};}
       s.goal=item.id;
       return {ok:true,message:'目標に設定しました。「クエスト」で進み具合を確認できます。'};
     }
-    if(action==='buy'){
-      if(owned)return fail('すでに持っています。');
-      if(s.points<item.price)return fail('ポイントが足りません。');
-      s.points-=item.price;s.owned.push(item.id);
+    if(action==='redeem'){
+      if(item.slot!=='body'||owned)return fail('未所有の車種から選んでください。');
+      if(!Number.isSafeInteger(s.stamps)||s.stamps<item.need)return fail('スタンプが足りません。');
+      s.stamps-=item.need;s.owned.push(item.id);
       if(item.id===s.goal)delete s.goal;
     }else if(action!=='equip'||!owned)return fail('未所持のアイテムです。');
     const remove=s.slots[item.slot]===item.id;

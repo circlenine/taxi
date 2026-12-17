@@ -116,7 +116,7 @@
     const count=n=>Number.isSafeInteger(n)&&n>=0;
     const strings=a=>Array.isArray(a)&&a.every(v=>typeof v==='string');
     const date=s?.daily?.day;
-    if(s?.version!==1 || !count(s.points) || !strings(s.seen) || typeof s.ready!=='boolean' ||
+    if(s?.version!==1 || (s.stamps!==undefined&&!count(s.stamps)) || !count(s.points) || !strings(s.seen) || typeof s.ready!=='boolean' ||
        !strings(s.owned) || !s.slots || typeof s.slots!=='object' || Array.isArray(s.slots) ||
        !/^\d{4}-\d{2}-\d{2}$/.test(date) || new Date(date).toISOString().slice(0,10)!==date ||
        !strings(s.daily.paid) || !strings(s.daily.spots) || !count(s.daily.rides) ||
@@ -134,11 +134,16 @@
       if(action && event())return unable('見学中はポイントを使えません。');
       // Loading a partial garage must not charge for an invisible car or
       // silently change the advertised odds. Returning to stock still works.
-      if(action==='draw'||action==='buy'||action==='equip'){
-        const unavailable=engine.catalog.some(i=>i.slot==='body' &&
-          (action==='draw'||(i.id===value && saved?.slots?.body!==value)) &&
-          !window.TNArt?.supports?.(i));
-        if(unavailable)return unable('車種の読み込みに失敗しました。再読み込みしてください。ポイントは消費していません。');
+      if(action==='draw'||action==='redeem'||action==='equip'){
+        const drawing=action==='draw',kind=value??'all',art=window.TNArt;
+        const lampReady=!!(window.TNRoofSigns?.list?.length&&window.TNRoofSigns.draw&&art?.roof);
+        const missingParts=drawing&&(kind==='parts'||kind==='all')&&!lampReady;
+        const unavailable=missingParts||engine.catalog.some(i=>{
+          if(drawing?(i.free||(kind!=='all'&&i.pool!==kind)):(i.id!==value||saved?.slots?.[i.slot]===value))return false;
+          return !art || (i.slot==='body'&&!art.supports?.(i)) || (i.slot==='lamp'&&!lampReady)
+             || (i.effect&&!art.motionPaint);
+        });
+        if(unavailable)return unable('一部の画像を読み込めませんでした。画面を再読み込みしてください。ポイントやスタンプは消費していません。');
       }
       let result,bonus;
       try{
@@ -148,14 +153,14 @@
         // A different tab may have spent points or changed the selected part
         // while this click was waiting for the lock. Do not toggle it back.
         const stale=action && (!expected || !canSave || s.points!==expected.points ||
-          s.plate!==expected.plate || s.goal!==expected.goal || JSON.stringify(s.slots)!==JSON.stringify(expected.slots) ||
+          (s.stamps??0)!==(expected.stamps??0) || s.plate!==expected.plate || s.goal!==expected.goal || JSON.stringify(s.slots)!==JSON.stringify(expected.slots) ||
           JSON.stringify(s.owned)!==JSON.stringify(expected.owned));
         const now=Date.now();
         if(!s)s=engine.initial(level,now);
         bonus=engine.advance(s,rows,level,now,finish);
         result=stale?unable('別の画面で変更されました。残高と装備を確認してください。'):
           action?engine.act(s,cups,action,value):{ok:true};
-        if(!Number.isSafeInteger(s.points) || s.points<0)throw Error('Invalid balance');
+        if(!Number.isSafeInteger(s.points) || s.points<0 || !Number.isSafeInteger(s.stamps??0) || (s.stamps??0)<0)throw Error('Invalid balance');
         const raw=JSON.stringify(s);
         if(raw!==before)localStorage.setItem(k,raw);
         saved=s;canSave=true;problem='';
@@ -277,10 +282,12 @@
   if(typeof APP_GUIDE!=='undefined')APP_GUIDE.push({i:'🏁',h:'レースとガレージ',l:[
     '記録画面のレースは自動で進みます。停車中は「手動」で操作できます。ほかの5台はコンピューターが運転します。',
     '「ガレージ」→「車種」で、後ろ姿と性能を比べて乗り換えられます。標準のタクシーには無料で戻せます。',
-    '欲しい車を「目標にする」と、「クエスト」で必要なポイントと乗車記録の件数が分かります。購入は自動では行われません。',
+    '「ガチャ」で毎回、全部おまかせ・車本体・車パーツ・顔アクセサリーから選べます。1回100pt。重複したら30pt戻ります。',
+    '全部おまかせか車本体を引くと、スタンプが1個貯まります。5〜25個で「車種」から好きな車と交換できます。「目標にする」と「クエスト」で残りの個数が分かります。',
+    '「パーツ」→「通常色」は何度でも無料です。「動く塗装」と「行灯」は車パーツガチャや全部おまかせガチャで手に入ります。',
     '車体色やパーツ、ナンバーは乗り換えても引き継がれます。所持品とポイントはこのブラウザに保存されます。',
     'カイトとポンコツは「ガレージ」→「顔」→「顔写真登録」で自分の写真からアイコンを作れます。ほかの端末には共有されません。',
-    '初回は10,000pt。新しい乗車記録1件とレベルアップ1回につき各100pt。ガチャは1回100ptです。']});
+    '初回は10,000pt。新しい乗車記録1件とレベルアップ1回につき各100ptです。']});
   window.TNTrack={openGarage,speaker,portrait,activeDriver:()=>own()?driver.id:null};
   paint();
 })();

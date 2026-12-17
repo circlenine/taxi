@@ -27,7 +27,7 @@ function bannerCard(){return '<div class="bncard">'+bannerSvg()+'</div>'}
 function syncRides_(){} function sayFaceSrc(){return ''} function funOff(){return false}
 function troAll(){return []} function troLv(){return {lv:1}} function accountKey_(k){return k+'.'+ME.user.id}
 window.store=()=>JSON.parse(localStorage.getItem(accountKey_('tn.garage.v1')));
-</script>${['crew.js','garage.js','car-sports.js','car-service.js','car-special.js','race-art.js','race-night.js','race-fx.js','race.js','track.js'].map(s=>'<script>'+file(s)+'</script>').join('')}</body></html>`;
+</script>${['roof-signs.js','crew.js','garage.js','car-sports.js','car-service.js','car-special.js','race-art.js','race-night.js','race-fx.js','race.js','track.js'].map(s=>'<script>'+file(s)+'</script>').join('')}</body></html>`;
 const errors=[];
 let browser,page;
 before(async()=>{
@@ -74,7 +74,8 @@ run('steering, pause, garage and gacha stay reachable with either hand and both 
     await tap('[data-race-garage]');
     await visible('[data-g-tab],[data-g-close],[data-g-plate]',desc+' garage');
     await tap('[data-g-tab="draw"]');
-    await visible('[data-g-close],[data-g-act="draw"]',desc+' draw');
+    assert.equal(await page.locator('[data-g-draw-kind]').count(),4);
+    await visible('[data-g-close],[data-g-act="draw"],[data-g-draw-kind]',desc+' draw');
     await tap('[data-g-close]');
   }
 });

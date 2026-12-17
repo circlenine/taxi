@@ -9,7 +9,7 @@
   const accents = ['#ffab41','#77d4ff','#ff8db7','#ff8331','#ba9aff','#68ead4'];
   const colorOf = id => accents[ids.indexOf(id)] || '#81eaff';
   const cache = new Map(), portraits = new Map(), personal = new Map();
-  const carSlots = ['body','paint','wing','wheels','glow','gadget','trophy'];
+  const carSlots = ['body','paint','wing','wheels','glow','gadget','trophy','lamp'];
   const faceSlots = ['hat','glasses','mask','earrings'];
   const isHex = s => typeof s === 'string' && /^#[a-f\d]{6}$/i.test(s);
   const color = (item, def='#ffcf5d') => isHex(item?.color) ? item.color : def;
@@ -225,9 +225,25 @@
     if(item.series==='service')return window.TNServiceCars;
     if(item.series==='special')return window.TNSpecialCars;
   }
+  function mountPoint(d){
+    const part=d.gear?.body;
+    if(!artist(part))return [!part&&stock(d)==='sienta'?66:0,taxis[stock(d)].top-60];
+    // On heavy equipment place the sign on a structural ledge. On aircraft
+    // use the central fin. Roof lamps keep one scale across different bodies.
+    const offset={excavator:[44,396],concrete:[0,387],crane:[0,397],tanker:[0,388],
+      heli:[0,321],tram:[0,393],shuttle:[0,297]};
+    return offset[part.style]||[0,artist(part).height(part.style)-3];
+  }
+  const hasRoofLamp=d=>d.gear?.lamp && window.TNRoofSigns?.draw;
   function heightRatio(d){
     const part=d.gear?.body;
-    return (artist(part)?.height(part.style)||taxis[stock(d)].top)/400;
+    const h=artist(part)?.height(part.style)||taxis[stock(d)].top;
+    return (hasRoofLamp(d)?Math.max(h,mountPoint(d)[1]+60):h)/400;
+  }
+  function roof(g,style,x,y,scale=1){
+    if(!window.TNRoofSigns?.draw)return;
+    const sign=sprite('lamp:'+style,360,200,ctx=>window.TNRoofSigns.draw(ctx,style,180,160,2));
+    if(sign)g.drawImage(sign,x-90*scale,y-80*scale,180*scale,100*scale);
   }
   function supports(item){
     const art=artist(item);
@@ -434,7 +450,7 @@
       label('625',109,-129,23,'#ff892b',48);
       label('625 TAXI',110,-110,9,'#fff6e5',43);
     }
-    taxilight(b,driver.id,-taxis[model].top+60);
+    if(!hasRoofLamp(driver))taxilight(b,driver.id,-taxis[model].top+60);
   }
 
   function body(ctx,d,compact){
@@ -467,7 +483,7 @@
       });
     }
     if(a.glow)path('M-156-20Q0-8 156-20',null,glow,3.5);
-    if(a.paint?.tier>=3) {
+    if(a.paint?.tier>=3&&!a.paint.effect) {
       const kind=a.paint.style;
       pair(()=>{
         if(kind==='fire')path('M74-47L117-55L110-49L165-58L140-54L146-52L112-44Z','#ffc759');
@@ -735,6 +751,204 @@
     wear(b,d.gear||{});
     reaction(b,mood);
   }
+  // Derive a reusable mask from the two endpoints of the existing paint
+  // gradient. Only painted metal changes, so lettering, glass, equipment,
+  // plates and taillights all occlude the effect just as they occlude paint.
+  const masks=new Map(), coatingSlots=carSlots.filter(k=>k!=='paint');
+  const quiet=window.matchMedia?.('(prefers-reduced-motion: reduce)');
+  const mw=360,mh=336,scale=mw/480;
+  const coatingLayers=[];
+  function panelMask(d){
+    const key=d.id+'|'+look(d.gear,coatingSlots);
+    if(masks.has(key)){
+      const cached=masks.get(key);
+      masks.delete(key);masks.set(key,cached);return cached;
+    }
+    const mask=document.createElement('canvas');mask.width=mw;mask.height=mh;
+    const ctx=mask.getContext('2d',{willReadFrequently:true});
+    if(!ctx)return;
+    const endpoint=hex=>{
+      ctx.clearRect(0,0,mw,mh);ctx.save();
+      ctx.scale(scale,scale);ctx.translate(240,416);
+      ctx.lineJoin=ctx.lineCap='round';
+      body(ctx,{...d,gear:{...d.gear,paint:{color:hex}}},false);
+      ctx.restore();
+      return ctx.getImageData(0,0,mw,mh);
+    };
+    let result;
+    try{
+      const black=endpoint('#000000').data,white=endpoint('#ffffff'),data=white.data;
+      // Deterministic fleck locations on the panels, even on small or odd
+      // outlines such as a tailplane. No effect changes the racing RNG.
+      const anchors=[];
+      for(let i=0;i<data.length;i+=4){
+        const amount=data[i+1]-black[i+1];
+        // getImageData returns unpremultiplied colour. Never let an almost
+        // transparent edge pixel qualify as a painted surface.
+        const a=i+3,dy=mw*4;
+        const inside=amount>16 && black[a]===255 &&
+          black[a-4]===255 && black[a+4]===255 && black[a-dy]===255 && black[a+dy]===255;
+        data[a]=inside?(amount-16)*1.22:0;
+      }
+      for(let i=0,j=37;anchors.length<80 && i<20000;i++,j=(j+48817)%(mw*mh)){
+        if(data[j*4+3]>116)anchors.push([j%mw/scale-240,Math.floor(j/mw)/scale-416]);
+      }
+      ctx.putImageData(white,0,0);
+      result={mask,anchors};
+    }catch(_){/* Privacy settings may disable pixel reads. Keep the base finish. */}
+    masks.set(key,result);
+    if(masks.size>8){
+      const oldest=masks.keys().next().value;
+      const discarded=masks.get(oldest);
+      if(discarded)discarded.mask.width=0;
+      masks.delete(oldest);
+    }
+    return result;
+  }
+  function coating(g,d,paint,o,compact){
+    const surface=panelMask(d);if(!surface)return;
+    const index=compact?0:1;
+    let layer=coatingLayers[index];
+    if(!layer){
+      const el=document.createElement('canvas');el.width=compact?240:mw;el.height=compact?224:mh;
+      const ctx=el.getContext('2d');
+      if(!ctx)return;
+      ctx.lineCap=ctx.lineJoin='round';
+      layer=coatingLayers[index]={ctx};
+    }
+    const ctx=layer.ctx,{width,height}=ctx.canvas;
+    const ms=o.still||quiet?.matches?1300:Number.isFinite(o.time)?o.time:performance.now();
+    // The vehicle can move at the display refresh rate, while highlights
+    // update at 30Hz. Paused and reduced-motion views reuse the same layer.
+    const tick=Math.floor(ms*.03);
+    if(layer.surface!==surface||layer.fx!==paint.effect||layer.tick!==tick){
+      ctx.clearRect(0,0,width,height);
+      ctx.save();ctx.scale(width/480,height/448);ctx.translate(240,416);
+      animatePaint(ctx,paint.effect,tick/30,surface.anchors);
+      ctx.restore();
+      ctx.save();ctx.globalCompositeOperation='destination-in';
+      ctx.drawImage(surface.mask,0,0,width,height);ctx.restore();
+      layer.surface=surface;layer.fx=paint.effect;layer.tick=tick;
+    }
+    g.drawImage(ctx.canvas,-240,-416,480,448);
+  }
+  function animatePaint(g,fx,t,points){
+    const {grad,aura,star,oval}=brush(g),sin=Math.sin,cos=Math.cos;
+    function band(x,y,dx,dy,...stops){
+      g.fillStyle=grad(x,y,x+dx,y+dy,...stops);g.fillRect(-240,-416,480,448);
+    }
+    function stripe(x,y,dx,dy,c){
+      band(x-dx,y-dy,dx*2,dy*2,c+'00',c+'38',c+'ce',c+'38',c+'00');
+    }
+    function trace(w,c){
+      g.lineWidth=w;g.strokeStyle=c;g.stroke();
+    }
+    function flecks(n,c,size){
+      for(let i=0;i<Math.min(n,points.length);i++){
+        const [x,y]=points[i],pulse=.5+.5*sin(t*(1.6+(i%4)*.4)+i*2.36);
+        const r=size*(.2+.8*pulse*pulse);
+        if(r>4){
+          aura(x,y,r*1.9,r*1.45,c+'ba');star(x,y,r,'#ffffff',.19,4);
+        }else oval(x,y,r,r,c);
+      }
+    }
+    if(fx==='sparkle'){
+      const x=240*sin(t*1.26);
+      stripe(x,-140,100,43,'#ffdf72');stripe(x-26,-140,22,9,'#fffbe5');
+      band(-152,-65,320,-130,'#fe90613c','#ffe49c49','#ffb53b59','#ff785e33');
+      flecks(30,'#ffefad',10);
+    }else if(fx==='galaxy'){
+      const x=95*sin(.78*t),y=-132+40*sin(1.3*t);
+      aura(x-84,y,232,141,'#117bffed');aura(x+86,y-12,193,136,'#f935ffee');
+      stripe(x,y,20,66,'#cd94ff');
+      stripe(x-87,y,11,34,'#87fbff');
+      for(let i=0;i<points.length;i++){
+        const [u,v]=points[i],r=.74+1.23*(.5+.5*sin(i*3.7+2.6*t));
+        oval(u,v,r,r,i%3?'#efffff':'#ffacfa');
+      }
+      flecks(10,'#e5e2ff',8);
+    }else if(fx==='cyber'){
+      const x=174*sin(t*1.25);
+      band(-210,-230,420,120,'#00f9ff59','#002d5680','#ff009963');
+      for(let i=0;i<15;i++){
+        const y=-388+27*i,u=i%2===0?1:-1;
+        const ink=i%3===2?'#ff51bf':'#19fcff';
+        g.beginPath();g.moveTo(-232,y);g.lineTo(-120,y);g.lineTo(-100,y+18*u);
+        g.lineTo(34,y+18*u);g.lineTo(54,y);g.lineTo(204,y);
+        trace(8,ink+'40');trace(2.7,ink+'da');
+        oval(-100,y+18*u,4,4,ink);oval(54,y,3,3,ink);
+        const px=164*sin(t*1.24+i*2),py=y+18*u*Math.max(0,Math.min(1,(px+120)/20,(54-px)/20));
+        aura(px,py,31,14,ink);oval(px,py,5,2.6,'#ffffff');
+      }
+      stripe(x,-110,34,8,'#7bfaff');
+    }else if(fx==='aurora'||fx==='liquid'){
+      const water=fx==='liquid';
+      const colors=water?['#7aeaff','#377cff','#f1ffff']:['#3bfdd1','#c3ff74','#9580ff'];
+      for(let i=0;i<10;i++){
+        const col=colors[i%3],y=-360+i*38,phase=t*1.6+i*.64;
+        g.beginPath();
+        for(let x=-240;x<=240;x+=8){
+          const wave=sin(x*.016+phase)*19+sin(x*.031-t*.9+i)*7;
+          g.lineTo(x,y+wave+x*(water?.12:-.35));
+        }
+        trace(water?32:46,col+'35');trace(water?10:19,col+'60');
+        trace(water?3.3:6,col+'c5');
+      }
+      if(water){
+        stripe(188*cos(t),-112,82,47,'#d7f7ff');
+        for(let i=0;i<Math.min(16,points.length);i++){
+          const [x,y]=points[i],r=4+2*sin(t*2+i*4);
+          oval(x,y,r,r*.82,'#05145390','#acf8ffc5',1.3);oval(x-r*.3,y-r*.3,r*.4,1.3,'#ffffff');
+        }
+      }else{
+        stripe(177*sin(t*.86),-161,75,15,'#60ffc0');flecks(14,'#ddffec',5);
+      }
+    }else if(fx==='prism'){
+      const hue=t*49;
+      const stops=Array.from({length:13},(_,i)=>'hsla('+((hue+i*47)%360)+',100%,62%,.77)');
+      band(-219,-190,432,100*sin(t*.9),...stops);
+      stripe(204*sin(t*1.33),-135,54,23,'#ffffff');flecks(14,'#fffdfe',7);
+    }else if(fx==='electric'||fx==='solar'){
+      const heat=fx==='solar',glow=heat?'#ff6a15':'#2679ff',core=heat?'#ffdc59':'#70fdff';
+      for(let i=0;i<9;i++){
+        const y=-370+i*42;
+        g.beginPath();
+        for(let j=0;j<=36;j++){
+          const x=j*13-234;
+          const wav=13*sin(x*.019+t*2+i)+11*sin(x*.037-t*2.4+i*4.5);
+          const pulse=heat?-27*Math.pow(.5+.5*sin(x*.063+t*2.3+i),5):12*sin(6*t+j*2.6+i*7);
+          g.lineTo(x,y+wav+pulse);
+        }
+        trace(heat?36:20,glow+'63');trace(heat?18:8,glow+'c2');
+        trace(heat?7:4,core);trace(1.8,'#ffffe8');
+      }
+      if(heat){
+        stripe(162*sin(t),-142,114,-52,'#ffb628');flecks(26,'#ffe875',4.3);
+      }else stripe(180*sin(1.57*t),-124,55,26,'#ad9bff');
+    }else if(fx==='meteor'){
+      band(-240,-220,445,100,'#4e51f16f','#4a15605e','#0e9cff80');
+      flecks(41,'#b7dfff',2.5);
+      for(let i=0;i<20;i++){
+        const x=345-((t*(175+15*(i%4))+i*127)%658),y=-377+i*20-x*.39;
+        const c=i%3===0?'#ff7e50':'#14dfff';
+        const tail=grad(x,y,x+94,y-37,'#ffffff',c+'dc',c+'00');
+        g.beginPath();g.moveTo(x,y);g.lineTo(x+94,y-37);trace(14,c+'25');trace(4,tail);
+        aura(x,y,21,17,c);oval(x,y,4,4,'#fff');
+      }
+    }else if(fx==='frost'){
+      stripe(180*sin(t),-136,117,56,'#a1faff');stripe(-167*sin(t+.7),-138,42,-20,'#ecffff');
+      for(let i=0;i<Math.min(21,points.length);i++){
+        const [x,y]=points[i],r=9+5*sin(t*1.55+i*.7);
+        g.save();g.translate(x,y);g.rotate(t*.35+i*2);g.beginPath();
+        for(let j=0;j<6;j++){
+          g.moveTo(0,0);g.lineTo(0,r);
+          g.moveTo(-r*.25,r*.75);g.lineTo(0,r*.5);g.lineTo(r*.25,r*.75);g.rotate(TAU/6);
+        }
+        trace(4,'#1987c985');trace(1.7,'#eeffff');g.restore();
+      }
+    }
+  }
+
   function car(g,d,x,y,w,o={}) {
     if(!g||!d||!(w>0))return;
     // The racing view uses a lower-cost plate and texture than the garage.
@@ -748,6 +962,11 @@
     g.translate(x,y);g.scale(w/400,w/400);
     if(o.steer)g.transform(1,0,-Math.min(1,Math.max(-1,o.steer))*.052,1,0,0);
     g.drawImage(img,-240,-416,480,448);
+    if(gear.paint?.effect)coating(g,d,gear.paint,o,compact);
+    if(hasRoofLamp(d)){
+      const [rx,ry]=mountPoint(d);
+      roof(g,gear.lamp.style,rx,-ry);
+    }
     if(o.brake||o.boost) {
       const {aura,path,pair,ver}=brush(g);
       const jet=color(gear.gadget,'#59d6ff'),len=54+14*Math.sin((o.time||0)*.033);
@@ -779,5 +998,5 @@
     });
     if(img)g.drawImage(img,x-r*1.3,y-r*1.3,r*2.6,r*2.6);
   }
-  window.TNArt={car,face,heightRatio,modelName,supports,preload,hasLocalPortrait,setLocalPortrait};
+  window.TNArt={car,face,roof,motionPaint:true,heightRatio,modelName,supports,preload,hasLocalPortrait,setLocalPortrait};
 })();
