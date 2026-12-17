@@ -46,7 +46,7 @@ async function open(width,height,login=false,driver='見本'){
   await page.route('**/*',route=>{
     const u=new URL(route.request().url()),file=path.join(dir,u.pathname);
     if(u.origin!=='https://unit.invalid'||u.pathname==='/config.js'||u.pathname.startsWith('/vendor/supabase/')||!file.startsWith(dir+'/')||
-       !/\.(css|js|html)$|\/data\/events\.json$/.test(file)||!fs.existsSync(file))return route.abort();
+       !/\.(css|js|html)$|\/data\/events\.json$|\/img\/pon(_s)?\.png$/.test(file)||!fs.existsSync(file))return route.abort();
     return route.fulfill({path:file});
   });
   await page.clock.setFixedTime(new Date('2026-12-17T13:59:58+09:00'));
@@ -219,7 +219,33 @@ run('all six local profiles show the selected rear plate, face accessories, rank
   }
 });
 
-run('photo editor is restricted to the two unassigned drivers',async()=>{
+run('public portrait appears on the login page and in other drivers’ messages and detail views',async()=>{
+  for(const login of [true,false]){
+    const p=await open(390,844,login,'ｼｭﾝ');
+    try{
+      const box=login?'#saymount':'#hFace';
+      const details=await p.evaluate(async box=>{
+        const fc=(box==='#saymount'?LOGIN_FACES:FACES).find(x=>x.k==='pon');
+        const mount=document.querySelector(box);
+        paintSpeech_(mount,fc,{t:'見本'});
+        const img=mount.querySelector('img.face');
+        await img.decode();
+        return [fc.n,fc.fx,img.naturalWidth,new URL(img.src).pathname];
+      },box);
+      assert.deepEqual(details,['ポンコツ','よっしゃ！',88,'/img/pon_s.png']);
+      await p.tap(box+' img.face');
+      await p.waitForSelector('.facebig .fbimg');
+      const zoom=await p.locator('.facebig .fbimg').evaluate(async img=>{
+        await img.decode();
+        return [img.naturalWidth,img.naturalHeight,new URL(img.src).pathname];
+      });
+      assert.deepEqual(zoom,[440,440,'/img/pon.png']);
+      await p.tap('[data-fbclose]');
+    }finally{await p.close()}
+  }
+});
+
+run('photo editor is restricted to the two personal portrait slots',async()=>{
   const p=await open(390,844,false,'ﾀﾞｲｽｹ');
   try{
     await p.tap('[data-race-garage]');
@@ -255,7 +281,12 @@ for(const [name,id,w,h] of [['ｶｲﾄ','kai',320,568],['まーく','pon',430,9
         await p.waitForSelector('#tnRace canvas');
         await p.evaluate(()=>document.getElementById('evClose')?.click());
       };
+      const preview=()=>p.evaluate(async()=>{
+        await TNArt.preload();
+        return document.querySelector('[data-pe-view]').toDataURL();
+      });
       await start();
+      const original=await preview();
       // Existing project illustration only. No photos or live accounts are used.
       await p.locator('[data-pe-file]').setInputFiles(path.join(dir,'img','shun.png'));
       await p.tap('[data-pe-save]:enabled',{timeout:10000});
@@ -279,12 +310,15 @@ for(const [name,id,w,h] of [['ｶｲﾄ','kai',320,568],['まーく','pon',430,9
       await p.waitForFunction(k=>window.TNArt?.hasLocalPortrait(k),id);
       await p.evaluate(()=>document.getElementById('evClose')?.click());
       await start();
+      assert.notEqual(await preview(),original);
       await p.tap('[data-pe-remove]');
+      assert.match(await p.locator('#peText').innerText(),id==='pon'?/標準イラスト/:/シルエット/);
       await p.tap('[data-pe-confirm]');
       await p.waitForFunction(k=>!window.TNArt.hasLocalPortrait(k),id);
       assert.deepEqual(await inspect(),[]);
       await reload('fixture');
       await start();
+      assert.equal((await preview())===original,true);
       assert.equal(await p.locator('[data-pe-remove]').isVisible(),false);
       assert.equal(await p.evaluate(k=>TNArt.hasLocalPortrait(k),id),false);
       assert.deepEqual(requests,[]);

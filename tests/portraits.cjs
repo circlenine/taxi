@@ -1,4 +1,4 @@
-// The four existing portrait drawings are test inputs. No live service, photos,
+// The five existing portrait drawings are test inputs. No live service, photos,
 // account or business data are needed. All network requests are intercepted.
 'use strict';
 const {test,before,after}=require('node:test');
@@ -18,11 +18,11 @@ after(async()=>{await browser?.close();assert.deepEqual(errors,[])});
 async function fixture(block=()=>false){
   const p=await browser.newPage(),paths=[];
   p.on('pageerror',e=>errors.push(e.message));
-  await p.route('**/*',r=>{
+  await p.route('**/*',async r=>{
     const url=new URL(r.request().url());
     if(url.origin==='https://unit.invalid' && url.pathname==='/')return r.fulfill({contentType:'text/html',body:'<!doctype html><body></body>'});
     paths.push(url.pathname);
-    if(url.origin!=='https://unit.invalid'||!/^\/img\/(dai|shun|jin|ana)(_s)?\.png$/.test(url.pathname)||block(url.pathname))return r.abort();
+    if(url.origin!=='https://unit.invalid'||!/^\/img\/(dai|shun|jin|ana|pon)(_s)?\.png$/.test(url.pathname)||await block(url.pathname))return r.abort();
     return r.fulfill({path:path.join(web,url.pathname)});
   });
   await p.goto('https://unit.invalid/');
@@ -46,20 +46,21 @@ async function fixture(block=()=>false){
 run('race badges retain the pixels of the coloured header portraits through every reaction',async()=>{
   const {p,paths}=await fixture();
   try{
-    const data=await p.evaluate(async()=>{
+    const data=await p.evaluate(async ponSource=>{
       const samples=document.createElement('canvas');samples.width=6*180;samples.height=4*180;
       const grid=samples.getContext('2d');grid.fillStyle='#071020';grid.fillRect(0,0,samples.width,samples.height);
       const center=c=>c.getContext('2d').getImageData(96,99,68,82).data;
       const same=(a,b)=>a.every((v,i)=>v===b[i]);
       const start=Object.fromEntries(TNCrew.crew.map(({id})=>[id,center(render(id))]));
       await TNArt.preload();
-      const eyes={dai:[220,175,.420],shun:[227,168,.415],jin:[218,153,.405],ana:[227,168,.402]};
+      const eyes={dai:[220,175,.420],shun:[227,168,.415],jin:[218,153,.405],ana:[227,168,.402],pon:[221,164,.420]};
       const changed=[],correct=[],overwritten=[],unchanged=[];
       for(const [i,{id}] of TNCrew.crew.entries()){
         const badge=render(id),plain=center(badge);
         if(!same(start[id],plain))changed.push(id);
         if(eyes[id]){
-          const img=new Image();img.src=await tnPortrait(id);await img.decode();
+          // The fifth drawing already contains the final colours.
+          const img=new Image();img.src=id==='pon'?ponSource:await tnPortrait(id);await img.decode();
           const copy=document.createElement('canvas');copy.width=copy.height=260;
           const g=copy.getContext('2d'),[x,y,z]=eyes[id];
           g.imageSmoothingQuality='high';
@@ -69,9 +70,13 @@ run('race badges retain the pixels of the coloured header portraits through ever
           // Antialiased hairs can pick up the rim colour. Compare the opaque
           // centre of the original artwork, including the eyes and mouth.
           let solid=0,diff=0;
-          for(let i=0;i<pixels.length;i+=4)if(pixels[i+3]===255){
+          // The new full-colour PNG has slightly translucent inks (typically
+          // alpha 252–253). Bound the possible background contribution. The
+          // original four retain exact equality on their opaque interiors.
+          for(let i=0;i<pixels.length;i+=4)if(pixels[i+3] >= (id==='pon'?250:255)){
             solid++;
-            if(pixels[i]!==plain[i]||pixels[i+1]!==plain[i+1]||pixels[i+2]!==plain[i+2])diff++;
+            const tolerance=255-pixels[i+3];
+            if(Math.abs(pixels[i]-plain[i])>tolerance||Math.abs(pixels[i+1]-plain[i+1])>tolerance||Math.abs(pixels[i+2]-plain[i+2])>tolerance)diff++;
           }
           if(solid>5300 && diff<solid*.01)correct.push(id);
         }
@@ -87,10 +92,10 @@ run('race badges retain the pixels of the coloured header portraits through ever
         for(const r of [6,22])if(eyes[id] && !render(id,'neutral',{},r).getContext('2d').getImageData(130,130,1,1).data[3])overwritten.push([id,r]);
       }
       return {changed,correct,overwritten,unchanged,ready,sample:samples.toDataURL().split(',')[1]};
-    });
+    },'data:image/png;base64,'+fs.readFileSync(path.join(web,'img','pon.png'),'base64'));
     if(process.env.PORTRAIT_SAMPLE)fs.writeFileSync(process.env.PORTRAIT_SAMPLE,Buffer.from(data.sample,'base64'));
-    assert.deepEqual(paths.sort(),['/img/ana.png','/img/dai.png','/img/jin.png','/img/shun.png']);
-    for(const key of ['changed','correct','ready'])assert.deepEqual(data[key].sort(),['ana','dai','jin','shun'],key);
+    assert.deepEqual(paths.sort(),['/img/ana.png','/img/dai.png','/img/jin.png','/img/pon.png','/img/shun.png']);
+    for(const key of ['changed','correct','ready'])assert.deepEqual(data[key].sort(),['ana','dai','jin','pon','shun'],key);
     assert.deepEqual(data.overwritten,[]);
     assert.deepEqual(data.unchanged,[]);
   }finally{await p.close()}
@@ -105,7 +110,7 @@ run('offline faces recover from thumbnail or silhouette on reconnect without cha
       window.previous=['dai','shun','kai','pon'].map(id=>render(id).toDataURL());
       return ready;
     });
-    assert.deepEqual(first.sort(),['ana','jin','shun']);
+    assert.deepEqual(first.sort(),['ana','jin','pon','shun']);
     assert.ok(paths.includes('/img/shun_s.png'));
     offline=false;
     const changed=await p.evaluate(async()=>{
@@ -114,19 +119,22 @@ run('offline faces recover from thumbnail or silhouette on reconnect without cha
       return ['dai','shun','kai','pon'].map((id,i)=>render(id).toDataURL()!==previous[i]);
     });
     assert.deepEqual(changed,[true,true,false,false]);
-    assert.equal(paths.some(s=>/kai|pon/.test(s)),false);
+    assert.equal(paths.some(s=>/kai/.test(s)),false);
+    assert.deepEqual(paths.filter(s=>/pon/.test(s)),['/img/pon.png']);
   }finally{await p.close()}
 });
 
 run('replacing or removing a local portrait clears all sizes and moods only for that driver',async()=>{
   const {p,paths}=await fixture();
   try{
+    await p.evaluate(async()=>{await TNArt.preload(); ready.length=0});
+    paths.length=0;
     const result=await p.evaluate(()=>{
       const sample=document.createElement('canvas'),ctx=sample.getContext('2d');
       const {setLocalPortrait:set,hasLocalPortrait:has}=TNArt;
       const capture=id=>[6,22,64].flatMap(r=>['neutral','happy','sad'].map(m=>render(id,m,{},r).toDataURL()));
       const equal=(x,y)=>x.every((v,i)=>v===y[i]);
-      const initial=capture('kai');
+      const initial=capture('kai'),stock=capture('pon');
       const invalid=[set('kai',sample),set('pon',{}),set('ana',null),set('dai',sample),has('kai')];
       sample.width=440;sample.height=480;
       const paint=color=>{ctx.fillStyle=color;ctx.fillRect(0,0,440,480)};
@@ -138,13 +146,48 @@ run('replacing or removing a local portrait clears all sizes and moods only for 
       set('kai',null);
       const reset=equal(initial,capture('kai'))&&!has('kai')&&has('pon')&&equal(other,capture('pon'));
       set('pon',null);
-      return {invalid,retained,independent,reset,ready,cleared:!has('pon'),
+      return {invalid,retained,independent,reset,ready,cleared:!has('pon')&&equal(stock,capture('pon'))&&stock.every((v,i)=>v!==other[i]),
         replaced:first.every((v,i)=>v!==next[i]&&v!==initial[i])};
     });
     assert.deepEqual(result,{invalid:[false,false,false,false,false],retained:true,independent:true,
       reset:true,ready:['kai','pon','kai','kai','pon'],cleared:true,replaced:true});
     assert.deepEqual(paths,[]);
   }finally{await p.close()}
+});
+
+run('a late stock illustration cannot replace a personal icon, and removal restores the stock at every size',async()=>{
+  let release;
+  const hold=new Promise(resolve=>{release=resolve});
+  const {p,paths}=await fixture(file=>file==='/img/pon.png'?hold:false);
+  try{
+    await p.evaluate(()=>{
+      window.faces=()=>[6,22,64].map(r=>render('pon','neutral',{},r).toDataURL());
+      window.shadow=faces();
+      window.loading=TNArt.preload();
+      window.override=colour=>{
+        const c=document.createElement('canvas');c.width=440;c.height=480;
+        const g=c.getContext('2d');g.fillStyle=colour;g.fillRect(0,0,c.width,c.height);
+        TNArt.setLocalPortrait('pon',c);
+        return faces();
+      };
+      window.chosen=override('#a94ec6');
+    });
+    release(false);
+    const result=await p.evaluate(async()=>{
+      await loading;
+      const same=(a,b)=>a.every((v,i)=>v===b[i]),different=(a,b)=>a.every((v,i)=>v!==b[i]);
+      const priority=TNArt.hasLocalPortrait('pon')&&same(chosen,faces());
+      TNArt.setLocalPortrait('pon',null);
+      const standard=faces();
+      const restored=!TNArt.hasLocalPortrait('pon')&&different(standard,shadow)&&different(standard,chosen);
+      const second=override('#1247ae');
+      const replace=different(chosen,second)&&different(standard,second);
+      TNArt.setLocalPortrait('pon',null);
+      return {priority,restored,replace,reusable:same(standard,faces())};
+    });
+    assert.deepEqual(result,{priority:true,restored:true,replace:true,reusable:true});
+    assert.deepEqual(paths.filter(s=>/pon/.test(s)),['/img/pon.png']);
+  }finally{release(false);await p.close()}
 });
 
 run('a registered face appears on the own ordinary header without gear and clears from the open detail',async()=>{
@@ -171,10 +214,21 @@ run('a registered face appears on the own ordinary header without gear and clear
       const hidden=TNTrack.portrait('pon')==='';
       TNArt.setLocalPortrait('kai',null);
       const cleared=!TNTrack.speaker()&&img.src===first&&detail.src===full;
-      names.unit='ポンコツ';document.dispatchEvent(new Event('visibilitychange'));
       return {before,active,own,hidden,cleared};
     });
     assert.deepEqual(info,{before:true,active:'kai',own:true,hidden:true,cleared:true});
+    // An attributed quote by a different driver must survive the async load
+    // of that driver's default portrait, both in the header and its zoom view.
+    const publicFace=await p.evaluate(async()=>{
+      for(const el of document.querySelectorAll('.facen,.fbname'))el.textContent='ポンコツ';
+      const images=Array.from(document.querySelectorAll('.face,.fbimg'));
+      for(const img of images)img.src=sayFaceSrc('pon',img.matches('.face'));
+      await TNArt.preload();
+      await Promise.all(images.map(img=>img.decode()));
+      return images.map(img=>new URL(img.src).pathname);
+    });
+    assert.deepEqual(publicFace,['/img/pon.png','/img/pon.png']);
+    await p.evaluate(()=>{names.unit='ポンコツ';document.dispatchEvent(new Event('visibilitychange'))});
     await p.waitForFunction(()=>TNTrack.activeDriver()==='pon');
     assert.deepEqual(await p.evaluate(()=>selected),[['unit','kai'],['unit','pon']]);
     assert.equal(await p.evaluate(()=>{ME=null;return TNTrack.activeDriver()}),null);

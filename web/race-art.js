@@ -8,7 +8,7 @@
   const ids = ['dai', 'shun', 'kai', 'ana', 'jin', 'pon'];
   const accents = ['#ffab41','#77d4ff','#ff8db7','#ff8331','#ba9aff','#68ead4'];
   const colorOf = id => accents[ids.indexOf(id)] || '#81eaff';
-  const cache = new Map(), portraits = new Map();
+  const cache = new Map(), portraits = new Map(), personal = new Map();
   const carSlots = ['paint','wing','wheels','glow','gadget','trophy'];
   const faceSlots = ['hat','glasses','mask','earrings'];
   const isHex = s => typeof s === 'string' && /^#[a-f\d]{6}$/i.test(s);
@@ -497,7 +497,8 @@
   // site header. Coordinates locate the eyes on the 440 px source art.
   const originals=new Map([
     ['dai',[220,175,.420]],['shun',[227,168,.415]],
-    ['jin',[218,153,.405]],['ana',[227,168,.402]]
+    ['jin',[218,153,.405]],['ana',[227,168,.402]],
+    ['pon',[221,164,.420]]
   ]);
   function loadImage(url){
     return new Promise(resolve=>{
@@ -516,7 +517,8 @@
     // No profile-supplied URLs. A driver can only load their own local artwork.
     if(!/^https?:$/.test(url.protocol)||url.origin!==location.origin||url.username||url.password||
        !url.pathname.endsWith('/img/'+id+'.png'))return;
-    if(typeof window.tnPortrait==='function'){
+    // The new illustration already contains its own colour and highlights.
+    if(id!=='pon' && typeof window.tnPortrait==='function'){
       let timer;
       try{
         const painted=await Promise.race([window.tnPortrait(id),new Promise(r=>{timer=setTimeout(r,5500)})]);
@@ -527,7 +529,7 @@
       }catch(_){}finally{clearTimeout(timer);}
     }
     const img=await loadImage(url.href);
-    if(img)return {img,quality:'ink'};
+    if(img)return {img,quality:id==='pon'?'colour':'ink'};
     url.pathname=url.pathname.slice(0,-4)+'_s.png';
     const mini=await loadImage(url.href);
     if(mini)return {img:mini,quality:'small'};
@@ -555,9 +557,9 @@
   }
   function preload(){return Promise.all([...originals.keys()].map(prepare));}
 
-  // Only the two unassigned slots accept normalized, origin-clean canvases.
+  // The personal layer is independent from the async public image loader.
   // Keep no reference to the source. Invalid replacements leave the old one intact.
-  function hasLocalPortrait(id){return portraits.get(id)?.quality==='local';}
+  function hasLocalPortrait(id){return personal.has(id);}
   function setLocalPortrait(id,canvas){
     if(id!=='kai' && id!=='pon')return false;
     let img;
@@ -570,15 +572,15 @@
         g.getImageData(0,0,1,1); // Reject a tainted bitmap before it can reach another canvas.
       }catch(_){return false;}
     }else if(!hasLocalPortrait(id))return true;
-    const previous=portraits.get(id)?.img;
+    const previous=personal.get(id)?.img;
     if(previous)previous.width=0;
     for(const [key,value] of cache){
       if(key.startsWith('badge:'+id+'|local|')||key.startsWith('face:'+id+'|local|')){
         value.width=0;cache.delete(key);
       }
     }
-    if(img)portraits.set(id,{ready:true,quality:'local',img});
-    else portraits.delete(id);
+    if(img)personal.set(id,{quality:'local',img});
+    else personal.delete(id);
     document.dispatchEvent(new CustomEvent('tn-art-ready',{detail:id}));
     return true;
   }
@@ -598,7 +600,7 @@
     if(src?.img) {
       const [x,y,scale]=src.quality==='local'?[220,170,.454]:originals.get(d.id);
       g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high';
-      const height=src.img.naturalHeight||src.img.height;
+      const height=440*(src.img.naturalHeight||src.img.height)/(src.img.naturalWidth||src.img.width);
       g.drawImage(src.img,-x*scale,-y*scale-13,440*scale,height*scale);
     } else profile(b,d.id);
     g.restore();
@@ -640,8 +642,8 @@
   }
   function face(g,d,x,y,r,mood='neutral') {
     if(!g||!d||!(r>0))return;
-    if(!portraits.has(d.id))prepare(d.id);
-    const src=d.name==='自分'?null:portraits.get(d.id),v=src?.quality||'shadow';
+    if(!personal.has(d.id)&&!portraits.has(d.id))prepare(d.id);
+    const src=d.name==='自分'?null:(personal.get(d.id)||portraits.get(d.id)),v=src?.quality||'shadow';
     const compact=r<27,side=compact?104:260;
     const key=(compact?'badge:':'face:')+d.id+'|'+v+'|'+mood+'|'+look(d.gear||{},faceSlots);
     const img=sprite(key,side,side,ctx=>{

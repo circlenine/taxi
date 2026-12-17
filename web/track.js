@@ -48,15 +48,15 @@
   }
   function speaker(){
     if(!driver || driver.name==='自分' || !saved || !own())return;
-    if(!dressed() && !window.TNArt?.hasLocalPortrait?.(driver.id))return;
+    if(driver.id!=='pon' && !dressed() && !window.TNArt?.hasLocalPortrait?.(driver.id))return;
     const ownLine=typeof FACES!=='undefined' && FACES.find(f=>f.k===driver.id);
     return ownLine || {k:driver.id,n:driver.name,fx:driver.id==='kai'?'いくで！':'よっしゃ！'};
   }
   function portrait(id,small=false){
-    const unassigned=id==='kai'||id==='pon';
-    if(!own()||!driver||!saved||!window.TNArt||driver.id!==id||(!unassigned&&!dressed()))return '';
+    const personal=id==='kai'||window.TNArt?.hasLocalPortrait?.(id);
+    if(!own()||!driver||!saved||!window.TNArt||driver.id!==id||(!personal&&!dressed()))return '';
     // Leave the small original as a fallback when a canvas is drawn over it.
-    if(small&&!unassigned)return '';
+    if(small&&!personal)return '';
     try{
       const canvas=document.createElement('canvas');
       const n=small?128:512;
@@ -98,7 +98,9 @@
       if(!img)continue;
       const url=portrait(id,small);
       if(url)img.src=url;
-      else if(localSlot){
+      else if(id==='pon'){
+        img.src=typeof sayFaceSrc==='function'?sayFaceSrc('pon',small):'img/pon.png';
+      }else if(localSlot){
         img.removeAttribute('src');
         el.querySelector('.tnHeadGear')?.remove();
       }

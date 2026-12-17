@@ -112,9 +112,13 @@
       ready=-1;version++;
       g?.clearRect(0,0,440,480);
     }
+    function repaintDefault(event){
+      if(event.detail===id && !source && !disposed && !busy)empty();
+    }
     function close(){
       if(disposed)return;
       disposed=true;sequence++;
+      document.removeEventListener('tn-art-ready',repaintDefault);
       if(current?.close===close)current=null;
       input.value='';clearEdit();release(aligned);release(view);
       if(dlg.open)dlg.close?.();
@@ -267,7 +271,7 @@
         save:[hasPortrait?'顔アイコンを変更しますか？':'この顔で登録しますか？',
           hasPortrait?'登録中の顔アイコンを上書きします。':owner+'の顔アイコンとして、このブラウザに保存します。',
           hasPortrait?'上書き保存':'保存する'],
-        remove:['顔アイコンを削除しますか？','登録した顔アイコンを削除して、元のシルエットに戻します。','削除する'],
+        remove:['登録した顔アイコンを削除しますか？',id==='pon'?'このブラウザで登録した顔を削除し、ポンコツの標準イラストに戻します。':'登録した顔アイコンを削除して、元のシルエットに戻します。','削除する'],
         close:['編集を終了しますか？','作成した顔アイコンは保存されません。','保存せず終了']
       };
       const [title,detail,label]=messages[action];
@@ -319,6 +323,7 @@
     current={close};
     document.body.appendChild(dlg);
     if(dlg.showModal)dlg.showModal();else dlg.setAttribute('open','');
+    document.addEventListener('tn-art-ready',repaintDefault);
     empty();refresh();
     if(!g||!ctx||!window.TNInk?.render){
       pick.disabled=true;

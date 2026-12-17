@@ -969,6 +969,7 @@ const FACES = [
   { k: 'dai',  n: 'ダイスケ', fx: 'あっとございまぁーす！' },
   { k: 'shun', n: 'シュン',   fx: 'いい人生でした･･･！' },
   { k: 'jin',  n: 'ジンキチ', fx: 'やんね？やんね？' },
+  { k: 'pon',  n: 'ポンコツ', fx: 'よっしゃ！' },
   /* ★アナルさん（アナル）は「理解不能な記号文字」とのご指示です。
        どの機種にも入っている記号だけを並べます。
        珍しい字を使うと、豆腐（□）になって出ません。 */
@@ -993,6 +994,7 @@ function faceDir_(){
 }
 function sayFaceSrc(k, small){
   const key = k || 'dai';
+  if(key==='pon' && small)return faceDir_() + 'img/pon_s.png';
   return faceDir_() + 'img/' + key + '.png';
 }
 /*
