@@ -124,8 +124,8 @@ html.tn-garage-open {overflow:hidden;overscroll-behavior:none}
 #tnGarage .gg-shop{flex:auto;display:flex;flex-direction:column;min-height:0;overflow:hidden}
 #tnGarage .gg-slots{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;padding:10px var(--gg-gap);border-bottom:1px solid #243143}
 #tnGarage .gg-slots[data-cols="4"]{grid-template-columns:repeat(4,1fr)}
-#tnGarage [data-g-slot]{background:#172231;min-height:38px;border:1px solid #2a394b;border-radius:7px;font-size:13px;padding:2px}
-#tnGarage [data-g-slot][aria-pressed=true],#tnGarage .gg-filter[aria-pressed=true]{background:#153444;color:var(--gg-ice);border-color:#5cb6cd}
+#tnGarage :is([data-g-slot],[data-g-group]){background:#172231;min-height:38px;border:1px solid #2a394b;border-radius:7px;font-size:13px;padding:2px}
+#tnGarage :is([data-g-slot],[data-g-group])[aria-pressed=true],#tnGarage .gg-filter[aria-pressed=true]{background:#153444;color:var(--gg-ice);border-color:#5cb6cd}
 #tnGarage .gg-scroll{
   overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#4b637c transparent;
   flex:auto;min-height:0;position:relative;overflow-anchor:none;padding:0 var(--gg-gap) 18px;
@@ -294,7 +294,7 @@ body[data-hand=l] #tnGarage .gg-actions,body[data-hand=l] #tnGarage .gg-list-hea
   #tnGarage [data-g-close]{font-size:13px;padding:0 8px}
   #tnGarage [data-g-tab]{font-size:14px;min-height:40px}
   #tnGarage .gg-slots{padding-block:6px;gap:4px}
-  #tnGarage [data-g-slot]{min-height:35px;font-size:12px}
+  #tnGarage :is([data-g-slot],[data-g-group]){min-height:35px;font-size:12px}
   #tnGarage .gg-actions{padding-block:6px;min-height:58px}
   #tnGarage .gg-main,#tnGarage .gg-soft{padding:6px 8px;font-size:14px}
   #tnGarage .gg-item{font-size:12px}
@@ -360,13 +360,13 @@ body[data-hand=l] #tnGarage .gg-actions,body[data-hand=l] #tnGarage .gg-list-hea
 }
 @media(max-height:430px){
   #tnGarage .gg-head{min-height:40px;padding-block:0}
-  #tnGarage [data-g-close],#tnGarage [data-g-points],#tnGarage [data-g-tab],#tnGarage [data-g-slot]{min-height:34px}
+  #tnGarage [data-g-close],#tnGarage [data-g-points],#tnGarage [data-g-tab],#tnGarage :is([data-g-slot],[data-g-group]){min-height:34px}
   #tnGarage .gg-actions{min-height:45px;padding-block:4px}
   #tnGarage .gg-main,#tnGarage .gg-soft{min-height:36px}
   #tnGarage .gg-body{overflow:auto}
   #tnGarage .gg-shop{overflow:auto}
   #tnGarage .gg-slots{display:flex;flex-wrap:wrap;padding:4px;gap:4px;justify-content:stretch}
-  #tnGarage [data-g-slot]{flex:1 1 29%;font-size:12px}
+  #tnGarage :is([data-g-slot],[data-g-group]){flex:1 1 29%;font-size:12px}
   #tnGarage .gg-scroll{min-height:92px}
   #tnGarage .gg-capsule{height:94px;width:94px}
 }
@@ -401,7 +401,7 @@ body[data-hand=l] #tnGarage .gg-actions>:first-child:not(:last-child){margin-rig
 #tnGarage.gg-keyboard .gg-actions button{min-height:38px}
 #tnGarage.gg-keyboard .gg-status:not(:empty){bottom:54px}
 @media(prefers-contrast:more){
-  #tnGarage .gg-item,#tnGarage [data-g-slot]{border-color:#7990a8}
+  #tnGarage .gg-item,#tnGarage :is([data-g-slot],[data-g-group]){border-color:#7990a8}
   #tnGarage .gg-item[aria-pressed=true]{border-color:var(--gg-ice)}
 }
 #tnGarage .gg-coach span,#tnGarage .gg-item strong>span{display:inline-block}
@@ -413,7 +413,7 @@ body[data-hand=l] #tnGarage .gg-actions>:first-child:not(:last-child){margin-rig
   #tnGarage .gg-attr>div:first-child{line-height:1.25}
 }
 /* Keep a complete item and its price in view on short landscape phones. */
-@media (min-width:480px) and (max-height:375px){
+@media (min-width:480px) and (max-height:375px), (max-width:479px) and (max-height:585px){
   #tnGarage .gg-scroll{padding-inline:7px}
   #tnGarage .gg-grid:not(.gg-cups){grid-template-columns:repeat(auto-fill,minmax(min(100%,160px),1fr))}
   #tnGarage .gg-grid:not(.gg-cups) .gg-item{
@@ -430,3 +430,72 @@ body[data-hand=l] #tnGarage .gg-actions>:first-child:not(:last-child){margin-rig
 
 #tnGarage button.gg-face-register{color:#d1ffff;background:linear-gradient(115deg,#153e51,#11313d);border-color:#48aab7;white-space:nowrap}
 #tnGarage button.gg-face-register span{font-weight:900}
+/* Vehicle showroom. Keep all categories on-screen and the chosen vehicle
+   and points price visible while browsing even the longest shelf. */
+#tnGarage .gg-tabs [data-g-tab="quests"]{flex:1.21}
+#tnGarage [data-g-group]{white-space:nowrap}
+#tnGarage[data-view=body] .gg-item{padding-top:14px}
+#tnGarage[data-view=body] .gg-item strong{line-height:1.32;text-wrap:balance;line-break:strict}
+#tnGarage[data-view=body] .gg-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+#tnGarage[data-view=body] .gg-item .gg-thumb{height:clamp(68px,22vw,105px)}
+#tnGarage[data-view=body] .gg-item[data-equipped=true]{border-color:#58bccb;background:linear-gradient(150deg,#154452,#0c1b2b)}
+#tnGarage[data-view=body] .gg-item[aria-pressed=true]{border-color:var(--gg-gold);box-shadow:0 0 0 1px var(--gg-gold)}
+#tnGarage .gg-hint,#tnGarage .gg-saving{font-size:13px;text-align:right;line-height:1.4;color:#fff}
+#tnGarage .gg-hint{color:#d8f8ff}
+#tnGarage .gg-saving b{color:var(--gg-gold);font-size:14px}
+#tnGarage .gg-saving small{font-size:12px}
+#tnGarage .gg-saving .gg-rail{margin-block:2px;height:4px}
+#tnGarage .gg-saving .gg-rail i{background:linear-gradient(90deg,#e7a23f,var(--gg-gold))}
+#tnGarage[data-view=body] .gg-actions .gg-choice{flex:1 1 44%;max-width:49%}
+#tnGarage[data-view=body] .gg-actions .gg-choice strong{text-wrap:balance;line-break:strict}
+#tnGarage[data-view=body] .gg-actions .gg-main,#tnGarage[data-view=body] .gg-actions .gg-soft{padding-inline:6px}
+#tnGarage [data-g-act="stock"]{font-size:13px;display:grid;gap:1px;line-height:1.3;padding-block:4px}
+#tnGarage [data-g-act="stock"] small{font-size:12px;color:var(--gg-ice)}
+#tnGarage [data-g-cancel-buy]{flex:0 1 22%}
+#tnGarage[data-view=body] [data-g-act="buy"]{display:grid;gap:1px;line-height:1.28;padding-block:5px}
+#tnGarage [data-g-act="buy"] small{font-size:12px;line-height:1.18}
+#tnGarage [data-g-act="buy"] b{font-size:14px}
+body[data-hand=l] #tnGarage .gg-hint,body[data-hand=l] #tnGarage .gg-saving{text-align:left}
+@media(max-width:359px){
+  #tnGarage [data-g-tab]{font-size:13px}
+  #tnGarage [data-g-act="stock"]{font-size:12px}
+  #tnGarage [data-g-group]{font-size:11px}
+  #tnGarage[data-view=body] .gg-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #tnGarage [data-g-act="buy"] b{font-size:13px}
+  #tnGarage .gg-saving small{font-size:11px}
+  #tnGarage .gg-hint{font-size:12px}
+}
+@media(min-width:480px) and (max-height:530px),(min-width:740px) and (max-height:665px){
+  #tnGarage[data-view=body] .gg-item .gg-thumb{height:60px}
+  #tnGarage[data-view=body] .gg-item{padding:8px 3px 4px}
+  #tnGarage [data-g-act="buy"] small{font-size:11px}
+}
+@media(min-width:480px) and (max-width:640px) and (max-height:530px){
+  #tnGarage [data-g-group]{font-size:11px}
+  #tnGarage[data-view=body] .gg-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(min-width:480px) and (max-height:375px), (max-width:479px) and (max-height:585px){
+  #tnGarage[data-view=body] .gg-grid{grid-template-columns:repeat(auto-fill,minmax(min(100%,168px),1fr))}
+  #tnGarage[data-view=body] .gg-item .gg-thumb{height:50px}
+}
+
+/* A savings goal is optional. It never performs a purchase. */
+#tnGarage button.gg-goal{min-height:44px;border:1px solid #4c5e70;border-radius:9px;padding:4px;background:#1e2d40}
+#tnGarage button.gg-goal small,#tnGarage button.gg-jump{color:var(--gg-gold)}
+#tnGarage .gg-goal strong span,#tnGarage .gg-target strong span{display:inline-block}
+#tnGarage .gg-jump{min-height:40px;min-width:50px;font-size:13px}
+#tnGarage [data-g-act=review]{display:grid;line-height:1.26;padding-block:5px}
+#tnGarage .gg-target{width:100%;display:grid;grid-template-columns:min(30%,148px) auto 20px;justify-content:stretch;gap:10px;background:linear-gradient(115deg,#1e3549,#131e31);border:1px solid #a38951;text-align:left;border-radius:14px;padding:12px 8px;margin-bottom:18px}
+#tnGarage .gg-target small,#tnGarage .gg-target strong,#tnGarage .gg-target b,#tnGarage .gg-target .gg-rail{display:block}
+#tnGarage .gg-target small{font-size:12px}
+#tnGarage .gg-target .gg-rail{margin:8px 0}
+#tnGarage .gg-target .gg-rail i{background:linear-gradient(95deg,#ff9d3d,#ffe886)}
+#tnGarage .gg-target strong{font-size:16px;line-break:strict;text-wrap:balance}
+#tnGarage .gg-target b,#tnGarage .gg-target>span:last-child{color:var(--gg-gold)}
+#tnGarage .gg-target>span:last-child{font-size:28px}
+#tnGarage .gg-goal-car{width:100%;height:104px}
+@media (max-width:359px),(max-height:399px){
+  #tnGarage .gg-goal strong{font-size:12px}
+  #tnGarage .gg-list-head{font-size:12px;gap:3px}
+  #tnGarage [data-g-act=review]{font-size:13px}
+}

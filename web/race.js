@@ -427,6 +427,11 @@
       const jump=c.jump?Math.sin(c.jump/1.16*PI)*W*.77:0;
       const Y=y-jump;
       const bounce=c.spin?Math.sin(c.spin*26)*.09:0;
+      const angle=bounce-clamp(c.dx,-1,1)*.05;
+      // Anchor the marker to the highest point of this vehicle (including
+      // its roof lamp). The tyres, jump effects and road keep one origin.
+      const height=art()?.heightRatio?.(c.driver)||.75;
+      const roof=Y-W*(height+.48*Math.abs(Math.sin(angle)));
       g.save();
       if(!c.me&&c.pos-r.me.pos<1){
         g.globalAlpha=clamp(1+(c.pos-r.me.pos-1)/5,0,1);
@@ -440,7 +445,7 @@
         dot(x,Y-W*.37,W*.638,col+'2e');
         g.beginPath();g.arc(x,Y-W*.37,W*.638,0,TAU);g.strokeStyle=col;g.lineWidth=1.2*u;g.stroke();
       }
-      g.save();g.translate(x,Y);g.rotate(bounce-clamp(c.dx,-1,1)*.05);
+      g.save();g.translate(x,Y);g.rotate(angle);
       if(art()?.car)art().car(g,c.driver,0,0,W,{boost:c.boost>0,brake:c.brake,steer:clamp(c.dx,-1,1),time:r.time*1000});
       else{
         rect(-.47*W,-.51*W,.94*W,.51*W,W*.08,'#06182c');
@@ -451,57 +456,92 @@
       g.restore();
       // Collect all visible cars. Draw portraits in a separate pass so that
       // overtaking or a nearby car never erases the driver's face.
-      if(x+W*.48>0 && x-W*.48<w && y-W*.76<h && g.globalAlpha>.01){
+      if(x+W*.48>0 && x-W*.48<w && roof<h && g.globalAlpha>.01){
         const radius=c.me?clamp(W*.263,13*u,22*u):clamp(W*.245,8*u,14*u);
-        badges.push({c,x,roof:Y-W*.75,W,radius});
+        badges.push({c,x,roof,bottom:Y,W,radius});
       }
       g.restore();
+    }
+    function bannerBottom(paused){
+      // At the apex of a jump a high roof can reach the usual message row.
+      if(!r.finish&&!paused&&!r.note)return 0;
+      return r.me.jump?23:r.finish?60:paused?38:33;
     }
     function drawBadges(badges,paused){
       // Own marker first, followed by nearer cars. Keep the same order when
       // two opponents are level. Do not pin off-screen cars to the horizon.
       badges.reverse();
-      const placed=[];
-      for(const a of badges){
+      const player=badges[0];
+      const banner=bannerBottom(paused);
+      const header=banner?(banner+2)*u:0;
+      // Even a distant free spot is preferable to covering another car.
+      const penalty=5*(w*w+h*h*1.22);
+      function place(a,crowded=false){
         const {c,x,roof,radius:R}=a;
-        const margin=R+3*u, span=R*2+5*u;
-        const top=margin+(r.note||paused||r.finish?35*u:0);
+        const margin=R+3*u, stride=crowded?3*u:(R*2+5*u)*.46;
+        const tail=Math.max(1.23*R,R+2*u);
+        const top=margin+header, bottom=h-tail-5*u;
         const X=clamp(x,margin,w-margin);
-        const Y=Math.max(top,roof-R-4*u);
+        const Y=clamp(roof-tail-2*u,top,bottom);
         let best=Infinity,bx=X,by=Y;
-        // Search near the natural roof anchor first. Only displace a marker
-        // when it would cover the HUD, another face or a nearer vehicle.
-        for(let row=0;row<6;row++){
-          const y=Math.max(top,Y-row*span*.65);
-          const left=y-margin<126*u?75*u+margin:margin;
-          const right=y-margin<86*u?w-98*u-margin:w-margin;
+        // Try the roof first, then space to either side during jumps.
+        // Lower rows can still fit a marker beside a crowded group.
+        for(let row=0;row<(crowded?130:17);row++){
+          const y=Y+(row%2?-1:1)*Math.ceil(row/2)*stride;
+          if((y-Y)**2*1.22>=best)break;
+          if(y<top||y>bottom)continue;
+          const left=y-margin<126*u||y+tail>h-60*u?75*u+margin:margin;
+          const right=y-margin<86*u||y+tail>h-71*u?w-98*u-margin:w-margin;
           const center=clamp(X,left,right);
-          for(let step=0;step<13;step++){
-            const dx=(step%2?1:-1)*Math.ceil(step/2)*span*.64;
-            const xx=center+dx;
-            if(xx<left||xx>right)continue;
+          for(let step=0;step<(crowded?150:19);step++){
+            const dx=(step%2?1:-1)*Math.ceil(step/2)*stride;
+            const xx=clamp(center+dx,left,right);
             let cost=(xx-X)**2+(y-Y)**2*1.22;
             if(cost>=best)continue;
-            for(const b of placed){
+            if(y+tail>roof&&Math.abs(xx-x)<a.W*.48+margin)cost+=penalty*(c.me?2:.75);
+            // The player stays anchored. Opponents also yield to the
+            // silhouettes of cars whose portraits have yet to be placed.
+            if(!c.me)for(const b of badges){
+              if(b===a)continue;
               const gap=margin+b.radius+2*u;
-              if((xx-b.bx)**2+(y-b.by)**2<gap*gap)cost+=w*w;
-              if(Math.abs(xx-b.x)<b.W*.47+margin && y+margin>b.roof && y-margin<b.roof+b.W*.78)cost+=w*w*.24;
+              if(b.bx!=null&&(xx-b.bx)**2+(y-b.by)**2<gap*gap)cost+=penalty*(b.c.me?4:1);
+              if(Math.abs(xx-b.x)<b.W*.48+margin && y+tail>b.roof && y-margin<b.bottom)cost+=penalty*(b.c.me?2:.24);
             }
             if(cost<best){best=cost;bx=xx;by=y;}
             if(!best)break;
           }
-          if(!best||y===top)break;
+          if(!best)break;
         }
+        // A dense pack can fill the first grid. Only then try a finer,
+        // wider search with a slightly smaller opponent portrait.
+        if(!c.me&&!crowded&&best>=penalty*.24){
+          a.radius=Math.max(8*u,R*.85);
+          return place(a,true);
+        }
+        return {bx,by,tail};
+      }
+      for(const a of badges){
+        const {c,x,roof}=a;
+        const {bx,by,tail}=place(a);
         a.bx=bx;a.by=by;
         a.col=c.me?'#fff2ad':c.color;
-        placed.push(a);
-        if(Math.abs(bx-x)>2*u||by+R+6*u<roof){
-          const tip=Math.min(roof,c.me?roof:h-2*u);
-          line(bx,by,x,tip,'#090f23bc',2.8*u);
-          line(bx,by,x,tip,a.col,1.1*u);
+        if(Math.abs(bx-x)>2*u||by+tail+4*u<roof){
+          const side=by+tail>roof?Math.sign(bx-x):0;
+          const tx=x+side*a.W*.4,ty=side?clamp(by,roof+a.W*.19,a.bottom):roof;
+          // A distant car can be behind the player's taxi during a jump.
+          // Its leader should disappear behind the roof, glass and plate.
+          if(!c.me){
+            g.save();g.beginPath();g.rect(0,0,w,h);
+            g.rect(player.x-player.W*.5,player.roof,player.W,player.bottom-player.roof);
+            g.clip('evenodd');
+          }
+          line(bx,by,tx,ty,'#090f23bc',2.8*u);
+          line(bx,by,tx,ty,a.col,1.1*u);
+          if(!c.me)g.restore();
         }
       }
-      for(const {bx,by,radius:R,col,c} of placed.reverse()){
+      for(let i=badges.length-1;i>=0;i--){
+        const {bx,by,radius:R,col,c}=badges[i];
         dot(bx,by,R+1.9*u,'#090f23');
         dot(bx,by,R+1.2*u,col);
         dot(bx,by,R,'#102439');
@@ -617,19 +657,16 @@
         rect(W-86,H-71,80,23,5,tint);
         text(powers[me.item][0],W-46,H-59,11.5,powers[me.item][1]);
       }
-      if(r.note&&!paused){
-        g.globalAlpha=Math.min(1,r.note.age*4);
-        const sz=Math.min(140,W-182),cx=W/2-8;
-        rect(cx-sz/2,8,sz,25,6,tint);
-        text(r.note.text,cx,20,13,r.note.color,'center','900',sz-9);
+      const banner=bannerBottom(paused);
+      if(banner){
+        const end=!!r.finish, compact=!!me.jump, notice=!end&&!paused;
+        const L=Math.min(144,W-174),cx=W/2-7,y=compact?3:8;
+        const msg=end?'ゴール　'+place+'位'+(compact?'　次のコースへ':''):paused?'一時停止中':r.note.text;
+        if(notice)g.globalAlpha=Math.min(1,r.note.age*4);
+        rect(cx-L/2,y,L,banner-y,6,notice?tint:'#030a1af0');
+        text(msg,cx,end&&!compact?23:(y+banner)/2,end&&!compact?17:13,end?gold:paused?'white':r.note.color,'center','900',L-8);
+        if(end&&!compact)text('次のコースへ',cx,45,11.5,ice);
         g.globalAlpha=1;
-      }
-      if(paused||r.finish){
-        const end=!!r.finish;
-        const L=Math.min(144,W-174);
-        rect(W/2-L/2-7,H*.28,L,end?52:30,6,'#030a1af0');
-        text(end?'ゴール　'+place+'位':'一時停止中',W/2-7,H*.28+15,end?17:13.5,end?gold:'white','center','900',L-6);
-        if(end)text('次のコースへ',W/2-7,H*.28+37,11.5,ice);
       }
       g.fillStyle='#1e3449';g.fillRect(0,H-3,W,3);
       g.fillStyle=gold;g.fillRect(0,H-3,W*clamp(me.pos/(laps*track.length),0,1),3);

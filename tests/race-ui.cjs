@@ -27,7 +27,7 @@ function bannerCard(){return '<div class="bncard">'+bannerSvg()+'</div>'}
 function syncRides_(){} function sayFaceSrc(){return ''} function funOff(){return false}
 function troAll(){return []} function troLv(){return {lv:1}} function accountKey_(k){return k+'.'+ME.user.id}
 window.store=()=>JSON.parse(localStorage.getItem(accountKey_('tn.garage.v1')));
-</script>${['crew.js','garage.js','race-art.js','race-night.js','race-fx.js','race.js','track.js'].map(s=>'<script>'+file(s)+'</script>').join('')}</body></html>`;
+</script>${['crew.js','garage.js','car-sports.js','car-service.js','car-special.js','race-art.js','race-night.js','race-fx.js','race.js','track.js'].map(s=>'<script>'+file(s)+'</script>').join('')}</body></html>`;
 const errors=[];
 let browser,page;
 before(async()=>{

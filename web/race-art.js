@@ -4,12 +4,12 @@
 (() => {
   'use strict';
   const TAU = Math.PI * 2;
-  const paintDefault = '#202d45';
+  const paintDefault = '#090a0c';
   const ids = ['dai', 'shun', 'kai', 'ana', 'jin', 'pon'];
   const accents = ['#ffab41','#77d4ff','#ff8db7','#ff8331','#ba9aff','#68ead4'];
   const colorOf = id => accents[ids.indexOf(id)] || '#81eaff';
   const cache = new Map(), portraits = new Map(), personal = new Map();
-  const carSlots = ['paint','wing','wheels','glow','gadget','trophy'];
+  const carSlots = ['body','paint','wing','wheels','glow','gadget','trophy'];
   const faceSlots = ['hat','glasses','mask','earrings'];
   const isHex = s => typeof s === 'string' && /^#[a-f\d]{6}$/i.test(s);
   const color = (item, def='#ffcf5d') => isHex(item?.color) ? item.color : def;
@@ -89,7 +89,7 @@
       }
       g.closePath();fill(c);
     }
-    return {g,path,oval,box,grad,ver,hor,aura,label,pair,star};
+    return {g,path,oval,box,grad,ver,hor,aura,label,pair,star,tint,shade,blend};
   }
 
   function taxilight(b,id,top) {
@@ -102,15 +102,15 @@
     if (go) {
       aura(0,-30,76,36,'#9dcfff66');
       box(-38,-26,76,20,4,ver(-26,-6,'#b8d4ee','#f7ffff','#8ca6b9'),'#18233b',2);
-      box(-34,-22,68,12,2,'#0a1828');
-      label('5000円超 5割引',0,-15,9,'#ffcf7b',62);
       oval(0,-36,63,20,ver(-56,-17,'#b4cadf','#3a465b','#0a162a','#101d2b'),'#0b101b',3);
       path('M-57-41 Q-20-63 49-45',null,'#efffffab',2);
       g.save();g.transform(1,0,-.16,1,0,0);
-      label('Kankyo',-18,-34,23,'#f8ffff',72);
+      label('Kankyo',-22,-34,21,'#f8ffff',68);
       g.restore();
       oval(36,-35,14,13,'#ff8f24');
       for(let i=-8;i<=8;i+=4)box(32,-36+i,22-Math.abs(i),1,0,'#493026');
+      box(-34,-16,68,13,2,'#0a1828');
+      label('5000円超 5割引',0,-9,9,'#ffcf7b',62);
     } else {
       const col=m?'#ff8120':'#ffe35c';
       aura(0,-30,55,51,col+'74');
@@ -210,167 +210,295 @@
     label(fmt,0,8,35,'#ffffff',107);
     g.restore();
   }
-  function body(ctx,d,compact) {
-    const b=brush(ctx),{g,path,box,oval,hor,ver,aura,label,pair,star}=b;
-    const a=d.gear||{},id=d.id;
-    const minivan=id==='ana', wagon=id==='jin'||id==='pon', tall=wagon||minivan;
-    const c=color(a.paint,paintDefault),glow=color(a.glow,'#7ab9ff'),wheel=color(a.wheels,'#52647b');
-    const roofY=tall?-241:-224, top=roofY+14, width=tall?133:119, bottom=tall?-132:-149;
-    const chrome=hor(-175,175,'#36455f','#f6ffff','#718ba6','#354965','#a5b7ce','#f4faff','#5f566c');
-    // Shadow, underglow and the tire blocks protruding from the rear valance.
-    oval(0,-1,202,13,'#0306118f');oval(0,-4,178,8,'#00040bf0');
-    if(a.glow){
-      aura(0,-3,242,43,glow+'ca');
-      pair(()=>aura(147,-3,98,19,glow+'ce'));
-    }
-    box(-161,-78,322,59,8,'#050911');
-    pair(()=>{
-      const tire=a.wheels?.style||'street',x=tire==='track'?113:123;
-      box(x,-83,179-x,83,10,hor(x,178,'#00020a','#181f2d','#080c16','#000107','#273241'),'#030614',2);
-      for(let i=x+6;i<176;i+=tire==='track'?21:11)box(i,-60,3,57,1,'#01030c');
-      if(tire==='rally')for(let i=0;i<4;i++)path('M127 '+(-4-i*10)+'l19-6 22 6',null,'#394350',2);
-      if(a.wheels){
-        const spoke=tire==='track'?7:tire==='rally'?3:5;
-        box(171,-62,spoke,57,2,wheel);
-        box(x+4,-58,3,51,1,shade(wheel,.25));
-      }
-      // City reflections on the mirrored exterior housings.
-      g.save();g.translate(0,tall?-172:-152);
-      path('M140 10L167 2Q174-17 197-11Q205-8 200 6Q196 12 181 12L166 10L150 20Z',
-        ver(-12,13,tint(c,.59),c,'#000713',shade(c,.45)),'#050912',2.5);
-      path('M174-5Q182-12 197-8',null,'#c3dded',2);
-      path('M177 3L198 1',null,'#ffe493',2);
+  // All elevations are in the same coordinate system. Ground = 0; the
+  // top includes the company lamp, not just the roof. Keep the three
+  // stock cars local, so a failed optional catalogue cannot hide a taxi.
+  const taxis={
+    crown:{name:'クラウン',top:330,plate:-103,wing:-157,brake:[124,-106]},
+    jpn:{name:'ジャパンタクシー',top:410,plate:-146,wing:-346,brake:[149,-202]},
+    sienta:{name:'シエンタ',top:393,plate:-138,wing:-326,brake:[147,-189]}
+  };
+  const stock=d=>d.id==='ana'?'sienta':d.id==='pon'||d.id==='jin'?'jpn':'crown';
+  function artist(item){
+    if(!item)return;
+    if(item.series==='sport')return window.TNSportCars;
+    if(item.series==='service')return window.TNServiceCars;
+    if(item.series==='special')return window.TNSpecialCars;
+  }
+  function heightRatio(d){
+    const part=d.gear?.body;
+    return (artist(part)?.height(part.style)||taxis[stock(d)].top)/400;
+  }
+  function supports(item){
+    const art=artist(item);
+    return !!(art && typeof art.draw==='function' && art.height?.(item.style)>0);
+  }
+  function modelName(d){
+    return d.gear?.body?.name||taxis[stock(d)].name;
+  }
+
+  function stockTaxi(b,driver,model,c){
+    const {g,box,oval,hor,ver,path,label,pair,aura}=b;
+    const ink='#030408', glint='#ebeef0', dark=k=>shade(c,k), lit=k=>blend(c,'#e0e5ee',k);
+    const alloy=(x,y)=>hor(x,y,'#353b42','#fbffff','#737a80','#c7ced7','#74838d','#fcffff','#363c44');
+    const line=(d,t,w)=>path(d,null,t,w);
+    const clip=(d,fn)=>{g.save();g.clip(new Path2D(d));fn();g.restore()};
+    function mark(y,scale=1){
+      g.save();g.translate(0,y);g.scale(scale,scale);
+      const silver=ver(-10,10,'#fafcfe','#adb0b4','#657079','#fff');
+      oval(0,1,16,10,ink,silver,1.7);
+      oval(0,1,14,8.7,model==='crown'?'#070a0f':'#003566',silver,1.3);
+      oval(0,1,4.5,8,null,silver,1.65);
+      oval(0,-2.5,11.9,4,null,silver,1.7);
       g.restore();
-    });
-    // Roofline and pillars. Lower roof and a stepped trunk distinguish the sedan.
-    const shell='M-182-59Q-190-82-180-134L-162-151L-'+(width+11)+' '+(top+10)+
-      'Q-'+(width+6)+' '+roofY+' -'+(width-17)+' '+(roofY-2)+
-      'Q0 '+(roofY-12)+' '+(width-17)+' '+(roofY-2)+
-      'Q'+(width+6)+' '+roofY+' '+(width+11)+' '+(top+10)+
-      'L162-151L180-134Q190-82 182-59Z';
-    path(shell,ver(roofY,-75,tint(c,.47),c,shade(c,.52),shade(c,.17)),'#04091a',4);
-    path('M-'+width+' '+(roofY+2)+'Q0 '+(roofY-14)+' '+width+' '+(roofY+2),null,'#d0e7fe',2.6);
-    pair(s=>{
-      const edge=s<0?'#73d0fd':'#ffa596';
-      path('M'+(width-5)+' '+(roofY+3)+'Q'+(width+6)+' '+(roofY+9)+' '+(width+8)+' '+(top+13)+'L159-147L173-132',null,edge,3);
-      path('M'+(width-3)+' '+(roofY+7)+'L153-147L146-157Z',tint(c,.32));
-    });
-    const glass='M-'+(width-13)+' '+top+'Q0 '+(top-9)+' '+(width-13)+' '+top+
-      'Q'+width+' '+(top+1)+' '+(width+4)+' '+(top+15)+'L148 '+(bottom-8)+
-      'Q151 '+bottom+' 138 '+bottom+'H-138Q-151 '+bottom+'-148 '+(bottom-8)+
-      'L-'+(width+4)+' '+(top+15)+'Q-'+width+' '+(top+1)+' -'+(width-13)+' '+top+'Z';
-    path(glass,ver(top,bottom,'#02081c','#2b526b','#13273d','#031327'),'#071123',7);
-    g.save();g.clip(new Path2D(glass));
-    pair(s=>{
-      box(53,bottom-27,44,32,10,'#020817');
-      box(64,bottom-25,34,3,1,'#1f324c');
-      path('M0 '+(top+7)+'L99 '+(top+7)+'L126 '+(top+17)+'L147 '+(bottom-17)+'L123 '+(bottom-26)+'L87 '+(top+12)+'H0Z','#040918a0');
-      const strip=s<0?'#54deff':'#f5908e';
-      for(let i=0;i<6;i++)box(65+14*i,top+13+(i%3)*5,4+i%2*5,13-i,1,strip+'4d');
-      path('M100 '+top+'L153 '+bottom+'L127 '+bottom+'L72 '+top+'Z',strip+'29');
-    });
-    path('M-95-250L-3-250L-105-115L-176-115Z M9-250H24L-74-115H-88Z','#ccecff20');
-    path('M48-250H160L49-115H-58Z','#d6eaff0c');
-    for(let i=top+22;i<bottom-4;i+=9)box(-150,i,300,1,0,'#ffe6bf24');
-    g.restore();
-    path(glass,null,'#76a4c17a',1.7);
-    box(-34,top+1,68,6,3,'#6d1223');box(-28,top+2,56,2,1,'#fc5362');
-    if(tall) {
-      path('M5-137L69-150L117-152',null,'#040b15',5);
-      oval(5,-137,6,4,'#192032');
-      path('M-138 '+(top+4)+'Q0 '+(top-8)+' 138 '+(top+4)+'L128 '+(top+7)+'Q0 '+(top-3)+' -128 '+(top+7)+'Z',c);
     }
-    taxilight(b,id,roofY-3);
-    // Tailgate, trunk lid and inset fascia with continuous reflected highlights.
-    const trunk=tall
-      ?'M-174-135Q0-129 174-135L186-115L182-45Q174-31 0-32Q-174-31-182-45L-186-115Z'
-      :'M-151-151Q0-141 151-151L180-135L185-124L181-53Q170-33 0-34Q-170-33-181-53L-185-124L-180-135Z';
-    path(trunk,ver(-150,-37,tint(c,.36),c,shade(c,.48),c,shade(c,.27)),'#090e1d',3);
-    g.save();g.clip(new Path2D(trunk));
-    path('M-183-130Q0-142 183-130L182-116Q0-124-180-116Z',ver(-136,-116,tint(c,.5),shade(c,.42)));
-    path('M-180-128Q-52-139 181-129',null,'#e5fcffb5',2.6);
-    pair(s=>{
-      const edge=s<0?'#71dcff':'#ffa59c';
-      path('M130-155L174-136L184-104L181-41L164-37L168-106Z',edge+'48');
-      path('M144-148L157-132L164-101L154-33L145-37L153-84Z',edge+'22');
-      path('M182-82L89-59L78-43L125-44L183-65Z','#0c192a4c');
-      path('M177-129L184-117L180-53',null,edge,2.4);
-      path('M130-119L137-103L124-54L110-48',null,shade(c,.74),2);
-    });
-    g.restore();
-    path('M-186-64Q-98-52-67-55L-61-43H61L67-55Q98-52 186-64L188-43Q188-22 156-19Q0-7-156-19Q-188-22-188-43Z',
-      ver(-64,-15,tint(c,.2),c,shade(c,.55),'#020918'),'#030915',2.5);
-    path('M-180-59Q-118-47-74-51M74-51Q118-47 180-59',null,tint(c,.57),2);
-    path('M-179-37L-94-38L-77-31H77L94-38L179-37L165-19Q0-7-165-19Z','#07101e','#172232',1.5);
-    path('M-170-30Q0-12 170-30',null,a.glow?glow:chrome,3);
-    pair(()=>{
-      box(131,-50,39,6,3,'#ab1430','#360624',1);
-      box(135,-49,31,2,1,'#ff7164');
-      for(let i=0;i<3;i++)path('M'+(24+i*18)+'-30l2 12',null,'#43506a',2.4);
-      oval(113,-26,14,7,ver(-33,-20,'#8198ab','#0e1525','#d4e3fa'),'#020616',1);
-      oval(113,-26,10,5,'#02040b');
-    });
-    // Three light signatures. The central badge and actual plate remain clear.
-    path('M-169-112L-86-119H86L169-112L157-98H-157Z',ver(-119,-98,'#6a798d','#0b1422','#02040b'));
-    path('M-161-114Q0-127 161-114',null,chrome,3);
-    pair(()=>{
-      const red=ver(-125,-89,'#ff9f9c','#ea153b','#720527','#fa232c');
-      if (wagon) {
-        path('M144-207L160-200L175-136L175-88L145-85L137-139Z',ver(-207,-85,'#f9555c','#850d25','#fd2325','#4a0d26'),'#030913',4);
-        path('M148-200L161-138L162-100L152-98L147-140Z','#ff5258');
-        path('M148-197L161-138V-103',null,'#ffb0a2',4);
-        for(let i=0;i<3;i++)box(144,-119+i*9,28,5,1,i===0?'#ffede0':'#ff6451');
-        box(87,-111,42,8,1,'#aeb8c7');
-        box(88,-110,38,4,1,'#f5faff');
-      } else if(minivan) {
-        path('M149-194Q170-173 177-140L179-98Q179-83 166-72H146L133-105H84L79-120H150Z','#240c29','#020412',4);
-        path('M156-173Q184-87 156-81Q146-81 144-110H95',null,'#eb142a',12);
-        path('M158-168Q181-85 156-86Q150-87 147-115H91',null,'#ffaba6',3.6);
-        box(155,-130,12,31,5,'#fffded');box(104,-105,32,6,2,'#e7eef3');
-      } else {
-        path('M71-120L170-126Q180-124 179-111L172-86L98-88L76-99Z',red,'#020717',3.5);
-        path('M78-116L169-121L164-112L86-109Z','#ffdfc9');
-        path('M95-104L166-108L163-95L110-96Z','#73112e');
-        box(101,-103,36,6,2,'#fff8eb');box(146,-103,17,5,2,'#ffd05f');
-        path('M96-93L164-91L172-115',null,'#ff6555',3);
-        path('M85-120L166-125',null,'#ffc1aa',2);
+    function cabin(glass,top,bottom,span){
+      path(glass,ver(top,bottom,'#111517','#313c42','#465057','#1c2227','#080a0c'),'#050607',5);
+      clip(glass,()=>{
+        const beam=hor(-span,span,'#030405da','#15191c21','#b4d6d827','#17222921','#0a0c0dda');
+        box(-span,top,span*2,bottom-top,0,beam);
+        // Headrests and the interior mirror can be seen through the tinted glass.
+        const base=bottom-4;
+        box(-2,top+10,4,13,1,'#07090de6');box(-16,top+19,32,7,3,'#06070aec');
+        box(-span,bottom-9,2*span,16,5,'#090c12');
+        for(const i of [-1,0,1]){
+          const x=i*span*.51;
+          const w=i?22:17,h=i?29:20;
+          if(!i && model==='crown')continue;
+          box(x-w,base-h,2*w,h+8,8,'#08090ce0');
+          box(x-w+5,base-h+1,2*w-11,2,1,'#979ca52e');
+        }
+        pair(s=>{
+          const a=s<0?'#b9ebff':'#ffddb5';
+          box(span-33,top-10,34,bottom-top+11,0,'#00020a67');
+          for(let i=0;i<8;i++)box(span-82+i*9,top+7+(i%3)*6,4+i%2*3,(bottom-top)*.39-i,1,a+'1c');
+          line('M'+(span-73)+' '+top+'l74 39',a+'49',1.3);
+        });
+        for(let i=top+19;i<bottom-1;i+=8)box(-span,i,span*2,.8,0,'#dfc6ab29');
+        g.save();g.translate(-27,top);g.transform(1,0,-.73,1,0,0);
+        box(-67,-20,54,180,0,'#f3f9ff15');box(-6,-20,10,180,0,'#d5eff524');
+        box(89,-30,96,180,0,'#d7e3fd0c');g.restore();
+      });
+      line(glass,'#e4f6ff56',1.6);
+    }
+    function chromeBar(y,w){
+      box(-w,y-5,w*2,14,5,'#020303');
+      box(-w,y-5,w*2,10,4,ver(y-5,y+5,'#fafafa','#aab7bd','#454749','#121515','#c9d7db'));
+      box(-w+4,y-4,w*2-8,2,1,alloy(-w,w));
+    }
+    function lamp(x,y,w,h,clear=false){
+      const col=clear?['#9b9c9b','#e9e9dd','#656773','#dde4e3']:['#ff7852','#c00215','#5a0410','#ec0c1b'];
+      box(x,y,w,h,2,ver(y,y+h,...col),'#101117',1.5);
+      for(let i=2;i<w-1;i+=3)box(x+i,y+1,.9,h-1,0,'#fffffa57');
+      for(let i=3;i<h;i+=5)box(x,y+i,w,1,0,'#29060949');
+      if(!clear){
+        box(x+3,y+4,w-6,2,1,'#ffb497');
+        box(x+2,y+h*.55,w-4,4,1,'#ff2c22');
+        aura(x+w/2,y+h*.55,w*.82,17,'#ff180f64');
       }
-      aura(145,-107,68,33,'#ff153c75');
-      aura(150,-103,88,4,'#ffb8a957');
-    });
-    oval(0,-113,15,8,'#061928',chrome,2.8);
-    path('M-9-116L-6-110H6L9-116L3-113L0-118L-3-113Z','#e1eef6');
-    if(id==='ana'){
-      label('625',101,-78,25,'#ff802d',53);
-      label('SIENTA',-102,-78,10,'#f8feff',52);
-    } else if(id==='dai'){
-      box(-129,-82,51,18,3,'#effcff');
-      label('TAXI GO',-103,-72,12,'#05315a',45);
-      oval(-85,-73,5,5,hor(-90,-80,'#478bfd','#0bd0a6'));
-      label('CROWN',105,-73,11,'#dbe9f7',47);
-    } else {
-      label(wagon?'JPN TAXI':'CROWN',-101,-73,10,'#d6edf9',48);
-      label('未来都',104,-73,12,'#fff7ca',42);
     }
-    // Distinct reflections make the high-tier finishes readable at speed.
+    function edge(s,d){
+      line(d,s<0?'#9acbed88':'#ffcfb78f',3);
+      line(d,'#feffff94',.85);
+    }
+    // Tyres are visibly narrower than the body and recessed behind the bumper.
+    const tall=model!=='crown', foot=tall?154:148;
+    box(-157,-79,314,54,15,'#040506');
+    box(-108,-51,216,20,8,'#08090c');
+    pair(()=>{
+      box(foot-21,-87,43,87,8,hor(foot-22,foot+21,'#000','#191b1e','#0e0e0e','#17191b','#040406','#28292c'),ink,2);
+      for(let i=0;i<5;i++)box(foot-15+i*7,-43,2,41,1,'#020204');
+      for(let i=0;i<6;i++)line('M'+(foot-18)+' '+(-38+i*6)+'l5 4m22 0l5-3','#44454b',.9);
+      // Side mirrors appear beyond the pillars, behind the rear fender.
+      const high=model==='sienta'?-215:model==='jpn'?-212:-174;
+      g.save();g.translate(0,high);
+      path('M145 9L166-1L171-10Q185-17 197-10Q202-7 199 3Q195 9 174 6L157 14Z',ver(-12,9,lit(.57),c,ink,lit(.21)),ink,2);
+      path('M173-7Q183-11 197-8L195 0L177 2Z',ver(-9,2,'#485465','#161a1c'));
+      line('M174-11L194-12','#edfcff9f',2);g.restore();
+    });
+
+    if(model==='crown'){
+      // Fleet Crown sedan: narrow cabin, deep horizontal boot lid and
+      // a straight chrome-and-glass rear panel rather than a fastback.
+      const shell='M-180-62L-178-131Q-176-145-160-155L-118-189L-94-246Q-87-263-73-264Q0-269 73-264Q87-263 94-246L118-189L160-155Q176-145 178-131L180-62Z';
+      path(shell,ver(-268,-70,lit(.63),c,dark(.18),lit(.28),c,dark(.48),lit(.13)),ink,3);
+      line('M-91-252Q-87-261-72-262Q0-268 72-262Q87-261 91-252',glint,1.8);
+      const glass='M-112-188L-87-243Q-84-252-74-253Q0-256 74-253Q84-252 87-243L112-188Q0-183-112-188Z';
+      cabin(glass,-255,-185,117);
+      line(glass,'#9ea7ab',2);
+      box(-22,-193,44,5,2,'#291015');box(-17,-192,34,2,1,'#ca1829');
+      // The boot is seen from above. Reflections follow its horizontal plane.
+      path('M-115-185Q0-182 115-185L159-153Q0-157-159-153Z',ver(-184,-153,lit(.10),lit(.27),lit(.13),lit(.42)));
+      pair(s=>{
+        path('M84-182L110-183L149-157L124-157Z',s<0?'#cee4ff67':'#fff3e65a');
+        line('M114-186L156-154L145-71','#0c0d10',2.8);
+        edge(s,'M174-132Q172-145 159-154L117-188L92-246');
+      });
+      path('M-155-155Q0-160 155-155L144-74H-144Z',ver(-156,-73,lit(.37),c,dark(.3),lit(.11),dark(.38)),'#070709',1.7);
+      line('M-152-154Q0-159 152-154','#ffffffae',1.7);
+      mark(-143,.84);
+      pair(()=>{
+        path('M54-128L148-128L156-141Q177-144 178-119L180-77L55-78Z','#4c0610',ink,3);
+        lamp(56,-126,94,34);lamp(56,-92,95,13,true);
+        lamp(151,-133,26,41);lamp(151,-92,27,13,true);
+        path('M147-130L153-130L147-76H143Z',ink);
+        line('M55-78H178','#c3cdd2',2.5);
+      });
+      label('C R O W N',103,-136,10,'#eef5fb',79,650);
+      label('Super Deluxe',-106,-136,9,'#e1e6ed',76,550);
+      box(-57,-130,114,57,6,alloy(-55,55),'#2e3536',2);
+      path('M-181-70Q0-67 181-70Q189-65 184-48L170-30Q0-25-170-30L-184-48Q-189-65-181-70Z',ver(-69,-28,lit(.38),c,dark(.25),lit(.09),ink),ink,3);
+      line('M-183-59Q0-54 183-59',alloy(-183,183),2.6);
+      line('M-176-39Q0-33 176-39','#b0bdc23f',1.5);
+      oval(-117,-26,9,4,ink,'#878684',2);
+      if(driver.id==='dai'){
+        box(-135,-55,58,20,3,'#f5f6f7');label('TAXI G',-112,-45,12,'#15181b',39);
+        oval(-87,-45,6,7,ver(-52,-38,'#4662d2','#00cdaa'));
+      }else label('未来都',-113,-46,11,'#e9e5c6',44);
+    }else if(model==='jpn'){
+      // Large square hatch with raised rear wiper, fine red pillars,
+      // separate lower lamps, chrome pull and three-piece utility bumper.
+      const shell='M-175-49L-180-132L-169-169L-165-228Q-155-285-137-332Q-132-347-111-348Q0-352 111-348Q132-347 137-332Q155-285 165-228L169-169L180-132L175-49Z';
+      path(shell,ver(-350,-47,lit(.46),dark(.3),c,lit(.06),c,lit(.19),dark(.56)),ink,3);
+      path('M-138-323Q-134-346-113-347Q0-351 113-347Q134-346 138-323Z',ver(-350,-323,lit(.53),lit(.14),c,dark(.32)));
+      line('M-129-340Q-123-347-101-346Q0-349 101-346Q123-347 129-340','#fcffffaf',1.8);
+      const glass='M-130-323Q0-327 130-323Q144-283 150-232L135-222Q0-219-135-222L-150-232Q-144-283-130-323Z';
+      cabin(glass,-322,-221,149);
+      box(-26,-318,52,6,1,'#83172a');box(-19,-317,38,2,1,'#f34333');
+      line('M37-315Q-2-317-64-313','#030505',5);
+      line('M36-316L-11-317L-49-315','#8c9699',1.2);
+      oval(37,-315,6,5,'#0b1012');
+      pair(s=>{
+        edge(s,'M136-325Q151-274 162-230');
+        path('M132-322Q150-290 162-232L153-231Q145-282 132-322Z',ver(-320,-234,'#ffe1cc','#fb4648','#790318','#ff1b23'),'#150d0f',1.3);
+        line('M138-307Q151-261 156-237','#ff6265',3.5);
+        path('M134-219L162-231Q166-229 169-212L171-165H136Z','#ac0017',ink,2);
+        lamp(137,-220,28,24);lamp(138,-195,29,14,true);
+        box(139,-180,28,10,1,ver(-180,-170,'#cecbc3','#b57a2f','#ffda8e'));
+        for(let i=0;i<5;i++)box(140+5*i,-192,1,19,0,'#fffdea82');
+        line('M135-220L137-117',ink,2);
+      });
+      path('M-136-219Q0-222 136-219V-124Q136-117 127-117H-127Q-136-117-136-124Z',ver(-221,-116,lit(.37),c,dark(.4),lit(.10),dark(.1),ink),ink,2.6);
+      line('M-134-217Q0-222 134-217','#daedfcab',1.8);
+      mark(-201);
+      path('M-85-181H85L61-123H-61Z',ver(-181,-123,ink,lit(.15),lit(.21)));
+      chromeBar(-180,83);
+      label('JPN TAXI',-96,-130,10,glint,58,800);
+      label('未来都',99,-131,12,'#fdf7cf',49);
+      path('M-174-162L-181-134Q-184-79-174-49Q0-43 174-49Q184-79 181-134L174-162H138V-116H-138V-162Z',ver(-163,-48,lit(.2),c,dark(.42),c,lit(.12),ink),ink,2);
+      pair(s=>{
+        line('M128-115V-49',ink,2.6);
+        edge(s,'M171-160L178-132L178-78L174-53');
+        box(163,-108,12,44,3,ink);
+        box(166,-105,6,39,2,hor(166,172,'#49091b','#ff3438','#b30415'));
+        line('M139-143H176','#c4d8ff78',1.7);
+        oval(62,-104,3,3,ink,'#62666d',1);
+        oval(150,-123,3,3,ink,'#70737a',1);
+      });
+    }else{
+      // Sienta: a rounded continuous tailgate, large tinted lower edge,
+      // black vertical lamp housings and a low-mounted radial wiper.
+      const shell='M-168-28Q-185-39-182-112Q-182-137-173-149Q-180-196-161-211L-148-294Q-143-327-109-329Q0-336 109-329Q143-327 148-294L161-211Q180-196 173-149Q182-137 182-112Q185-39 168-28Q0-21-168-28Z';
+      path(shell,ver(-334,-25,lit(.53),c,dark(.13),c,lit(.14),dark(.23),lit(.06),c,ink),ink,3);
+      line('M-143-303Q-136-327-107-328Q0-334 107-328Q136-327 143-303','#f9ffffa6',2);
+      const glass='M-126-293Q-126-310-107-310Q0-315 107-310Q126-310 126-293L135-201Q0-195-135-201Z';
+      cabin(glass,-312,-198,138);
+      line('M-118-308Q0-315 118-308','#0b0b0c',8);
+      box(-25,-306,50,5,2,'#a50717');
+      pair(s=>{
+        path('M123-309Q148-306 153-265L162-206Q165-177 139-174L131-222Z',ink,ink,3);
+        path('M127-305Q147-298 149-263L158-204Q158-185 139-181L137-198Q149-198 148-215L140-271Q136-295 127-305Z','#f21c28');
+        line('M132-301Q149-289 154-216Q159-197 143-190','#ff8972',3);
+        for(let k=0;k<8;k++)box(129+k*.86,-282+k*9.2,9,7,2,hor(129,146,'#5d605f','#e7e6d9','#777e86'));
+        lamp(135,-209,12,12,true);
+        aura(151,-191,27,18,'#ff002878');
+        edge(s,'M146-285Q155-240 160-209Q177-192 171-156');
+      });
+      const hatch='M-134-198Q0-192 134-198L146-113V-65Q146-44 119-44H-119Q-146-44-146-65V-113Z';
+      path(hatch,ver(-198,-44,lit(.3),c,dark(.36),lit(.1),c,lit(.18),dark(.25),c,ink),ink,3);
+      line('M-131-187Q0-181 131-187',alloy(-131,131),2);
+      line('M-125-175Q0-168 125-175','#010202',6);
+      line('M34-188L11-205L-77-208','#040404',6);
+      line('M35-190L13-207L-74-209','#a8b0ae',1.7);
+      oval(34,-188,5,5,'#101114');
+      mark(-179,1.06);
+      path('M-75-168Q-84-145-73-114Q0-110 73-114Q84-145 75-168Z',ver(-168,-110,ink,lit(.16),dark(.04)),ink,2);
+      line('M-74-114Q0-109 74-114','#ccd6df8e',1.5);
+      pair(s=>{
+        edge(s,'M176-131Q182-69 170-38');
+        path('M141-108L153-103L151-64L141-60Z',ver(-108,-60,'#9c0c1b','#ff2c25','#6e0910'),ink,2);
+        line('M156-154L170-151L177-140','#cfdae098',1.4);
+        line('M121-48Q97-44 0-45','#8689877e',1.2);
+      });
+      label('S I E N T A',0,-91,12,'#dae2e3',86,700);
+      label('625',109,-129,23,'#ff892b',48);
+      label('625 TAXI',110,-110,9,'#fff6e5',43);
+    }
+    taxilight(b,driver.id,-taxis[model].top+60);
+  }
+
+  function body(ctx,d,compact){
+    const b=brush(ctx),{g,oval,aura,path,box,pair,star}=b;
+    const a=d.gear||{},m=stock(d),t=taxis[m],art=artist(a.body);
+    const finish=color(a.paint,art?color(a.body):paintDefault);
+    const glow=color(a.glow,'#60e0ff');
+    oval(0,-2,203,13,'#00020793');oval(0,-5,170,8,'#000205ce');
+    if(a.glow){aura(0,-3,236,39,glow+'ca');pair(()=>aura(147,-3,93,19,glow+'bd'));}
+    if(art){
+      g.save();art.draw(b,a.body.style,finish,!!a.paint);g.restore();
+    }else stockTaxi(b,d,m,finish);
+
+    // All models carry the selected running number, custom paint and
+    // equipment. Use the existing slot IDs so saved items carry over.
+    if(a.wheels){
+      const wheel=color(a.wheels);
+      pair(()=>{
+        const x=art?141:m==='crown'?148:154;
+        g.save();g.translate(x,-16);
+        const track=a.wheels.style==='track', offroad=a.wheels.style==='rally';
+        box(-20,-15,43,28,6,'#111317','#040607',1.5);
+        for(let j=-2;j<=2;j++){
+          const left=j*8;
+          path('M'+left+'-12v23',null,j===2?wheel:'#020307',j===2?5:2);
+          if(offroad)path('M-18 '+(j*5)+'l18 3 13-3',null,'#626773',1.25);
+        }
+        if(track)box(-18,-12,4,23,1,wheel);
+        g.restore();
+      });
+    }
+    if(a.glow)path('M-156-20Q0-8 156-20',null,glow,3.5);
     if(a.paint?.tier>=3) {
       const kind=a.paint.style;
       pair(()=>{
         if(kind==='fire')path('M74-47L117-55L110-49L165-58L140-54L146-52L112-44Z','#ffc759');
         if(kind==='ice'||kind==='neon') {
-          path('M167-67L133-58H80',null,kind==='ice'?'#edffff':'#46fff5',3);
+          path('M160-63L133-58H80',null,kind==='ice'?'#edffff':'#46fff5',3);
           if(kind==='neon')aura(123,-58,52,20,'#00ffe39c');
         }
         if(kind==='gold'){
-          path('M76-44L97-54L177-63L141-57Z','#fffdc9');
-          star(153,-133,14,'#ffffde',.22,4);
-          star(77,-43,8,'#fffde7',.26,4);
+          path('M76-44L97-54L177-63L141-57Z','#fff7be');
+          star(153,-133,14,'#ffffde',.22,4);star(77,-43,8,'#fffde7',.26,4);
         }
       });
     }
+    g.save();
+    g.translate(0,art?-86:t.plate);
+    const scale=art?.79:m==='crown'?.844:.904;
+    g.scale(scale,scale);g.translate(0,74);
     plate(b,d.plate,compact);
-    if(a.trophy)cup(b,a.trophy,a.wing&&a.wing.style!=='duck');
-    if(a.wing)wing(b,a.wing,tall?-134:-139);
+    g.restore();
+    const location=art?-143:t.wing;
+    if(a.wing){
+      g.save();
+      if(!art&&m!=='crown'){
+        g.translate(0,location+12);g.scale(.825,.74);wing(b,a.wing,0);
+      }else wing(b,a.wing,location);
+      g.restore();
+    }
+    if(a.trophy){
+      g.save();g.translate(-13,!art&&m!=='crown'?-72:-7);
+      cup(b,a.trophy,a.wing&&a.wing.style!=='duck');g.restore();
+    }
     if(a.gadget)gadget(b,a.gadget);
   }
 
@@ -612,14 +740,14 @@
     // The racing view uses a lower-cost plate and texture than the garage.
     const compact=w<=98, resolution=compact ? .5 : 1.25;
     const gear=d.gear||{},key=(compact?'race:':'car:')+d.id+'|'+d.plate+'|'+look(gear,carSlots);
-    const img=sprite(key,480*resolution,336*resolution,ctx=>{
-      ctx.scale(resolution,resolution);ctx.translate(240,310);body(ctx,d,compact);
+    const img=sprite(key,480*resolution,448*resolution,ctx=>{
+      ctx.scale(resolution,resolution);ctx.translate(240,416);body(ctx,d,compact);
     });
     if(!img)return;
     g.save();
     g.translate(x,y);g.scale(w/400,w/400);
     if(o.steer)g.transform(1,0,-Math.min(1,Math.max(-1,o.steer))*.052,1,0,0);
-    g.drawImage(img,-240,-310,480,336);
+    g.drawImage(img,-240,-416,480,448);
     if(o.brake||o.boost) {
       const {aura,path,pair,ver}=brush(g);
       const jet=color(gear.gadget,'#59d6ff'),len=54+14*Math.sin((o.time||0)*.033);
@@ -651,5 +779,5 @@
     });
     if(img)g.drawImage(img,x-r*1.3,y-r*1.3,r*2.6,r*2.6);
   }
-  window.TNArt={car,face,preload,hasLocalPortrait,setLocalPortrait};
+  window.TNArt={car,face,heightRatio,modelName,supports,preload,hasLocalPortrait,setLocalPortrait};
 })();

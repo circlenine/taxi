@@ -4,7 +4,9 @@
   const crew = [
     ['dai','ダイスケ','4556'], ['shun','シュン','1364'], ['kai','カイト','7143'],
     ['ana','アナル','5689'], ['jin','ジンキチ','773'], ['pon','ポンコツ','855']
-  ].map(([id,name,plate])=>({id,name,plate}));
+  ].map(([id,name,plate])=>({id,name,plate,
+    model:id==='ana'?'sienta':id==='pon'||id==='jin'?'jpn':'crown',
+    paint:'#090a0c'}));
   function member(label) {
     const key = String(label||'').normalize('NFKC').replace(/[・\s]/g,'')
       .replace(/[ぁ-ゖ]/g, c => String.fromCharCode(c.charCodeAt(0) + 96));
@@ -73,6 +75,82 @@
     ['銀のリング','f2fbff','ring',1],['赤いピアス','f0566c','ring',1],['緑の星','54ffa9','star',2],
     ['真夜中の星','5999ff','star',2],['紅玉の星','ff57ac','star',3],['白金の輪','a6fffb','ring',4],['一番星','ffde54','star',5]
   ]);
+  // Keep the original item IDs unchanged. A chassis belongs to a separate slot:
+  // paint, trophies, number plates and the user's face all travel with them.
+  const tune = {
+    sprint:[7,2,3], curve:[4,6,2], quick:[6,3,3], city:[3,6,3],
+    haul:[1,4,7], heavy:[1,5,6], response:[4,4,4], air:[6,2,4]
+  };
+  function fleet(group,series,entries){
+    for(const [style,name,hex,tier,handling] of entries){
+      const base=tune[handling];
+      // Each design has a strength and a weakness. A rare paint job or a jet
+      // never gives an automatic win. There is no real-world spending here.
+      const stats=base.map((v,i)=>v+(i===(tier%3)?Math.min(3,tier-1):0));
+      catalog.push({id:'body-'+style,slot:'body',series,style,group,name,tier,
+        color:'#'+hex,price:[0,600,1400,2800,5200,9000][tier],stats});
+    }
+  }
+  fleet('国産スポーツ','sport',[
+    ['r32','スカイライン GT-R R32','505966',2,'quick'],
+    ['r34','スカイライン GT-R R34','1359c3',4,'quick'],
+    ['r35','日産 GT-R R35','ae2634',4,'sprint'],
+    ['ae86','トレノ AE86','edeae2',2,'curve'],
+    ['rx7','RX-7 FD','efbd1c',3,'curve'],
+    ['supra','スープラ A80','ed5f18',3,'sprint'],
+    ['nsx','NSX NA1','df1421',4,'quick'],
+    ['brz','スバル BRZ','145aba',1,'curve'],
+    ['evo','ランサーエボリューション','e5e7e5',3,'quick'],
+    ['wrx','WRX STI','1944a8',2,'response'],
+    ['z','フェアレディZ','f5c725',2,'sprint'],
+    ['civic','シビック TYPE R','e8e4d6',1,'curve']
+  ]);
+  fleet('国産スポーツ','special',[['roadster','ロードスター','af0c2c',1,'curve']]);
+  fleet('輸入車','sport',[
+    ['911','ポルシェ 911','c0cbd3',4,'curve'],
+    ['f40','フェラーリ F40','d60c12',5,'sprint'],
+    ['aventador','アヴェンタドール','ed6813',5,'sprint'],
+    ['chiron','ブガッティ シロン','134baf',5,'sprint'],
+    ['mustang','マスタング','155448',2,'quick'],
+    ['corvette','コルベット','eac41a',3,'quick'],
+    ['m4','BMW M4','bfd32c',3,'response'],
+    ['amggt','メルセデス AMG GT','bbcad3',4,'quick'],
+    ['audi','アウディ R8','2a8493',4,'quick'],
+    ['mini','ミニ クーパー','16664f',1,'city']
+  ]);
+  fleet('人気車','special',[
+    ['alphard','アルファード','f2f1eb',2,'response'],
+    ['jimny','ジムニー','819073',1,'heavy'],
+    ['gclass','メルセデス Gクラス','343c42',3,'haul'],
+    ['landcruiser','ランドクルーザー','c9b899',3,'heavy'],
+    ['beetle','ビートル','6eb5cc',1,'city'],
+    ['limo','リムジン','191e2b',4,'response']
+  ]);
+  fleet('働く車','service',[
+    ['hiace','ハイエース','dadde1',1,'city'],
+    ['ambulance','救急車','f2f4f4',2,'response'],
+    ['patrol','パトカー','f6f6f2',2,'quick'],
+    ['fire','消防車','ce2021',3,'heavy'],
+    ['excavator','ショベルカー','ebaa19',4,'haul'],
+    ['tanker','タンクローリー','3798cd',3,'haul'],
+    ['dump','ダンプカー','21886a',2,'haul'],
+    ['crane','クレーン車','f4b71b',4,'haul'],
+    ['concrete','ミキサー車','317ddd',3,'heavy'],
+    ['garbage','ごみ収集車','338dba',1,'heavy'],
+    ['bus','路線バス','36a89a',2,'heavy'],
+    ['highwaybus','高速バス','2f69b5',3,'response'],
+    ['delivery','配送トラック','f3eee1',1,'city'],
+    ['tow','レッカー車','ec9325',2,'haul']
+  ]);
+  fleet('空と鉄道','special',[
+    ['prop','プロペラ機','d64524',2,'curve'],
+    ['heli','ヘリコプター','feb519',3,'curve'],
+    ['jet','プライベートジェット','dddeda',4,'air'],
+    ['airliner','ジャンボ旅客機','ebf1f6',4,'air'],
+    ['shuttle','スペースシャトル','eae9e7',5,'air'],
+    ['tram','路面電車','4c9379',2,'heavy'],
+    ['bullet','新幹線','edf4fc',5,'sprint']
+  ]);
   const byId=new Map(catalog.map(x=>[x.id,x]));
   const pools=odds.map((_,i)=>catalog.filter(x=>x.tier===i+1));
   function draw(rnd) {
@@ -104,7 +182,8 @@
       ['ride3','乗車を3件記録',d.rides,3,60]
     ];
     return [['ride','最初の乗車を記録',d.rides,1,30], rotation[variant],
-      ['ride5','乗車を5件記録',d.rides,5,100],['finish','レースを完走（自動でもOK）',d.finishes,1,30]]
+      ['ride5','乗車を5件記録',d.rides,5,100],['ride10','乗車を10件記録',d.rides,10,150],
+      ['ride20','乗車を20件記録',d.rides,20,300],['finish','レースを完走（自動でもOK）',d.finishes,1,30]]
       .map(([id,name,n,goal,points])=>({id,name,progress:Math.min(n,goal),goal,points,done:n>=goal}));
   }
   // Retain only opaque fingerprints in the rewards history. Both ID and source
@@ -173,8 +252,10 @@
     if(selected){
       if(selected.equipped)delete gear[selected.slot];else gear[selected.slot]=selected;
     }
-    const driver={...who,plate:s.plate||who.plate,gear,stats:stats(gear)};
-    return {points:s.points,level,driver,items,quests:quests(s.daily),odds,cost,refund,storage};
+    const driver={...who,plate:s.plate||who.plate,gear,stats:stats(gear),
+      model:gear.body?.style||who.model||'crown',paint:gear.paint?.color||gear.body?.color||who.paint||'#090a0c'};
+    return {points:s.points,level,driver,items,quests:quests(s.daily),odds,cost,refund,storage,
+      goal:items.find(x=>x.id===s.goal && x.slot==='body' && !x.owned)};
   }
   const fail=message=>({ok:false,message});
   function act(s,cups,action,value,rnd=Math.random) {
@@ -188,6 +269,7 @@
       if(s.points<cost)return fail('ポイントが足りません。');
       const item=draw(rnd),duplicate=s.owned.includes(item.id);
       s.points-=cost;
+      if(item.id===s.goal)delete s.goal;
       if(duplicate)s.points+=refund;else s.owned.push(item.id);
       return {ok:true,item:{...item,owned:true,equipped:s.slots[item.slot]===item.id},duplicate,
         message:duplicate?'重複分の30ptを還元しました。':item.name+'を獲得しました。'};
@@ -195,13 +277,21 @@
     const item=byId.get(value)||cups.find(x=>x.id===value);
     if(!item)return fail('このアイテムは現在使えません。');
     const owned=item.owned||s.owned.includes(item.id);
+    if(action==='goal'){
+      if(owned || item.slot!=='body')return fail('未所有の車種から選んでください。');
+      if(s.goal===item.id){delete s.goal;return {ok:true,message:'目標を解除しました。'};}
+      s.goal=item.id;
+      return {ok:true,message:'目標に設定しました。「クエスト」で進み具合を確認できます。'};
+    }
     if(action==='buy'){
       if(owned)return fail('すでに持っています。');
       if(s.points<item.price)return fail('ポイントが足りません。');
       s.points-=item.price;s.owned.push(item.id);
+      if(item.id===s.goal)delete s.goal;
     }else if(action!=='equip'||!owned)return fail('未所持のアイテムです。');
     const remove=s.slots[item.slot]===item.id;
     if(remove)delete s.slots[item.slot];else s.slots[item.slot]=item.id;
+    if(item.slot==='body')return {ok:true,message:remove?'いつものタクシーに戻しました。':item.name+'に乗り換えました。'};
     return {ok:true,message:item.name+(remove?'を外しました。':'を装着しました。')};
   }
   const api={catalog,crew,member,draw,dayAt,quests,prepare,trophies,initial,advance,act,snapshot,stats};

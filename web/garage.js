@@ -2,8 +2,8 @@
    go through api.act; opening the shop and trying on items are read-only. */
 (() => {
   'use strict';
-  const tabs = {car:'車両',face:'顔',draw:'ガチャ',quests:'クエスト'};
-  const slots = {paint:'車体色',wing:'ウイング',wheels:'ホイール',glow:'ライト',
+  const tabs = {body:'車種',car:'パーツ',face:'顔',draw:'ガチャ',quests:'クエスト'};
+  const slots = {body:'車種',paint:'車体色',wing:'ウイング',wheels:'ホイール',glow:'ライト',
     gadget:'特殊装備',trophy:'トロフィー',hat:'帽子',glasses:'メガネ',mask:'マスク',earrings:'イヤリング'};
   const faceSlots = ['hat','glasses','mask','earrings'];
   const rarities = ['','N','R','SR','SSR','UR'];
@@ -13,6 +13,11 @@
   const esc = str => String(str ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   // Keep a Japanese compound intact when a narrow item tile needs two lines.
   function itemLabel(name) {
+    const words=String(name).match(/^(.+?) (GT-R R3[24]|GT-R R35|TYPE R|AMG GT|Gクラス)$/);
+    if(words)return '<span>'+esc(words[1])+'</span> <span>'+esc(words[2])+'</span>';
+    const body=String(name).match(/^(プライベート|スペース|ブガッティ|ランド|ジャンボ|タンク|配送) ?(ジェット|シャトル|シロン|クルーザー|旅客機|ローリー|トラック)$/);
+    if(body)return '<span>'+esc(body[1])+'</span>'+(name.includes(' ')?' ':'<wbr>')+'<span>'+esc(body[2])+'</span>';
+    if(name==='ランサーエボリューション')return 'ランサー<wbr><span>エボリューション</span>';
     const match=String(name).match(/^(.{2,})(スポイラー|メタリック|サングラス|キャップ|ヘッドセット|バイザー|ゴーグル|ホワイト|ウイング|ガトリング|ランチャー|ロケット|シールド|グリーン|メッシュ|バリア|スリック|イエロー|オレンジ|レッド|グリップ|ネオン|アイス|パープル|シルバー|アンバー|レーサー|ニトロ|ライム|ティアラ)$/);
     return match?'<span>'+esc(match[1])+'</span><wbr><span>'+esc(match[2])+'</span>':esc(name);
   }
@@ -47,8 +52,9 @@
       const r=Math.min(w*.38,h*.37);
       art.face(ctx,driver,w/2,h*.55,r,accent?'happy':'neutral');
     } else {
-      const width=Math.min(w*(solo ? .80 : .68),h*1.05);
-      const x=w*.50, y=h*.53+width*.35;
+      const ratio=art.heightRatio?.(driver)||.75;
+      const width=Math.min(w*(solo ? .80 : .68),h*.89/(ratio+.065));
+      const x=w*.50, y=h*.50+width*(ratio-.065)*.50;
       if(!solo){
         const r=Math.min((w-width)*.30,h*.135);
         if (r>10) art.face(ctx,driver,Math.max(r*1.32,w*.14),Math.max(h*.22,1.42*r),r,accent?'happy':'neutral');
@@ -69,7 +75,9 @@
     dlg.setAttribute('aria-labelledby','ggTitle');
     dlg.dataset.guide=tour?'1':'0';
     let tab=Object.prototype.hasOwnProperty.call(tabs,initial)?initial:'car';
-    const selectedSlot={car:['plate','trophy'].includes(initial)?initial:'paint',face:'hat'};
+    if(initial==='car')tab='body';
+    const selectedSlot={body:'body',car:['plate','trophy'].includes(initial)?initial:'paint',face:'hat'};
+    let category='', thumbs, confirming='';
     let chosen=null, ownedOnly=false, prize=null, busy=false, disposed=false, repaint=0, clearNotice, flashTimer;
     let refresh, unsubscribe, observer, pendingRefresh=false;
     const viewport=window.visualViewport;
@@ -137,31 +145,83 @@
           <div class="gg-rail" role="meter" aria-label="${t}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${v}" aria-valuetext="${v}${diff?'、装着前から'+Math.abs(diff)+(diff>0?'上昇':'低下'):''}"><i style="width:${v}%"></i></div></div>`;
       }).join('');
     }
+    const vehicleName=d=>window.TNArt?.modelName?.(d)||d.gear?.body?.name||'標準車';
+    function drawThumb(el) {
+      if(disposed||!el.isConnected)return;
+      const t=item(el.parentElement.dataset.gItem);
+      if(t)paintModel(el,model(t),faceSlots.includes(t.slot),true);
+    }
     function paint() {
       if(disposed)return;
       const i=selected(), d=model(i);
       paintModel(q('.gg-show'),d,tab==='face',false,!!i);
+      if(tab==='quests'&&state.goal)paintModel(q('.gg-goal-car'),model(state.goal),false,true);
       const won=item(prize?.id);
       if(won)paintModel(q('.gg-won'),model(won),faceSlots.includes(won.slot),true,true);
-      all('.gg-thumb').forEach(el=>{
-        const t=item(el.parentElement.dataset.gItem);
-        if(t) paintModel(el,model(t),faceSlots.includes(t.slot),true);
-      });
+      // Large fleets are rasterised only as their rows approach the viewport.
+      thumbs?.disconnect();
+      const canvases=all('.gg-thumb');
+      if(tab==='body' && window.IntersectionObserver && canvases.length>12){
+        if(!thumbs)thumbs=new IntersectionObserver(entries=>{
+          for(const e of entries)if(e.isIntersecting){
+            drawThumb(e.target);thumbs.unobserve(e.target);
+          }
+        },{root:box,rootMargin:'140px 0px'});
+        canvases.forEach(el=>thumbs.observe(el));
+      }else canvases.forEach(drawThumb);
     }
     function schedule(){
       if(disposed||repaint)return;
       repaint=requestAnimationFrame(()=>{repaint=0;paint()});
     }
+    function bodyAction(i) {
+      const current=state.driver.gear?.body;
+      const name=esc(vehicleName(state.driver));
+      const choice=(label,title)=>'<div class="gg-choice" aria-live="polite"><small>'+label+'</small><strong>'+title+'</strong></div>';
+      if(!i || i.equipped){
+        if(!current){
+          footer.innerHTML=choice('標準車',name)+'<span class="gg-hint">車種を選んで<br>見た目と性能を比較</span>';
+          return;
+        }
+        const stock=api.preview(current.id);
+        footer.innerHTML=choice('使用中',name)+action('stock','<small>'+esc(stock?vehicleName(stock):'標準車')+'</small><b>標準車に戻す（無料）</b>',block(),'gg-soft');
+        return;
+      }
+      const car=esc(i.name), missing=Math.max(0,i.price-state.points);
+      const goal=state.goal?.id===i.id;
+      const aim=action('goal','<strong>'+itemLabel(i.name)+'</strong><small>'+(goal?'★ 目標を解除':'☆ 目標にする')+'</small>',block(),'gg-choice gg-goal');
+      if(window.TNArt?.supports && !window.TNArt.supports(i)){
+        footer.innerHTML=choice('読み込み失敗',car)+'<span class="gg-hint">画面を再読み込み<br>してください</span>';
+        return;
+      }
+      if(i.owned){
+        footer.innerHTML=choice('所有済み',car)+action('equip','乗り換える',block());
+      }else if(missing&&state.canSave!==false){
+        const ratio=clamp(100*state.points/i.price);
+        footer.innerHTML=aim+
+          '<div class="gg-saving"><b>あと '+pt(missing)+'</b><div class="gg-rail"><i style="width:'+ratio+'%"></i></div>'+
+          '<small>乗車記録だけならあと'+fmt(Math.ceil(missing/100))+'件</small></div>';
+      }else if(confirming===i.id && !block()){
+        footer.innerHTML=button('cancel-buy','戻る','','gg-soft')+
+          action('buy','<small>'+car+'</small><b>'+pt(i.price)+'で購入・乗り換え</b>',false,'gg-main gg-gold');
+      }else{
+        footer.innerHTML=aim+action('review','<small>'+pt(i.price)+'</small><b>購入内容を確認</b>',block());
+      }
+    }
     function redrawPreview() {
       const i=selected(), d=model(i);
       q('.gg-bars').innerHTML=stats(d);
-      q('.gg-show').setAttribute('aria-label',i?'試着中　'+i.name:'現在のカスタム');
+      q('.gg-show').setAttribute('aria-label',tab==='body'?vehicleName(d):i?'試着中　'+i.name:'現在のカスタム');
       paintModel(q('.gg-show'),d,tab==='face',false,!!i);
       q('.gg-caption').textContent=String(d.name||'')+'　Lv.'+state.level;
       const candidate=i&&!i.equipped;
-      q('.gg-demo').hidden=!candidate;
-      q('.gg-demo').textContent=tab==='face'?'試着中':'プレビュー';
+      q('.gg-demo').hidden=!candidate && !confirming;
+      q('.gg-demo').textContent=confirming?'購入確認':tab==='face'?'試着中':'プレビュー';
       all('[data-g-item]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.gItem===chosen)));
+      if(tab==='body'){
+        bodyAction(i);
+        return;
+      }
       if(!i) {
         footer.innerHTML='<span class="gg-help">'+(slot()==='trophy'?'獲得済みのトロフィーを車に飾れます。':'アイテムをタップして'+(tab==='face'?'試着':'仕上がりを確認'))+'</span>';
         return;
@@ -187,8 +247,12 @@
     }
     function gallery(reset) {
       const section=slot(), face=tab==='face', isTrophy=section==='trophy';
-      const choices=Object.keys(slots).filter(k=>faceSlots.includes(k)===face);
-      groups.innerHTML=choices.map(k=>button('slot="'+k+'"',slots[k],'aria-pressed="'+(section===k)+'"')).join('');
+      const choices=Object.keys(slots).filter(k=>k!=='body' && faceSlots.includes(k)===face);
+      const cars=section==='body';
+      const classes=['',...new Set(state.items.filter(i=>i.slot==='body').map(i=>i.group))];
+      groups.innerHTML=cars?
+        classes.map(k=>button('group="'+esc(k)+'"',esc(k||'すべて'),'aria-pressed="'+(category===k)+'"')).join(''):
+        choices.map(k=>button('slot="'+k+'"',slots[k],'aria-pressed="'+(section===k)+'"')).join('');
       groups.dataset.cols=face?'4':'3';
       box.setAttribute('aria-label',slots[section]||'ナンバー変更');
       if(section==='plate'){
@@ -204,14 +268,15 @@
         return;
       }
       const options=state.items.filter(i=>i.slot===section&&(!isTrophy||i.owned));
-      const list=options.filter(i=>!ownedOnly||i.owned||isTrophy);
-      if(!list.some(i=>i.id===chosen))chosen=list.find(i=>i.equipped)?.id||null;
+      const list=options.filter(i=>(!ownedOnly||i.owned||isTrophy)&&(!cars||!category||i.group===category));
+      if(!list.some(i=>i.id===chosen))chosen=cars?null:(list.find(i=>i.equipped)?.id||null);
       const filter=isTrophy?'<b>獲得済み　'+list.length+'個</b>':
-        '<b>所持 '+options.filter(i=>i.owned).length+' / '+options.length+'</b>'+
-        button('owned','所持品のみ','aria-pressed="'+ownedOnly+'"','gg-filter');
+        '<b>'+(cars?'所有車種 ':'所持 ')+options.filter(i=>i.owned).length+' / '+options.length+'</b>'+
+        (cars&&state.goal?button('show-goal','★ 目標','','gg-jump'):'')+
+        button('owned',cars?'所有車のみ':'所持品のみ','aria-pressed="'+ownedOnly+'"','gg-filter');
       box.innerHTML=`<div class="gg-list-head">${filter}</div>`+
         (list.length?'<div class="gg-grid'+(isTrophy?' gg-cups':'')+'">'+list.map(i=>{
-          const status=i.equipped?'装着中':i.owned?'所持中':pt(i.price);
+          const status=i.equipped?(cars?'使用中':'装着中'):i.owned?(cars?'所有済み':'所持中'):pt(i.price);
           const preview=isTrophy?'<span class="gg-cup" aria-hidden="true"></span>':'<canvas class="gg-thumb" aria-hidden="true"></canvas>';
           return button('item="'+esc(i.id)+'"',`<span class="gg-tier" aria-label="レア度 ${tag(i.tier)}">${tag(i.tier)}</span>
             ${preview}<strong>${itemLabel(i.name)}</strong><span class="gg-price">${status}</span>`,
@@ -244,7 +309,7 @@
       box.innerHTML=`<div class="gg-draw-info" style="--gg-tier:${color}">
         <div class="gg-result ${animate&&!reduce()?'gg-drop':''}" aria-live="polite">
           ${win?`<strong>${tag(win.tier)}　${esc(win.name)}</strong>
-          <p>${esc(slots[win.slot])}　${duplicate?'所持済みのため '+pt(state.refund)+' 還元':win.equipped?'装着中':'獲得しました'}</p>`:
+          <p>${esc(slots[win.slot])}　${duplicate?'所持済みのため '+pt(state.refund)+' 還元':win.equipped?(win.slot==='body'?'使用中':'装着中'):'獲得しました'}</p>`:
           `<strong>カスタムガチャ</strong>
           <p>${eligible.length}種類のうち、あと${emptyCount()}種類でコンプリート</p>`}
         </div>
@@ -254,7 +319,7 @@
         <p>レア度をタップすると中身を確認できます。同じレア度ではどのアイテムも同じ確率です。</p>
       </div>`;
       const short=state.canSave!==false && state.points<state.cost;
-      footer.innerHTML=(win&&!win.equipped?action('wear','装着する',block(),'gg-soft'):'')+
+      footer.innerHTML=(win&&!win.equipped?action('wear',win.slot==='body'?'乗り換える':'装着する',block(),'gg-soft'):'')+
         action('draw',short?'あと'+pt(state.cost-state.points):((win?'もう1回':'1回引く')+'　'+pt(state.cost)),block()||short,'gg-main gg-gold');
       if(animate)box.scrollTop=0;
     }
@@ -262,7 +327,16 @@
       stage.innerHTML='';
       groups.innerHTML='';
       box.setAttribute('aria-label','デイリークエストとポイント');
+      const goal=state.goal, remaining=goal?Math.max(0,goal.price-state.points):0;
+      const target=goal?button('show-goal',
+        '<canvas class="gg-goal-car" aria-hidden="true"></canvas><span>'+
+        '<small>次の愛車　'+pt(goal.price)+'</small><strong>'+itemLabel(goal.name)+'</strong>'+
+        '<span class="gg-rail"><i style="width:'+clamp(state.points*100/goal.price)+'%"></i></span>'+
+        '<b>'+(remaining?'あと '+pt(remaining):'購入できます')+'</b>'+
+        (remaining?'<small>乗車記録だけならあと'+fmt(Math.ceil(remaining/100))+'件</small>':'')+
+        '</span><span aria-hidden="true">›</span>','','gg-target'):'';
       box.innerHTML=`<div class="gg-mission">
+        ${target}
         <div class="gg-quest-title"><h3>デイリークエスト</h3><b>毎朝7時に更新</b></div>
         <p>達成するとポイントが自動で加算されます。</p>
         ${state.quests.map(q=>{
@@ -284,6 +358,7 @@
     }
     function render(reset=false,animate=false){
       if(disposed)return;
+      confirming='';
       const y=reset?0:box.scrollTop;
       const prev=document.activeElement;
       const token=prev&&dlg.contains(prev)&&prev.getAttributeNames().find(n=>n.startsWith('data-g-'));
@@ -304,7 +379,19 @@
 
     async function change(key) {
       if(block())return;
+      if(key==='review'){
+        if(tab==='body'&&selected()&&!selected().owned&&state.points>=selected().price){
+          confirming=chosen;redrawPreview();safeFocus(q('[data-g-cancel-buy]'));
+        }
+        return;
+      }
+      if(tab==='body'&&key==='buy'&&(!confirming||confirming!==chosen))return;
       let val=chosen;
+      if(key==='stock'){
+        val=state.driver.gear?.body?.id;
+        if(!val||!item(val)?.equipped)return;
+        key='equip';chosen=null;
+      }
       if(key==='wear'){key='equip';val=prize?.id;if(!val||item(val)?.equipped)return;}
       if(key==='plate'){
         const input=q('#ggPlateNo');
@@ -367,18 +454,31 @@
       }
       if('gPoints' in d){go('quests');return;}
       if(!d.gAct)notify('');
+      if('gShowGoal' in d && state.goal){
+        tab='body';category=state.goal.group;chosen=state.goal.id;ownedOnly=false;
+        render(true);
+        const button=q('[data-g-item][aria-pressed=true]');
+        button?.scrollIntoView({block:'nearest'});safeFocus(button);
+        return;
+      }
       if('gPlate' in d||d.gSlot){
         if('gPlate' in d){tab='car';selectedSlot.car='plate';}
         else selectedSlot[tab]=d.gSlot;
         chosen=null;
         render(true);return;
       }
+      if('gGroup' in d){category=d.gGroup;chosen=null;render(true);return;}
       if('gOwned' in d){ownedOnly=!ownedOnly;chosen=null;render(true);return;}
-      if(d.gItem){chosen=chosen===d.gItem?null:d.gItem;redrawPreview();return;}
+      if('gCancelBuy' in d){confirming='';redrawPreview();safeFocus(q('[data-g-act="review"]'));return;}
+      if(d.gItem){confirming='';chosen=chosen===d.gItem?null:d.gItem;redrawPreview();return;}
       if(d.gAct)change(d.gAct);
     }
     function key(e){
-      if(e.key==='Escape'){ e.preventDefault(); e.stopPropagation(); close(); return; }
+      if(e.key==='Escape'){
+        e.preventDefault();e.stopPropagation();
+        if(confirming){confirming='';redrawPreview();safeFocus(q('[data-g-act="review"]'));return;}
+        close();return;
+      }
       if(e.key!=='Tab')return;
       const list=all('button:not(:disabled),input,summary,[tabindex="0"]').filter(b=>b.getClientRects().length);
       if(!list.length)return;
@@ -394,7 +494,7 @@
       window.removeEventListener('resize',schedule);
       viewport?.removeEventListener('resize',fitKeyboard);
       viewport?.removeEventListener('scroll',fitKeyboard);
-      observer?.disconnect();
+      observer?.disconnect();thumbs?.disconnect();
       if(typeof unsubscribe==='function')unsubscribe();
       cancelAnimationFrame(repaint);clearTimeout(clearNotice);clearTimeout(flashTimer);
       if(dlg.open)dlg.close?.();

@@ -132,6 +132,14 @@
     const work=()=>{
       if(!k || key!==k || !ME?.user?.id || k!==accountKey_('tn.garage.v1'))return unable('再読み込みしてください。');
       if(action && event())return unable('見学中はポイントを使えません。');
+      // Loading a partial garage must not charge for an invisible car or
+      // silently change the advertised odds. Returning to stock still works.
+      if(action==='draw'||action==='buy'||action==='equip'){
+        const unavailable=engine.catalog.some(i=>i.slot==='body' &&
+          (action==='draw'||(i.id===value && saved?.slots?.body!==value)) &&
+          !window.TNArt?.supports?.(i));
+        if(unavailable)return unable('車種の読み込みに失敗しました。再読み込みしてください。ポイントは消費していません。');
+      }
       let result,bonus;
       try{
         let s=readState(k);
@@ -140,7 +148,7 @@
         // A different tab may have spent points or changed the selected part
         // while this click was waiting for the lock. Do not toggle it back.
         const stale=action && (!expected || !canSave || s.points!==expected.points ||
-          s.plate!==expected.plate || JSON.stringify(s.slots)!==JSON.stringify(expected.slots) ||
+          s.plate!==expected.plate || s.goal!==expected.goal || JSON.stringify(s.slots)!==JSON.stringify(expected.slots) ||
           JSON.stringify(s.owned)!==JSON.stringify(expected.owned));
         const now=Date.now();
         if(!s)s=engine.initial(level,now);
@@ -268,7 +276,9 @@
   });
   if(typeof APP_GUIDE!=='undefined')APP_GUIDE.push({i:'🏁',h:'レースとガレージ',l:[
     '記録画面のレースは自動で進みます。停車中は「手動」で操作できます。ほかの5台はコンピューターが運転します。',
-    '「ガレージ」では車や顔、ナンバーを変更できます。所持品とポイントはこのブラウザに保存されます。',
+    '「ガレージ」→「車種」で、後ろ姿と性能を比べて乗り換えられます。標準のタクシーには無料で戻せます。',
+    '欲しい車を「目標にする」と、「クエスト」で必要なポイントと乗車記録の件数が分かります。購入は自動では行われません。',
+    '車体色やパーツ、ナンバーは乗り換えても引き継がれます。所持品とポイントはこのブラウザに保存されます。',
     'カイトとポンコツは「ガレージ」→「顔」→「顔写真登録」で自分の写真からアイコンを作れます。ほかの端末には共有されません。',
     '初回は10,000pt。新しい乗車記録1件とレベルアップ1回につき各100pt。ガチャは1回100ptです。']});
   window.TNTrack={openGarage,speaker,portrait,activeDriver:()=>own()?driver.id:null};
