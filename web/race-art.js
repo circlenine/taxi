@@ -374,80 +374,39 @@
     if(a.gadget)gadget(b,a.gadget);
   }
 
-  // The two drivers without a portrait get original illustrated avatars.
-  function drawn(b,id) {
-    const {g,path,oval,pair,hor,ver}=b;
-    const soft=id==='pon', hair=soft?'#55302c':'#172039';
-    path('M-90 101Q-72 54-34 52L35 52Q79 63 90 101Z',ver(58,102,'#204573','#030b1d'));
-    path('M-31 56L0 96L35 53Z','#d4e5f4');
-    path('M-15 70L0 82L15 70L6 94H-6Z',colorOf(id));
-    pair(()=>oval(61,3,12,18,'#ef9467','#371b25',4));
-    path(soft?'M-63-26C-67-100 67-100 63-26C70 33 54 67 0 70Q-65 72-63-26Z':
-      'M-60-22C-71-99 70-96 61-28L54 21Q49 47 8 68Q-21 77-52 28Z',
-      hor(-60,60,'#ce6947','#ffc38e','#ffe1bd','#ffaa74','#cd6948'),'#371c26',4);
-    pair(()=>{
-      oval(35,12,13,6,'#dc603977');
-      path('M9-29Q33-43 47-32L41-30Q29-34 12-23Z',hair);
-      oval(27,-11,13,13,'#fff9e6','#4e2426',3);
-      oval(24,-11,8,11,'#172033');oval(26,-15,3,3,'#ffffff');
-      path('M14-17Q21-27 39-17',null,'#321a28',3);
-    });
-    path('M-3-4L-10 6L1 8',null,'#a75039',3);
-    path('M-26 24Q0 33 26 22Q9 63-20 39Z','#5c1f30','#411624',3);
-    path('M-22 26Q0 33 21 25L17 31Q2 37-17 32Z','#fffceb');
-    path('M-12 41Q-6 33 10 40Q3 47-12 41Z','#f98088');
-    if(soft) {
-      path('M-61-3C-72-11-91-34-72-44C-83-65-51-85-40-78C-26-102 6-94 16-86C40-98 59-78 58-70Q86-67 77-39Q83-24 65-5L57-34L42-50Q24-38 11-50Q-2-40-19-52Q-27-41-43-48Z',
-        ver(-90,-6,'#956047',hair,'#281926'),'#21132a',4);
-      path('M-57-58Q-42-72-28-65Q-15-82 16-70Q33-79 51-60Q30-70 11-61Q-14-70-27-57Z','#cb97764d');
-      path('M-26 53Q-1 62 24 54Q0 76-26 53Z',hair);
-    } else {
-      path('M-62 3L-75-27L-68-44L-81-40L-62-61L-69-68L-40-71L-53-83L-9-80L6-99L35-77L60-82L56-68L79-59L67-49L77-27L61-6L50-39L28-56L32-37L5-54L11-38L-19-48L-44-26L-44-40L-55-29Z',
-        ver(-94,-4,'#576880',hair,'#041024'),'#080f1e',4);
-      path('M-63-46L-31-68L-5-66L11-84L45-61L23-65L3-71L-8-56L-30-59Z','#7cf4f35d');
-    }
+  // Same neutral profile as the original driver-seat illustration. Keep
+  // the rim light and gear even if a portrait has not been provided yet.
+  const profileLine=typeof DRIVER_SHADOW==='string' && DRIVER_SHADOW.match(/ d="([^"]+)"/);
+  const silhouette=new Path2D(profileLine?.[1]||
+    'M8 12c0-6 3-10 8-10s8 4 8 10c0 5-3 9-5 10v3c7 1 12 5 13 13H0c1-8 6-12 13-13v-3c-3-1-5-5-5-10Z');
+  function profile(b,id) {
+    const {g,hor,ver}=b,accent=colorOf(id);
+    g.save();
+    g.translate(0,-91);g.scale(7.5,6.4);g.translate(-16,0);
+    g.shadowBlur=17;g.shadowColor=tint(accent,.15);
+    g.fillStyle=ver(2,26,'#526478','#161e2e','#061124');
+    g.fill(silhouette);
+    g.shadowBlur=0;
+    g.strokeStyle=hor(7,25,tint(accent,.55),shade(accent,.57),tint(accent,.55));
+    g.lineWidth=.44;g.stroke(silhouette);
+    g.restore();
   }
-  function expression(b,mood) {
-    const {g,path,oval,pair,star}=b;
-    if(mood==='sad'||mood==='surprise'){
-      // Change the inked grin into a gasp or a frown.
-      path('M-38 10Q-45 71 0 72Q44 70 38 9Q25 6 10 13Q-2 18-12 13Q-25 8-38 10Z',b.hor(-40,40,'#c4764f','#ffd3a3','#ffdab1','#f2a373'));
-      if(mood==='surprise'){
-        oval(0,37,19,23,'#310e25','#7e352f',3);oval(0,48,11,7,'#e96969');
-        pair(()=>{
-          oval(26,-13,19,18,'#f8fffa','#341825',4);oval(25,-12,7,10,'#101128');
-        });
-        path('M68-99L95-92L76-53H65Z M71-48L63-35L56-44L63-52Z','#ffe952','#28180c',4);
-      } else {
-        path('M-26 48Q0 21 26 48Q0 40-26 48Z','#512032');
-        pair(()=>{
-          path('M9-11Q27 1 45-19',null,'#26182f',6);
-          path('M29-7Q27 3 18 28Q20 46 34 38Q42 31 29-7Z','#44b8ff','#edfcff',2.5);
-          path('M25 31L27 21',null,'#e6ffff',3);
-        });
-        path('M-69-72L-77-35M-56-74L-64-39M-45-72L-51-47',null,'#67cefa',5);
-      }
+
+  // Reactions sit outside the portrait crop. Do not replace the eyes or mouth.
+  const reactions={happy:'#ffe659',angry:'#ff5b4b',sad:'#66bfff',surprise:'#ffa055'};
+  function reaction(b,mood) {
+    const c=reactions[mood];
+    if(!c)return;
+    const {g,path,oval,star}=b;
+    g.save();g.translate(85,-72);
+    oval(0,0,19,19,'#080e20',c,3);
+    if(mood==='happy')star(0,0,14,c,.43,4);
+    if(mood==='surprise')path('M-4-12H4L2 3H-2Z M-3 6H3V12H-3Z',c);
+    if(mood==='sad')path('M0-13Q10 0 9 4A9 9 0 0 1-9 4Q-10 0 0-13Z',c);
+    if(mood==='angry')for(let i=0;i<4;i++){
+      path('M-3-12Q-3-3-12-3',null,c,4);g.rotate(Math.PI/2);
     }
-    if(mood==='happy'){
-      pair(()=>{
-        star(26,-13,17,'#6a3720',.56);
-        star(26,-13,14,'#ffe665');star(24,-17,6,'#feffff',.23,4);
-        star(81,-65,22,'#fff4a8',.27,4);
-        star(87,-27,9,'#fff',.32,4);
-      });
-    }
-    if(mood==='angry') {
-      pair(()=>{
-        path('M8-21L44-39L42-29L12-13Z','#141022');
-        path('M15-12L43-19L35-8L18-6Z','#ff452d','#ffe9be',2);
-      });
-      g.save();g.translate(64,-66);
-      for(let i=0;i<4;i++){
-        path('M-4-21Q-5-5-21-4',null,'#ffe9d9',9);
-        path('M-4-21Q-5-5-21-4',null,'#ff3524',5);g.rotate(Math.PI/2);
-      }
-      g.restore();
-    }
+    g.restore();
   }
   function wear(b,a) {
     const {g,path,oval,box,hor,ver,pair,star}=b;
@@ -482,6 +441,7 @@
       }
     }
     if(a.earrings){
+      g.save();g.translate(0,-6);g.scale(.79,.92);
       const c=color(a.earrings);
       pair(()=>{
         oval(63,20,6,6,tint(c,.49),'#402831',2);
@@ -494,6 +454,7 @@
           oval(73,45,3,3,'#fff');
         }
       });
+      g.restore();
     }
     if(a.mask) {
       const c=color(a.mask);
@@ -508,6 +469,7 @@
       }
     }
     if(a.glasses) {
+      g.save();g.scale(.87,1);
       const c=color(a.glasses);
       const lens=ver(-32,6,shade(c,.45),'#11132d',shade(c,.34));
       path('M-66-21Q-3-13 66-21',null,'#030a1d',9);
@@ -527,44 +489,121 @@
         }
         path('M17-18L28-23L41-22L23-14Z','#dfffffe0');
       });
+      g.restore();
     }
   }
-  function portraitTexture(d) {
-    if(!d.face||typeof d.face!=='string')return;
-    const key=d.id,old=portraits.get(key);
-    if(old?.url===d.face)return old;
-    // Accept only local portrait drawings or their on-device colour versions.
-    let url;
-    try{url=new URL(d.face,document.baseURI)}catch(_){return}
-    if(!/^data:image\/png;base64,/i.test(d.face) && (url.origin!==location.origin||!/(^|\/)img\/(?:dai|shun|ana|jin)(?:_s)?\.png$/i.test(url.pathname)))return;
-    const img=new Image(),record={url:d.face,img,ready:false};
-    portraits.set(key,record);
-    img.onload=()=>{
-      if(portraits.get(key)!==record) return;
-      record.ready=true;
-      document.dispatchEvent(new CustomEvent('tn-art-ready',{detail:key}));
-    };
-    img.src=d.face;
-    return record;
+
+  // The colour routine and original drawings are the ones used by the
+  // site header. Coordinates locate the eyes on the 440 px source art.
+  const originals=new Map([
+    ['dai',[220,175,.420]],['shun',[227,168,.415]],
+    ['jin',[218,153,.405]],['ana',[227,168,.402]]
+  ]);
+  function loadImage(url){
+    return new Promise(resolve=>{
+      const img=new Image();
+      const done=ok=>{clearTimeout(timer);img.onload=img.onerror=null;resolve(ok?img:null)};
+      const timer=setTimeout(()=>done(false),6500);
+      img.onload=()=>done(img.naturalWidth>0&&img.naturalHeight>0);
+      img.onerror=()=>done(false);
+      img.src=url;
+    });
   }
+  async function source(id) {
+    const raw=typeof sayFaceSrc==='function'?sayFaceSrc(id,false):'img/'+id+'.png';
+    if(!raw)return;
+    const url=new URL(raw,document.baseURI);
+    // No profile-supplied URLs. A driver can only load their own local artwork.
+    if(!/^https?:$/.test(url.protocol)||url.origin!==location.origin||url.username||url.password||
+       !url.pathname.endsWith('/img/'+id+'.png'))return;
+    if(typeof window.tnPortrait==='function'){
+      let timer;
+      try{
+        const painted=await Promise.race([window.tnPortrait(id),new Promise(r=>{timer=setTimeout(r,5500)})]);
+        if(typeof painted==='string'&&painted.startsWith('data:image/png;base64,')){
+          const img=await loadImage(painted);
+          if(img)return {img,quality:'colour'};
+        }
+      }catch(_){}finally{clearTimeout(timer);}
+    }
+    const img=await loadImage(url.href);
+    if(img)return {img,quality:'ink'};
+    url.pathname=url.pathname.slice(0,-4)+'_s.png';
+    const mini=await loadImage(url.href);
+    if(mini)return {img:mini,quality:'small'};
+  }
+  const retry=[1800,8500,45000];
+  function prepare(id) {
+    if(!originals.has(id))return;
+    let entry=portraits.get(id);
+    if(!entry){entry={attempt:0};portraits.set(id,entry);}
+    if(entry.ready||entry.pending)return entry.pending;
+    clearTimeout(entry.timer);
+    entry.pending=source(id).catch(()=>null).then(next=>{
+      entry.pending=null;
+      entry.ready=next?.quality==='colour'||(next?.quality==='ink'&&!window.tnPortrait);
+      if(!entry.ready && entry.attempt<retry.length){
+        entry.timer=setTimeout(()=>prepare(id),retry[entry.attempt++]);
+      }
+      // Keep a successful original texture during a failed upgrade.
+      if(next && next.quality!==entry.quality && !(next.quality==='small'&&entry.img)){
+        entry.img=next.img;entry.quality=next.quality;
+        document.dispatchEvent(new CustomEvent('tn-art-ready',{detail:id}));
+      }
+    });
+    return entry.pending;
+  }
+  function preload(){return Promise.all([...originals.keys()].map(prepare));}
+
+  // Only the two unassigned slots accept normalized, origin-clean canvases.
+  // Keep no reference to the source. Invalid replacements leave the old one intact.
+  function hasLocalPortrait(id){return portraits.get(id)?.quality==='local';}
+  function setLocalPortrait(id,canvas){
+    if(id!=='kai' && id!=='pon')return false;
+    let img;
+    if(canvas!==null){
+      if(!(canvas instanceof HTMLCanvasElement)||canvas.width!==440||canvas.height!==480)return false;
+      try{
+        img=document.createElement('canvas');img.width=440;img.height=480;
+        const g=img.getContext('2d');
+        g.drawImage(canvas,0,0);
+        g.getImageData(0,0,1,1); // Reject a tainted bitmap before it can reach another canvas.
+      }catch(_){return false;}
+    }else if(!hasLocalPortrait(id))return true;
+    const previous=portraits.get(id)?.img;
+    if(previous)previous.width=0;
+    for(const [key,value] of cache){
+      if(key.startsWith('badge:'+id+'|local|')||key.startsWith('face:'+id+'|local|')){
+        value.width=0;cache.delete(key);
+      }
+    }
+    if(img)portraits.set(id,{ready:true,quality:'local',img});
+    else portraits.delete(id);
+    document.dispatchEvent(new CustomEvent('tn-art-ready',{detail:id}));
+    return true;
+  }
+  window.addEventListener('online',()=>{
+    for(const [id,entry] of portraits)if(!entry.ready){entry.attempt=0;prepare(id);}
+  });
   function badge(g,d,mood,src) {
     const b=brush(g),{oval,ver,path}=b;
-    const col=({happy:'#ffe659',angry:'#ff4e41',sad:'#66bfff',surprise:'#ff9055'})[mood]||colorOf(d.id);
+    const col=reactions[mood]||colorOf(d.id);
     oval(0,5,105,105,'#020713b0');
     path('M-22 87L0 119L22 87Z',col,'#030a17',7);
     oval(0,0,98,98,ver(-100,95,tint(col,.67),col,shade(col,.47)),'#020918',7);
-    oval(0,0,88,88,ver(-87,100,shade(col,.57),col,tint(col,.63)),'#121b39',6);
+    const accent=colorOf(d.id);
+    oval(0,0,88,88,ver(-87,100,shade(accent,.66),accent,tint(accent,.55)),'#121b39',6);
     g.save();
     g.beginPath();g.arc(0,0,86,0,TAU);g.clip();
-    if(src?.ready) {
-      const x={dai:220,shun:227,jin:219,ana:227}[d.id]||220;
-      const y={dai:174,shun:167,jin:153,ana:167}[d.id]||170;
-      const scale=.474;
-      g.drawImage(src.img,-x*scale,-y*scale-13,440*scale,440*scale*src.img.naturalHeight/src.img.naturalWidth);
-    } else drawn(b,d.id);
+    if(src?.img) {
+      const [x,y,scale]=src.quality==='local'?[220,170,.454]:originals.get(d.id);
+      g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high';
+      const height=src.img.naturalHeight||src.img.height;
+      g.drawImage(src.img,-x*scale,-y*scale-13,440*scale,height*scale);
+    } else profile(b,d.id);
     g.restore();
-    expression(b,mood);
     wear(b,d.gear||{});
+    reaction(b,mood);
   }
   function car(g,d,x,y,w,o={}) {
     if(!g||!d||!(w>0))return;
@@ -601,7 +640,8 @@
   }
   function face(g,d,x,y,r,mood='neutral') {
     if(!g||!d||!(r>0))return;
-    const src=portraitTexture(d), v=src?.ready?(src.url.startsWith('data:')?'painted':'original'):'drawn';
+    if(!portraits.has(d.id))prepare(d.id);
+    const src=d.name==='自分'?null:portraits.get(d.id),v=src?.quality||'shadow';
     const compact=r<27,side=compact?104:260;
     const key=(compact?'badge:':'face:')+d.id+'|'+v+'|'+mood+'|'+look(d.gear||{},faceSlots);
     const img=sprite(key,side,side,ctx=>{
@@ -609,5 +649,5 @@
     });
     if(img)g.drawImage(img,x-r*1.3,y-r*1.3,r*2.6,r*2.6);
   }
-  window.TNArt={car,face};
+  window.TNArt={car,face,preload,hasLocalPortrait,setLocalPortrait};
 })();

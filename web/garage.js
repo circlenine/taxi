@@ -180,7 +180,9 @@
           <span class="gg-demo" hidden></span>
         </div>
         <div class="gg-tune"><b class="gg-caption"></b><div class="gg-bars"></div>
-          ${button('plate','ナンバー　'+esc(state.driver.plate)+' <span aria-hidden="true">›</span>','','gg-plate')}
+          ${tab==='face' && ['pon','kai'].includes(state.driver.id) && !tour
+            ?button('portrait','顔写真登録 <span aria-hidden="true">›</span>','aria-haspopup="dialog"','gg-plate gg-face-register')
+            :button('plate','ナンバー　'+esc(state.driver.plate)+' <span aria-hidden="true">›</span>','','gg-plate')}
         </div>`;
     }
     function gallery(reset) {
@@ -358,6 +360,11 @@
         if(d.gTab===tab&&slot()==='plate') selectedSlot.car='paint';
         go(d.gTab);return;
       }
+      if('gPortrait' in d){
+        if(tour||isGuide())return;
+        if(!window.TNPersonal)return notify('顔写真登録を読み込めません。画面を再読み込みしてください。',true);
+        window.TNPersonal.open(state.driver,notify).catch(()=>notify('顔写真登録を開けませんでした。',true));return;
+      }
       if('gPoints' in d){go('quests');return;}
       if(!d.gAct)notify('');
       if('gPlate' in d||d.gSlot){
@@ -382,7 +389,7 @@
     }
     function close(){
       if(disposed)return;
-      disposed=true; active=null;
+      disposed=true; active=null;window.TNEditor?.close();
       document.removeEventListener('tn-art-ready',schedule);
       window.removeEventListener('resize',schedule);
       viewport?.removeEventListener('resize',fitKeyboard);

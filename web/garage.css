@@ -427,3 +427,6 @@ body[data-hand=l] #tnGarage .gg-actions>:first-child:not(:last-child){margin-rig
   #tnGarage .gg-caption{font-size:11px}
   #tnGarage .gg-tune{padding-inline:5px}
 }
+
+#tnGarage button.gg-face-register{color:#d1ffff;background:linear-gradient(115deg,#153e51,#11313d);border-color:#48aab7;white-space:nowrap}
+#tnGarage button.gg-face-register span{font-weight:900}

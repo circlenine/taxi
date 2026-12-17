@@ -19,7 +19,10 @@
     ['北新地ループ','kita-east','#ffb54b','#fe528e',900,[[12,33],[25,7],[53,12],[68,33],[82,13],[95,28],[76,52],[46,39],[25,51]]],
     ['関空ライト','kansai','#56abff','#ff7860',1190,[[5,22],[18,8],[65,13],[92,8],[92,28],[45,28],[22,49],[8,44]]],
     ['心斎橋ナイト','shinsaibashi','#ff71ed','#ffcf62',960,[[6,30],[23,11],[44,18],[62,6],[93,23],[70,37],[81,52],[45,51],[28,32]]],
-    ['堺サンセット','sakai','#fe9258','#76f7fc',1030,[[11,38],[26,13],[44,5],[75,15],[93,34],[80,48],[61,32],[36,50]]]
+    ['堺サンセット','sakai','#fe9258','#76f7fc',1030,[[11,38],[26,13],[44,5],[75,15],[93,34],[80,48],[61,32],[36,50]]],
+    ['大阪環状ナイト','osaka','#ffc46b','#44eaf1',1440,[[9,17],[28,8],[44,13],[81,6],[93,21],[85,31],[92,43],[71,52],[47,47],[21,54],[7,38],[16,30]]],
+    ['天保山ベイ','sakai','#ff8552','#74dfff',1480,[[7,45],[17,17],[33,11],[52,21],[74,6],[94,13],[82,37],[61,45],[41,38],[20,54]]],
+    ['生駒ナイト峠','nara','#83caff','#ffe08a',1310,[[7,39],[11,13],[29,7],[35,19],[25,28],[36,34],[56,10],[77,7],[91,18],[68,23],[66,31],[92,41],[73,52],[52,41],[34,51],[16,53]]]
   ];
   const powers = {
     boost:['ブースト','#4bf2ff'],pulse:['音波リング','#f895ff'],meteor:['星の雨','#ff9957'],
@@ -116,7 +119,7 @@
       const rivals=cars.filter(v=>v!==c&&!v.done);
       if(k==='pulse'){
         for(const e of rivals)if(Math.abs(e.pos-c.pos)<25+6*c.force)hit(e,'音波リング！',Math.sign(e.x-c.x)*1.5);
-        c.boost=.9;fx(c,'ring',col);
+        c.boost=.9;fx(c,'pulse',col,.9);
       }else if(k==='meteor'){
         const leader=r.rank.find(v=>!v.done&&v!==c);
         if(leader){fx(leader,'rain',col,1.05);hit(leader,'星の雨！');}
@@ -124,8 +127,10 @@
       }else if(k==='shield'){c.shield=5+Math.max(0,c.force);c.slow=0;}
       else if(k==='jump'){c.jump=1.16;c.boost=1.4;}
       else if(k==='magnet'){c.magnet=6;c.boost=.8;}
-      else if(k==='warp'){c.boost=1.7;c.shield=1.7;fx(c,'ring',col,1.2);}
+      else if(k==='warp'){c.boost=1.7;c.shield=1.7;fx(c,'warp',col,1);}
       else {c.boost=k==='comet'?2.8:2;if(k==='comet')c.shield=2.8;}
+      if(k==='magnet')fx(c,'magnet',col,1.6);
+      if(k==='shield')fx(c,'guard',col,.9);
       say(c,text,col);fx(c,'stars',col);
     }
     function collect(c,g,index){
@@ -136,7 +141,7 @@
         const item=Object.prototype.hasOwnProperty.call(powers,gadget)&&Math.random()<.34?gadget:pick(set);
         c.item=item;c.use=.9+1.2*Math.random();
         say(c,powers[item][0]+' 獲得',powers[item][1],'surprise',1);
-        fx(c,'stars',powers[item][1]);
+        fx(c,'pickup',powers[item][1],.65);
       }else if(g.kind==='pad'){
         c.boost=Math.max(1.3,c.boost);say(c,'加速レーン','#4fedff');fx(c,'stars','#56ebff');
       }else if(g.kind==='cone')hit(c,'コーンに接触',c.x>=0?-1.5:1.5);
@@ -148,7 +153,7 @@
       r.fx=r.fx.filter(p=>(p.t+=dt)<p.span);
       if(r.finish>0){r.finish+=dt;return;}
       r.rank=rank();
-      const lead=r.rank[0].pos;
+      const lead=r.rank[0].pos,previous=r.rank.indexOf(me);
       for(const [index,v] of r.rank.entries()){
         const auto=!v.me||!manual;
         for(const key of ['boost','shield','spin','jump','magnet','slow','lock','emotion'])if(v[key]>0)v[key]=Math.max(0,v[key]-dt);
@@ -213,6 +218,11 @@
         if(win.me)say(win,'競り勝った！','#ffe088');
       }
       r.rank=rank();
+      const place=r.rank.indexOf(me);
+      if(!me.done && place<2 && place<previous && r.time>(r.lastPass||0)+2){
+        r.lastPass=r.time;fx(me,'pass','#6affdf',.6);
+        if(!r.note)say(me,place===0?'トップに浮上！':'2位に浮上！','#affff2','happy',.87);
+      }
       if(me.done){
         // Rank already-finished cars in their actual crossing order.
         r.finish=.001;r.note=null;
@@ -228,6 +238,9 @@
     let w=0,h=0,dpr=1,u=1,base=0,roadY=0,hz=0;
     let r=game,track=r.course,sky=null,glow;
     const art=()=>window.TNArt;
+    const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+    let night,effectsEngine=window.TNRaceFX;
+    try{night=window.TNNightRoad?.create();}catch(_){night=null;}
     function picture(){
       const src='img/area/'+track.art+'-n.webp';
       sky=new Image();
@@ -308,12 +321,17 @@
         return {x:w*.5+B*(side-.68*r.me.x),y:hz+(roadY-hz)*scale,B,scale};
       };
     }
+    function strip(p,q,a,b,color,height=0,top=height){
+      fill(color,p.x+p.B*a,p.y-height*p.B,p.x+p.B*b,p.y-top*p.B,
+        q.x+q.B*b,q.y-top*q.B,q.x+q.B*a,q.y-height*q.B);
+    }
     function road(at){
+      if(night){
+        try{night.render(g,r,at,sky,w,h,u,reduced.matches);finishLine(at);return;}
+        catch(_){night=null;}
+      }
+      background();
       const {neon,trim}=track;
-      const strip=(p,q,a,b,color,height=0,top=height)=>{
-        fill(color,p.x+p.B*a,p.y-height*p.B,p.x+p.B*b,p.y-top*p.B,
-          q.x+q.B*b,q.y-top*q.B,q.x+q.B*a,q.y-height*q.B);
-      };
       let i=Math.floor(r.me.pos/6)+37;
       let prev=at(i*6-r.me.pos);
       for(;i*6-r.me.pos>-4;){
@@ -354,6 +372,9 @@
       const fog=g.createLinearGradient(0,hz-6*u,0,hz+27*u);
       fog.addColorStop(0,'#aecaff00');fog.addColorStop(.41,'#b0ceff75');fog.addColorStop(1,'#a2bbf900');
       g.fillStyle=fog;g.fillRect(0,hz-6*u,w,33*u);
+      finishLine(at);
+    }
+    function finishLine(at){
       const end=mod(-r.me.pos+4,track.length)-4;
       if(end<130){
         const a=at(end),b=at(end+1.45),c=at(end+2.9);
@@ -367,6 +388,10 @@
     function gate(o,p){
       const x=p.x+o.lane*p.B,y=p.y,d=p.B*.178;
       if(d<1.4)return;
+      if(effectsEngine){
+        try{if(effectsEngine.gate(g,o.kind,x,y,d,r.time,track.trim,reduced.matches))return;}
+        catch(_){effectsEngine=null;}
+      }
       g.save();g.translate(x,y);
       if(o.kind==='box'){
         const col=track.trim;
@@ -409,7 +434,8 @@
       if(c.jump){
         g.fillStyle='#08091677';g.beginPath();g.ellipse(x,y,W*.46,W*.09,0,0,TAU);g.fill();
       }
-      if(c.magnet||c.shield){
+      if(night&&!c.jump)night.car(g,x,Y,p.B,c);
+      if(!effectsEngine&&(c.magnet||c.shield)){
         const col=c.shield?'#69fcd5':'#ff8d97';
         dot(x,Y-W*.37,W*.638,col+'2e');
         g.beginPath();g.arc(x,Y-W*.37,W*.638,0,TAU);g.strokeStyle=col;g.lineWidth=1.2*u;g.stroke();
@@ -485,6 +511,13 @@
       }
     }
     function effects(at){
+      if(effectsEngine){
+        g.save();
+        try{effectsEngine.draw(g,r,at,w,h,u,reduced.matches);return;}
+        catch(_){effectsEngine=null;}
+        finally{g.restore();}
+      }
+      if(reduced.matches)return;
       if(r.me.boost||r.me.slow){
         g.save();
         for(let i=0;i<28;i++){
@@ -571,12 +604,18 @@
       rect(12,panel+30,54,20,3,'#cee7db');
       rect(13,panel+31,52,18,2,'#06483b');
       text(plate,39,panel+40,14,'white','center','800',49);
-      rect(W-81,H-36,75,29,6,tint);
-      text(Math.round(me.v*3.6),W-40,H-22,19,ice,'right','italic 900');
-      text('km/h',W-36,H-19,9.4,'white','left');
+      // Segmented tachometer. Its scale follows the car, never phone sensors.
+      const speed=Math.round(me.v*3.6);
+      rect(W-89,H-44,83,37,6,tint);
+      for(let j=0;j<17;j++){
+        const x=W-84+j*4.38,y=H-33-j*.17;
+        line(x,y,x+1.6,y-4,j*9<speed?(j<12?'#96efff':'#ff9a4a'):'#475368',2.7);
+      }
+      text(speed,W-39,H-21,21,me.boost?gold:ice,'right','italic 900');
+      text('km/h',W-35,H-18,9.4,'white','left');
       if(me.item){
-        rect(W-86,H-63,80,23,5,tint);
-        text(powers[me.item][0],W-46,H-51,11.5,powers[me.item][1]);
+        rect(W-86,H-71,80,23,5,tint);
+        text(powers[me.item][0],W-46,H-59,11.5,powers[me.item][1]);
       }
       if(r.note&&!paused){
         g.globalAlpha=Math.min(1,r.note.age*4);
@@ -599,7 +638,7 @@
     function draw(paused,manual){
       if(!w||!h)return;
       const at=view();
-      background();road(at);
+      road(at);
       const objects=[],badges=[];
       for(const gateData of track.gates){
         const z=mod(gateData.s-r.me.pos+4,track.length)-4;

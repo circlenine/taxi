@@ -4,7 +4,7 @@
   'use strict';
   const engine=window.TNCrew, lane=document.getElementById('panesTop');
   if(!lane || !engine || typeof bannerCard!=='function' || typeof syncRides_!=='function')return;
-  const listeners=new Set(), colors={};
+  const listeners=new Set();
   let key='',driver,level=1,saved,cups=[],host,race,observed,canSave=false,problem='',syncing=false;
   function human(){
     const member=engine.member(names[ME?.user?.id]) || engine.member(ME?.profile?.display_name);
@@ -13,16 +13,14 @@
     const id=({'w-dai':'dai','w-shun':'shun','w-kaito':'kai','w-ana':'ana','w-jin':'jin','w-mark':'pon'})[key];
     return engine.crew.find(d=>d.id===id) || {id:'dai',name:'自分',plate:'1'};
   }
-  const image=d=>colors[d.id]||(['kai','pon'].includes(d.id)?'':sayFaceSrc(d.id,false));
-  const look=d=>({...d,face:image(d)});
   const own=()=>!!(key && ME?.user?.id && key===accountKey_('tn.garage.v1'));
   function read(preview) {
     if(!saved || !driver || !own())return null;
-    return {...engine.snapshot(saved,look(driver),level,cups,problem||'この端末のブラウザに保存',preview),canSave};
+    return {...engine.snapshot(saved,driver,level,cups,problem||'この端末のブラウザに保存',preview),canSave};
   }
   function lineup(){
     const mine=read().driver;
-    return engine.crew.map(c=>c.id===mine.id?mine:{...look(c),gear:{},stats:engine.stats({})});
+    return engine.crew.map(c=>c.id===mine.id?mine:{...c,gear:{},stats:engine.stats({})});
   }
   function openGarage(section='car'){
     if(!saved || !window.TNGarage)return;
@@ -49,15 +47,16 @@
     return saved && own() && window.TNArt && faceSlots.some(k=>saved.slots[k]);
   }
   function speaker(){
-    if(!dressed() || !driver || driver.name==='自分')return;
+    if(!driver || driver.name==='自分' || !saved || !own())return;
+    if(!dressed() && !window.TNArt?.hasLocalPortrait?.(driver.id))return;
     const ownLine=typeof FACES!=='undefined' && FACES.find(f=>f.k===driver.id);
     return ownLine || {k:driver.id,n:driver.name,fx:driver.id==='kai'?'いくで！':'よっしゃ！'};
   }
   function portrait(id,small=false){
-    const drawn=id==='kai'||id==='pon';
-    if(!own()||!driver||!saved||!window.TNArt||driver.id!==id||(!drawn&&!dressed()))return '';
+    const unassigned=id==='kai'||id==='pon';
+    if(!own()||!driver||!saved||!window.TNArt||driver.id!==id||(!unassigned&&!dressed()))return '';
     // Leave the small original as a fallback when a canvas is drawn over it.
-    if(small&&!drawn)return '';
+    if(small&&!unassigned)return '';
     try{
       const canvas=document.createElement('canvas');
       const n=small?128:512;
@@ -88,7 +87,24 @@
   }
   const changed = document.getElementById('hFace');
   if(changed)new MutationObserver(headerPortrait).observe(changed,{childList:true});
-  document.addEventListener('tn-art-ready',headerPortrait);
+  document.addEventListener('tn-art-ready',({detail:id})=>{
+    const localSlot=id==='kai'||id==='pon';
+    // A replacement or removal must also update an already open preview.
+    for(const el of document.querySelectorAll('#hFace .facebox,.facebig')){
+      if(engine.member(el.querySelector('.facen,.fbname')?.textContent)?.id!==id)continue;
+      const small=el.classList.contains('facebox');
+      if(small&&!localSlot)continue;
+      const img=el.querySelector('img.face,img.fbimg');
+      if(!img)continue;
+      const url=portrait(id,small);
+      if(url)img.src=url;
+      else if(localSlot){
+        img.removeAttribute('src');
+        el.querySelector('.tnHeadGear')?.remove();
+      }
+    }
+    headerPortrait();
+  });
   const noSave='このブラウザでは保存できません。空き容量とサイトデータの設定を確認してください。';
   const unable=message=>({ok:false,message});
   function readState(k){
@@ -161,20 +177,19 @@
   }
   async function sync(){
     if(!ME?.user?.id || !lastRideLoad || rideLoadFailed || syncing)return;
-    const k=accountKey_('tn.garage.v1');
-    if(k===key && observed===records && saved?.daily.day===engine.dayAt(Date.now()) && canSave)return;
+    const k=accountKey_('tn.garage.v1'),current=human();
+    if(k===key && current.id===driver?.id && current.name===driver.name && observed===records && saved?.daily.day===engine.dayAt(Date.now()) && canSave)return;
     syncing=true;
     try{
       if(k!==key){
         window.TNGarage?.close();
         race?.destroy();race=null;host=null;
-        key=k;saved=null;driver=human();canSave=false;problem='';
-        for(const c of engine.crew)window.tnPortrait?.(c.id)?.then(url=>{
-          if(url){colors[c.id]=url;if(saved)update(false);}
-        });
+        key=k;saved=null;canSave=false;problem='';
+        window.TNArt?.preload?.();
       }
       observed=records;
-      driver=human();
+      driver=current;
+      window.TNPersonal?.select(ME.user.id,driver.id);
       const all=troAll();cups=engine.trophies(all);
       level=troLv(cups.length).lv;
       const rows=engine.prepare(records,ME.user.id);
@@ -252,7 +267,8 @@
   if(typeof APP_GUIDE!=='undefined')APP_GUIDE.push({i:'🏁',h:'レースとガレージ',l:[
     '記録画面のレースは自動で進みます。停車中は「手動」で操作できます。ほかの5台はコンピューターが運転します。',
     '「ガレージ」では車や顔、ナンバーを変更できます。所持品とポイントはこのブラウザに保存されます。',
+    'カイトとポンコツは「ガレージ」→「顔」→「顔写真登録」で自分の写真からアイコンを作れます。ほかの端末には共有されません。',
     '初回は10,000pt。新しい乗車記録1件とレベルアップ1回につき各100pt。ガチャは1回100ptです。']});
-  window.TNTrack={openGarage,speaker,portrait};
+  window.TNTrack={openGarage,speaker,portrait,activeDriver:()=>own()?driver.id:null};
   paint();
 })();

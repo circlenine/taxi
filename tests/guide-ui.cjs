@@ -21,7 +21,7 @@ async function open(width,height,login=false,driver='見本'){
     localStorage.setItem('tn_tutorial_done','1');
     localStorage.setItem('taxinote.location.asked.v2','1');
     window.SUPABASE_URL='local:review';
-    const person={id:'fixture',display_name:driver,email:'demo@example.invalid'};
+    const person={id:sessionStorage.getItem('fixtureId')||'fixture',display_name:driver,email:'demo@example.invalid'};
     const rides=Array.from({length:18},(_,i)=>({
       id:'r'+String(i).padStart(3,'0'),user_id:person.id,work_date:'2026-12-01',
       place:i<13?'新地4':'新地7',dep:20+i/6,wait:4,ride:12,fare:800+i*600
@@ -218,3 +218,76 @@ run('all six local profiles show the selected rear plate, face accessories, rank
     }finally{await p.close()}
   }
 });
+
+run('photo editor is restricted to the two unassigned drivers',async()=>{
+  const p=await open(390,844,false,'ﾀﾞｲｽｹ');
+  try{
+    await p.tap('[data-race-garage]');
+    await p.tap('[data-g-tab="face"]');
+    assert.equal(await p.locator('[data-g-portrait]').count(),0);
+  }finally{await p.close()}
+});
+
+for(const [name,id,w,h] of [['ｶｲﾄ','kai',320,568],['まーく','pon',430,932]]){
+  run('local photo registration, isolation, return and erasure for '+id,async()=>{
+    const p=await open(w,h,false,name);
+    try{
+      const requests=[];
+      p.on('request',r=>{if(!['GET','HEAD'].includes(r.method())||r.url().length>1024)requests.push(r.method())});
+      const start=async()=>{
+        await p.tap('[data-race-garage]');
+        await p.tap('[data-g-tab="face"]');
+        await p.tap('[data-g-portrait]');
+        await p.waitForSelector('#tnPortraitEditor[open]');
+      };
+      const inspect=()=>p.evaluate(async()=>{
+        const req=indexedDB.open('tn-local-portraits');
+        const db=await new Promise((res,rej)=>{req.onsuccess=()=>res(req.result);req.onerror=rej});
+        try{
+          const rows=db.transaction('portraits').objectStore('portraits').getAll();
+          await new Promise((res,rej)=>{rows.onsuccess=res;rows.onerror=rej});
+          return rows.result.map(x=>[Object.keys(x).sort(),x.pixels.length,x.pixels[3],x.pixels[(220+200*440)*4+3]]);
+        }finally{db.close()}
+      });
+      const reload=async owner=>{
+        await p.evaluate(owner=>sessionStorage.setItem('fixtureId',owner),owner);
+        await p.reload();
+        await p.waitForSelector('#tnRace canvas');
+        await p.evaluate(()=>document.getElementById('evClose')?.click());
+      };
+      await start();
+      // Existing project illustration only. No photos or live accounts are used.
+      await p.locator('[data-pe-file]').setInputFiles(path.join(dir,'img','shun.png'));
+      await p.tap('[data-pe-save]:enabled',{timeout:10000});
+      await p.tap('[data-pe-confirm]');
+      await p.waitForFunction(k=>window.TNArt.hasLocalPortrait(k),id);
+      await p.waitForSelector('#tnPortraitEditor',{state:'detached'});
+      assert.equal(await p.evaluate(()=>TNTrack.speaker()?.k),id);
+      assert.deepEqual(await inspect(),[[['pixels','rev'],440*480*4,0,255]]);
+      assert.deepEqual(await p.evaluate(()=>window.writes.filter(([t])=>t==='rides')),[]);
+      await reload('other');
+      await start();
+      assert.equal(await p.locator('[data-pe-remove]').isVisible(),false);
+      assert.equal(await p.evaluate(k=>TNArt.hasLocalPortrait(k),id),false);
+      await reload('fixture');
+      await p.waitForFunction(k=>window.TNArt.hasLocalPortrait(k),id);
+      // A persisted page must first go through the existing account guard.
+      await Promise.all([p.waitForNavigation({waitUntil:'load'}),p.evaluate(()=>{
+        dispatchEvent(new PageTransitionEvent('pagehide',{persisted:true}));
+        dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true}));
+      })]);
+      await p.waitForFunction(k=>window.TNArt?.hasLocalPortrait(k),id);
+      await p.evaluate(()=>document.getElementById('evClose')?.click());
+      await start();
+      await p.tap('[data-pe-remove]');
+      await p.tap('[data-pe-confirm]');
+      await p.waitForFunction(k=>!window.TNArt.hasLocalPortrait(k),id);
+      assert.deepEqual(await inspect(),[]);
+      await reload('fixture');
+      await start();
+      assert.equal(await p.locator('[data-pe-remove]').isVisible(),false);
+      assert.equal(await p.evaluate(k=>TNArt.hasLocalPortrait(k),id),false);
+      assert.deepEqual(requests,[]);
+    }finally{await p.close()}
+  });
+}
