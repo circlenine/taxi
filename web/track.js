@@ -44,14 +44,38 @@
     if(external)for(const fn of listeners)fn();
     headerPortrait();
   }
+  const faceSlots=['earrings','glasses','mask','hat'];
+  function dressed(){
+    return saved && own() && window.TNArt && faceSlots.some(k=>saved.slots[k]);
+  }
+  function speaker(){
+    if(!dressed() || !driver || driver.name==='自分')return;
+    const ownLine=typeof FACES!=='undefined' && FACES.find(f=>f.k===driver.id);
+    return ownLine || {k:driver.id,n:driver.name,fx:driver.id==='kai'?'いくで！':'よっしゃ！'};
+  }
+  function portrait(id,small=false){
+    const drawn=id==='kai'||id==='pon';
+    if(!own()||!driver||!saved||!window.TNArt||driver.id!==id||(!drawn&&!dressed()))return '';
+    // Leave the small original as a fallback when a canvas is drawn over it.
+    if(small&&!drawn)return '';
+    try{
+      const canvas=document.createElement('canvas');
+      const n=small?128:512;
+      canvas.width=canvas.height=n;
+      const g=canvas.getContext('2d');
+      if(!g)return '';
+      const d=read().driver;
+      TNArt.face(g,small?{...d,gear:{}}:d,n/2,n/2,n*.39,'neutral');
+      return canvas.toDataURL('image/png');
+    }catch(_){return '';}
+  }
   function headerPortrait(){
     const img=document.querySelector('#hFace .facebox img.face');
     if(!img || !driver || !saved || !own() || !window.TNArt)return;
     const face=img.closest('.facebox');
-    if(engine.member(face.querySelector('.facen')?.textContent)?.id!==driver.id)return;
-    const d=read().driver;
+    const same=engine.member(face.querySelector('.facen')?.textContent)?.id===driver.id;
     let badge=face.querySelector('.tnHeadGear');
-    if(!['earrings','glasses','mask','hat'].some(k=>d.gear[k])){
+    if(!same||!dressed()){
       badge?.remove();img.style.removeProperty('opacity');return;
     }
     if(!badge){
@@ -60,7 +84,7 @@
     }
     const g=badge.getContext('2d');
     if(!g)return;
-    g.clearRect(0,0,128,128);TNArt.face(g,d,64,65,50,'neutral');img.style.opacity='0';
+    g.clearRect(0,0,128,128);TNArt.face(g,read().driver,64,65,50,'neutral');img.style.opacity='0';
   }
   const changed = document.getElementById('hFace');
   if(changed)new MutationObserver(headerPortrait).observe(changed,{childList:true});
@@ -229,6 +253,6 @@
     '記録画面のレースは自動で進みます。停車中は「手動」で操作できます。ほかの5台はコンピューターが運転します。',
     '「ガレージ」では車や顔、ナンバーを変更できます。所持品とポイントはこのブラウザに保存されます。',
     '初回は10,000pt。新しい乗車記録1件とレベルアップ1回につき各100pt。ガチャは1回100ptです。']});
-  window.TNTrack={openGarage};
+  window.TNTrack={openGarage,speaker,portrait};
   paint();
 })();

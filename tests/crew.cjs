@@ -8,7 +8,11 @@ function row(id){
 }
 function snapshot(s,preview){return c.snapshot(s,c.crew[0],8,[],'',preview);}
 test('six profiles, including both names and narrow kana, choose their correct cars',()=>{
- assert.equal(c.crew.length,6);
+ assert.deepEqual(c.crew.map(({name,plate})=>[name,plate]),[
+  ['ダイスケ','4556'],['シュン','1364'],['カイト','7143'],
+  ['アナル','5689'],['ジンキチ','773'],['ポンコツ','855']
+ ]);
+ assert.equal(c.member('ｼﾞﾝ'),c.crew[4]);
  for(const [i,alias] of ['ﾀﾞｲｽｹ','しゅん','ｶｲﾄ','ｱﾅﾙ','ジンキチ','まーく'].entries()){
   assert.equal(c.member(alias),c.crew[i]);
   assert.match(c.crew[i].plate,/^\d{3,4}$/);

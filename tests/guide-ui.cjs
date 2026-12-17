@@ -13,15 +13,15 @@ let browser;
 const errors=[];
 before(async()=>{if(enabled)browser=await chromium.launch({executablePath,headless:true});});
 after(async()=>{await browser?.close();assert.deepEqual(errors,[]);});
-async function open(width,height,login=false){
+async function open(width,height,login=false,driver='見本'){
   const page=await browser.newPage({viewport:{width,height},isMobile:true,hasTouch:true,reducedMotion:'reduce',locale:'ja-JP',timezoneId:'Asia/Tokyo'});
   page.setDefaultTimeout(4500);
   page.on('pageerror',e=>errors.push(e.message));
-  await page.addInitScript(()=>{
+  await page.addInitScript(driver=>{
     localStorage.setItem('tn_tutorial_done','1');
     localStorage.setItem('taxinote.location.asked.v2','1');
     window.SUPABASE_URL='local:review';
-    const person={id:'fixture',display_name:'見本',email:'demo@example.invalid'};
+    const person={id:'fixture',display_name:driver,email:'demo@example.invalid'};
     const rides=Array.from({length:18},(_,i)=>({
       id:'r'+String(i).padStart(3,'0'),user_id:person.id,work_date:'2026-12-01',
       place:i<13?'新地4':'新地7',dep:20+i/6,wait:4,ride:12,fare:800+i*600
@@ -42,7 +42,7 @@ async function open(width,height,login=false){
         return proxy;
       }
     })};
-  });
+  },driver);
   await page.route('**/*',route=>{
     const u=new URL(route.request().url()),file=path.join(dir,u.pathname);
     if(u.origin!=='https://unit.invalid'||u.pathname==='/config.js'||u.pathname.startsWith('/vendor/supabase/')||!file.startsWith(dir+'/')||
@@ -166,4 +166,55 @@ for (const [width,height] of [[390,844],[568,320]])run('Real guide controls, nes
   assert.deepEqual(await p.evaluate(()=>window.writes.filter(([table])=>table==='rides')),[]);
   for(const label of ['拡大する','前日を見る','明細を見る','見てみる','ピンを見る','詳細版へ'])assert.ok(examples.includes(label),label);
   await p.close();
+});
+
+run('all six local profiles show the selected rear plate, face accessories, ranks and controls',async()=>{
+  for(const [name,id,plate] of [['ﾀﾞｲｽｹ','dai','4556'],['しゅん','shun','1364'],['ｶｲﾄ','kai','7143'],['アナル','ana','5689'],['ｼﾞﾝ','jin','773'],['まーく','pon','855']]){
+    const p=await open(430,932,false,name);
+    try{
+      await p.waitForSelector('#tnRace canvas');
+      const before=await p.evaluate(()=>window.writes);
+      await p.evaluate(()=>{
+        const k=accountKey_('tn.garage.v1');
+        const s=JSON.parse(localStorage.getItem(k));
+        TNCrew.act(s,[],'buy','hat-1');TNCrew.act(s,[],'buy','paint-2');
+        localStorage.setItem(k,JSON.stringify(s));
+        window.dispatchEvent(new StorageEvent('storage',{key:k}));
+      });
+      await p.waitForFunction(id=>window.TNTrack?.speaker?.()?.k===id,id);
+      const check=await p.evaluate(id=>{
+        sayOnceSet({t:'おつかれ！'});sayPut_(document.getElementById('hFace'));
+        const poster=TNTrack.portrait(id);
+        const race=document.querySelector('#tnRace canvas');
+        const faces=[],autos=[],labels=[];
+        const f=TNArt.face,c=TNArt.car,ctx=race.getContext('2d'),txt=ctx.fillText;
+        try{
+          TNArt.face=function(g,d,x,y,r){if(g===ctx)faces.push({id:d.id,r,hat:d.gear.hat?.id});return f(...arguments)};
+          TNArt.car=function(g,d){if(g===ctx)autos.push([d.id,d.plate,d.gear.paint?.id]);return c(...arguments)};
+          ctx.fillText=function(s){labels.push(String(s));return txt.apply(ctx,arguments)};
+          document.querySelector('[data-race-auto]').click();
+        }finally{TNArt.face=f;TNArt.car=c;ctx.fillText=txt}
+        return {
+          plate:autos.at(-1),rank:faces.filter(d=>d.r===6).slice(-6).map(d=>d.id).sort(),
+          self:faces.some(d=>d.r>6&&d.id===id&&d.hat==='hat-1'),
+          poster:poster.startsWith('data:image/png;base64,'),labels,
+          auto:document.querySelector('[data-race-auto]').ariaPressed
+        };
+      },id);
+      assert.deepEqual(check.plate,[id,plate,'paint-2']);
+      assert.deepEqual(check.rank,['ana','dai','jin','kai','pon','shun']);
+      assert.ok(check.poster && check.self && check.auto==='true');
+      assert.ok(check.labels.includes(plate.length===3?'・'+plate:plate.slice(0,2)+'-'+plate.slice(2)));
+      await settle(p);
+      assert.equal(await p.locator('#hFace .tnHeadGear').count(),1);
+      await p.locator('#hFace .face').click();
+      assert.ok((await p.locator('.facebig .fbimg').getAttribute('src')).startsWith('data:image/png;base64,'));
+      await p.locator('[data-fbclose]').click();
+      await p.evaluate(()=>{
+        sayOnceSet({k:'dai',t:'お知らせ'});sayPut_(document.getElementById('hFace'));
+      });
+      assert.equal(await p.locator('#hFace .facen').textContent(),'ダイスケ');
+      assert.deepEqual(await p.evaluate(()=>window.writes),before);
+    }finally{await p.close()}
+  }
 });

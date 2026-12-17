@@ -10,7 +10,7 @@
       .replace(/[ぁ-ゖ]/g, c => String.fromCharCode(c.charCodeAt(0) + 96));
     const k = /^(マーク|ポンコツ)/.test(key) ? 'ポンコツ' :
       /^(ダイキチ|ダイスケ)/.test(key) ? 'ダイスケ' : key.replace(/(クン|サン|様)$/,'');
-    return crew.find(c => c.name === k);
+    return crew.find(c => c.name === (k==='ジン'?'ジンキチ':k));
   }
   const odds=[55,27,12,5,1], cost=100, refund=30;
   const catalog=[];

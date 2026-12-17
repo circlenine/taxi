@@ -395,7 +395,7 @@
       }
       g.restore();
     }
-    function vehicle(c,p){
+    function vehicle(c,p,badges){
       const W=p.B*.382;
       if(W<4)return;
       const x=p.x+c.x*p.B, y=p.y;
@@ -423,22 +423,66 @@
         text(c.driver.plate||'TAXI',0,-.2*W,W*.14);
       }
       g.restore();
-      if(W>14){
-        const R=c.me?clamp(W*.25,12*u,21*u):clamp(W*.245,5*u,14*u);
-        const X=x,Yf=Y-W*.745-R*1.22;
-        const col=c.me?'#fff2ad':c.color;
-        // Suppress badges only when they would cover the player's car.
-        const near=Math.abs(X-(w*.5+base*.32*r.me.x))<base*.257;
-        if(c.me||!near||Yf<roadY-.382*base*1.44){
-          dot(X,Yf,R+1.9*u,'#090f23');
-          dot(X,Yf,R+1.2*u,col);
-          dot(X,Yf,R,'#102439');
-          fill(col,X-R*.28,Yf+R,X,Yf+R*1.26,X+R*.28,Yf+R);
-          if(art()?.face)art().face(g,c.driver,X,Yf,R,c.mood);
-          else text(c.driver.name?.slice(0,1)||'?',X,Yf,R);
-        }
+      // Collect all visible cars. Draw portraits in a separate pass so that
+      // overtaking or a nearby car never erases the driver's face.
+      if(x+W*.48>0 && x-W*.48<w && y-W*.76<h && g.globalAlpha>.01){
+        const radius=c.me?clamp(W*.263,13*u,22*u):clamp(W*.245,8*u,14*u);
+        badges.push({c,x,roof:Y-W*.75,W,radius});
       }
       g.restore();
+    }
+    function drawBadges(badges,paused){
+      // Own marker first, followed by nearer cars. Keep the same order when
+      // two opponents are level. Do not pin off-screen cars to the horizon.
+      badges.reverse();
+      const placed=[];
+      for(const a of badges){
+        const {c,x,roof,radius:R}=a;
+        const margin=R+3*u, span=R*2+5*u;
+        const top=margin+(r.note||paused||r.finish?35*u:0);
+        const X=clamp(x,margin,w-margin);
+        const Y=Math.max(top,roof-R-4*u);
+        let best=Infinity,bx=X,by=Y;
+        // Search near the natural roof anchor first. Only displace a marker
+        // when it would cover the HUD, another face or a nearer vehicle.
+        for(let row=0;row<6;row++){
+          const y=Math.max(top,Y-row*span*.65);
+          const left=y-margin<126*u?75*u+margin:margin;
+          const right=y-margin<86*u?w-98*u-margin:w-margin;
+          const center=clamp(X,left,right);
+          for(let step=0;step<13;step++){
+            const dx=(step%2?1:-1)*Math.ceil(step/2)*span*.64;
+            const xx=center+dx;
+            if(xx<left||xx>right)continue;
+            let cost=(xx-X)**2+(y-Y)**2*1.22;
+            if(cost>=best)continue;
+            for(const b of placed){
+              const gap=margin+b.radius+2*u;
+              if((xx-b.bx)**2+(y-b.by)**2<gap*gap)cost+=w*w;
+              if(Math.abs(xx-b.x)<b.W*.47+margin && y+margin>b.roof && y-margin<b.roof+b.W*.78)cost+=w*w*.24;
+            }
+            if(cost<best){best=cost;bx=xx;by=y;}
+            if(!best)break;
+          }
+          if(!best||y===top)break;
+        }
+        a.bx=bx;a.by=by;
+        a.col=c.me?'#fff2ad':c.color;
+        placed.push(a);
+        if(Math.abs(bx-x)>2*u||by+R+6*u<roof){
+          const tip=Math.min(roof,c.me?roof:h-2*u);
+          line(bx,by,x,tip,'#090f23bc',2.8*u);
+          line(bx,by,x,tip,a.col,1.1*u);
+        }
+      }
+      for(const {bx,by,radius:R,col,c} of placed.reverse()){
+        dot(bx,by,R+1.9*u,'#090f23');
+        dot(bx,by,R+1.2*u,col);
+        dot(bx,by,R,'#102439');
+        fill(col,bx-R*.24,by+R,bx,by+R*1.23,bx+R*.24,by+R);
+        if(art()?.face)art().face(g,c.driver,bx,by,R,c.mood);
+        else text(c.driver.name?.slice(0,1)||'?',bx,by,R);
+      }
     }
     function effects(at){
       if(r.me.boost||r.me.slow){
@@ -496,8 +540,9 @@
         const y=34+i*16;
         if(c.me)rect(8,y-7.9,62,16,3,gold);
         text(i+1,16,y,11,c.me?'#0c1931':i===0?gold:'white','center','900');
-        dot(25,y,2.2,c.me?'#0e2440':c.color);
-        text(c.driver.name||'—',30,y,11.4,c.me?'#101a29':'white','left','700',39);
+        dot(26,y,6.7,c.me?'#0e2440':c.color);
+        if(art()?.face)art().face(g,c.driver,26,y,6,c.mood);
+        text(c.driver.name||'—',34,y,11.4,c.me?'#101a29':'white','left','700',36);
       });
       const x=W-96;
       rect(x,6,90,79,7,tint);
@@ -516,9 +561,16 @@
       }
       g.restore();
       text('LAP  '+Math.min(laps,Math.floor(me.pos/track.length)+1)+' / '+laps,x+45,76,11.2,gold);
-      rect(6,H-42,60,35,6,tint);
-      text(place,29,H-26,25,gold,'center','italic 900');
-      text('/ 6',49,H-22,12);
+      // Repeat the actual rear plate at readable size on small phones.
+      const num=String(me.driver.plate||'').slice(0,4);
+      const plate=num.length===4?num.slice(0,2)+'-'+num.slice(2):num.padStart(4,'・');
+      const panel=H-60;
+      rect(6,panel,66,54,6,tint);
+      text(place,29,panel+15,23,gold,'center','italic 900');
+      text('/ 6',50,panel+18,12);
+      rect(12,panel+30,54,20,3,'#cee7db');
+      rect(13,panel+31,52,18,2,'#06483b');
+      text(plate,39,panel+40,14,'white','center','800',49);
       rect(W-81,H-36,75,29,6,tint);
       text(Math.round(me.v*3.6),W-40,H-22,19,ice,'right','italic 900');
       text('km/h',W-36,H-19,9.4,'white','left');
@@ -548,7 +600,7 @@
       if(!w||!h)return;
       const at=view();
       background();road(at);
-      const objects=[];
+      const objects=[],badges=[];
       for(const gateData of track.gates){
         const z=mod(gateData.s-r.me.pos+4,track.length)-4;
         if(z<125)objects.push({z,gateData});
@@ -558,10 +610,10 @@
         if(z>-5&&z<143&&!c.me&&!c.done)objects.push({z,c});
       }
       for(const item of objects.sort((a,b)=>b.z-a.z)){
-        if(item.c)vehicle(item.c,at(item.z));
+        if(item.c)vehicle(item.c,at(item.z),badges);
         else gate(item.gateData,at(item.z));
       }
-      vehicle(r.me,at(0));effects(at);hud(paused,manual);
+      vehicle(r.me,at(0),badges);effects(at);drawBadges(badges,paused);hud(paused,manual);
     }
     return {resize,draw,next(game){r=game;track=r.course;sky.onload=null;picture();},close(){sky.onload=null;}};
   }

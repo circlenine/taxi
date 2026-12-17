@@ -1036,7 +1036,7 @@ function faceBig(fc){
         '<b class="fbname"></b>' +
         '<div class="modalfoot"><button class="btn" data-fbclose="1">閉じる</button></div>' +
       '</div>';
-    box.querySelector('.fbimg').src = sayFaceSrc(fc.k, false);
+    box.querySelector('.fbimg').src = window.TNTrack?.portrait?.(fc.k) || sayFaceSrc(fc.k, false);
     box.querySelector('.fbname').textContent = fc.n;
     box.querySelector('.hahafx.big i').textContent = fc.fx;
     document.body.appendChild(box);
@@ -1150,7 +1150,7 @@ function sayWire_(mount){
 /* ログイン前後で同じ顔・名前・効果文字を使います。 */
 function faceMarkup_(fc) {
   return '<span class="facebox">' +
-    '<img class="face kiraface" src="' + sayFaceSrc(fc.k, true) + '" alt="" decoding="async">' +
+    '<img class="face kiraface" src="' + (window.TNTrack?.portrait?.(fc.k, true) || sayFaceSrc(fc.k, true)) + '" alt="" decoding="async">' +
     '<b class="facen"></b></span>' +
     '<span class="hahafx" aria-hidden="true"><i></i></span>';
 }
@@ -1213,6 +1213,8 @@ function sayPut_(mount) {
       if (say.face) {
         for (let i = 0; i < FACES.length; i++) if (FACES[i].k === say.face) fc = FACES[i];
       }
+      // Preserve attributed messages. Unattributed lines can show the driver's equipped face.
+      if (!fc && mount.id==='hFace' && !say.news && !say.face) fc = window.TNTrack?.speaker?.();
       if (!fc) fc = facePick();
       paintSpeech_(mount, fc, say);
     } catch (e) {}
