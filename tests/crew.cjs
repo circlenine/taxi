@@ -29,11 +29,22 @@ test('first snapshot, others, edits, deletion, LINE retries and level re-awards'
  c.advance(s,[],7,now);c.advance(s,prepare([{...r,id:'5'},row(1),{...r,place:'東口'}]),10,now);
  assert.equal(s.points,10330);
 });
-test('07:00 JST daily rollover and repeat finish protection',()=>{
+test('07:00 JST rollover keeps prior earnings and a stale completion cannot earn points',()=>{
  const s=start();const old=c.dayAt(now);assert.equal(old,'2026-12-16');assert.equal(c.dayAt(now+1000),'2026-12-17');
- c.advance(s,[],8,now);c.advance(s,null,8,now,true);c.advance(s,null,8,now,true);
- assert.equal(s.points,10030);c.advance(s,null,8,now+1000,true);assert.equal(s.points,10060);
- assert.equal(s.daily.day,'2026-12-17');c.advance(s,null,8,now,true);assert.equal(s.points,10060);
+ c.advance(s,[],8,now);
+ s.points+=30;s.daily.finishes=1;s.daily.paid.push('finish');
+ s.owned.push('hat-1');s.slots.hat='hat-1';s.stamps=3;
+ c.advance(s,null,8,now,true);
+ assert.equal(s.points,10030);
+ assert.equal(snapshot(s).quests.some(q=>q.id==='finish'),false);
+ c.advance(s,null,8,now+1000,true);
+ assert.equal(s.daily.day,'2026-12-17');assert.equal(s.points,10030);
+ assert.deepEqual(s.daily.paid,[]);assert.equal(s.daily.finishes,0);
+ c.advance(s,null,8,now,true);assert.equal(s.points,10030);
+ assert.equal(snapshot(s).driver.gear.hat.id,'hat-1');assert.equal(s.stamps,3);
+ const ride={...row(2),made:new Date(now+1000).toISOString()};
+ c.advance(s,c.prepare([ride],'demo'),8,now+1000);
+ assert.equal(s.points,10160);assert.deepEqual(s.daily.paid,['ride']);
 });
 test('all paid draws are reachable at the stated rarity; duplicates are refunded once',()=>{
  const s=start(), seen=new Set();

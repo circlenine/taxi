@@ -1,11 +1,11 @@
 // Integration is one-way: only complete, authenticated, unfiltered snapshots
-// enter the reward rules. Purchases, previews and racing never mutate rides.
+// enter the reward rules. Purchases, previews and drives never mutate rides.
 (() => {
   'use strict';
   const engine=window.TNCrew, lane=document.getElementById('panesTop');
   if(!lane || !engine || typeof bannerCard!=='function' || typeof syncRides_!=='function')return;
   const listeners=new Set();
-  let key='',driver,level=1,saved,cups=[],host,race,observed,canSave=false,problem='',syncing=false;
+  let key='',driver,level=1,saved,cups=[],host,drive,observed,canSave=false,problem='',syncing=false;
   function human(){
     const member=engine.member(names[ME?.user?.id]) || engine.member(ME?.profile?.display_name);
     if(member)return member;
@@ -32,13 +32,10 @@
     act:(action,value)=>transact({action,value})
   };
   const event=()=>document.documentElement.classList.contains('tn-guiding');
-  function finish(){
-    if(!saved || !canSave || !own() || event() || (saved.daily.finishes && saved.daily.day===engine.dayAt(Date.now())))return;
-    transact({finish:true});
-  }
+  const driveSettings=()=>({drivers:lineup(),userId:driver.id,openGarage,events:!funOff()});
   function update(external=true){
     if(!saved || !own())return;
-    if(race)race.update({drivers:lineup(),userId:driver.id});
+    if(drive)drive.update(driveSettings());
     if(external)for(const fn of listeners)fn();
     headerPortrait();
   }
@@ -120,13 +117,13 @@
        !strings(s.owned) || !s.slots || typeof s.slots!=='object' || Array.isArray(s.slots) ||
        !/^\d{4}-\d{2}-\d{2}$/.test(date) || new Date(date).toISOString().slice(0,10)!==date ||
        !strings(s.daily.paid) || !strings(s.daily.spots) || !count(s.daily.rides) ||
-       !count(s.daily.wait) || !count(s.daily.finishes) || !count(s.top) ||
+       !count(s.daily.wait) || !count(s.top) ||
        (s.plate&&!/^\d{1,4}$/.test(s.plate)))throw Error('Invalid garage');
     return s;
   }
   // Always re-read under the origin lock. One storage write commits draws, expenses
   // and the deduplication index together. Never overwrite a damaged save with zeros.
-  function transact({action,value,rows,finish=false}={}){
+  function transact({action,value,rows}={}){
     const k=key;
     const expected=action && saved;
     const work=()=>{
@@ -157,7 +154,7 @@
           JSON.stringify(s.owned)!==JSON.stringify(expected.owned));
         const now=Date.now();
         if(!s)s=engine.initial(level,now);
-        bonus=engine.advance(s,rows,level,now,finish);
+        bonus=engine.advance(s,rows,level,now);
         result=stale?unable('別の画面で変更されました。残高と装備を確認してください。'):
           action?engine.act(s,cups,action,value):{ok:true};
         if(!Number.isSafeInteger(s.points) || s.points<0 || !Number.isSafeInteger(s.stamps??0) || (s.stamps??0)<0)throw Error('Invalid balance');
@@ -198,7 +195,7 @@
     try{
       if(k!==key){
         window.TNGarage?.close();
-        race?.destroy();race=null;host=null;
+        drive?.destroy();drive=null;host=null;
         key=k;saved=null;canSave=false;problem='';
         window.TNArt?.preload?.();
       }
@@ -216,19 +213,22 @@
   }
   function connect(){
     const fresh=document.getElementById('tnRace');
-    if(fresh===host && race)return;
-    if(!fresh){
-      race?.destroy();race=null;host=null;
+    if(!fresh || !saved || !own()){
+      drive?.destroy();drive=null;host=null;
       return;
     }
-    if(race && host && !host.isConnected){
-      // Background reconciliation rebuilds panels. Keep the same race while editing.
+    if(fresh===host && drive)return;
+    if(drive && host && !host.isConnected){
+      // Background reconciliation rebuilds panels. Keep the same view while editing.
       fresh.replaceWith(host);return;
     }
     host=fresh;
-    if(!saved || !own() || !window.TNRace || !window.TNArt)return;
+    if(!window.TNFreeDrive || !window.TNArt){
+      host.innerHTML='<button type="button" class="tnWorkshop" data-tn-workshop="car">ガレージを開く</button>';
+      return;
+    }
     try {
-      race=window.TNRace.mount(host,{drivers:lineup(),userId:driver.id,openGarage,onFinish:finish,paused:funOff()});
+      drive=window.TNFreeDrive.mount(host,driveSettings());
     } catch(_){
       host.innerHTML='<button type="button" class="tnWorkshop" data-tn-workshop="car">ガレージを開く</button>';
     }
@@ -242,6 +242,7 @@
     paint();return value;
   };
   window.addEventListener('storage',e=>{
+    if(e.key==='tn_fun_off' && drive && own())drive.update({events:!funOff()});
     if(!own() || e.key!==key && e.key!==null)return;
     try{
       const next=readState(key);
@@ -252,7 +253,7 @@
   });
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)paint()});
   setInterval(()=>{if(!document.hidden && saved && saved.daily.day!==engine.dayAt(Date.now()))paint();},15000);
-  // Keep location, weather and planned shifts independent from the fictional course.
+  // Keep the existing location, weather and planned-shift controls.
   const base=bannerCard;
   bnPlate_=()=>'';
   bannerSvg=()=>'<div id="tnRace"></div><div id="tnReward" class="tnEarned" role="status" hidden></div>';
@@ -265,6 +266,7 @@
     const where=document.getElementById('bnWhereName');
     if(!where)return;
     where.textContent=bnWhere_(bnDriveArea_());
+    drive?.refreshArea?.();
     const label=document.getElementById('bnSkyName');
     if(label)label.textContent=bnSky(new Date().getHours()).n;
     const foot=document.querySelector('.bnfoot');
@@ -279,8 +281,12 @@
     const b=e.target.closest?.('[data-tn-workshop]');
     if(b)openGarage(b.dataset.tnWorkshop);
   });
-  if(typeof APP_GUIDE!=='undefined')APP_GUIDE.push({i:'🏁',h:'レースとガレージ',l:[
-    '記録画面のレースは自動で進みます。停車中は「手動」で操作できます。ほかの5台はコンピューターが運転します。',
+  if(typeof APP_GUIDE!=='undefined')APP_GUIDE.push({i:'🚕',h:'フリーモードとガレージ',l:[
+    '記録画面は静止画で開きます。安全な場所に車を止めてから「停車中に再生」を押してください。',
+    'ほかのメンバーの車との並走やすれ違いは演出です。実際の居場所は表示しません。ハプニングは「設定」でオフにできます。',
+    '「経路」→「この端末に経路を保存」は初期設定でオフです。オンにして位置情報を許可すると、記録ページを表示中に取得した位置をブラウザにアカウントごとに保存します。',
+    '「経路」で過去24時間の区間を選び、「地図を重ねる」で周辺の道路を確認できます。破線は未計測の区間です。画面を閉じていた間など、実際に通った道が分からない区間を直線で示します。',
+    '「経路の履歴を消す」で、この端末の自分の経路だけを消せます。乗車記録は残ります。',
     '「ガレージ」→「車種」で、後ろ姿と性能を比べて乗り換えられます。標準のタクシーには無料で戻せます。',
     '「ガチャ」で毎回、全部おまかせ・車本体・車パーツ・顔アクセサリーから選べます。1回100pt。重複したら30pt戻ります。',
     '全部おまかせか車本体を引くと、スタンプが1個貯まります。5〜25個で「車種」から好きな車と交換できます。「目標にする」と「クエスト」で残りの個数が分かります。',

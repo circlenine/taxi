@@ -95,7 +95,7 @@
   function taxilight(b,id,top) {
     const {g,path,box,oval,hor,ver,aura,label}=b;
     const go=id==='dai', m=id==='ana';
-    g.save();g.translate(m?66:0,top);
+    g.save();g.translate(0,top);
     oval(0,2,48,5,'#02040cab');
     path('M-31 0L-28-10H28L31 0Z',hor(-30,30,'#385167','#eaf6ff','#1f2d42','#07152e','#8da9cd'),'#090b19',2);
     box(-33,-4,66,5,2,'#030912');
@@ -227,7 +227,7 @@
   }
   function mountPoint(d){
     const part=d.gear?.body;
-    if(!artist(part))return [!part&&stock(d)==='sienta'?66:0,taxis[stock(d)].top-60];
+    if(!artist(part))return [0,taxis[stock(d)].top-60];
     // On heavy equipment place the sign on a structural ledge. On aircraft
     // use the central fin. Roof lamps keep one scale across different bodies.
     const offset={excavator:[44,396],concrete:[0,387],crane:[0,397],tanker:[0,388],

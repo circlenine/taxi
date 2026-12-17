@@ -16,7 +16,7 @@
   }
   const odds=[55,27,12,5,1], cost=100, refund=30;
   const catalog=[];
-  // Slot, design, finish. Rarity is a small advantage, not a prerequisite for winning.
+  // Keep slot and style IDs stable so previously owned equipment still fits.
   function add(slot, entries) {
     for (const [i,[name,color,style,tier]] of entries.entries()) {
       const f = tier + 2;
@@ -111,8 +111,7 @@
   function fleet(group,series,entries){
     for(const [style,name,hex,tier,handling] of entries){
       const base=tune[handling];
-      // Each design has a strength and a weakness. A rare paint job or a jet
-      // never gives an automatic win. There is no real-world spending here.
+      // The garage shows each model's profile. It does not control playback speed.
       const stats=base.map((v,i)=>v+(i===(tier%3)?Math.min(3,tier-1):0));
       catalog.push({id:'body-'+style,slot:'body',series,style,group,name,tier,
         color:'#'+hex,need:[0,5,8,12,18,25][tier],stats});
@@ -211,6 +210,7 @@
   }
   // Quests turn over at 07:00 in Japan. No rides' business dates are changed.
   const dayAt = ms => new Date(ms+7200000).toISOString().slice(0,10);
+  // Reserved zero for older tabs reading a v1 save. Playback earns no points.
   function daily(day) {return {day,rides:0,wait:0,spots:[],finishes:0,paid:[]};}
   function quests(d) {
     const variant=Date.parse(d.day)/86400000%3;
@@ -221,7 +221,7 @@
     ];
     return [['ride','最初の乗車を記録',d.rides,1,30], rotation[variant],
       ['ride5','乗車を5件記録',d.rides,5,100],['ride10','乗車を10件記録',d.rides,10,150],
-      ['ride20','乗車を20件記録',d.rides,20,300],['finish','レースを完走（自動でもOK）',d.finishes,1,30]]
+      ['ride20','乗車を20件記録',d.rides,20,300]]
       .map(([id,name,n,goal,points])=>({id,name,progress:Math.min(n,goal),goal,points,done:n>=goal}));
   }
   // Retain only opaque fingerprints in the rewards history. Both ID and source
@@ -248,7 +248,7 @@
   function initial(level,now){
     return {version:1,points:10000,stamps:0,top:level,owned:[],slots:{},plate:'',since:now,seen:[],daily:daily(dayAt(now)),ready:false};
   }
-  function advance(s,rows,level,now,finish=false){
+  function advance(s,rows,level,now){
     const day=dayAt(now);
     if (s.daily.day<day) s.daily=daily(day);
     const d=s.daily;
@@ -270,7 +270,6 @@
       s.top=Math.max(s.top,level);
       s.ready=true;
     }
-    if(finish)d.finishes=1;
     for(const q of quests(d))if(q.done&&!d.paid.includes(q.id)){
       d.paid.push(q.id);bonus.quests+=q.points;
     }

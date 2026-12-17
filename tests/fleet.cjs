@@ -95,7 +95,7 @@ const executablePath=process.env.CHROME_BIN||(fs.existsSync('/usr/lib/chromium/c
 const enabled=chromium&&(executablePath||fs.existsSync(chromium.executablePath()));
 const run=(title,fn)=>test(title,{skip:enabled?false:'Requires Playwright Chromium'},fn);
 const read=f=>fs.readFileSync(path.join(__dirname,'../web',f),'utf8');
-const scripts=['roof-signs','crew','garage','car-sports','car-service','car-special','race-art','race-night','race-fx','race','track'];
+const scripts=['roof-signs','crew','garage','car-sports','car-service','car-special','race-art','race-night','drive-log','drive-map','drive-front','drive-events','race','track'];
 const errors=[];
 let browser;
 before(async()=>{if(enabled)browser=await chromium.launch({headless:true,executablePath})});
@@ -200,7 +200,7 @@ run('mobile garage previews, cancels, switches cars and repaints on the track af
   const watch=async()=>{
     await page.waitForSelector('#tnRace canvas');
     // Observe calls to the real renderer. A gallery preview cannot pass for a
-    // change to the driver's car on the live race canvas.
+    // change to the driver's car on the free drive canvas.
     await page.evaluate(()=>{
       const car=TNArt.car;
       TNArt.car=function(g,d,...args){

@@ -161,14 +161,17 @@ for (const [width,height] of [[390,844],[568,320]])run('Real guide controls, nes
     await p.locator(step.advance?'.tg-hit':'#tutNext').tap();
   }
   assert.equal(names.at(-1),'もう一度見るには');
+  for(const title of ['フリーモード','経路を振り返る','ハプニングの切り替え'])assert.ok(names.includes(title),title);
+  assert.ok(names.every(title=>!title.includes('レース')));
   assert.equal(await p.locator('.tn-guide').count(),0);
   assert.equal(await p.evaluate(()=>tab),'in');
+  assert.deepEqual(await p.evaluate(()=>Object.keys(localStorage).filter(k=>k.includes('tn.free.path')||k==='tn_fun_off')),[]);
   assert.deepEqual(await p.evaluate(()=>window.writes.filter(([table])=>table==='rides')),[]);
   for(const label of ['拡大する','前日を見る','明細を見る','見てみる','ピンを見る','詳細版へ'])assert.ok(examples.includes(label),label);
   await p.close();
 });
 
-run('all six local profiles show the selected rear plate, face accessories, ranks and controls',async()=>{
+run('all six local profiles keep rear plates and accessories without gameplay',async()=>{
   for(const [name,id,plate] of [['ﾀﾞｲｽｹ','dai','4556'],['しゅん','shun','1364'],['ｶｲﾄ','kai','7143'],['アナル','ana','5689'],['ｼﾞﾝ','jin','773'],['まーく','pon','855']]){
     const p=await open(430,932,false,name);
     try{
@@ -186,26 +189,28 @@ run('all six local profiles show the selected rear plate, face accessories, rank
       const check=await p.evaluate(id=>{
         sayOnceSet({t:'おつかれ！'});sayPut_(document.getElementById('hFace'));
         const poster=TNTrack.portrait(id);
-        const race=document.querySelector('#tnRace canvas');
-        const faces=[],autos=[],labels=[];
-        const f=TNArt.face,c=TNArt.car,ctx=race.getContext('2d'),txt=ctx.fillText;
+        const scene=document.querySelector('#tnRace canvas');
+        const autos=[],faces=[];
+        const f=TNArt.face,c=TNArt.car,ctx=scene.getContext('2d');
         try{
-          TNArt.face=function(g,d,x,y,r){if(g===ctx)faces.push({id:d.id,r,hat:d.gear.hat?.id});return f(...arguments)};
-          TNArt.car=function(g,d){if(g===ctx)autos.push([d.id,d.plate,d.gear.paint?.id]);return c(...arguments)};
-          ctx.fillText=function(s){labels.push(String(s));return txt.apply(ctx,arguments)};
-          document.querySelector('[data-race-auto]').click();
-        }finally{TNArt.face=f;TNArt.car=c;ctx.fillText=txt}
+          TNArt.car=function(g,d){if(g===ctx)autos.push([d.id,d.plate,d.gear.paint?.id,d.gear.hat?.id]);return c(...arguments)};
+          TNArt.face=function(g,d){if(g===ctx)faces.push([d.id,d.gear.hat?.id]);return f(...arguments)};
+          document.dispatchEvent(new CustomEvent('tn-art-ready'));
+        }finally{TNArt.car=c;TNArt.face=f}
         return {
-          plate:autos.at(-1),rank:faces.filter(d=>d.r===6).slice(-6).map(d=>d.id).sort(),
-          self:faces.some(d=>d.r>6&&d.id===id&&d.hat==='hat-1'),
-          poster:poster.startsWith('data:image/png;base64,'),labels,
-          auto:document.querySelector('[data-race-auto]').ariaPressed
+          driver:autos.find(v=>v[0]===id),face:faces.find(v=>v[0]===id),poster:poster.startsWith('data:image/png;base64,'),
+          controls:document.querySelector('#tnRace').textContent,
+          oldUI:!!document.querySelector('[data-race-auto],[data-race-manual],[data-race-item],[data-race-key]'),
+          settings:paneSet(),guide:JSON.stringify(APP_GUIDE)
         };
       },id);
-      assert.deepEqual(check.plate,[id,plate,'paint-2']);
-      assert.deepEqual(check.rank,['ana','dai','jin','kai','pon','shun']);
-      assert.ok(check.poster && check.self && check.auto==='true');
-      assert.ok(check.labels.includes(plate.length===3?'・'+plate:plate.slice(0,2)+'-'+plate.slice(2)));
+      assert.deepEqual(check.driver,[id,plate,'paint-2','hat-1']);
+      assert.deepEqual(check.face,[id,'hat-1']);
+      assert.ok(check.poster && !check.oldUI);
+      assert.match(check.controls,/停車中に再生/);
+      assert.match(check.settings,/フリーモードのハプニング/);
+      assert.match(check.guide,/フリーモードとガレージ/);
+      assert.doesNotMatch(check.controls+check.settings+check.guide,/レース|完走/);
       await settle(p);
       assert.equal(await p.locator('#hFace .tnHeadGear').count(),1);
       await p.locator('#hFace .face').click();
@@ -218,6 +223,35 @@ run('all six local profiles show the selected rear plate, face accessories, rank
       assert.deepEqual(await p.evaluate(()=>window.writes),before);
     }finally{await p.close()}
   }
+});
+
+run('returning from settings keeps a prior garage intact and does not start playback or location storage',async()=>{
+  const p=await open(390,844,false,'アナル');
+  try{
+    await p.waitForSelector('#tnRace canvas');
+    const before=await p.evaluate(()=>{
+      const key=accountKey_('tn.garage.v1');
+      const s=JSON.parse(localStorage.getItem(key));
+      s.points=4777;s.daily.finishes=1;s.daily.paid.push('finish');s.plate='123';
+      s.owned.push('hat-1');s.slots.hat='hat-1';s.stamps=3;
+      localStorage.setItem(key,JSON.stringify(s));
+      window.dispatchEvent(new StorageEvent('storage',{key}));
+      tab='set';render();
+      return s;
+    });
+    await p.waitForSelector('#setFun',{state:'attached'});
+    await p.evaluate(()=>{document.querySelector('#setFun').click();tab='in';render()});
+    await p.waitForSelector('#tnRace canvas');
+    assert.equal(await p.evaluate(()=>funOff()),true);
+    assert.match(await p.locator('[data-drive-play]').innerText(),/停車中に再生/);
+    assert.deepEqual(await p.evaluate(()=>JSON.parse(localStorage.getItem(accountKey_('tn.garage.v1')))),before);
+    assert.deepEqual(await p.evaluate(()=>Object.keys(localStorage).filter(k=>k.includes('tn.free.path'))),[]);
+    await p.tap('[data-race-garage]');
+    await p.tap('[data-g-tab="quests"]');
+    const quests=await p.locator('.gg-mission').innerText();
+    assert.match(quests,/乗車を20件記録/);
+    assert.doesNotMatch(quests,/レース|完走/);
+  }finally{await p.close()}
 });
 
 run('public portrait appears on the login page and in other drivers’ messages and detail views',async()=>{
@@ -326,3 +360,35 @@ for(const [name,id,w,h] of [['ｶｲﾄ','kai',320,568],['まーく','pon',430,9
     }finally{await p.close()}
   });
 }
+run('record card uses the existing position stream, stops on movement and only replays by choice',async()=>{
+  const p=await open(430,932,false,'アナル');
+  try{
+    const button=p.locator('[data-drive-play]');
+    await button.waitFor();
+    const initial=await p.evaluate(()=>{
+      window.offerFix=(s,lo,speed)=>bnAcceptPos_({timestamp:Date.now()-45000+s*1000,
+        coords:{latitude:34.7,longitude:lo,accuracy:6,speed}});
+      offerFix(0,135.5,0);
+      return {trace:localStorage.getItem(accountKey_('tn.free.path.v1')),writes:writes.length};
+    });
+    assert.equal(initial.trace,null);
+    await p.tap('[data-drive-route]');await p.tap('[data-trip-toggle]');await p.tap('[data-trip-close]');
+    await p.evaluate(()=>offerFix(3,135.5,0));
+    await button.tap();await settle(p);
+    assert.equal(await button.getAttribute('aria-pressed'),'true');
+    await p.evaluate(()=>{offerFix(9,135.5005,8);offerFix(16,135.501,9)});
+    assert.equal(await button.isDisabled(),true);
+    assert.equal(await button.getAttribute('aria-pressed'),'false');
+    await p.evaluate(()=>{offerFix(17,135.501,0);offerFix(28,135.501,0)});
+    assert.equal(await button.getAttribute('aria-pressed'),'false');
+    await p.tap('[data-drive-route]');
+    assert.equal(await p.textContent('.trip-type'),'GPS記録');
+    await p.tap('[data-trip-play]');await settle(p);
+    assert.equal(await button.getAttribute('aria-pressed'),'true');
+    await p.tap('#taxiDock [data-t="map"]');await settle(p);
+    assert.equal(await p.locator('#tnRace canvas').count(),0);
+    await p.tap('#taxiDock [data-t="in"]');await button.waitFor();
+    assert.equal(await button.getAttribute('aria-pressed'),'false');
+    assert.equal(await p.evaluate(()=>writes.length),initial.writes);
+  }finally{await p.close()}
+});

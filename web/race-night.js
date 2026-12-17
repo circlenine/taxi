@@ -1,5 +1,4 @@
-// Closed, fictional night courses. The road, signs, bridge and track furniture
-// all use the same metre-based projection as the cars and item gates.
+// Two lanes in each direction. Road, lamps and cars use a shared projection.
 (() => {
   'use strict';
   const clamp=(n,a,b)=>Math.max(a,Math.min(n,b));
@@ -23,12 +22,12 @@
   function line(g,c,width,x,y,X,Y){
     g.strokeStyle=c;g.lineWidth=width;g.beginPath();g.moveTo(x,y);g.lineTo(X,Y);g.stroke();
   }
-  // A repeating aggregate texture, with runoff patches and six tyre tracks.
+  // A repeating aggregate texture, with runoff patches and eight tyre tracks.
   function asphalt(g,W,H){
     const next=rand(331);
     const data=g.createImageData(W,H),rgba=data.data;
     const bands=Array.from({length:W},(_,i)=>{
-      const lane=mod((i/W-.5)*3+.5,1)-.5;
+      const lane=mod((i/W-.5)*4,1)-.5;
       return -7*Math.exp(-((Math.abs(lane)-.24)**2)/.005)+Math.sin(i*.4)*1.2;
     });
     for(let y=0;y<H;y++){
@@ -98,10 +97,28 @@
     ['中之島','Nakanoshima'],['天保山','Tempozan'],['生駒山','Mt. Ikoma']
   ];
   let atlas;
+  function tree(day,k){
+    return tile(200,318,(g,w,h)=>{
+      const rnd=rand(214+k),base=day?'#493732':'#24242c';
+      line(g,base,10,101,h,99,86);
+      line(g,'#bb9b736e',2,97,h,95,132);
+      // Bake clustered leaf silhouettes once. Edge highlights vary with daylight.
+      for(let i=0;i<23;i++){
+        const y=35+rnd()*143,x=100+(rnd()-.5)*(64+y*.36);
+        line(g,base,3,x,y,99,y+77);
+        const c=day?['#293d24','#415630','#627d39','#879943','#abaf52']:['#071a1c','#102929','#1b3633','#29524b','#567963'];
+        for(let j=0;j<156;j++){
+          const a=rnd()*TAU,rad=Math.sqrt(rnd()),dx=Math.cos(a)*rad*37,dy=Math.sin(a)*rad*39;
+          g.fillStyle=c[clamp(Math.floor((32-dy-dx*.45)/28+rnd()*1.85),0,4)];
+          g.beginPath();g.ellipse(x+dx,y+dy,2+rnd()*5,2+rnd()*3,a,0,TAU);g.fill();
+        }
+      }
+    });
+  }
   function resources(){
     if(atlas)return atlas;
     atlas={road:tile(768,768,asphalt),warm:flare('#ffa653'),ice:flare('#b9dfff'),red:flare('#ff301c'),
-      city:Array.from({length:5},(_,i)=>block(i)),signs:destinations.map(d=>sign(...d))};
+      green:flare('#6affe0'),trees:Array.from({length:6},(_,i)=>tree(i>=3,i%3)),city:Array.from({length:5},(_,i)=>block(i)),signs:destinations.map(d=>sign(...d))};
     return atlas;
   }
   function create(){
@@ -113,15 +130,15 @@
     }
     function sky(img){
       const loop=TAU*dist/track.length;
-      g.fillStyle=grad(g,0,0,0,h,'#040e21','#142441','#354964','#0e1726','#080d18');
+      g.fillStyle=track.day?grad(g,0,0,0,h,'#649dc4','#c6d3df','#5c6c7d'):grad(g,0,0,0,h,'#040e21','#142441','#354964','#0e1726','#080d18');
       g.fillRect(0,0,w,h);
       if(img?.complete&&img.naturalWidth){
         // Parallax is driven by the heading and not by frame count.
         const W=Math.max(w*1.16,hz*3.67),H=W*img.naturalHeight/img.naturalWidth;
-        const drift=Math.sin(loop*2)*.53+Math.sin(loop*3)*.21+.23*r.me.x;
-        const y=hz-H*(water?.595:.645);
+        const drift=Math.sin(loop*2)*.35+Math.sin(loop*3)*.17+track.at(dist).turn*.35+.23*r.me.x;
+        const y=hz*1.15-H*(water?.595:.704);
         g.drawImage(img,(w-W)*(.5+drift*.48),y,W,H);
-        g.fillStyle=grad(g,0,0,0,hz*1.71,'#020c2140','#0311230b','#10213d48','#06111a');
+        g.fillStyle=track.day?grad(g,0,0,0,hz*1.71,'#c8e4fc00','#9ec8dd00','#42618665'):grad(g,0,0,0,hz*1.71,'#020c2140','#0311230b','#10213d48','#06111a');
         g.fillRect(0,0,w,hz*1.72);
       }
       if(hill){
@@ -241,6 +258,56 @@
         }
       }
     }
+    function street(q,p,bay,stripe){
+      const B=q.B,zone=mod(bay-7,34),day=track.day;
+      if(zone===0){
+        for(let j=-10;j<10;j++)stripe(j*.097,j*.097+.054,'#eef0e5ba');
+      }
+      for(const s of [-1,1]){
+        // Continuous kerb, stone pavement and a tactile paving strip.
+        stripe(s*.974,s*.99,'#0b1522ac');
+        stripe(s*.99,s,'#616670',0,.033);
+        stripe(s,s*1.055,day?'#bebbb2':'#9a9a94',.033);
+        stripe(s*1.055,s*1.56,day?'#8b908e':'#353d49',.033);
+        stripe(s*1.56,s*1.65,day?'#656967':'#212731',.033);
+        stripe(s*1.65,s*1.98,day?'#4c554e81':'#1a1e2999',.033);
+        stripe(s*1.98,s*2.45,day?'#50586545':'#18213055',.033);
+        stripe(s*1.26,s*1.317,day?'#dabb69':'#937947',.034);
+        const X=q.x+s*B*1.072,Y=q.y-B*.034;
+        if(B<13||X<-.34*B||X>w+.34*B)continue;
+        line(g,'#151d293b',1,X,Y,X+s*B*.53,Y);
+        g.fillStyle='#090f193e';g.beginPath();
+        g.ellipse(X,Y,B*.08,B*.012,0,0,TAU);g.fill();
+        if(zone===0){
+          const aX=X-s*B*.47,aY=Y-B*.77;
+          line(g,'#253342',.026*B,X,Y,X,aY-B*.06);
+          line(g,'#96a2a9',.009*B,X-1,Y,X-1,aY-B*.06);
+          line(g,'#192637',.024*B,X,aY-.024*B,aX,aY-.024*B);
+          g.fillStyle='#111926';g.fillRect(aX-.141*B,aY-.046*B,.282*B,.092*B);
+          g.fillStyle='#849497';g.fillRect(aX-.14*B,aY-.049*B,.28*B,.008*B);
+          for(let j=-1;j<=1;j++){
+            const x=aX+B*.085*j;
+            g.fillStyle=s===-1?(j===-1?'#69ffcd':'#384044'):'#202a30';
+            g.beginPath();g.arc(x,aY,.031*B,0,TAU);g.fill();
+            if(j===-1&&s===-1)beam(a.green,x,aY,B*.14,B*.14,day?.44:.96);
+          }
+        }else if(mod(bay,4)===1){
+          const t=a.trees[(day?3:0)+mod(bay,3)];
+          g.drawImage(t,X+s*B*.08-B*.275,Y-B*.88,B*.55,B*.88);
+        }else if(mod(bay,4)===3){
+          if(!day)lamp({...q,y:q.y+B*.095},s,false);
+          else{
+            line(g,'#354457',.019*B,X,Y,X,Y-.79*B);
+            line(g,'#becbd6',.006*B,X-1,Y,X-1,Y-.79*B);
+            line(g,'#4d5962',.02*B,X,Y-.78*B,X-s*.19*B,Y-.80*B);
+            line(g,'#283643',.038*B,X-s*.14*B,Y-.80*B,X-s*.26*B,Y-.80*B);
+          }
+        }else{
+          line(g,'#192333',.036*B,X,Y,X,Y-B*.15);
+          line(g,'#f3ba65',.035*B,X,Y-B*.134,X,Y-B*.115);
+        }
+      }
+    }
     function walls(){
       const phase=dist%6;
       let p=at(216-phase);
@@ -253,11 +320,14 @@
         // Paint continuous edges as vectors so fast turns never stair-step.
         for(const s of [-1,1]){
           stripe(s*.933,s*.954,'#d6e1ddc4');
-          if(mod(bay,2)===0)stripe(s*.322,s*.342,'#f0f3e8c9');
+          if(mod(bay,2)===0)stripe(s*.491,s*.509,'#f0f3e8c9');
         }
+        stripe(-.024,-.009,'#eab56c');
+        stripe(.009,.024,'#eab56c');
+        if(urban){street(q,p,bay,stripe);p=q;continue}
         const step=mod(bay-16+20,40)-20;
         if(water&&Math.abs(step)<=9 && z-step*6>-13)cable(q,at(z-step*6),step);
-        if(!water && !hill && mod(bay,49)===32 && q.B>12){
+        if(water && mod(bay,49)===32 && q.B>12){
           // The underside and bright edge of an expressway crossing overhead.
           const W=q.B*5;
           for(let f=0;f<5;f++){
@@ -284,7 +354,7 @@
               beam(a.red,lampX,y+.055*q.B,q.B*.103,q.B*.065,.8);
               line(g,'#ffab62',Math.max(.5,q.B*.018),lampX,y+.041*q.B,lampX,y+.067*q.B);
             }
-            if(bright===0)lamp(q,s,s<0);
+            if(!track.day&&bright===0)lamp(q,s,s<0);
             const turn=track.at(bay*6+14).turn;
             if(bright%2===0&&q.B>16&&Math.sign(turn)===-s&&Math.abs(turn)>.31){
               const b=q.B*.09,Y=y-b*1.78;
@@ -294,7 +364,7 @@
             }
           }
         }
-        if(mod(bay,30)===8&&(!water||Math.abs(step)>6)&&q.B>13)gate(q,bay);
+        if(track.index>=0&&mod(bay,54)===8&&(!water||Math.abs(step)>6)&&q.B>13)gate(q,bay);
         p=q;
       }
     }
@@ -311,9 +381,15 @@
     function render(ctx,state,proj,img,W,H){
       g=ctx;r=state;track=r.course;at=proj;w=W;h=H;hz=h*.387;base=at(0).B;
       dist=r.me.pos;
-      water=[2,5,7,9].includes(track.index);hill=track.index===10;urban=!water&&!hill;
+      water=!!track.water;hill=!!track.hill;urban=!water&&!hill;
       g.save();
-      try{sky(img);towers();deck();walls();}
+      try{
+        sky(img);if(!img?.naturalWidth)towers();deck();walls();
+        if(track.day){
+          const light=grad(g,0,0,0,h,'#b3dcff00','#adc6dd41','#91a7bc38','#758ca036');
+          g.fillStyle=light;g.fillRect(0,0,w,h);
+        }
+      }
       finally{g.restore();}
     }
     return {render,car};

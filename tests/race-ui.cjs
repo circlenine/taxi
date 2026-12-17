@@ -21,13 +21,13 @@ const fixture=`<!DOCTYPE html><html lang="ja"><meta charset=utf-8>
 <header id="hdr"></header><div id="panesTop"><div class="bncard"></div></div>
 <div style="height:100vh"></div><div id="taxiDock"></div></div>
 <script>
-let records=[],ME={user:{id:"unit"}},names={unit:'ポンコツ'},rideLoadFailed=false,lastRideLoad=1;
+function bnAcceptPos_(p){} let records=[],ME={user:{id:"unit"}},names={unit:'ポンコツ'},rideLoadFailed=false,lastRideLoad=1;
 let bnPlate_,bannerSvg,bnDrawMap_,refreshDriveSky_;
 function bannerCard(){return '<div class="bncard">'+bannerSvg()+'</div>'}
 function syncRides_(){} function sayFaceSrc(){return ''} function funOff(){return false}
 function troAll(){return []} function troLv(){return {lv:1}} function accountKey_(k){return k+'.'+ME.user.id}
 window.store=()=>JSON.parse(localStorage.getItem(accountKey_('tn.garage.v1')));
-</script>${['roof-signs.js','crew.js','garage.js','car-sports.js','car-service.js','car-special.js','race-art.js','race-night.js','race-fx.js','race.js','track.js'].map(s=>'<script>'+file(s)+'</script>').join('')}</body></html>`;
+</script>${['roof-signs.js','crew.js','garage.js','car-sports.js','car-service.js','car-special.js','race-art.js','race-night.js','drive-log.js','drive-map.js','drive-front.js','drive-events.js','race.js','track.js'].map(s=>'<script>'+file(s)+'</script>').join('')}</body></html>`;
 const errors=[];
 let browser,page;
 before(async()=>{
@@ -38,7 +38,7 @@ before(async()=>{
   await page.route('**/*',r=>r.request().resourceType()==='document'?r.fulfill({contentType:'text/html',body:fixture}):r.abort());
   await page.goto('https://example.invalid/');
   page.setDefaultTimeout(2800);
-  await page.waitForSelector('[data-race-manual]');
+  await page.waitForSelector('[data-drive-play]');
 });
 after(async()=>{await browser?.close();assert.deepEqual(errors,[])});
 const run=(name,fn)=>test(name,{skip:enabled?false:'Install Playwright Chromium or set CHROME_BIN'},fn);
@@ -56,21 +56,21 @@ async function visible(css,desc){
   }).map(el=>[el.outerHTML.slice(0,75),el.getBoundingClientRect().toJSON()]),css);
   assert.deepEqual(failures,[],desc+' '+JSON.stringify(failures));
 }
-run('steering, pause, garage and gacha stay reachable with either hand and both orientations',async()=>{
+run('parked playback only, garage and gacha stay reachable with either hand and both orientations',async()=>{
   for(const [width,height] of [[844,390],[568,320],[640,360],[932,430],[740,360],[480,320],[320,568],[375,667],[430,932],[1024,768]])for(const hand of ['r','l']){
     const desc=width+'x'+height+hand;
     await page.setViewportSize({width,height});
     await page.evaluate(hand=>{document.body.dataset.hand=hand;scrollTo(0,0)},hand);
     await settle();
-    await visible('.tnrx-toolbar button',desc+' auto');
-    await tap('[data-race-manual]');
-    await visible('.tnrx-ask button',desc+' start');
-    await tap('[data-race-start]');
-    await tap('[data-race-pause]');
-    await settle();
-    await visible('.tnrx-toolbar button,.tnrx-pad button',desc+' manual');
-    assert.equal(await page.locator('canvas[aria-label*="AI"]').count(),1);
-    if(process.env.RACE_SHOTS && hand==='r')await page.screenshot({path:path.join(process.env.RACE_SHOTS,'race-'+width+'.png')});
+    await visible('.tnrx-toolbar button',desc);
+    assert.equal(await page.locator('[data-race-auto],[data-race-manual],[data-race-key],[data-race-item]').count(),0);
+    assert.equal(await page.textContent('[data-drive-play]'),'停車中に再生');
+    await tap('[data-drive-play]');await settle();
+    assert.equal(await page.textContent('[data-drive-play]'),'再生を終了');
+    await tap('[data-drive-play]');
+    await tap('[data-drive-route]');await settle();
+    await visible('[data-trip-close]',desc+' close');
+    await tap('[data-trip-close]');
     await tap('[data-race-garage]');
     await visible('[data-g-tab],[data-g-close],[data-g-plate]',desc+' garage');
     await tap('[data-g-tab="draw"]');
@@ -79,20 +79,37 @@ run('steering, pause, garage and gacha stay reachable with either hand and both 
     await tap('[data-g-close]');
   }
 });
-run('full-screen manual mode retains reachable controls, closing returns to the same race',async()=>{
-  await page.setViewportSize({width:844,height:390});
-  const before=await page.locator('.tnrx canvas').getAttribute('aria-label');
-  await tap('[data-race-expand]');
-  await tap('[data-race-manual]');
-  await tap('[data-race-start]');
-  await tap('[data-race-pause]');
-  await visible('#tnRaceWide .tnrx-toolbar button,#tnRaceWide .tnrx-pad button','expanded');
-  await tap('[data-race-expand]');
-  assert.equal(await page.locator('#tnRaceWide').count(),0);
-  const after=await page.locator('.tnrx canvas').getAttribute('aria-label');
-  assert.equal(after.split('。')[0],before.split('。')[0]);
-  await tap('[data-race-garage]');
-  await tap('[data-g-close]');
+run('motion parks the view, trace remains off until requested and breaks on reopen',async()=>{
+  await page.setViewportSize({width:430,height:932});
+  await page.evaluate(()=>{window.fixtureTime=Date.now()-50000;
+    window.fix=(s,lo,speed)=>bnAcceptPos_({timestamp:fixtureTime+s*1000,coords:{latitude:34.7,longitude:lo,accuracy:5,speed}});
+    fix(0,135,0)});
+  const stored=()=>page.evaluate(()=>localStorage.getItem('tn.free.path.v1.unit'));
+  assert.equal(await stored(),null);
+  await tap('[data-drive-route]');await tap('[data-trip-toggle]');await tap('[data-trip-close]');
+  await page.evaluate(()=>fix(12,135,0));
+  await tap('[data-drive-play]');
+  await page.evaluate(()=>fix(18,135.0006,9));
+  assert.ok(await page.isDisabled('[data-drive-play]'));
+  assert.equal(await page.getAttribute('[data-drive-play]','aria-pressed'),'false');
+  await page.evaluate(()=>{fix(19,135.0006,0);fix(29,135.0006,0)});
+  assert.equal(await page.getAttribute('[data-drive-play]','aria-pressed'),'false');
+  assert.equal(JSON.parse(await stored()).length,2);
+  await page.reload();await page.waitForSelector('[data-drive-route]');
+  await page.evaluate(()=>bnAcceptPos_({timestamp:Date.now(),coords:{latitude:34.71,longitude:135.004,accuracy:8,speed:0}}));
+  await tap('[data-drive-route]');
+  assert.equal(await page.textContent('.trip-type'),'未計測');
+  await tap('[data-trip-older]');
+  assert.equal(await page.textContent('.trip-type'),'GPS記録');
+  await tap('[data-trip-play]');await settle();
+  assert.match(await page.textContent('.d-label'),/記録した経路/);
+  await page.evaluate(()=>window.dispatchEvent(new Event('blur')));
+  assert.equal(await page.getAttribute('[data-drive-play]','aria-pressed'),'false');
+  await tap('[data-drive-route]');
+  await tap('[data-trip-clear]');await tap('[data-trip-yes]');
+  assert.equal(await stored(),null);
+  await tap('[data-trip-toggle]');await tap('[data-trip-close]');
+  assert.equal(await page.evaluate(()=>store().points),10000);
 });
 run('award once per ride, preserve unsaved plate during refresh, reject stale draws and storage failures',async()=>{
   const points=()=>page.evaluate(()=>store().points);
