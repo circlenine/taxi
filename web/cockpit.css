@@ -83,7 +83,7 @@ header#hdr .hmain #hFace .bubble .t.scroll-quote{scrollbar-width:thin}
 header#hdr .hmain #lvChip,header#hdr .hmain .hbtn{
   grid-row:1/-1;align-self:stretch;height:auto;min-height:0
 }
-@media(max-width:599px){
+@media not all and (min-width:600px){
   header#hdr .hmain #lvChip{height:18px;align-self:start}
   header#hdr .hmain .hbtn{height:30px;align-self:end;border-radius:8px;font-size:19px}
   header#hdr .hmain #lvChip[hidden]+.hbtn{height:100%}
