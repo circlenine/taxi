@@ -67,3 +67,64 @@ header#hdr .hmain button:focus-visible{outline:2px solid #90efff;outline-offset:
   padding:6px 10px;border:1px solid #ffe0a5;border-radius:8px;text-align:center;color:#ffe0a5;font-size:12px;font-weight:700;max-width:94%;width:max-content}
 header#hdr .hmain #hFace{min-height:0;max-height:100%;height:100%;box-sizing:border-box}
 header#hdr .hmain #hFace .bubble,header#hdr .hmain #hFace .bubble.news{max-height:56px;box-sizing:border-box;grid-row:1;align-self:center}
+
+/* The second row ends at the date. Keep that edge for speech, help and Lv. */
+header#hdr{--bar-height:54px}
+header#hdr .hmain,body.sc header#hdr .hmain{
+  grid-template-rows:minmax(0,1fr) auto;padding-block:3px;
+}
+header#hdr .hmain h1.dn{--logo:clamp(16px,4.7vw,22px);align-self:center;transform:none}
+header#hdr .hmain .hclock{margin-top:0;align-self:end}
+header#hdr .hmain #hFace{padding-block:0;align-self:stretch}
+header#hdr .hmain #hFace .bubble,header#hdr .hmain #hFace .bubble.news{
+  align-self:stretch;max-height:100%;border-radius:8px
+}
+header#hdr .hmain #hFace .bubble .t.scroll-quote{scrollbar-width:thin}
+header#hdr .hmain #lvChip,header#hdr .hmain .hbtn{
+  grid-row:1/-1;align-self:stretch;height:auto;min-height:0
+}
+@media(max-width:599px){
+  header#hdr .hmain #lvChip{height:18px;align-self:start}
+  header#hdr .hmain .hbtn{height:30px;align-self:end;border-radius:8px;font-size:19px}
+  header#hdr .hmain #lvChip[hidden]+.hbtn{height:100%}
+}
+#app>.topline:has(>.sub:empty){display:none}
+
+/* Admin-only service status floats clear of the dock. Its size must never
+   affect the header, the first card or the phone's bottom safe area. */
+#wakeTop{
+  position:fixed;z-index:1135;bottom:calc(var(--dockSpace,85px) + 8px);
+  left:max(8px,env(safe-area-inset-left));right:max(8px,env(safe-area-inset-right));
+  display:flex;flex-direction:column-reverse;align-items:center;gap:5px;
+  margin:auto;max-width:360px;pointer-events:none;--signal:#93edcc;--glass:#0d3029e0
+}
+#wakeTop:empty,html.tn-guiding #wakeTop,body:is(.dockOpen,.modalon,.login-page) #wakeTop,
+body:has(#toc.tocfab:not(.fold),#tnSwipeGuide.shown, input:focus, textarea:focus) #wakeTop{display:none}
+#wakeTop[data-state="stale"]{--signal:#ff9b9b;--glass:#49131de6}
+#wakeTop:is([data-state="rest"],[data-state="unknown"]){--signal:#ffdc91;--glass:#402a0be3}
+#wakeTop .tnSignal{
+  display:flex;align-items:center;justify-content:center;gap:5px;
+  min-height:26px;margin:0;padding:2px 9px;border-radius:999px;
+  border:1px solid var(--signal);color:#fff;background:var(--glass);
+  font:650 12px/1.25 system-ui,sans-serif;letter-spacing:.02em;white-space:nowrap;
+  box-shadow:0 1px 5px #0006;cursor:pointer;touch-action:manipulation;pointer-events:auto;
+  -webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)
+}
+#wakeTop .tnSignal::before{content:"＊";color:var(--signal)}
+#wakeTop .tnSignal::after{
+  content:"";width:6px;height:6px;margin:3px 0 0 2px;
+  border:solid var(--signal);border-width:2px 2px 0 0;transform:rotate(-45deg)
+}
+#wakeTop .tnSignal[aria-expanded=true]::after{transform:rotate(135deg);margin-top:-3px}
+#wakeTop .tnSignal:focus-visible{outline:2px solid #fff;outline-offset:2px}
+#wakeTop:has(.tnSignal[aria-expanded=true]){z-index:1605}
+#wakeTop #tnSignalInfo{
+  width:100%;pointer-events:auto;color:#fff;border:1px solid var(--signal);
+  background:#121923f7;box-shadow:0 4px 18px #0008;border-radius:12px;
+  display:grid;gap:6px;margin:0;padding:12px;
+  max-height:calc(100dvh - var(--dockSpace,85px) - var(--topH,55px) - 54px);
+  overflow-y:auto;overscroll-behavior:contain
+}
+#wakeTop #tnSignalInfo b{padding:0;font-size:14px;white-space:normal}
+#wakeTop #tnSignalInfo span{font-size:13px;white-space:normal;line-height:1.5}
+#wakeTop #tnSignalInfo .btn{display:grid;place-items:center;min-height:44px}

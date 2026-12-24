@@ -132,3 +132,50 @@
   document.fonts?.ready?.then(()=>{quoteLayout='';schedule()});
   schedule();
 })();
+
+/* Keep the server-selected status, instructions and existing recovery link.
+   This element is empty for other drivers. Do not infer a healthy feed from
+   a missing timestamp or issue a request on a disclosure tap. */
+(() => {
+  'use strict';
+  const host=document.getElementById('wakeTop');
+  if(!host)return;
+  const close=()=>{
+    const b=host.querySelector('.tnSignal[aria-expanded="true"]');
+    if(!b)return;
+    b.setAttribute('aria-expanded','false');
+    b.nextElementSibling.hidden=true;
+    return b;
+  };
+  function mount(){
+    const bar=host.firstElementChild;
+    if(!bar){delete host.dataset.state;return;}
+    if(!bar.matches('.wakebar,.okbar,.restbar'))return;
+    const state=bar.matches('.wakebar')?'stale':bar.matches('.restbar')?'rest':
+      /\d{4}-\d\d-\d\d[ T]\d\d:\d\d/.test(bar.querySelector(':scope > span')?.textContent||'')?'ok':'unknown';
+    if(state==='unknown')bar.querySelector('b').textContent='更新時刻が不明のため、連携状況を確認できません。';
+    host.dataset.state=state;
+    bar.querySelector('#wFold')?.remove();
+    bar.classList.remove('cl');
+    bar.hidden=true;
+    bar.id='tnSignalInfo';
+    const toggle=document.createElement('button');
+    toggle.type='button';
+    toggle.className='tnSignal';
+    toggle.textContent={stale:'仕掛け停止の可能性',ok:'イベント更新あり',rest:'イベントのみ休止中',unknown:'更新時刻不明'}[state];
+    toggle.setAttribute('aria-controls',bar.id);
+    toggle.setAttribute('aria-expanded','false');
+    toggle.onclick=()=>{
+      if(!close()){
+        bar.hidden=false;
+        toggle.setAttribute('aria-expanded','true');
+      }
+    };
+    host.prepend(toggle);
+  }
+  new MutationObserver(mount).observe(host,{childList:true});
+  document.addEventListener('pointerdown',e=>{if(!host.contains(e.target))close();},true);
+  document.addEventListener('focusin',e=>{if(!host.contains(e.target))close();});
+  document.addEventListener('keydown',e=>{if(e.key==='Escape')close()?.focus();});
+  mount();
+})();
