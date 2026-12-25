@@ -10992,18 +10992,25 @@ function ledgerLabels_(){
       '" role="columnheader" aria-label="' + label + '" title="' + label + '">' + code + '</span>').join('') + '</div>';
 }
 
-function ledgerRide_(r){
+// Ledger dates are ISO business days. Keep the weekday local to that date.
+function ledgerDate_(day){
+  return day.slice(5, 7) + '/' + day.slice(8, 10) + ' ' + WD[wdayOf(day)];
+}
+
+function ledgerRide_(r, columns){
   const day = r.date && /^\d{4}-\d{2}-\d{2}$/.test(r.date) ? r.date : '';
   const place = String(r.rawPlace || r.place || '').trim();
   const amount = hasFare(r) ? yen(+r.fare) : UNK;
   const band = fareBand(r.fare);
   const color = ucol(String(r.who || '').normalize('NFKC'));
-  const label = day ? fmtD(day) : UNK;
+  // Combine half-width kana and their sound marks before taking the initial.
+  const name = (hanName_(r.who) || '—').normalize('NFKC');
+  const initial = Array.from(name)[0];
   const wait = isUnk(r.wait) || !Number.isFinite(+r.wait) ? null : +r.wait;
   const data = [
-    '<b style="color:' + color + '">' + esc(hanName_(r.who) || '—') + '</b>',
+    '<b style="color:' + color + '" title="' + esc(name) + '">' + esc(initial) + '</b>',
     day ? '<time datetime="' + day + '" class="lr-day ' + dayCls(day) + '">' +
-        esc(label.split('(')[0]) + '<small>' + WD[wdayOf(day)] + '</small></time>' : UNK,
+        esc(ledgerDate_(day)) + '</time>' : UNK,
     wait == null ? UNK : ledgerClock_(r.dep, wait),
     wait == null ? UNK : '<span class="' + (wait <= 10 ? 'lr-quick' : wait >= 30 ? 'lr-long' : '') +
       '">' + wait + '<small>分</small></span>',
@@ -11014,7 +11021,9 @@ function ledgerRide_(r){
     esc(r.note || '—')
   ];
   return '<div class="ledgerLine ledgerRide" data-ride-anchor="' + esc(r.id) + '" role="row">' +
-    ledgerFields_.map(([key,code],i) => '<span class="lr-' + key + '" role="cell">' +
+    ledgerFields_.map(([key,code],i) => Array.isArray(columns) && !columns.includes(key) ? '' :
+      '<span class="lr-' + key + '" role="cell"' +
+      (key === 'who' ? ' aria-label="' + esc(name) + '"' : '') + '>' +
       (i >= 6 ? '<span class="lr-key" aria-hidden="true">' + code + '</span>' : '') +
       (i >= 7 ? '<span>' + data[i] + '</span>' : data[i]) + '</span>').join('') + '</div>';
 }
@@ -11038,7 +11047,7 @@ function mnRides_(R){
     const fares = rows.filter(hasFare);
     const sum = fares.reduce((n,r) => n + Number(r.fare), 0);
     const missing = rows.length - fares.length;
-    const day = d ? d.slice(0,4) + '年' + fmtD(d) : '営業日不明';
+    const day = /^\d{4}-\d{2}-\d{2}$/.test(d) ? d.slice(0,4) + '年' + ledgerDate_(d) : '営業日不明';
     H.push('<section class="ledgerDay" role="rowgroup" aria-label="' + esc(day) + '">' +
       '<div class="lr-total" role="row"><div role="cell" aria-colspan="9"><b>' + esc(day) + '</b>' +
       '<span>' + rows.length + '件' + (missing ? '（運賃不明' + missing + '件）' : '') + '</span>' +

@@ -45,6 +45,46 @@
 
   // One aligned sheet row per ride. Only the inner sheet can scroll sideways.
   const headers = ['名前','営業日','付け時刻','待ち時間','発車時刻','運賃','乗車場所','種類','メモ'];
+  const columnKeys = ledgerFields_.map(([key]) => key);
+  const columnLabels = ['名前','営業日','付け時刻','待ち時間','発車時刻','運賃','乗り場','種類','メモ'];
+  const shortLabels = ['名','営業日','付け','待ち','発車','運賃','乗り場','種類','メモ'];
+  const columnMemory = new Map();
+  function preferenceKey() {
+    return typeof accountKey_ === 'function' ? accountKey_('taxinote.ledger.columns.v1') : 'taxinote.ledger.columns.v1';
+  }
+  function readColumns() {
+    const key = preferenceKey();
+    if (columnMemory.has(key)) return columnMemory.get(key);
+    try {
+      const stored = JSON.parse(localStorage.getItem(key));
+      const columns = columnKeys.filter(k => Array.isArray(stored) && stored.includes(k));
+      if (columns.length) return columns;
+    } catch (_) {}
+    return columnKeys;
+  }
+  function columnControls(columns) {
+    return '<div class="tnLedgerTitle"><h2>乗車記録一覧</h2>' +
+      '<button type="button" class="tnColumnsBtn" aria-expanded="false" aria-controls="tnColumns">' +
+      '<svg width="16" height="16" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><rect x="1.5" y="2.5" width="15" height="13" rx="2"/><path d="M6.5 3v12m5-12v12"/></svg>' +
+      '表示列 <span>' + columns.length + '/9</span></button></div>' +
+      '<div id="tnColumns" hidden role="group" aria-label="表示する列">' +
+      '<div class="tnColumnGrid">' + columnKeys.map((key,i) =>
+        '<label><input type="checkbox" value="' + key + '"' + (columns.includes(key) ? ' checked' : '') + '>' + columnLabels[i] + '</label>'
+      ).join('') + '</div><div class="tnColumnActions">' +
+      '<button type="button" data-columns="core">主要5列</button><button type="button" data-columns="all">すべて表示</button>' +
+      '<button type="button" data-columns="close">完了</button></div><small role="status"></small></div>';
+  }
+  function columnStyle(columns) {
+    // The header and every row use one grid. Text fields take the extra width.
+    const widths = columns.map(k => 'var(--col-' + k + ')');
+    const hasText = columns.some(k => columnKeys.indexOf(k) >= 6);
+    const tracks = columns.map((k,i) => {
+      if (hasText && columnKeys.indexOf(k) < 6) return widths[i];
+      const weight = k === 'memo' ? 1.3 : k === 'method' ? 0.6 : 1;
+      return 'minmax(' + widths[i] + ',' + weight + 'fr)';
+    });
+    return '--sheet-width:calc(' + widths.join(' + ') + ');--sheet-cols:' + tracks.join(' ');
+  }
   const valueAt = [
     r => hanName_(r.who), r => r.date || '', r => isUnk(r.wait) || !hasTime(r) ? null : ledgerEarlier_({dep:(+r.dep - (+r.wait)/60 + 24) % 24}),
     r => isUnk(r.wait) ? null : +r.wait, r => hasTime(r) ? ledgerEarlier_(r) : null,
@@ -58,13 +98,16 @@
     const diff = typeof k === 'number' ? k - l : collate.compare(k,l);
     return diff * ledgerSort.dir || ledgerEarlier_(b) - ledgerEarlier_(a);
   };
-  const ledgerMarkup = (rows) => {
+  const ledgerMarkup = (rows, columns = readColumns()) => {
+    if (!columns.includes(columnKeys[ledgerSort.index])) ledgerSort = {index:1,dir:-1};
     const days = new Map();
     for (const row of rows) {
       if (!days.has(row.date)) days.set(row.date, []);
       days.get(row.date).push(row);
     }
-    const labels = ledgerFields_.map(([name,code], index) => {
+    const labels = ledgerFields_.map(([name], index) => {
+      if (!columns.includes(name)) return '';
+      const code = shortLabels[index];
       const on = ledgerSort.index === index;
       const direction = on ? ledgerSort.dir > 0 ? 'ascending' : 'descending' : 'none';
       const note = index === 1 ? '営業日順' : '営業日ごとに' + headers[index] + '順';
@@ -80,22 +123,23 @@
       const leave = rides.filter(didLeave).length;
       const missing = rides.length - leave - paid.length;
       const sum = paid.reduce((n,r) => n + +r.fare, 0);
-      const title = d && /^\d{4}-\d{2}-\d{2}$/.test(d) ? d.slice(0,4)+'年'+fmtD(d) : '営業日不明';
+      const title = d && /^\d{4}-\d{2}-\d{2}$/.test(d) ? d.slice(0,4)+'年'+ledgerDate_(d) : '営業日不明';
       const count = [rides.length + '件', missing && '運賃不明' + missing + '件', leave && '離脱' + leave + '件'].filter(Boolean).join('・');
       return '<section role="rowgroup" class="ledgerDay" aria-label="' + esc(title) + '"><div class="lr-total" role="row">' +
-        '<div role="cell" aria-colspan="9"><b>' + esc(title) + '</b><span>' + count + '</span>' +
-        '<strong>' + (paid.length ? yen(sum) : '合計なし') + '</strong></div></div>' +
-        rides.map(ledgerRide_).join('') + '</section>';
+        '<div role="cell" aria-colspan="' + columns.length + '"><b>' + esc(title) + '</b><span>' + count + '</span>' +
+        (columns.includes('fare') ? '<strong>' + (paid.length ? yen(sum) : '合計なし') + '</strong>' : '') + '</div></div>' +
+        rides.map(row => ledgerRide_(row,columns)).join('') + '</section>';
     }).join('');
-    return '<div class="tnSheet" role="table" aria-label="営業日ごとの乗車記録">' +
+    return '<div class="tnSheet" role="table" aria-label="営業日ごとの乗車記録" style="' + columnStyle(columns) + '">' +
       '<div class="tnSheetHead"><div class="ledgerLine ledgerLabels" role="row">' + labels + '</div></div>' +
       '<div class="ledgerTable" tabindex="0" role="group" aria-label="乗車記録の明細">' + parts + '</div></div>';
   };
   mnRides_ = function(rows) {
     if(tab !== 'in') return source.ledger(rows);
-    return '<section class="card ledgerCard tnLedger"><h2>乗車記録一覧</h2>' +
-      '<p class="tnLedgerHint">営＝営業日　付＝付け時刻　発＝発車時刻<br>見出しで並べ替え<span class="tnSwipe">　左右にスワイプで他の列を表示</span></p>' +
-      ledgerMarkup(rows) + '</section>';
+    const columns = readColumns();
+    return '<section class="card ledgerCard tnLedger">' + columnControls(columns) +
+      '<p class="tnLedgerHint">見出しをタップして並べ替え<span class="tnSwipe">　左右にスワイプで他の列を表示</span></p>' +
+      ledgerMarkup(rows,columns) + '</section>';
   };
 
   // A fixed selector remains available even when the advanced filters are closed.
@@ -396,7 +440,46 @@
     }
     if (tab === 'g') bindGraph();
   };
+  function updateColumns(panel, columns) {
+    const card = panel.closest('.tnLedger');
+    const key = preferenceKey();
+    const status = panel.querySelector('[role=status]');
+    status.textContent = '';
+    columnMemory.set(key,columns);
+    try { localStorage.setItem(key,JSON.stringify(columns)); }
+    catch (_) { status.textContent = 'この端末では設定を保存できません。'; }
+    panel.querySelectorAll('input').forEach(input => { input.checked = columns.includes(input.value); });
+    card.querySelector('.tnColumnsBtn span').textContent = columns.length + '/9';
+    ledgerOffset = 0;
+    card.querySelector('.tnSheet').outerHTML = ledgerMarkup(visible(),columns);
+    wireLedger();
+  }
+  document.addEventListener('change',e => {
+    if (!e.target.matches('#tnColumns input[type=checkbox]')) return;
+    const panel = e.target.closest('#tnColumns');
+    const columns = [...panel.querySelectorAll('input:checked')].map(el => el.value);
+    if (!columns.length) {
+      e.target.checked = true;
+      panel.querySelector('[role=status]').textContent = '少なくとも1列は表示してください。';
+      return;
+    }
+    updateColumns(panel,columns);
+  });
   document.addEventListener('click',e => {
+    const control = e.target.closest('.tnColumnsBtn,#tnColumns [data-columns]');
+    if (control) {
+      const panel = byId('tnColumns');
+      const preset = control.dataset.columns;
+      if (preset === 'core' || preset === 'all') {
+        updateColumns(panel, preset === 'all' ? columnKeys : ['date','wait','depart','fare','place']);
+      } else {
+        const button = panel.closest('.tnLedger').querySelector('.tnColumnsBtn');
+        panel.hidden = !panel.hidden;
+        button.setAttribute('aria-expanded',String(!panel.hidden));
+        if (panel.hidden) button.focus({preventScroll:true});
+      }
+      return;
+    }
     const sort = e.target.closest('[data-tn-sort]');
     if (sort) {
       const index = Number(sort.dataset.tnSort);

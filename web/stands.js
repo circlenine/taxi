@@ -162,20 +162,6 @@
     }
     if (root.matches(selectors)) attach(root);
     root.querySelectorAll(selectors).forEach(attach);
-    // Use clear, consistent labels for all 9 sortable columns. Leave the active
-    // sort arrow, accessible descriptions and event handlers in place.
-    const labels = ['名前','営業日','付け','待ち','発車','運賃','乗り場','種類','メモ'];
-    root.querySelectorAll('.tnSheetHead [data-tn-sort]').forEach(button => {
-      const first = button.firstChild;
-      const title = labels[button.dataset.tnSort];
-      if (title && first?.nodeType === 3 && first.nodeValue !== title) first.nodeValue = title;
-    });
-    const tip = root.querySelector('.tnLedgerHint');
-    if (tip?.firstChild?.nodeType === 3) tip.firstChild.nodeValue = '見出しをタップして並べ替え。';
-    if (tip) {
-      const swipe = tip.querySelector('.tnSwipe');
-      for (const n of [...tip.childNodes]) if (n !== tip.firstChild && n !== swipe) n.remove();
-    }
     schedule();
   }
   function hide() {

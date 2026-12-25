@@ -1,55 +1,68 @@
-/* Clock and wordmark own one column; the other two cannot resize it. */
-header#hdr {--bar-height:66px}
+/* The same 48px content band for all groups. Independent tracks keep Lv
+   and Help disjoint at fractional widths and while the clock font fits. */
+header#hdr {--bar-height:54px}
 header#hdr .hmain,body.sc header#hdr .hmain{
   grid-template-columns:max-content minmax(0,1fr) 46px;
-  grid-template-areas:"logo face level" "clock face help";
-  grid-template-rows:20px 44px;
-  padding:1px max(5px,env(safe-area-inset-right)) 1px max(5px,env(safe-area-inset-left));
+  grid-template-areas:"logo face level" "logo face help" "clock face help";
+  grid-template-rows:18px 9px 21px;
+  padding:3px max(5px,env(safe-area-inset-right)) 3px max(5px,env(safe-area-inset-left));
   gap:0 4px;align-items:center;transition:none
 }
-header#hdr .hmain h1.dn{--logo:clamp(15px,4.7vw,22px);margin:0;align-self:end;justify-self:start;transform:translateY(6px);padding:0;line-height:1.14}
+header#hdr .hmain h1.dn{
+  --logo:clamp(16px,4.7vw,22px);margin:0;align-self:stretch;justify-self:start;
+  padding:0;line-height:27px;transform:none
+}
 header#hdr .hmain .hclock{
-  width:0;min-width:100%;justify-self:start;align-self:start;max-width:100%;margin-top:9px;display:flex;
-  align-items:baseline;justify-content:space-between;gap:0;overflow:visible;font-family:system-ui,sans-serif;
+  width:0;min-width:100%;justify-self:start;align-self:stretch;max-width:100%;margin:0;display:flex;
+  align-items:center;justify-content:space-between;gap:0;overflow:visible;font-family:system-ui,sans-serif;
   line-height:1.25;letter-spacing:-.03em;font-size:var(--clockSize,11px);font-weight:700;white-space:nowrap
 }
 header#hdr .hmain .hclock>*{flex:none}
 header#hdr .hmain .hclock :is(b,i,s){font:inherit;font-variant-numeric:tabular-nums;letter-spacing:inherit;color:#fff}
 header#hdr .hmain .hclock i s.p5{color:#ff8bc1}
-header#hdr .hmain #hFace{gap:4px;min-width:0;padding-block:3px;box-sizing:border-box;grid-template-columns:35px minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
-header#hdr .hmain #hFace .facebox{position:relative;min-width:0;width:35px;height:47px}
-header#hdr .hmain #hFace .facebox img.face{width:34px;height:34px;min-width:34px}
+header#hdr .hmain #hFace{
+  gap:4px;min-width:0;min-height:0;height:100%;max-height:100%;align-self:stretch;
+  padding-block:0;box-sizing:border-box;grid-template-columns:36px minmax(0,1fr);grid-template-rows:minmax(0,1fr)
+}
+header#hdr .hmain #hFace .facebox{
+  position:relative;min-width:0;width:100%;height:100%;display:grid;
+  grid-template-rows:35px 13px;grid-template-columns:100%;place-items:center
+}
+header#hdr .hmain #hFace .facebox img.face{grid-row:1;grid-column:1;width:34px;height:34px;min-width:34px}
 #hFace .tnHeadGear{position:absolute;width:39px;height:39px;left:-2px;top:-4px;pointer-events:none}
-header#hdr .hmain #hFace .facen{letter-spacing:0;font-size:9px;padding:0;line-height:1.25}
-header#hdr .hmain #hFace .bubble{align-self:center;justify-self:stretch;width:100%;min-width:0;max-width:none;
+header#hdr .hmain #hFace .facen{
+  position:static;transform:none;grid-row:2;grid-column:1;letter-spacing:0;
+  font-size:9px;padding:0;line-height:13px
+}
+header#hdr .hmain #hFace .bubble,header#hdr .hmain #hFace .bubble.news{
+  grid-row:1;align-self:stretch;justify-self:stretch;width:100%;min-width:0;max-width:none;
+  max-height:100%;border-radius:8px;justify-content:center;
   height:100%;min-height:0;padding:2px 6px;box-sizing:border-box;letter-spacing:0;line-height:1.3}
 header#hdr .hmain #hFace .bubble .t{width:100%;max-width:none;text-align:left;line-height:1.25;line-break:strict;
   overflow-wrap:break-word;word-break:normal;white-space:normal;scrollbar-width:none;padding:0;margin:0;text-indent:0}
 #hFace .t .tnQuoteLine{display:block;white-space:pre;line-height:inherit;color:inherit;letter-spacing:inherit;font:inherit}
 #hFace .bubble .t::-webkit-scrollbar{display:none}
 header#hdr .hmain .lvchip,header#hdr .hmain .hbtn{
-  box-sizing:border-box;min-width:0;width:100%;touch-action:manipulation;line-height:1;letter-spacing:0;
+  box-sizing:border-box;min-width:0;width:100%;height:100%;min-height:0;align-self:stretch;touch-action:manipulation;line-height:1;letter-spacing:0;
   font-family:system-ui,sans-serif;display:flex;align-items:center;justify-content:center;margin:0;padding:0
 }
-header#hdr .hmain #lvChip{height:20px;min-height:20px;color:#ffdf92;background:none;box-shadow:none;border:0;font-size:12px;font-weight:800;font-variant-numeric:tabular-nums}
+header#hdr .hmain #lvChip{color:#ffdf92;background:none;box-shadow:none;border:0;font-size:12px;font-weight:800;font-variant-numeric:tabular-nums}
 header#hdr .hmain #lvChip[hidden]{display:none}
-header#hdr .hmain .hbtn{height:44px;min-height:44px;border:1px solid #536782;border-radius:11px;
-  font-weight:800;font-size:21px;background:linear-gradient(#283c50,#1a283b);color:#fff;align-self:start;box-shadow:inset 0 1px #ffffff13}
+header#hdr .hmain .hbtn{border:1px solid #536782;border-radius:11px;
+  font-weight:800;font-size:21px;background:linear-gradient(#283c50,#1a283b);color:#fff;box-shadow:inset 0 1px #ffffff13}
 header#hdr .hmain .hbtn:active{background:#39576b}
 header#hdr .hmain button:focus-visible{outline:2px solid #90efff;outline-offset:-2px}
 @media(max-width:355px){
  header#hdr .hmain,body.sc header#hdr .hmain{column-gap:3px;grid-template-columns:max-content minmax(0,1fr) 44px}
- header#hdr .hmain #hFace{grid-template-columns:31px minmax(0,1fr);gap:4px}
- header#hdr .hmain #hFace .facebox{width:31px;height:43px}
+ header#hdr .hmain #hFace{grid-template-columns:32px minmax(0,1fr);gap:4px}
  header#hdr .hmain #hFace .facebox img.face{width:31px;min-width:31px;height:31px}
  header#hdr .hmain #hFace .bubble{padding-inline:4px}
  header#hdr .hmain #hFace .facen{font-size:8px}
  #hFace .tnHeadGear{width:35px;height:35px}
 }
 @media(min-width:600px){
- header#hdr .hmain,body.sc header#hdr .hmain{grid-template-areas:"logo face level help" "clock face level help";
+ header#hdr .hmain,body.sc header#hdr .hmain{grid-template-areas:"logo face level help" "clock face level help";grid-template-rows:27px 21px;
   grid-template-columns:max-content minmax(0,1fr) 54px 46px;column-gap:7px}
- header#hdr .hmain #lvChip,header#hdr .hmain .hbtn{height:44px;align-self:center}
  header#hdr .hmain #lvChip{font-size:15px;border:1px solid #8f774c;background:#302719;border-radius:10px}
 }
 .tnTrack.bncard{background:#101924;border:1px solid #304052;isolation:isolate}
@@ -65,28 +78,10 @@ header#hdr .hmain button:focus-visible{outline:2px solid #90efff;outline-offset:
 .tnWorkshop span{color:#ffe498;font-size:21px}
 .tnEarned:not([hidden]){position:absolute;z-index:3;pointer-events:none;top:5px;left:50%;transform:translateX(-50%);background:#061e2bf5;
   padding:6px 10px;border:1px solid #ffe0a5;border-radius:8px;text-align:center;color:#ffe0a5;font-size:12px;font-weight:700;max-width:94%;width:max-content}
-header#hdr .hmain #hFace{min-height:0;max-height:100%;height:100%;box-sizing:border-box}
-header#hdr .hmain #hFace .bubble,header#hdr .hmain #hFace .bubble.news{max-height:56px;box-sizing:border-box;grid-row:1;align-self:center}
-
-/* The second row ends at the date. Keep that edge for speech, help and Lv. */
-header#hdr{--bar-height:54px}
-header#hdr .hmain,body.sc header#hdr .hmain{
-  grid-template-rows:minmax(0,1fr) auto;padding-block:3px;
-}
-header#hdr .hmain h1.dn{--logo:clamp(16px,4.7vw,22px);align-self:center;transform:none}
-header#hdr .hmain .hclock{margin-top:0;align-self:end}
-header#hdr .hmain #hFace{padding-block:0;align-self:stretch}
-header#hdr .hmain #hFace .bubble,header#hdr .hmain #hFace .bubble.news{
-  align-self:stretch;max-height:100%;border-radius:8px
-}
 header#hdr .hmain #hFace .bubble .t.scroll-quote{scrollbar-width:thin}
-header#hdr .hmain #lvChip,header#hdr .hmain .hbtn{
-  grid-row:1/-1;align-self:stretch;height:auto;min-height:0
-}
 @media not all and (min-width:600px){
-  header#hdr .hmain #lvChip{height:18px;align-self:start}
-  header#hdr .hmain .hbtn{height:30px;align-self:end;border-radius:8px;font-size:19px}
-  header#hdr .hmain #lvChip[hidden]+.hbtn{height:100%}
+  header#hdr .hmain .hbtn{border-radius:8px;font-size:19px}
+  header#hdr .hmain #lvChip[hidden]+.hbtn{grid-row:1/-1}
 }
 #app>.topline:has(>.sub:empty){display:none}
 

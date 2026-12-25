@@ -58,44 +58,98 @@
    touch targets and alignment with the stand table. */
 .tnLedger.card {
   --sheet-top:#302e2a;--sheet-line:#393f4a;
-  --sheet-width:627px;--sheet-cols:46px 56px 46px 39px 46px 68px minmax(118px,1fr) minmax(68px,.6fr) minmax(140px,1.3fr)
+  --col-who:28px;--col-date:62px;--col-start:44px;--col-wait:39px;--col-depart:49px;--col-fare:71px;--col-place:118px;--col-method:68px;--col-memo:140px
 }
 .tnLedger .tnSheet {border-color:#3d4350}
 .tnLedger .ledgerLine {font-family:var(--body);font-variant-numeric:tabular-nums}
 .tnLedger .ledgerLabels>span {border-color:#464745}
 .tnLedger .ledgerLabels button {
-  color:#ffde9e;display:flex;align-items:center;justify-content:center;font-size:13px;min-height:39px;
+  color:#ffde9e;display:flex;align-items:center;justify-content:center;font-size:13px;min-height:40px;position:relative;
   line-height:1.3;letter-spacing:0;white-space:nowrap;touch-action:manipulation
 }
-.tnLedger .ledgerLabels .lr-place button,.tnLedger .ledgerLabels .lr-memo button {justify-content:flex-start}
-.tnLedger .ledgerLabels .lr-fare button {justify-content:flex-end;padding-right:5px}
 .tnLedger .ledgerLabels button:hover,.tnLedger .ledgerLabels [aria-sort]:not([aria-sort=none]) button {
   background:#4a402e;color:#ffebbb;box-shadow:inset 0 -2px #ffd382
 }
 .tnLedger .ledgerLabels button:focus-visible {outline-color:#ffde9e}
-.tnLedger .ledgerLabels i {font-size:11px;margin-left:0}
+.tnLedger .ledgerLabels>span button[data-tn-sort] {text-align:center;padding:0;justify-content:center}
+.tnLedger .ledgerLabels i {
+  position:absolute;left:50%;bottom:4px;transform:translateX(-50%);margin:0;
+  line-height:0;color:transparent;border:4px solid transparent;border-bottom-width:0;border-top:5px solid #ffda8f;
+  width:0;height:0;overflow:hidden
+}
+.tnLedger .ledgerLabels [aria-sort=ascending] i {transform:translateX(-50%) rotate(180deg)}
 .tnLedger .ledgerRide {background:#131720}
 .tnLedger .ledgerRide:nth-child(odd) {background:#1b2029}
 .tnLedger .ledgerRide>span {min-height:40px}
 .tnLedger .ledgerRide>.lr-fare {padding-right:5px;font-weight:700}
 .tnLedger .ledgerRide>.lr-who,.tnLedger .ledgerLabels>.lr-who {background:inherit;box-shadow:1px 0 0 #525868}
+.tnLedger .ledgerRide .lr-day,.tnLedger .lr-total b {
+  display:block;white-space:nowrap;letter-spacing:0;font-variant-numeric:tabular-nums
+}
 .tnLedger .ledgerRide>.lr-place {padding-right:4px}
 .tnLedger .ledgerRide>.lr-place>span:not(.lr-key) {font-weight:650;line-height:1.36}
 .tnLedger .ledgerRide a.ledgerMap {font-size:12px;min-height:36px;min-width:36px;flex:none}
 .tnLedger .lr-total>div {background:#26303e;color:#fff;min-height:32px;line-height:1.38}
-.tnLedger .lr-total strong {font-size:14px}
+.tnLedger .lr-total strong {font-size:15px;color:#ffdc93}
+.tnLedger .lr-total b {font-size:12px;color:#e5ecf5}
+.tnLedger .lr-total [role=cell]>span {font-size:12px;color:#c4cfdd}
+.tnLedger .ledgerRide>.lr-start,.tnLedger .ledgerRide>.lr-wait,
+.tnLedger .ledgerRide>.lr-method,.tnLedger .ledgerRide>.lr-memo {
+  font-size:12px;font-weight:500;color:#c1ccdb
+}
+.tnLedger .ledgerRide>.lr-who b {font-size:14px;line-height:1.3}
+.tnLedger .ledgerRide>.lr-depart,.tnLedger .ledgerRide>.lr-fare {
+  font-size:14px;font-weight:800;color:#fafbff;white-space:nowrap
+}
+.tnLedger .ledgerRide>.lr-fare b {font-weight:850}
+.tnLedger .ledgerRide>.lr-fare .lr-wide {font-size:12px}
+.tnLedger .ledgerRide>.lr-date {color:#cbd4e0}
+.tnLedger .ledgerRide .lr-day {font-weight:550}
+.tnLedger .ledgerRide>.lr-place>span:not(.lr-key) {font-size:13px;font-weight:650;color:#f4f7fc}
+.tnLedger .ledgerRide a.ledgerMap {font-size:12px;color:#aac9e4}
+.tnLedger .ledgerTable .ledgerDay:nth-child(-n+8) {content-visibility:visible}
+.tnLedger .tnLedgerTitle {display:flex;align-items:center;justify-content:space-between;gap:4px;margin:0 4px 6px}
+.tnLedger .tnLedgerTitle h2 {margin:0;font-size:16px;line-height:1.35;letter-spacing:.015em;border:0;padding:0}
+.tnLedger .tnLedgerTitle h2::before {content:none}
+.tnLedger .tnLedgerHint {font-size:12px;color:#bac7d8;line-height:1.5;margin:2px 4px 8px}
+.tnLedger .tnColumnsBtn,#tnColumns button,#tnColumns label {
+  font:650 13px/1.35 var(--body);display:flex;align-items:center;justify-content:center;
+  min-height:40px;gap:5px;padding:4px 8px;background:#1c2532;color:#e1ebf8;
+  border:1px solid #3e4c60;border-radius:7px;white-space:nowrap;cursor:pointer;touch-action:manipulation
+}
+.tnLedger .tnColumnsBtn {color:#ffdfa8;background:#302921;border-color:#765e3a;flex:none}
+.tnLedger .tnColumnsBtn span {font-size:12px}
+.tnLedger .tnColumnsBtn[aria-expanded=true],#tnColumns button[data-columns=close] {background:#ffdc93;color:#291e11}
+#tnColumns {padding:5px 4px 10px;margin-bottom:6px;border-bottom:1px solid #364250}
+#tnColumns[hidden],#tnColumns small:empty {display:none}
+#tnColumns small {display:block;color:#ffcf94;margin-top:5px}
+.tnColumnGrid,.tnColumnActions {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+#tnColumns label {justify-content:flex-start;gap:6px;padding:4px 6px;color:#c2ccdb;letter-spacing:0}
+#tnColumns input {width:16px;height:16px;min-height:0;flex:none;margin:0;accent-color:#ffda94;appearance:auto}
+#tnColumns label:has(:checked) {background:#302b24;border-color:#886d45;color:#ffe5b1}
+.tnColumnActions {margin-top:8px}
+#tnColumns button {padding:4px}
+@media(max-width:380px){
+  .tnLedger .ledgerRide>.lr-depart,.tnLedger .ledgerRide>.lr-fare {font-size:13px}
+  #tnColumns label {font-size:12px;gap:4px;padding:3px 4px}
+  .tnLedger .tnLedgerTitle h2 {font-size:15px}
+}
+@media(min-width:720px){
+  .tnColumnGrid {grid-template-columns:repeat(5,minmax(0,1fr))}
+  .tnLedger .ledgerRide>.lr-depart,.tnLedger .ledgerRide>.lr-fare {font-size:15px}
+  .tnLedger .ledgerRide>.lr-start,.tnLedger .ledgerRide>.lr-wait {font-size:13px}
+}
 @media(min-width:720px) {
-  .tnLedger.card {--sheet-width:668px;--sheet-cols:52px 62px 51px 45px 51px 75px minmax(120px,1fr) minmax(70px,.6fr) minmax(142px,1.3fr)}
+  .tnLedger.card {--col-who:31px;--col-date:66px;--col-start:51px;--col-wait:45px;--col-depart:53px;--col-fare:78px;--col-place:120px;--col-method:70px;--col-memo:142px}
   .tnLedger .ledgerLabels button {font-size:14px}
 }
 @media(max-width:419px) {
-  .tnLedger.card {--sheet-width:594px;--sheet-cols:42px 53px 42px 37px 42px 65px minmax(111px,1fr) minmax(64px,.6fr) minmax(138px,1.3fr)}
+  .tnLedger.card {--col-who:26px;--col-date:60px;--col-start:42px;--col-wait:37px;--col-depart:46px;--col-fare:67px;--col-place:111px;--col-method:64px;--col-memo:138px}
   .tnLedger .ledgerLabels button {font-size:12px}
   .tnLedger .ledgerRide>.lr-fare {padding-right:3px}
 }
 @media(max-width:359px) {
-  .tnLedger.card {--sheet-width:573px;--sheet-cols:40px 50px 39px 35px 39px 62px minmax(108px,1fr) minmax(62px,.6fr) minmax(138px,1.3fr)}
-  .tnLedger .ledgerLabels i {font-size:9px}
+  .tnLedger.card {--col-who:25px;--col-date:59px;--col-start:39px;--col-wait:35px;--col-depart:43px;--col-fare:65px;--col-place:108px;--col-method:62px;--col-memo:138px}
   .tnLedger .ledgerRide>.lr-fare {padding-right:2px}
 }
 #panesTop .bsel {display:grid;grid-template-columns:minmax(0,1fr) minmax(62px,24%) auto;gap:6px}
