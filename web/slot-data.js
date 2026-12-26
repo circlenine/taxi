@@ -2,13 +2,13 @@
 // The frame has an opaque origin and no network, cookie or ledger access.
 ((w)=>{
  'use strict';
- const version='044';
- const size=105311658;
- const parts=["598e3fbed5d789e185878ef2d6f77e3b7a2652271b50c9a7e6d5663b10a8d8a8", "1f9c9f57d90a4d31ab6dabb8e03b3ef0cff798d4ed322e74aab2d7b1d83ddd78", "4adc1b36e3b642ce5609d67cc7c137b0235ebe1395c901e85fa476ced27a243f", "33d289f9a2b3bf676203b52c7165aedec7fe6e1a4ada8ba383acdb055377aee2", "e7acd4fc176b6b963d115ba436123edd81b389b1e829eafef5e45c4cd47fd3c6", "e7fc42d3979802befb3d79d96df69e7838f71785152e9b08ed79420a072bf391", "e83aeb7eca453fd6cd162622c9bd28026e4dcf73ddcafcb4e67110d6fbd00ae0"];
+ const version='045';
+ const size=105269713;
+ const parts=["d0bfa8fc42bfc8602d2cb101efe8868c8f7ff343e5b6756203a5ac42d2fa670d", "7e2abbec70026586853106835ec7f6cd2670a0896b5d91181a5f7a0c3483382d", "c733d5dee6d27b871466483a3349c632d74421c968a997549b70780efca75767", "a5f4117f971c11b41cdc849d429957fc793cdc31b06275eb01a0a86429ae3871", "1dade653492e31092a5bef038ce7b6a0bc1295775a3f4e6a30995b788bc6bf7f", "f647547bf396d79cd7852c5836c1ff9c68cfa4e8ea03baf52afe992d3cdf1838", "6f10f8e974b720a6dd4f151bc639f7470ea1639ef0df9a015e5977284aa6c8a4"];
  const piece=16777216;
  const hex=bytes=>Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,'0')).join('');
  async function verify(blob,progress=()=>{}){
-   if(!(blob instanceof Blob)||blob.size!==size)throw Error('大阪腐種 044 のファイルを選んでください。');
+   if(!(blob instanceof Blob)||blob.size!==size)throw Error('大阪腐種 045 のファイルを選んでください。');
    for(let i=0;i<parts.length;i++){
      const bytes=await blob.slice(i*piece,(i+1)*piece).arrayBuffer();
      if(hex(await crypto.subtle.digest('SHA-256',bytes))!==parts[i])throw Error('ファイルを確認できません。本人限定ページから再取得してください。');
@@ -37,6 +37,7 @@
    };
    try{
      const old=await run(key,'get');
+     if(mode==='probe')return !!old;
      if(mode==='read'){
        if(!old)return null;
        const chunks=[];
@@ -73,9 +74,9 @@
        return indexed(key,mode)
      }
      handle=await root.getFileHandle(name,{create:mode==='write'});
-     if(mode==='read'){
+     if(mode==='read'||mode==='probe'){
        const file=await handle.getFile();
-       if(file.size===size)return file
+       if(file.size===size)return mode==='probe'?true:file
      }
    }catch(e){if(e.name==='QuotaExceededError')throw e}
    if(mode==='write'&&handle?.createWritable){
@@ -158,6 +159,11 @@
        if(m.kind==='boot'&&!files.size)boot(m).catch(()=>send({kind:'error'}));
        if(m.kind==='permission'){queries.get(m.id)?.({state:m.state});queries.delete(m.id)}
        if(m.kind==='geo')watches.get(m.id)?.[m.error?'fail':'ok']?.(m.error?{code:m.error}:m.position);
+       if(m.kind==='wearAndDrive'&&started&&document.body.dataset.room33==='1'){
+         const save=byId('rooms33')?.querySelector('button[data-action="cruise"]');
+         if(save?.disabled)send({kind:'fitting'});
+         else save?.click()
+       }
        if(m.kind==='view'&&started&&[0,1,2,3,4].includes(m.room))byId('modes33').children[m.room]?.click();
        if(m.kind==='ping')report();
        if(m.kind==='zoom'&&started){
@@ -173,7 +179,15 @@
  const rules="default-src 'none'; img-src blob: data:; media-src blob:; font-src blob:; script-src 'unsafe-inline' blob:; worker-src blob:; style-src 'unsafe-inline'; connect-src blob:; form-action 'none'; base-uri 'none'; frame-src 'none'";
  const frameSource='<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="'+rules+'"><script>('+player.toString()+')()<\/script>';
  const allowed=k=>typeof k==='string'&&/^(tn\.ng\.private\.v[69]|bg\.kaito\.head\.v1|bg\.story21\.[\w.-]{1,110})$/.test(k);
+ // Keep a consistent in-memory snapshot after a storage failure. Never merge
+ // a partial save with a different profile or with a newly reopened page.
+ let volatile=null;
  function start(frame,blob,key,onEvent){
+   if(volatile?.key!==key)volatile=null;
+   const progress=volatile?.progress||new Map();
+   function sessionOnly(){
+     volatile={key,progress};onEvent({kind:'volatile'})
+   }
    const channel=new MessageChannel(),port=channel.port1;
    const watchers=new Map();
    let begun=false,closed=false;
@@ -213,21 +227,26 @@
      if(closed||!m)return;
      if(m.kind==='init'&&!begun){
        begun=true;
-       try{
-         const values=[];
+       if(volatile?.key===key)sessionOnly();
+       else try{
          for(let i=0;i<localStorage.length;i++){
            const path=localStorage.key(i);
-           if(path?.startsWith(prefix)&&allowed(path.slice(prefix.length)))values.push([path.slice(prefix.length),localStorage.getItem(path)])
+           if(path?.startsWith(prefix)&&allowed(path.slice(prefix.length))){
+             const value=localStorage.getItem(path);
+             if(value!==null)progress.set(path.slice(prefix.length),value)
+           }
          }
-         send({kind:'boot',blob,values})
-       }catch{fail()}
+       }catch{sessionOnly()}
+       send({kind:'boot',blob,values:[...progress]})
      }
-     if(m.kind==='save'&&allowed(m.key)){
-       try{
+     if(begun&&m.kind==='save'&&allowed(m.key)){
+       if(m.value===null)progress.delete(m.key);
+       else if(typeof m.value==='string'&&m.value.length<=1500000)progress.set(m.key,m.value);
+       else return fail();
+       if(volatile?.key!==key)try{
          if(m.value===null)localStorage.removeItem(prefix+m.key);
-         else if(typeof m.value==='string'&&m.value.length<=1500000)localStorage.setItem(prefix+m.key,m.value);
-         else fail()
-       }catch{fail()}
+         else localStorage.setItem(prefix+m.key,m.value)
+       }catch{sessionOnly()}
      }
      if(m.kind==='permission'){
        let state='prompt';
@@ -237,7 +256,7 @@
      }
      if(m.kind==='watch')watch(m.id,m.parking===true);
      if(m.kind==='unwatch')clear(m.id);
-     if(['draw','expand','error'].includes(m.kind))onEvent(m)
+     if(['draw','expand','error','fitting'].includes(m.kind))onEvent(m)
    };
    frame.setAttribute('sandbox','allow-scripts allow-downloads');
    frame.setAttribute('allow','autoplay');

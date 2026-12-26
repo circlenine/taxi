@@ -31,3 +31,8 @@ body[data-hand=l] #tnRace .tn-slot-host .tn-play-slot{order:-1}
  #tnRace .tn-slot-host .tnrx-toolbar button{order:initial!important}
  #tnRace .tn-slot-note,#tnRace .tn-slot-setup{grid-column:1/-1}
 }
+#tnRace .tn-slot-progress{grid-column:1/-1;width:100%;border:0;border-radius:5px;height:7px;background:#473543;overflow:hidden;accent-color:#ff5575}
+#tnRace .tn-slot-progress::-webkit-progress-bar{background:#473543}
+#tnRace .tn-slot-progress::-webkit-progress-value{background:linear-gradient(90deg,#c12254,#ffcb74)}
+
+#tnRace .tn-slot-host[data-room="1"] .tn-slot-nav button[data-room="4"]{font-size:clamp(10px,3.05vw,13px);padding-inline:1px;white-space:nowrap}
