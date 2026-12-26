@@ -32,7 +32,8 @@
     act:(action,value)=>transact({action,value})
   };
   const event=()=>document.documentElement.classList.contains('tn-guiding');
-  const driveSettings=()=>({drivers:lineup(),userId:driver.id,openGarage,events:!funOff()});
+  const driveSettings=()=>({drivers:lineup(),userId:driver.id,openGarage,events:!funOff(),
+    slot:window.TNCarSlot?.offered(accountKey_('tn.slot'))?{key:accountKey_('tn.slot'),current:own}:null});
   function update(external=true){
     if(!saved || !own())return;
     if(drive)drive.update(driveSettings());
@@ -235,6 +236,10 @@
   }
   function paint(){
     sync().then(connect).catch(()=>{});
+  }
+  if(window.TNCarSlot && typeof requestRidePaint_==='function' && typeof liveRides_!=='undefined'){
+    requestRidePaint_=window.TNCarSlot.guard(requestRidePaint_,liveRides_,()=>tab==='in' &&
+      !!lane.querySelector('.tn-slot-frame,.tn-slot-setup:not([hidden]),.tn-play-slot[aria-busy=true]'));
   }
   const originalSync=syncRides_;
   syncRides_=async function(...args){

@@ -123,6 +123,7 @@
     const log=window.TNDriveLog?.open(),off=[],night=window.TNNightRoad.create();
     const road={me:{x:-.25,pos:0},course:{at:ambient,length:1800}};
     const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+    let cabinet;
     let w=0,h=0,playing=false,dead=false,frame=0,last=0,now=0,clock=0,next=3,act=null,replay=null;
     let sky=null,loading=null,src='',driver,others,pool=[],lastKind='',lastEvent='',until=0,leg='',shown='';
     function on(el,type,fn){el.addEventListener(type,fn);off.push(()=>el.removeEventListener(type,fn))}
@@ -206,7 +207,7 @@
       g.setTransform(canvas.width/w,0,0,canvas.height/h,0,0);draw();
     }
     function ui(){
-      const moving=!!log?.moving;
+      const moving=!!log?.moving;cabinet?.controls();
       const title=moving?'移動中は停止':playing?'再生を終了':'停車中に再生';
       if(title!==shown){shown=title;play.innerHTML=(moving?'':symbol(playing?'stop':'start'))+title}
       play.disabled=moving;play.setAttribute('aria-pressed',String(playing));
@@ -254,7 +255,7 @@
     }
     function start(trip){
       if(dead||document.hidden||log?.moving||document.documentElement.classList.contains('tn-guiding'))return;
-      if(playing)stop();
+      cabinet?.stop();if(playing)stop();
       replay=trip?timeline(trip):null;
       if(trip&&!replay)return;
       playing=true;next=now+2;clock=0;leg='';until=now+18+Math.random()*8;
@@ -265,6 +266,7 @@
     }
     function location(change){
       if(log?.moving||change==='external'){
+        cabinet?.stop();
         window.TNDriveMap?.close();
         if(playing)stop();
       }
@@ -272,7 +274,7 @@
     }
     function destroy(){
       if(dead)return;dead=true;
-      stop();window.TNDriveMap?.close();log?.disconnect();
+      cabinet?.destroy();stop();window.TNDriveMap?.close();log?.disconnect();
       off.forEach(fn=>fn());shell.remove();mounts.delete(host);
       if(loading)loading.onload=loading.onerror=null;
     }
@@ -283,10 +285,13 @@
       ui();draw();
     }
     function hidden(){if(document.hidden){stop();window.TNDriveMap?.close()}}
+    cabinet=window.TNCarSlot?.attach(shell,settings.slot,stop,()=>dead||!!log?.moving||
+      document.documentElement.matches('.tn-guiding,.tn-trip-open')||!!document.querySelector('dialog[open],.modal:not([hidden])'));
+    on(window,'pagehide',()=>cabinet?.stop());
     on(play,'click',()=>playing?stop():start());
-    on(garage,'click',()=>{stop();settings.openGarage?.()});
+    on(garage,'click',()=>{cabinet?.stop();stop();settings.openGarage?.()});
     on(route,'click',()=>{
-      stop();if(log.moving)return;
+      cabinet?.stop();stop();if(log.moving)return;
       window.TNDriveMap.open({enabled:log.enabled,trips:log.trips,problem:log.problem,moving:log.moving,
         toggle:on=>log.toggle(on),erase:()=>log.erase(),replay:start});
     });
@@ -298,10 +303,10 @@
       const ro=new ResizeObserver(resize);ro.observe(canvas);off.push(()=>ro.disconnect());
     }else on(window,'resize',resize);
     if(window.IntersectionObserver){
-      const io=new IntersectionObserver(entries=>{if(!entries[entries.length-1].isIntersecting&&playing)stop()});
+      const io=new IntersectionObserver(entries=>{if(!entries[entries.length-1].isIntersecting){cabinet?.offscreen();if(playing)stop()}});
       io.observe(canvas);off.push(()=>io.disconnect());
     }
-    const api={update,setPaused(v){if(v)stop()},refreshArea(){if(!dead&&!playing&&!log?.moving)picture()},destroy};
+    const api={update,setPaused(v){if(v){cabinet?.stop();stop()}},refreshArea(){if(!dead&&!playing&&!log?.moving)picture()},destroy};
     mounts.set(host,api);picture();resize();ui();return api;
   }
   window.TNFreeDrive={mount};
