@@ -14,7 +14,7 @@
   }
   html[data-tn-season="winter"] { --tn-decoration: none }
   /* 残雪は下部メニューの上枠のみ。中央の開閉ボタンは空ける。 */
-  html[data-tn-season="winter"]:not(.tn-guiding,.tn-trip-open) body:not(.hdrcl,.modalon):not(:has(dialog[open])) #taxiDock::before {
+  html[data-tn-season="winter"]:not(.tn-guiding,.tn-trip-open,[data-snow-off]) body:not(.hdrcl,.modalon):not(:has(dialog[open])) #taxiDock::before {
     display: block;
     inset: -6px 0 auto;
     width: 100%;
@@ -95,5 +95,31 @@
     right: auto;
     left: calc(50% + var(--gap-from-center));
     transform: scaleX(-1);
+  }
+}
+
+/* Only a few soft dots just above the menu. Keep the centre clear for notices. */
+@media screen and (prefers-reduced-motion: no-preference) {
+  html[data-snowfall]:not(.tn-guiding,.tn-trip-open) body:not(.hdrcl,.modalon):not(:has(dialog[open])) #taxiDock::after {
+    display: block;
+    pointer-events: none;
+    inset: -72px 0 auto;
+    width: 100%;
+    height: 68px;
+    transform: none;
+    mask-image: linear-gradient(transparent, #000 25%, #000 78%, transparent);
+    background:
+      radial-gradient(circle at 6% 16%, #e5f4ffbd .65px, transparent 1.7px),
+      radial-gradient(circle at 19% 64%, #f1faff99 .8px, transparent 1.6px),
+      radial-gradient(circle at 85% 36%, #d6ebff9c .55px, transparent 1.8px),
+      radial-gradient(circle at 95% 82%, #eff8ffb0 .8px, transparent 1.65px);
+    background-size: 100% 68px;
+    background-repeat: repeat-y;
+    animation: tn-soft-snow 9s linear infinite;
+  }
+  @keyframes tn-soft-snow {
+    0% {background-position: 0 0, 0 0, 0 0, 0 0}
+    50% {background-position: 6px 34px, -5px 68px, 5px 68px, -7px 34px}
+    100% {background-position: 0 68px, 0 136px, 0 136px, 0 68px}
   }
 }

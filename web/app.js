@@ -1511,6 +1511,7 @@ function bodyWire_(){
   document.body.addEventListener('change', function (e){
     const t = e.target;
     if (!t || !t.id) return;
+    if (t.id === 'setSnow') { window.TNSnow?.change(t.checked); return; }
     if (t.id === 'setTro') { troPopOffSet(!!t.checked); return; }
     /* おふざけ演出（街の寸景・映画・大当たり）を、まるごと切る（ご指示・2026/11/30） */
     if (t.id === 'setFun') { funOffSet(!t.checked); return; }
@@ -3416,6 +3417,9 @@ function paneSet(){
       (offTro ? ' checked' : '') + '>' +
       '<span><b>トロフィーの獲得通知を非表示</b>' +
       '<i>通知を非表示にしても、獲得したトロフィーは記録されます。</i></span></label>' +
+    '<label class="setrow"><input type="checkbox" id="setSnow"' +
+      (window.TNSnow?.enabled ? ' checked' : '') + '>' +
+      '<span><b>雪のエフェクト</b><i>冬は下部メニューの縁に雪が残り、現在の天気が雪のときだけ小雪が舞います。</i></span></label>' +
     '<label class="setrow"><input type="checkbox" id="setToc"' +
       (hid ? ' checked' : '') + '>' +
       '<span><b>目次を非表示</b><i>ページ右上の目次ボタンを隠します。</i></span></label>' +
@@ -4843,6 +4847,7 @@ function bannerWeatherHTML(){
     (bnWxState === 'error' ? '<button class="mini" type="button" data-wx-retry>再取得</button>' : '');
 }
 function refreshBannerWeather(){
+  window.TNSnow?.weather(bnWx, bnWxState);
   const row = document.querySelector('.bncard .bnwx');
   if (row) row.innerHTML = bannerWeatherHTML();
 }
