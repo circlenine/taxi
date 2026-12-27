@@ -1,18 +1,27 @@
-// A single clock for the picture, dialogue and reel stops. The public opener
-// has its own fictional cels, separate from the user's locally paired cast.
+// TA卍INOTE • Play the original night shift exposures, including when
+// the private story is unavailable or the browser declines inline video.
 ((w)=>{
 'use strict';
-const cast='kdsjpa',names=['カイト','ダイスケ','シュン','ジンキチ','ポンコツ','アナル'];
-const order=[4,0,2,5,3,1,5,2,3,1,0,4];
-const cuts=['91','61','k0','60','91','x0','k0','61','x1','60','91','60'];
-const parts=['60','61','62','x0','x1','x2'];
+const cast='kdsjpa';
+const cuts=['x0','x1','x2','61','91','k0','60','vk0','D0','62','82'];
+// Index into the 040 reel. Cuts play forward. There is no reverse playback.
+const edits=[
+ [6,3,4,5],[3,4,6,5],[5,3,6,4],[8,4,6,3],[4,8,3,5],[8,6,3,4],
+ [6,3,4,5],[8,4,6,3],[4,8,3,6],[9,3,6,4],[4,6,3,9],[9,6,3,5],
+ [5,6,3,4],[6,5,3,4],[5,3,4,6],[3,6,4,5],[6,3,4,5],[5,6,3,4],
+ [6,3,5,4],[5,7,6,3],[6,5,3,7],[7,5,6,3],[5,6,3,4],[4,5,6,3],
+ [0,1,2,3,4,5,6],[4,3,6,5],[5,4,6,3],[3,4,5,6],[4,5,6,3],[6,3,4,5],
+ [4,3,6,5],[5,4,6,3],[3,4,5,6],[6,3,4,5],[5,4,6,3],[6,5,3,4]
+];
+const rush=[0,1,2,3,4,5,6,7,3,0,1,2,9,6,3,10,4,0,1,2,6,5,3,9];
 function mount(root){
  const screen=root.querySelector('.np-film'),c=screen.getContext('2d');
  if(!c)return;
- const cache=new Map();
- let alive=true,playing=false,t=0,b=0,prev=-1,video,selected,at=0,phase='',seen=false,closeup=false;
- const still=w.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
- const bitmap=key=>{
+ const cache=new Map(),W=960,H=416;
+ let alive=true,playing=false,t=0,b=0,at=-1,phase='',now=0,stamp=0,raf=0;
+ let active=null,bonus=null,mode='',lastFrame=-1;
+ const calm=w.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+ function bitmap(key){
    if(!cache.has(key)){
      const im=new Image();cache.set(key,im);
      im.onload=()=>{if(alive){if(key==='crew')art.TNReels.legend(root);paint()}};
@@ -20,96 +29,126 @@ function mount(root){
    }
    const im=cache.get(key);
    return im.naturalWidth>0&&im.naturalHeight>0?im:null
- };
- function face(ctx,im,n,x,y,size){
-   const s=im.naturalWidth/3;
-   ctx.drawImage(im,n%3*s,Math.floor(n/3)*s,s,s,x,y,size,size)
  }
  const art={TNReelFoil:w.TNReelFoil,onReelArtReady(){if(alive)art.TNReels.legend(root)},Cast39:{
    available:()=>!root.classList.contains('np-pending')&&!!bitmap('crew'),warm:()=>{if(!root.classList.contains('np-pending'))bitmap('crew')},
-   draw(ctx,id,x,y){face(ctx,bitmap('crew'),cast.indexOf(id),x-52,y-46,103)}
+   draw(ctx,id,x,y){
+     const im=bitmap('crew'),s=im.naturalWidth/3,n=cast.indexOf(id);
+     ctx.drawImage(im,n%3*s,Math.floor(n/3)*s,s,s,x-52,y-46,103,103)
+   }
  }};
  w.TNReelArt(art);art.TNReels.legend(root);
- function portrait(n){
-   if(root.classList.contains('np-pending'))return;
-   const im=bitmap('cast');if(!im)return;
-   c.save();
-   const x=545,edge=art.TNReels.marks[n].hi;
-   c.beginPath();c.moveTo(x+94,0);c.lineTo(960,0);c.lineTo(960,320);c.lineTo(x,320);c.closePath();
-   c.clip();face(c,im,n,x-1,-22,420);
-   const shade=c.createLinearGradient(x,0,x+245,0);
-   shade.addColorStop(0,'#090414db');shade.addColorStop(1,'#09041400');c.fillStyle=shade;c.fillRect(x,0,246,320);
-   c.beginPath();c.moveTo(x+94,0);c.lineTo(x,320);c.strokeStyle=edge;c.lineWidth=6;c.shadowBlur=14;c.shadowColor=edge;c.stroke();
-   c.restore()
+ // Attach muted players in the visible viewport. A failed, stale, or seeking
+ // player never holds the last frame: use the same cut from the old atlases.
+ function movie(file){
+   const v=document.createElement('video');
+   if(typeof v.play!=='function')return null;
+   v.defaultMuted=v.muted=v.playsInline=true;v.preload='auto';
+   v.setAttribute('playsinline','');v.setAttribute('muted','');
+   v.setAttribute('aria-hidden','true');v.disablePictureInPicture=true;
+   v.className='np-source';v.src='film/'+file+'.mp4';
+   screen.parentNode.append(v);
+   return {v,last:-1,since:0,seek:-1,attempt:-1,pending:false}
  }
- function syncMovie(){
-   if(!video)return;
-   if(!playing||phase!=='bonus'||b>=10.8){if(!video.paused)video.pause();return}
-   if(video.paused&&!video.ended&&!seen){seen=true;video.play()?.catch(()=>{})}
+ function pause(p){if(p&&!p.v.paused)p.v.pause()}
+ function start(p){
+   if(!p||!playing||p.pending||!p.v.paused||p.v.error||now-p.attempt<.75)return;
+   p.attempt=now;p.pending=true;
+   const done=()=>{p.pending=false;if(!alive||p!==active||!playing)pause(p)};
+   try{Promise.resolve(p.v.play()).then(done,done)}catch{done()}
  }
- function vault(){
-   if(!video&&!still){
-     video=document.createElement('video');video.muted=true;video.playsInline=true;video.preload='auto';
-     video.src='film/ride.mp4';syncMovie()
+ function select(jack){
+   if(!playing)return;
+   if(jack&&!bonus)bonus=movie('ride');
+   const next=jack?bonus:null;
+   if(active!==next){pause(active);active=next;if(next)next.attempt=-1}
+ }
+ function cover(im,x,y,width,height){
+   const s=Math.min(width/W,height/H),sw=W*s,sh=H*s;
+   c.drawImage(im,x+(width-sw)/2,y+(height-sh)/2,sw,sh,0,0,W,H)
+ }
+ function readVideo(target){
+   const p=active;if(!p)return false;
+   const v=p.v;
+   if(v.error)return false;
+   if(v.readyState>=1&&!v.seeking&&Math.abs(v.currentTime-target)>.16&&now-p.seek>.23){
+     try{v.currentTime=target;p.seek=now;p.last=-1}catch{}
    }
-   if(video&&video.readyState>=2&&video.currentTime>.02&&Math.abs(b-video.currentTime)<.45){
-     c.drawImage(video,0,video.videoHeight/6,video.videoWidth,video.videoHeight*2/3,0,0,960,320);return true
-   }
-   const im=bitmap('vault');if(!im)return false;
-   const n=Math.min(107,Math.floor(b*10)),sw=im.naturalWidth/9,sh=im.naturalHeight/12;
-   c.drawImage(im,n%9*sw,Math.floor(n/9)*sh+sh/6,sw,sh*2/3,0,0,960,320);
+   start(p);
+   if(v.seeking||v.readyState<2||!v.videoWidth||!v.videoHeight||v.paused)return false;
+   const s=v.currentTime;
+   if(s!==p.last){p.last=s;p.since=now}
+   if(now-p.since>.105||Math.abs(s-target)>.12)return false;
+   try{cover(v,0,0,v.videoWidth,v.videoHeight);return true}catch{return false}
+ }
+ function atlas(jack,index,local){
+   const key=jack?'vault':cuts[index],im=bitmap(key);
+   if(!im)return false;
+   const cols=jack?9:4,rows=jack?12:2;
+   const n=jack?Math.min(107,Math.floor(local*10)):Math.min(7,Math.floor(local*8));
+   const sw=im.naturalWidth/cols,sh=im.naturalHeight/rows;
+   cover(im,n%cols*sw,Math.floor(n/cols)*sh,sw,sh);
    return true
  }
- function take(id,s){
-   const im=bitmap(id);if(!im)return;
-   const f=Math.floor(s*5)%14,n=f>7?14-f:f,sw=im.naturalWidth/4,sh=im.naturalHeight/2;
-   const height=sw/3;
-   c.drawImage(im,n%4*sw,Math.floor(n/4)*sh+(sh-height)/2,sw,height,0,0,960,320)
- }
  function paint(){
-   if(!alive||prev<0)return;
-   const award=phase==='bonus'||phase==='finale';
-   const cut=award?Math.max(0,Math.floor((b-10.8)/3.6))%12:0;
-   const faceIndex=award?(cut%2&&phase==='bonus'?order[(cut-1)/2]:-1):selected;
-   if(closeup!==(faceIndex>=0)){
-     closeup=faceIndex>=0;
-     screen.classList.toggle('np-portrait',closeup)
+   if(!alive||at<0)return;
+   const prize=phase==='bonus'||phase==='finale',jack=phase==='bonus'&&b<10.8;
+   const list=prize?rush:edits[at];
+   const elapsed=prize?Math.max(0,b-10.8):t,step=Math.floor(elapsed);
+   const index=list[step%list.length],local=elapsed-step;
+   if(playing){
+     select(jack);
+     bitmap(jack?'vault':cuts[index]);
+     if(jack)bitmap(cuts[0]);
+     bitmap(cuts[list[(step+1)%list.length]]);
    }
-   c.clearRect(0,0,960,320);
-   const time=still?0:t;
-   if(award){
-     if(b<10.8&&phase==='bonus'&&vault())return;
-     take(cut===10?'vk0':parts[cut%6],time);
-     w.TNFilmFX.draw(c,960,320,time,at,phase,b);
-     if(faceIndex>=0)portrait(faceIndex);
-     return
+   let layer=jack&&readVideo(b)?'video':atlas(jack,index,jack?b:local)?'frames':'';
+   // During a slow request use the first decoded moving shot, never a poster.
+   if(!layer){
+     for(const [id,key] of cuts.entries()){
+       if(cache.get(key)?.naturalWidth>0&&atlas(false,id,local)){layer='frames';break}
+     }
    }
-   if(at>=24){
-     take(at===25&&time>1.6?'62':cuts[at-24],time);
-     if(phase==='reach'||phase==='hot')w.TNFilmFX.draw(c,960,320,time,3,phase,0);
-   }else {
-     if(at===3||at===5)take('D0',time);
-     if(at===12)take('k0',time);
-     w.TNFilmFX.draw(c,960,320,time,at,phase,0)
-   }
-   if(selected>=0)portrait(selected);
+   if(!layer)return;
+   if(screen.dataset&&mode!==layer){mode=screen.dataset.source=layer}
+   if(!calm&&!jack&&w.TNFilmFX?.exposure)w.TNFilmFX.exposure(c,W,H,now,at,phase,index);
  }
+ function step(dt){
+   now+=dt;t+=dt;
+   if(phase==='bonus'||phase==='finale')b+=dt
+ }
+ function animate(ms){
+   raf=0;
+   if(!alive||!playing)return;
+   if(stamp)step(Math.min(.25,Math.max(0,(ms-stamp)*.001)));
+   stamp=ms;
+   const n=Math.floor(now*(phase==='bonus'&&b<10.8?60:30));
+   if(n!==lastFrame){paint();lastFrame=n}
+   raf=w.requestAnimationFrame(animate)
+ }
+ function wake(){if(active){active.attempt=-1;start(active)}}
+ root.addEventListener?.('pointerdown',wake,{passive:true});
  return {
    refresh(){art.TNReels.legend(root);paint()},
    frame(chapter,who,status,dt,remaining){
-     if(chapter!==prev){t=0;prev=at=chapter}
-     selected=names.indexOf(who);
-     if(phase!==status&&status==='bonus'){
-       b=remaining===30?0:1.6+(30-remaining)*1.84;seen=false;
-       if(video)video.currentTime=0
-     }
-     phase=status;t+=dt;if(phase==='bonus')b+=dt;
-     syncMovie();paint()
+     const change=at!==chapter||phase!==status;
+     if(at!==chapter){at=chapter;t=0}
+     if(phase!==status&&status==='bonus')b=remaining===30?0:1.6+(30-remaining)*1.84;
+     phase=status;
+     if(!w.requestAnimationFrame){step(dt);paint()}
+     else if(change||!dt)paint()
    },
-   run(value){playing=value;if(!value)seen=false;syncMovie()},
+   run(on){
+     if(on===playing||!alive)return;
+     playing=on;stamp=0;
+     if(!playing){if(raf)w.cancelAnimationFrame(raf);raf=0;pause(active);return}
+     paint();wake();
+     if(w.requestAnimationFrame)raf=w.requestAnimationFrame(animate)
+   },
    destroy(){
-     alive=false;playing=false;syncMovie();
-     if(video){video.removeAttribute('src');video.load()}
+     alive=playing=false;if(raf)w.cancelAnimationFrame(raf);
+     root.removeEventListener?.('pointerdown',wake);
+     for(const p of [bonus])if(p){pause(p);p.v.removeAttribute('src');p.v.load();p.v.remove()}
      for(const im of cache.values())im.onload=null;
      cache.clear()
    }

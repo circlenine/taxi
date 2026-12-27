@@ -57,19 +57,40 @@ test('first decode updates all 36 strip symbols and 6 previews once, without pol
   film.destroy();
 });
 
-test('the camera follows the speaker even in one chapter and recenters on scenery',()=>{
-  const {w,root,images,classes,screen}=fixture();
+test('all 36 chapters show moving exposures without a fixed portrait, including reduced motion',()=>{
+  const {w,root,images,screen}=fixture();
+  w.matchMedia=()=>({matches:true});
   const film=w.TNFilm.mount(root);
-  film.frame(1,'ポンコツ','',0,0);
-  images.get('film/cast.webp').load();
-  for(const [i,name] of ['カイト','ダイスケ','シュン','ジンキチ','ポンコツ','アナル'].entries()){
-    film.frame(1,name,'',.04,0);
-    assert.ok(classes.has('np-portrait'));
-    assert.deepEqual(screen.draws.at(-1).slice(1,5),[i%3*512,Math.floor(i/3)*512,512,512]);
+  film.run(true);
+  const load=()=>{for(const [url,image] of images)if(url.startsWith('film/')&&!image.naturalWidth)image.load()};
+  for(let n=0;n<36;n++){
+    const frames=new Set();
+    for(let i=0;i<25;i++){
+      film.frame(n,'ポンコツ','',.04,0);load();
+      const [im,x,y]=screen.draws.at(-1);
+      frames.add([im.url,x,y].join());
+    }
+    assert(frames.size>=7,'scene '+n);
   }
-  film.frame(1,'乗客','',.04,0);
-  assert.ok(!classes.has('np-portrait'));
-  film.destroy();
+  assert(!images.has('film/cast.webp'));
+  assert.equal(screen.dataset.source,'frames');
+  film.destroy()
+});
+
+test('when video playback is unavailable, bonus and final use the original moving strips',()=>{
+  const {w,root,images,screen}=fixture();
+  const film=w.TNFilm.mount(root);film.run(true);
+  const exposures=new Set();
+  for(let i=0;i<1440;i++){
+    film.frame(24,'カイト',i<1410?'bonus':'finale',.04,30);
+    for(const [url,im] of images)if(url.startsWith('film/')&&!im.naturalWidth)im.load();
+    const [im,x,y]=screen.draws.at(-1);
+    exposures.add([im.url,x,y].join());
+    if(i<260)assert.equal(im.url,'film/vault.webp');
+    if(i>280)assert.notEqual(im.url,'film/vault.webp');
+  }
+  assert(exposures.size>166);
+  film.destroy()
 });
 
 test('only one retry runs per local guide, and it ends on dismissal',()=>{

@@ -1,4 +1,11 @@
 /* TAXINOTE — original reel artwork. The caller controls all three strip positions and the outcome. */
+// Both local editions use one pay window. The art has a different natural
+// aspect in each edition, so fit the full sprite before spacing its neighbours.
+window.TNReelLayout=function reelLayout(rw,h,aspect){
+ const width=Math.min(rw*.985,h*.82*aspect),height=width/aspect;
+ const step=Math.max(h*.63,height+h*.045);
+ return {width,height,step,edge:(h-height)/2-h*.022}
+};
 window.TNReelArt=function reelArt(root){
 'use strict';
 const TAU=Math.PI*2,ink='#100d1b',gold=['#fff4b0','#ffb627','#8d3b01','#ffe367','#fff9d2','#e38807','#723202'],steel=['#eeeefa','#aebed7','#4e5d7a','#f7feff','#8090ad','#333d58','#c4d6ec'];
@@ -280,7 +287,7 @@ function cabinet(ctx,w,h,car,rw,gutter,gap){
 }
 // The brake controller is the only clock for the three lamps. Shade the
 // shoulders of each stopped drum, never its payline or a spinning neighbor.
-function witness(c,h,gutter,gap,rw,m){
+function witness(c,h,gutter,gap,rw,m,edge){
  if(!m||m.phase==='blackout'||!['spin','brake'].includes(m.phase))return;
  const n=m.landed,signal=root.Night23?.signal(m.plan)||0;
  const pair=n===2&&root.Night23?.reach(m),age=m.landAge;
@@ -301,11 +308,11 @@ function witness(c,h,gutter,gap,rw,m){
   const dim=stop&&(pair||signal);
   if(dim){
    c.globalAlpha=.47*Math.min(1,latest?age/.09:1);
-   rect(c,x,0,rw,h*.33,'#0d071c');rect(c,x,h*.67,rw,h*.33,'#0d071c')
+   rect(c,x,0,rw,edge,'#0d071c');rect(c,x,h-edge,rw,edge,'#0d071c')
   }
   c.globalAlpha=glow;
   c.shadowBlur=.041*h;c.shadowColor=tint;
-  const y1=h*(.33-pulse*.025),y2=h-y1;
+  const y1=edge-pulse*.018*h,y2=h-y1;
   for(const y of [y1,y2]){
    const R=rw*(.1+.39*glow);
    rect(c,x+rw/2-R,y-.009*h,2*R,.018*h,tint);
@@ -325,7 +332,7 @@ function draw(ctx,w,h,t,mode,offsets,spinning,win,m){
  if(rw<2)return;
  cabinet(ctx,w,h,car,rw,gutter,gap);
  ctx.save();ctx.drawImage(casePlate,0,0,w,h);ctx.imageSmoothingEnabled=true;
- const step=h*.336;
+ const {width,height,step,edge}=window.TNReelLayout(rw,h,464/192);
  for(let j=0;j<3;j++){
  const p=Number.isFinite(offsets[j])?offsets[j]:0,x=gutter+j*(rw+gap),run=spinning&&spinning[j]?1:0;
  ctx.save();ctx.beginPath();ctx.rect(x,h*.032,rw,h*.936);ctx.clip();
@@ -338,19 +345,19 @@ function draw(ctx,w,h,t,mode,offsets,spinning,win,m){
  }
  for(let k=Math.floor(p)-1;k<=Math.ceil(p)+1;k++){
  const rel=k-p;
- if(Math.abs(rel)>1.95)continue;
- const center=h*.50+rel*step*(1-.036*rel*rel),a=1-Math.min(.36,.10*rel*rel);
- const wd=Math.min(rw*.983,step*2.31)*(1-.036*rel*rel),ht=wd*(192/464)*a;
+ const center=h*.50+rel*step,scale=1-.036*rel*rel;
+ const wd=width*scale,ht=height*scale;
+ if(Math.abs(center-h*.5)>(h*.936+ht)*.5)continue;
  const sprite=icon(ctx,mode,root.NG.symbolAt(j,k))[run];
  ctx.drawImage(sprite,x+(rw-wd)/2,center-ht*.50,wd,ht)
  }
  ctx.restore()
  }
  ctx.drawImage(glass,0,0,w,h);
- witness(ctx,h,gutter,gap,rw,m);
+ witness(ctx,h,gutter,gap,rw,m,edge);
  if(win>0){
  ctx.globalAlpha=Math.min(1,win)*(.79+.19*Math.cos(t*6));
- const laser=win===2?'#65dafb':win===3?'#ff536d':'#ffd94a',y=h*.333;
+ const laser=win===2?'#65dafb':win===3?'#ff536d':'#ffd94a',y=edge;
  ctx.shadowColor=laser;ctx.shadowBlur=.035*h;
  box(ctx,gutter*.44,y,w-gutter*.88,h-2*y,.034*h,null,laser,.014*h);
  ctx.shadowBlur=0;box(ctx,gutter*.44,y,w-gutter*.88,h-2*y,.034*h,null,'#fffee8',.005*h);

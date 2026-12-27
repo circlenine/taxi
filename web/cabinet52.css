@@ -37,12 +37,17 @@
   aspect-ratio:auto;
   container:tn-cinema / size;
 }
-/* The right-hand portrait is part of the picture. Crop the empty backdrop
-   on narrow screens and retain the full film when the phone is sideways. */
-#tnRace .np .np-film{
-  object-fit:cover;
-}
-#tnRace .np .np-film.np-portrait{object-position:right center}
+/* Keep the authored film field centered inside the fixed record pane. */
+#tnRace .np .np-film{object-fit:cover;object-position:center}
+#tnRace .np .np-source{position:absolute;inset:0;width:100%;height:100%;z-index:-3;object-fit:cover;pointer-events:none}
+#tnRace .np .np-scene:before{background:linear-gradient(180deg,#05050ab0,transparent 29%,transparent 70%,#030208de)}
+#tnRace .np .np-copy{inset:0 0 auto;display:flex;align-items:center;gap:2%;padding:1.9% 3% 0;line-height:1.2;text-shadow:0 1px 4px #000}
+#tnRace .np .np-copy h2{font-size:clamp(14px,5cqw,22px);letter-spacing:.01em}
+#tnRace .np .np-copy .np-chapter,#tnRace .np .np-copy .np-where{margin:0;font-size:clamp(9px,2.85cqw,13px)}
+#tnRace .np .np-copy .np-where{margin-left:auto}
+#tnRace .np .np-flash:not(.rush){top:37%;right:4%}
+#tnRace .np .np-flash.rush{left:0;right:0;top:auto;bottom:0;max-width:100%;width:100%;white-space:pre-line;font-size:clamp(13px,4.5cqw,20px);padding:1.5% 0;line-height:1.15;background:linear-gradient(0deg,#100617f0,transparent);border:0}
+#tnRace .np .np-line{background:linear-gradient(transparent,#05030cf0);text-shadow:0 1px 3px black,1px 1px 4px black}
 @container tn-cinema (min-aspect-ratio:3/1){
   #tnRace .np .np-film{object-fit:contain}
 }
@@ -134,3 +139,5 @@ body[data-hand=l] #tnRace .tnrx.tn-slot-host .tnrx-toolbar,
 #tnRace .tnrx.tn-slot-host .tn-slot-nav{grid-template-rows:1fr!important}
 #tnRace .tnrx.tn-slot-host .tnrx-toolbar button{min-height:40px}
 #tnRace .tnrx[data-room="4"] .tn-slot-note{visibility:hidden}
+#tnRace .tnrx .tn-slot-note:has(.tn-retry-040){display:flex;align-items:center;justify-content:center;gap:8px}
+#tnRace .tn-slot-note .tn-retry-040{font:inherit;font-weight:700;color:#ffdda8;padding:3px 8px;border:1px solid #866340;border-radius:6px;background:#261b19;min-height:28px}

@@ -10,6 +10,26 @@
  const pairing='tn.slot.pair.'+edition;
  let installer=null,source=null,checking=false,pairedKey=null;
  let signed=null;
+ // A login redirect may interrupt WebCrypto after the URL is cleaned.
+ // This short-lived candidate cannot start a connection: revalidate it on
+ // every page, and persist to the owner only after signature verification.
+ const interrupted=pairing+'.candidate';
+ function stagePair(raw){
+   try{
+     if(raw.length>1024)return;
+     const [url,sig]=JSON.parse(raw),u=new URL(url);
+     if(!/^https:$/.test(u.protocol)||u.username||u.password||u.hash||
+       !/^\?slot=\d{3}$/.test(u.search)||!/^[-A-Za-z0-9+/]{86}==$/.test(sig))return;
+     w.sessionStorage.setItem(interrupted,JSON.stringify([Date.now(),raw]))
+   }catch{}
+ }
+ function pendingPair(){
+   try{
+     const [at,raw]=JSON.parse(w.sessionStorage.getItem(interrupted));
+     if(typeof raw==='string'&&Date.now()>=at&&Date.now()-at<600000)return raw;
+     w.sessionStorage.removeItem(interrupted)
+   }catch{}
+ }
  const remembered=key=>key+'/source.'+edition;
  function storedSource(key){
    try{return w.localStorage.getItem(remembered(key))}catch{return null}
@@ -45,14 +65,15 @@
        here.hash='';
        w.history.replaceState(w.history.state,'',here.href);
        raw=decodeURIComponent(value);
-       try{w.sessionStorage.removeItem(pairing);w.sessionStorage.removeItem(pairing+'.account')}catch{}
+       try{w.sessionStorage.removeItem(pairing);w.sessionStorage.removeItem(pairing+'.account');w.sessionStorage.removeItem(interrupted);stagePair(raw)}catch{}
      }else{
-       raw=w.sessionStorage.getItem(pairing);
+       raw=w.sessionStorage.getItem(pairing)||pendingPair();
        pairedKey=w.sessionStorage.getItem(pairing+'.account')||null
      }
      if(!raw)return;
      checking=true;
      return authenticate(raw).then(result=>{
+       try{w.sessionStorage.removeItem(interrupted)}catch{}
        if(!result)return;
        installer=result.address;source=result.origin;signed=raw;
        try{w.sessionStorage.setItem(pairing,raw)}catch{}
@@ -135,6 +156,8 @@
    const nav=el('div','tnrx-toolbar tn-slot-nav'),note=el('div','tn-slot-note'),setup=el('div','tn-slot-setup');
    nav.hidden=note.hidden=setup.hidden=true;
    note.setAttribute('role','status');
+   const reconnect=el('button','tn-retry-040','040に再接続');
+   reconnect.onclick=()=>retry();
    const install=el('button','tn-slot-get','再接続');
    const wind=w.TNWindshield?.mount(stage,shell);
    const meter=el('progress','tn-slot-progress');meter.max=100;meter.hidden=true;
@@ -143,7 +166,9 @@
    setup.append(cancel,meter,install);
    bar.append(open);shell.append(nav,note,setup);shell.classList.add('tn-slot-host');
    function status(text='',state='loading'){
+     reconnect.remove();
      note.textContent=text;note.hidden=!text;
+     if(session?.ready&&!session.current&&paired())note.append(reconnect);
      phase(session?.ready?'active':state,text)
    }
    function post(kind,fields){
@@ -200,7 +225,7 @@
        if(session===s)showSetup('ゲームを開けません。空き容量を確認して再度お試しください。')
      }
      function announce(){
-       status([previous===blob?'040版に未接続 · 保存済みの版を表示中':'',temporary?'一時利用中 · 次回は再読み込みします':'',
+       status([previous===blob?'040未接続・保存版を再生中':'',temporary?'一時利用中 · 次回は再読み込みします':'',
          s.volatile?'進み具合はこのページを閉じると消えます。':'',s.volatile||temporary?'':s.check||''].filter(Boolean).join(' '))
      }
      function receive(m){
@@ -297,7 +322,7 @@
      if(!paired()){
        // No trusted source on this device. Stay on the playable introduction.
        closed=true;
-       return stop('本編未連携・序章を表示中',false,'idle')
+       return stop('本編未連携・序章を再生中',false,'idle')
      }
      const child=loader=el('iframe','tn-inline-source');
      child.hidden=true;child.title='ゲームデータの取得';
@@ -308,7 +333,7 @@
      status('この画面でゲームデータを確認しています…');
      const abort=()=>{
        if(child!==loader||connected||fallback())return;
-       release(false);status('本編の接続を確認できませんでした。','failed')
+       release(false);status('040未接続・序章を再生中','failed')
      };
      child.onerror=abort;
      if(!popup)abort();else deadline=setTimeout(abort,20000);
@@ -318,7 +343,7 @@
      if(!valid()||blocked())return stop();
      if(!document.hidden&&onscreen)return launch(blob);
      deferred=blob;setup.hidden=false;pending=true;
-     status('読み込みが終わりました。TAXINOTEに戻ると自動で始まります。');
+     status('読み込みが終わりました。TA卍INOTEに戻ると自動で始まります。');
      controls()
    }
    async function start(){
@@ -426,7 +451,7 @@
      }else if(kind==='failed'){
        if(fallback())return;
        release(false);
-       status(e.data.signIn?'本編の本人認証を確認できませんでした。':'本編の通信が途切れました。','failed')
+       status(e.data.signIn?'040 本人認証待ち・序章を再生中':'本編の通信が途切れました。','failed')
      }else if(kind==='pack'&&blob instanceof Blob){
        if(e.data.delta!==true)return add(blob,popup);
        if(!previous||previous.size!==data.reusableSize||blob.size!==data.deltaSize){
@@ -493,7 +518,7 @@
    function autostart(){wanted=onscreen=true;return resume()}
    function retry(){
      if(disposed||!onscreen||document.hidden||!valid()||blocked())return;
-     if(session?.ready)return;
+     if(session?.ready&&session.current)return;
      stop();closed=false;wanted=true;
      return resume()
    }

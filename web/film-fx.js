@@ -298,5 +298,24 @@ function draw(c,width,height,seconds,index,phase,bonusSeconds){
   }
  }finally{c.restore()}
 }
-root.TNFilmFX=Object.freeze({draw});
+// Only transparent atmospheric effects belong over the original exposures.
+function exposure(c,w,h,t,scene,phase,cut){
+ const award=phase==='bonus'||phase==='finale',hot=phase==='hot',red=phase==='reach';
+ c.save();
+ try{
+  c.scale(w/960,h/320);
+  if(scene>=19&&scene<24&&(cut===5||cut===7)&&!award){
+    firework(c,t,515,107,86,'#fff3bb',2.7);
+    firework(c,t+.82,747,82,57,'#ffacbc',2.4);
+  }else if(cut<3||cut===5||cut===6){
+    c.globalAlpha=.50;drizzle(c,t,false);c.globalAlpha=1
+  }
+  if(hot||red||award){
+    c.translate(488,150);
+    light(c,0,0,340,red?'255,29,51':'255,178,61',.13+.06*Math.sin(t*5));
+    sparks(c,t*1.3,!red,award?58:hot?38:22)
+  }
+ }finally{c.restore()}
+}
+root.TNFilmFX=Object.freeze({draw,exposure});
 })(window);

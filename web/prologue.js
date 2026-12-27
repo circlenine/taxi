@@ -54,10 +54,10 @@
    game.className='np';game.setAttribute('aria-label','大阪腐種　序章　赤い傘の忘れ物');
    const reelBadge=n=>'<canvas width="464" height="192" aria-hidden="true" data-reel="'+order[n]+'"></canvas>';
    const legend=names.map((name,i)=>'<div>'+reelBadge(i)+'<span>'+name+'</span><strong>'+prizes[i]+' pt</strong></div>').join('');
-   game.innerHTML='<div class="np-scene"><div class="np-art"></div><canvas class="np-film" width="960" height="320" aria-hidden="true"></canvas><div class="np-copy"><h2>大阪<span>腐</span>種</h2><div class="np-chapter">序章　赤い傘の忘れ物</div><div class="np-where"></div></div><div class="np-line"><b></b><span></span></div><div class="np-flash" hidden></div></div>'+
+   game.innerHTML='<div class="np-scene"><canvas class="np-film" width="960" height="416" aria-hidden="true"></canvas><div class="np-copy"><h2>大阪<span>腐</span>種</h2><div class="np-chapter">序章　赤い傘の忘れ物</div><div class="np-where"></div></div><div class="np-line"><b></b><span></span></div><div class="np-flash" hidden></div></div>'+
    '<div class="np-deck"><div class="np-count"><small>序章 pt</small><strong>0</strong></div><div class="np-reels" role="img" aria-label="リール"></div><div class="np-count"><small>WIN</small><strong>0</strong></div></div>'+
    '<div class="np-controls"><button type="button" class="np-mode">自動</button><button type="button" class="np-sound">音量 OFF</button><button type="button" class="np-action">一時停止</button><button class="np-how" type="button" aria-label="遊び方と本編の開き方" aria-expanded="false">？</button></div>'+
-   '<div class="np-guide" hidden><b>序章の配当表</b><div class="np-rates">'+legend+'</div><b>遊び方</b><p>中央に同じ図柄が３つ並ぶと当たり。７が揃うと30連に突入。NEXT！は次の回転で再びリーチになります。手動では「回す」の後、左・中・右の順で止めてください。リーチ中に右を押すと、演出の後で止まります。</p><p>序章のポイントはこの端末のゲーム専用です。乗車記録や本編のポイントには影響しません。</p><b>大阪腐種 046 本編</b><p>本編連携済みの方はこのままお待ちください。初めての方はチャットの本編連携リンクからTAXINOTEを開いてください。記録画面で約106 MBを自動取得し、準備ができると本編に切り替わります。</p></div>'+
+   '<div class="np-guide" hidden><b>序章の配当表</b><div class="np-rates">'+legend+'</div><b>遊び方</b><p>中央に同じ図柄が３つ並ぶと当たり。７が揃うと30連に突入。NEXT！は次の回転で再びリーチになります。手動では「回す」の後、左・中・右の順で止めてください。リーチ中に右を押すと、演出の後で止まります。</p><p>序章のポイントはこの端末のゲーム専用です。乗車記録や本編のポイントには影響しません。</p><b>大阪腐種 040 本編</b><p>本人連携が済むと、TA卍INOTEのこの枠で本編が始まります。初回は約99 MBを自動で読み込みます。未連携のときは序章が流れます。</p></div>'+
    '<div class="np-info" hidden><span role="status"></span><button hidden type="button">本編を開く</button></div>';
    host.append(game);
    const q=s=>game.querySelector(s);
@@ -99,13 +99,12 @@
    const speaker=()=>scenes[chapter][1]==='乗務員'?
      ['ポンコツ','カイト','ダイスケ','シュン','ジンキチ','アナル'][pair*2+(chapter<12?0:1)]:scenes[chapter][1];
    function renderLine(){
-     const [place,,line]=scenes[chapter],who=speaker(),page=chapter%12;
+     const [place,,line]=scenes[chapter],who=speaker();
      const title=chapter<12?'赤い傘の忘れ物':chapter<24?'父の見た花火':'青い手袋';
      game.classList.toggle('harbour',chapter>=12&&chapter<24);
      game.classList.toggle('rainy',chapter<3);
      game.setAttribute('aria-label','大阪腐種　序章　'+title);
      q('.np-chapter').textContent='序章　'+title;
-     q('.np-art').style.backgroundPosition='center '+(page<3?0:page<6?50:100)+'%';
      q('.np-where').textContent=place;
      q('.np-line b').textContent=who;q('.np-line span').textContent=line;
    }
@@ -229,7 +228,7 @@
    function sync(){
      const running=visible&&!help&&!paused&&!dead&&!blocked();
      game.classList.toggle('frozen',!running);
-     film?.run(running);if(!dead)paint();
+     film?.run(visible&&!help&&!dead&&!blocked()&&(!paused||!auto&&!bonus));if(!dead)paint();
      if(running&&clock===null)clock=setInterval(tick,40);
      if(!running&&clock!==null){clearInterval(clock);clock=null}
      if(!running||!audio)ac?.suspend().catch(()=>{});
@@ -270,8 +269,9 @@
      if(game.classList.contains('np-pending')!==(state==='loading')){
        game.classList.toggle('np-pending',state==='loading');film?.refresh()
      }
-     const label=state==='loading'?'本編を準備中'+(percent?'　'+percent[0]:''):text;
+     const label=state==='loading'?'040 本編を準備中'+(percent?'　'+percent[0]:''):text;
      if(q('.np-info span').textContent!==label)q('.np-info span').textContent=label;
+     if(canRetry)again.textContent=problem?'再接続':'本編を開く';
      if(again.hidden===!!canRetry)again.hidden=!canRetry;
      if(info.hidden===!!label)info.hidden=!label
    }

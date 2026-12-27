@@ -24,9 +24,11 @@
 .np .np-reels:before,.np .np-reels:after{content:"";position:absolute;top:calc(50% - 5px);left:-2px;z-index:1;border:5px solid transparent;border-left:7px solid #df1641;filter:drop-shadow(0 1px 1px black)}
 .np .np-reels:after{left:auto;right:-2px;transform:rotate(180deg)}
 .np .np-reels>div{flex:1;position:relative;overflow:hidden;min-width:0;border-radius:2px;background:linear-gradient(#3a3446,#aa9fa8 11%,#faf7ee 30%,#fff 51%,#e2e1e6 73%,#6b6272 95%,#272331);box-shadow:inset 0 0 7px #201928aa}
-.np .np-reels>div>div{height:864%;position:relative;top:14%}
+/* Each of the twelve stops occupies the entire window. The existing 1/12
+   translations now put one complete badge on the payline at rest. */
+.np .np-reels>div>div{height:1200%;position:relative;top:0}
 .np .np-reels span{height:calc(100% / 12);display:flex;align-items:center;justify-content:center}
-.np .np-reels span canvas{height:100%;width:99%;object-fit:contain;display:block;filter:drop-shadow(0 1px 1px #361a2a7a)}
+.np .np-reels span canvas{height:100%;width:100%;object-fit:contain;display:block;filter:drop-shadow(0 1px 1px #361a2a7a)}
 .np .rolling>div{animation:np-turn .22s linear infinite;filter:blur(2px)}
 .np .rolling:nth-child(2)>div{animation-duration:.19s}
 .np .rolling:nth-child(3)>div{animation-duration:.17s}

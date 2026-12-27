@@ -160,8 +160,33 @@
  }
  // This function runs entirely inside the sandbox. All file references resolve
  // to frame-owned Blob URLs which the browser releases on frame removal.
- function player(art,guide,foil){
+ function player(art,guide,foil,layout){
    'use strict';
+   // fitStage already measures the drums on resize. Match their bitmap to
+   // that rectangle even when only the reel strip, not the LCD, has resized.
+   function sizeDrums(source){
+     return source.replace('if(w!==lcd.width||height!==lcd.height){',
+       'const reelW=Math.round(w*954/1080),reelH=strip.width&&strip.height?Math.max(1,Math.round(reelW*strip.height/strip.width)):Math.round(w/3);\n'+
+       ' if(w!==lcd.width||height!==lcd.height||reelW!==reels.canvas.width||reelH!==reels.canvas.height){')
+       .replace('reels.canvas.width=Math.round(w*954/1080);reels.canvas.height=Math.round(w/3);',
+         'reels.canvas.width=reelW;reels.canvas.height=reelH;')
+   }
+   // The verified 040 build supplies the original 376 × 218 artwork, strip
+   // positions and brakes. Adjust only their projection and the payline lamps.
+   function fitClassic(source){
+     return source
+       .replace('const step=h*.336;', 'const {width,height,step,edge}=window.TNReelLayout(rw,h,376/218);')
+       .replace(/if\(Math\.abs\(rel\)>1\.95\)continue;[\s\S]*?(?=const sprite=icon\()/,
+         'const center=h*.50+rel*step,scale=1-.036*rel*rel;\n'+
+         ' const wd=width*scale,ht=height*scale;\n'+
+         ' if(Math.abs(center-h*.5)>(h*.936+ht)*.5)continue;\n ')
+       .replace('witness(c,h,gutter,gap,rw,m)', 'witness(c,h,gutter,gap,rw,m,edge)')
+       .replace('witness(ctx,h,gutter,gap,rw,m)', 'witness(ctx,h,gutter,gap,rw,m,edge)')
+       .replace('rect(c,x,0,rw,h*.33,', 'rect(c,x,0,rw,edge,')
+       .replace('rect(c,x,h*.67,rw,h*.33,', 'rect(c,x,h-edge,rw,edge,')
+       .replace('y1=h*(.33-pulse*.025)', 'y1=edge-pulse*.018*h')
+       .replace('y=h*.333;', 'y=edge;')
+   }
    addEventListener('message',function accept(e){
      if(e.source!==parent||e.data!=='game-device-44'||!e.ports[0])return;
      removeEventListener('message',accept);
@@ -227,14 +252,16 @@
        for(const [path,size] of JSON.parse(await blob.slice(8,end).text())){
          files.set(path,blob.slice(offset,offset+size,types[path.split('.').pop()]||'application/octet-stream'));offset+=size
        }
-       // Keep the verified distribution intact. The ledger supplies only the
-       // current renderer and matching legend, never faces or saved settings.
-       if(!classic&&art&&guide&&files.has('reels.js')&&files.has('game.js')){
+       // Adapt in-memory display scripts only, after the package has passed
+       // verification. Stored editions and the original symbols stay intact.
+       if(layout&&files.has('reels.js')&&files.has('game.js')){
+         window.TNReelLayout=layout;
          const source=await files.get('game.js').text();
-         const updated=guide(source);
-         if(updated!==source){
-           files.set('reels.js',new Blob(['(',art.toString(),')(window);'],{type:types.js}));
-           files.set('game.js',new Blob([updated],{type:types.js}))
+         const updated=classic?source:guide(source);
+         if(classic||updated!==source){
+           const render=classic?fitClassic(await files.get('reels.js').text()):'('+art.toString()+')(window);';
+           files.set('reels.js',new Blob([render],{type:types.js}));
+           files.set('game.js',new Blob([sizeDrums(updated)],{type:types.js}))
          }
        }
        const compactStyle='<style id="tn-cabinet-fixed">\n'+
@@ -294,7 +321,7 @@
    })
  }
  const rules="default-src 'none'; img-src blob: data:; media-src blob:; font-src blob:; script-src 'unsafe-inline' blob:; worker-src blob:; style-src 'unsafe-inline'; connect-src blob:; form-action 'none'; base-uri 'none'; frame-src 'none'";
- const skin=w.TNReelArt&&w.TNCastGuide?[w.TNReelArt.toString(),w.TNCastGuide.toString(),JSON.stringify(w.TNReelFoil||'')].join(','):'';
+ const skin=w.TNReelArt&&w.TNCastGuide&&w.TNReelLayout?[w.TNReelArt.toString(),w.TNCastGuide.toString(),JSON.stringify(w.TNReelFoil||''),w.TNReelLayout.toString()].join(','):'';
  const frameSource='<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="'+rules+'"><script>('+player.toString()+')('+skin+')<\/script>';
  const allowed=k=>typeof k==='string'&&/^(tn\.ng\.private\.v[69]|bg\.kaito\.head\.v1|bg\.story21\.[\w.-]{1,110})$/.test(k);
  // Keep a consistent in-memory snapshot after a storage failure. Never merge

@@ -616,7 +616,7 @@ test('clean install exposes only the prologue and never asks for a package',asyn
   const h=mount(null,false,true);
   await h.control.autostart();
   assert.equal(h.find('input'),undefined);
-  assert(h.setup.hidden);assert.deepEqual(h.phases.at(-1),['idle','本編未連携・序章を表示中']);
+  assert(h.setup.hidden);assert.deepEqual(h.phases.at(-1),['idle','本編未連携・序章を再生中']);
   assert.equal(h.popups.length,0);
   for(let i=0;i<10;i++)h.changed();
   await h.settle();
@@ -774,4 +774,36 @@ test('040 intro can appear before cabinet initialization and keeps navigation in
  assert.equal(nav.children[2].disabled,true);
  await draw(false);assert.equal(nav.children[2].disabled,false);assert.match(h.phases.at(-1)[1],/040　夜明けの晩餐/);
  h.control.destroy()
+});
+test('a login navigation can interrupt validation without losing or trusting the candidate',async()=>{
+ const {generateKeyPairSync,sign}=require('node:crypto');
+ const {publicKey,privateKey}=generateKeyPairSync('ec',{namedCurve:'prime256v1'});
+ const pub=publicKey.export({type:'spki',format:'der'}).toString('base64');
+ const endpoint='https://fixture.invalid/asset?slot=045';
+ const signature=sign('sha256',Buffer.from(endpoint),{key:privateKey,dsaEncoding:'ieee-p1363'}).toString('base64');
+ const code=shellScript.replace(/const issuer='[^']+';/,"const issuer='"+pub+"';")
+   .replace('w.TNCarSlot={attach,offered,guard}', 'w.TNCarSlot={ready,address:()=>installer}');
+ for(const valid of [true,false]){
+   const map=new Map(),sessionStorage={getItem:k=>map.get(k),setItem:(k,v)=>map.set(k,v),removeItem:k=>map.delete(k)};
+   function page(hash,crypto){
+     const location={href:'https://app.invalid/?slot=040'+hash};
+     const window={location,sessionStorage,history:{replaceState(_,x,url){location.href=url}}};
+     vm.runInNewContext(code,{window,URL,atob,crypto,TextEncoder});return window.TNCarSlot
+   }
+   const link=[endpoint,valid?signature:'A'.repeat(86)+'=='];
+   const away=page('#tn-pair='+encodeURIComponent(JSON.stringify(link)),{subtle:{importKey:()=>new Promise(()=>{})}});
+   assert.equal(away.address(),null);
+   const returned=page('',webcrypto);await returned.ready;
+   assert.equal(returned.address(),valid?endpoint:null);
+   assert.equal(map.has('tn.slot.pair.046.candidate'),false);
+ }
+});
+test('a verified but outdated game can reconnect without another tab',async()=>{
+ const h=mount(prior);await h.control.autostart();
+ h.message({kind:'ready'});h.message({kind:'failed',signIn:true});
+ await h.settle();h.find('iframe').emit('load');await h.ports[0].receive({kind:'init'});
+ await h.ports[0].receive({kind:'draw',room:0,fits:true,readyFaces:6});
+ await h.find('.tn-retry-040').click();assert.equal(h.popups.length,2);
+ h.message({kind:'ready'});h.message({kind:'pack',blob:sample});await h.settle();
+ assert(h.calls.includes('write'));assert.equal(h.ports.length,2);h.control.destroy()
 });
