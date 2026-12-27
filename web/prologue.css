@@ -72,3 +72,24 @@
   .np .np-action:before{display:none}
   .np .np-line{font-size:clamp(10px,3.9cqw,12px)}
 }
+/* Keep status on the right half, above the dialogue baseline. */
+.np .np-flash{max-width:48%;text-align:center;font-variant-numeric:tabular-nums}
+.np .np-flash.rush{top:12%;right:3%;width:46%;box-sizing:border-box;white-space:pre;transform:none;line-height:1.25;
+  font-size:clamp(14px,4.5cqw,23px);padding:1.5% 0;background:linear-gradient(100deg,transparent,#190f19cd 17%,#1e1018ca 83%,transparent);
+  border-block:1px solid;border-image:linear-gradient(90deg,transparent,#ffda85,transparent) 1}
+.np.bonus .np-deck,.np.finale .np-deck{background:radial-gradient(ellipse at center,#db9442,#662a2d 54%,#180f1d 90%)}
+.np.rainbow .np-deck,.np.finale .np-deck{border-image:linear-gradient(95deg,#ff426d,#ffc355,#fcfcc8,#7dffcb,#83cfff,#e285ff,#ff426d) 1;border-block-width:3px}
+.np.rainbow .np-scene,.np.finale .np-scene{box-shadow:inset 0 0 21px #fedf91}
+.np.rainbow .np-flash,.np.finale .np-flash{color:#fff6db;text-shadow:0 1px 3px #301709,0 0 8px #f66438}
+@media(prefers-reduced-motion:no-preference){
+  .np.reach .np-reels,.np.bonus .np-reels{animation:np-pulse .58s ease-in-out infinite alternate}
+  .np.rainbow .np-flash,.np.finale .np-flash{animation:np-prize .44s ease-out both}
+  .np.frozen .np-reels{animation-play-state:paused}
+  .np.frozen .np-flash{animation:none}
+  @keyframes np-pulse{from{box-shadow:0 0 4px #ea1748}to{box-shadow:0 0 16px #ffba56}}
+  @keyframes np-prize{from{opacity:0;transform:scale(.82)}to{opacity:1;transform:scale(1)}}
+}
+@media(prefers-reduced-motion:reduce){
+  .np .rolling>div{visibility:hidden}
+  .np .rolling:after{content:"•••";display:grid;height:100%;place-items:center;color:#713b56;position:absolute;inset:0;letter-spacing:.12em}
+}

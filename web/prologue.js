@@ -5,11 +5,11 @@
    ['北新地　午前５時','赤い傘の客','「中之島の公会堂まで」'],
    ['北新地　午前５時','乗務員','「正面玄関でいいですか？」'],
    ['淀屋橋　橋のたもと','赤い傘の客','「はい。娘が待ってるんです」'],
-   ['中之島　降車後','乗務員','「後ろの席に封筒が……」'],
+   ['中之島　降車後','乗務員','「後ろの席に、封筒と鍵が……」'],
    ['中之島　降車後','封筒の表書き','「初舞台を迎える娘へ」'],
-   ['中之島　降車後','乗務員','「あの人の忘れ物や！」'],
+   ['中之島　降車後','乗務員','「赤い傘のお客さんや。届けよ！」'],
    ['公会堂　正面玄関','係員','「赤い傘の方なら、楽屋口へ」'],
-   ['公会堂　楽屋口','赤い傘の客','「よかった！　その鍵です」'],
+   ['公会堂　楽屋口','乗務員','「この鍵、お忘れやないですか？」'],
    ['公会堂　楽屋口','赤い傘の客','「娘の楽器ケースの鍵なんです」'],
    ['公会堂　夜明け','娘','「これで舞台に立てます！」'],
    ['公会堂　夜明け','乗務員','「ほな、頑張ってな」'],
@@ -24,8 +24,8 @@
    ['天保山　海岸通','乗務員','「ちょうど始まりましたね」'],
    ['天保山　海岸通','乗客','「今度は私が、ここから撮るね」'],
    ['天保山　海岸通','午後８時','白い花火が夜空に開いた。'],
-   ['天保山　海岸通','乗客','「撮れました。父と同じ一枚が」'],
-   ['天保山　海岸通','乗務員','「お父さんにも見せたいですね」']
+   ['天保山　海岸通','乗客','「撮れた！　父と同じ景色です」'],
+   ['天保山　海岸通','乗客','「帰ったら、父に見せますね」']
  ];
  const prizes=[100,40,20,10];
  function draw(rand=Math.random){
@@ -50,7 +50,7 @@
    '<div class="np-scene"><div class="np-art"></div><div class="np-copy"><h2>大阪<span>腐</span>種</h2><div class="np-chapter">序章　赤い傘の忘れ物</div><div class="np-where"></div></div><div class="np-line"><b></b><span></span></div><div class="np-flash" hidden></div></div>'+
    '<div class="np-deck"><div class="np-count"><small>序章 pt</small><strong>0</strong></div><div class="np-reels" role="img" aria-label="リール"></div><div class="np-count"><small>WIN</small><strong>0</strong></div></div>'+
    '<div class="np-controls"><button type="button" class="np-mode">自動</button><button type="button" class="np-sound">音量 OFF</button><button type="button" class="np-action">一時停止</button><button class="np-how" type="button" aria-label="遊び方と本編の開き方" aria-expanded="false">？</button></div>'+
-   '<div class="np-guide" hidden><b>序章の遊び方</b><p>中央に同じ図柄が３つ並ぶと当たり。７が揃うと30回の連続当たりに入ります。手動では「回す」の後、左・中・右の順で止めてください。</p><p>序章のポイントはこの端末のゲーム専用です。乗車記録や本編のポイントには影響しません。</p><b>大阪腐種 046 本編</b><p>初回は、チャットで届いた「本編を連携する」リンクを同じブラウザで開いてください。記録画面で約106 MBを自動取得し、準備ができると本編に切り替わります。</p></div>'+
+   '<div class="np-guide" hidden><b>序章の遊び方</b><p>中央に同じ図柄が３つ並ぶと当たり。７が揃うと30連に突入。NEXT！は次の回転で再びリーチになります。手動では「回す」の後、左・中・右の順で止めてください。リーチ中に右を押すと、演出の後で止まります。</p><p>序章のポイントはこの端末のゲーム専用です。乗車記録や本編のポイントには影響しません。</p><b>大阪腐種 046 本編</b><p>初回は、チャットで届いた「本編を連携する」リンクを同じブラウザで開いてください。記録画面で約106 MBを自動取得し、準備ができると本編に切り替わります。</p></div>'+
    '<div class="np-info" hidden><span role="status"></span><button hidden type="button">本編を開く</button></div>';
    host.append(game);
    const q=s=>game.querySelector(s);
@@ -59,6 +59,7 @@
    const info=q('.np-info'),again=q('.np-info button');
    const storage=key+'/prologue-1';
    let auto=true,audio=false,pt=0,chapter=0,help=false,bonus=0,bonusWin=0;
+   let suspense=0,queued=false,continuing=false,nextChance=false;
    try{
      const saved=JSON.parse(localStorage.getItem(storage));
      if(saved){
@@ -118,31 +119,40 @@
    function controls(){
      mode.textContent=auto?'自動':'手動';mode.setAttribute('aria-pressed',String(auto));
      sound.textContent=audio?'音量 ON':'音量 OFF';sound.setAttribute('aria-pressed',String(audio));
-     action.textContent=paused?(auto||bonus?'再開':'回す'):auto||bonus?'一時停止':['左を止める','中を止める','右を止める'][stops]||'回す';
+     action.textContent=paused?(auto||bonus?'再開':nextChance?'次の挑戦':'回す'):auto||bonus?'一時停止':queued?'停止予約済み':['左を止める','中を止める','右を止める'][stops]||'回す';
    }
    function banner(text,style=''){
      flash.hidden=!text;flash.textContent=text;flash.className='np-flash '+style;
    }
+   function prizeBoard(){
+     const label=bonus?'残り '+bonus+' 回':'30連達成';
+     banner(label+'\n＋'+bonusWin.toLocaleString('ja-JP')+' pt','gold rush');
+   }
    function roll(){
-     round=draw();stops=0;elapsed=0;
+     round=draw();stops=0;elapsed=0;suspense=0;queued=false;
+     continuing=nextChance;nextChance=false;
      if(bonus){
-       const v=bonus%3===0?0:1+bonus%3;
+       const v=1+bonus%3;
        round={faces:[v,v,v],win:prizes[v],reach:false,jackpot:false}
+     }else if(continuing&&!round.reach){
+       // NEXT guarantees a fresh reach, while the new spin still decides the payout.
+       round.reach=true;round.faces[1]=round.faces[0]
      }
      reels.setAttribute('aria-label','回転中');
      for(const c of columns)c.cell.classList.add('rolling');
      game.classList.remove('won','lost','reach');win.textContent='0';
-     if(!bonus)banner('');
+     game.classList.remove('rainbow','finale','hot');
+     if(!bonus)banner(continuing?'NEXT！':'','red');
      note(165,.2);controls();
    }
    function land(){
      if(!round||stops>=3)return;
      const i=stops++;settle(i,round.faces[i]);note([440,554,659][i]);
      if(stops===2&&round.reach){
-       game.classList.add('reach');banner('リーチ','red');note(880,.44)
+       suspense=0;game.classList.add('reach');banner('リーチ','red');note(880,.44)
      }
      if(stops<3){controls();return}
-     const result=round;round=null;
+     const result=round;round=null;queued=false;
      reels.setAttribute('aria-label',result.faces.map(j=>names[j]).join('、'));
      pt+=result.win;
      score.textContent=pt.toLocaleString('ja-JP');
@@ -153,19 +163,23 @@
      if(bonus){
        bonus--;bonusWin+=result.win;
        if(bonus&&bonus%4===0){chapter=(chapter+1)%scenes.length;renderLine()}
-       banner(bonus?'連続当たり　＋'+bonusWin+' pt':'獲得　＋'+bonusWin+' pt','gold');
-       if(!bonus){game.classList.remove('bonus');if(!auto)paused=true}
+       prizeBoard();
+       if(!bonus){game.classList.remove('bonus');game.classList.add('finale');if(!auto)paused=true}
        delay=bonus?620:2100
      }else{
        rounds++;
        if(result.jackpot){
-         bonus=30;bonusWin=result.win;game.classList.add('bonus');
-         banner('大当たり　30連','gold');delay=1600;
+         bonus=30;bonusWin=result.win;game.classList.add('bonus','rainbow');
+         banner('大当たり\n30連突入','gold rush');delay=1600;
        }else{
          if(result.win)banner('＋'+result.win+' pt','gold');
-         else if(result.reach){game.classList.add('lost');banner('ハズレ','gray')}
+         else if(result.reach){
+           nextChance=!continuing&&Math.random()<.32;
+           if(nextChance){game.classList.add('hot');banner('NEXT！','gold');note(740,.41)}
+           else{game.classList.add('lost');banner('ハズレ','gray')}
+         }
          else banner('');
-         delay=result.reach?(result.win?850:1550):240;
+         delay=result.reach?(result.win?850:nextChance?920:2080):240;
          if(!auto)paused=true;
        }
        if(rounds%2===0){chapter=(chapter+1)%scenes.length;renderLine()}
@@ -182,12 +196,17 @@
      }
      nextBeat-=40;
      if(!round){delay-=40;if(delay<=0)roll();return}
+     if(round.reach&&stops===2){
+       suspense+=40;
+       if(suspense===480&&(round.faces[0]===0||continuing)){
+         game.classList.add('hot');banner('激アツ','gold');note(1175,.35)
+       }
+       if((queued||auto)&&suspense>=1120)land();
+       return
+     }
      if(!auto&&!bonus)return;
      elapsed+=40;
-     if(round.reach&&elapsed===1360&&round.faces[0]===0){
-       game.classList.add('hot');banner('激アツ','gold');note(1175,.35)
-     }
-     const target=bonus?[360,760,1200]:[340,690,round.reach?1830:1030];
+     const target=bonus?[360,760,1200]:[340,690,1030];
      if(elapsed>=target[stops])land()
    }
    function sync(){
@@ -211,7 +230,9 @@
      if(!visible||blocked())return;
      unlock();
      if(auto||bonus)paused=!paused;
-     else if(!round){paused=false;roll()}else land();
+     else if(!round){paused=false;roll()}
+     else if(stops===2&&round.reach&&suspense<1120)queued=true;
+     else land();
      sync()
    };
    mode.onclick=()=>{
@@ -234,7 +255,7 @@
      if(info.hidden===!!label)info.hidden=!label
    }
    score.textContent=pt.toLocaleString('ja-JP');score.classList.toggle('compact',pt>=10000);renderLine();controls();
-   if(bonus){game.classList.add('bonus');banner('連続当たり　＋'+bonusWin+' pt','gold')}
+   if(bonus){game.classList.add('bonus');prizeBoard()}
    const requestAudio=()=>{if(visible&&audio&&!paused&&!help)unlock()};
    document.addEventListener('pointerdown',requestAudio,{passive:true});
    return {

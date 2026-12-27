@@ -48,3 +48,51 @@ test('records load native game before the controller; no file input remains in t
   assert(!read('slot.js').includes('ファイルを選ぶ'));
   assert(!src.includes('fetch('));
 });
+function episode(){
+  const stock=new Map(),saved=[],rolls=[];
+  let step;
+  const el=()=>({style:{},children:[],append(...items){this.children.push(...items)},
+    classList:{add(){},remove(){},toggle(){}},setAttribute(k,v){this[k]=v},
+    querySelector(s){if(!stock.has(s))stock.set(s,el());return stock.get(s)},remove(){}});
+  const document={createElement:el,addEventListener(){},removeEventListener(){}};
+  const localStorage={getItem:()=>JSON.stringify({auto:false}),setItem(k,value){saved.push(JSON.parse(value))}};
+  const window={};
+  vm.runInNewContext(src,{window,document,localStorage,Math:Object.assign(Object.create(Math),{random:()=>rolls.shift()??.99}),
+    setInterval(fn){step=fn;return 1},clearInterval(){step=null}});
+  window.TNPrologue.mount(el(),{key:'sample',blocked:()=>false}).show(true);
+  return {saved,rolls,view:k=>stock.get('.np-'+k),press(){stock.get('.np-action').onclick()},
+    advance(n){for(let i=0;i<n;i++)step?.()}};
+}
+test('manual early stop waits for the gold cue, then 30 awards without a false second jackpot',()=>{
+  const e=episode();
+  e.rolls.push(.1,.001);
+  for(let i=0;i<4;i++)e.press();
+  assert.equal(e.view('action').textContent,'停止予約済み');
+  e.advance(12);
+  assert.equal(e.view('flash').textContent,'激アツ');
+  assert.equal(e.saved.length,0);
+  e.advance(16);
+  assert.equal(e.saved.at(-1).bonus,30);
+  assert.equal(e.view('reels')['aria-label'],'７、７、７');
+  let elapsed=0;
+  while(elapsed<1700&&e.saved.at(-1).bonus){
+    e.advance(1);elapsed++;
+    if(e.saved.length>1)assert.notEqual(e.view('reels')['aria-label'],'７、７、７');
+  }
+  assert(elapsed*40>55000&&elapsed*40<59000);
+  assert.equal(e.saved.length,31);assert.equal(e.saved.at(-1).pt,800);
+  assert.equal(e.view('flash').textContent,'30連達成\n＋800 pt');
+  assert.equal(e.view('action').textContent,'回す');
+});
+test('NEXT guarantees another reach, never a forced win or an endless continuation',()=>{
+  const e=episode();
+  e.rolls.push(.6,.31,.8,.1);
+  for(let i=0;i<4;i++)e.press();
+  e.advance(28);assert.equal(e.view('flash').textContent,'NEXT！');
+  e.rolls.push(.3,.95,.8,.9,.1);
+  for(let i=0;i<3;i++)e.press();
+  assert.equal(e.view('flash').textContent,'リーチ');
+  e.press();e.advance(28);
+  assert.equal(e.view('flash').textContent,'ハズレ');
+  assert.equal(e.saved.at(-1).pt,0);
+});
