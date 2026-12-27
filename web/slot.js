@@ -1,3 +1,4 @@
+// Edition 046 is the signed installer protocol. The requested game is 040.
 // The built-in prologue remains available while the verified private package loads.
 ((w)=>{
  'use strict';
@@ -71,7 +72,7 @@
 
  // An account that has already installed the game can play its local
  // package even if the original launching tab has since been closed.
- const trial=v=>v==='044'||v==='045'||v===edition;
+ const trial=v=>v==='040'||v==='044'||v==='045'||v===edition;
  const invite='tn.cabinet.preview.044';
  let requested=false,activeKey=null,volatileGame=null;
  try{
@@ -178,7 +179,7 @@
      wind?.visible(false);delete shell.dataset.room;
      shell.classList.remove('tn-slot-wide','tn-slot-active');
      stage.querySelector('canvas')?.removeAttribute('aria-hidden');
-     nav.hidden=true;bar.hidden=false;setup.hidden=true;
+     nav.hidden=true;for(const b of nav.children)b.disabled=false;bar.hidden=false;setup.hidden=true;
      controls();status(msg,state);
      if(focus&&valid()&&!options.phase)open.focus({preventScroll:true})
    }
@@ -199,7 +200,7 @@
        if(session===s)showSetup('ゲームを開けません。空き容量を確認して再度お試しください。')
      }
      function announce(){
-       status([previous===blob?'保存済みの旧版でプレイ中です。':'',temporary?'一時利用中 · 次回は再読み込みします':'',
+       status([previous===blob?'040版に未接続 · 保存済みの版を表示中':'',temporary?'一時利用中 · 次回は再読み込みします':'',
          s.volatile?'進み具合はこのページを閉じると消えます。':'',s.volatile||temporary?'':s.check||''].filter(Boolean).join(' '))
      }
      function receive(m){
@@ -215,11 +216,16 @@
        }
        if(m.kind!=='draw'||!Number.isInteger(m.room)||m.room<0||m.room>4)return;
        s.last=Date.now();
-       if(m.room!==0||shell.classList.contains('tn-slot-wide'))s.badFit=0;
+       if(!!m.intro!==!!s.intro){
+         s.intro=!!m.intro;
+         for(const b of nav.children)if(b.dataset.room!=='car')b.disabled=s.intro;
+         if(s.intro){s.check='040　序章';announce()}
+       }
+       if(m.intro||m.room!==0||shell.classList.contains('tn-slot-wide'))s.badFit=0;
        else if(m.classic){
          if(m.fits)s.badFit=0;
          else if(!s.badFit)s.badFit=s.last;
-         const next=m.readyFaces===6&&m.fits?'040版の原画　6人分を読み込みました':s.badFit&&s.last-s.badFit>=2000?'画面の一部が枠からはみ出しています。':m.fits?'':s.check;
+         const next=m.readyFaces===6&&m.fits?'040　夜明けの晩餐':s.badFit&&s.last-s.badFit>=2000?'画面の一部が枠からはみ出しています。':m.fits?'':s.check;
          if(next!==s.check){s.check=next;announce()}
        }
        if(!s.ready){
@@ -271,7 +277,7 @@
      // Use the signed origin and the specific child window only.
      if(!waiting||pending||!popup||!valid()||blocked()||setup.hidden)return;
      waiting=false;connected=true;watchTransfer();
-     post('hello',{edition,cast:'040',reuse:!!previous&&previous.size===data.reusableSize});
+     post('hello',{edition,release:'040',reuse:!!previous&&previous.size===data.reusableSize});
      status('大阪腐種を読み込んでいます…')
    }
    function watchTransfer(){
@@ -370,6 +376,7 @@
      clearTimeout(deadline);
      const reply=kind=>{if(from&&from===popup)post(kind)};
      try{
+       if(patch)blob=await data.reconstruct(blob,previous);
        await data.verify(blob,p=>{if(token===serial)status('データを確認中　'+p+'%')});
        if(!valid()||blocked()||token!==serial)return;
        try{await data.storage(pack,'write',blob);temporary=null}
@@ -427,7 +434,7 @@
          return
        }
        // Only the full reassembled release can pass verification or be saved.
-       return add(new Blob([blob,previous]),popup,true)
+       return add(blob,popup,true)
      }
    }
    install.onclick=()=>{

@@ -127,6 +127,9 @@ function mount(cached = null, noSpace = false, unpaired = false) {
   let checked;
   app.TNSlotData = {
     ...data,
+    // Tiny fixtures use a plain suffix. Real indexed reconstruction has
+    // its own test below, with different orders and an omitted file.
+    reconstruct(prefix,base){return new Blob([prefix,base])},
     verify(blob, update) {
       calls.push('verify');
       return checked = data.verify(blob, update);
@@ -194,7 +197,7 @@ test('only the active installer window, exact origin and tag can transfer a file
   h.message({kind:'pack', blob:{size:sample.size}}); h.message({kind:'pack', blob:null});
   assert.deepEqual(h.calls, ['stopCar','get:'+key+'/installed','read']); assert.deepEqual(h.outgoing, []);
   h.message({kind:'ready'});
-  assert.deepEqual(h.outgoing, [[{tag,kind:'hello',edition:'046',cast:'040',reuse:false},sender.origin]]);
+  assert.deepEqual(h.outgoing, [[{tag,kind:'hello',edition:'046',release:'040',reuse:false},sender.origin]]);
   for (const blob of [new Blob(),new Blob(['abcdefg']),new Blob(['abcde!'])]) {
     h.message({kind:'pack',blob}); await h.settle();
     assert.deepEqual(h.outgoing.at(-1), [{tag,kind:'error'},sender.origin]);
@@ -323,6 +326,7 @@ test('invitation survives a login redirect, then is scoped to the installing acc
   assert(!next.offered('other'));
   assert(!page('').offered(key));
   assert(page('?slot=046').offered(key));
+  assert(page('?slot=040').offered(key));
   assert(!page('?slot=047').offered(key));
   store.setItem(key+'/installed','044');
   assert(page('').offered(key));
@@ -725,12 +729,49 @@ test('only stable layout and decoded art report readiness, and scroll reuses ver
  await h.control.autostart();
  h.find('iframe').emit('load');await h.ports[0].receive({kind:'init'});
  const draw=(readyFaces,fits,room=0)=>h.ports[0].receive({kind:'draw',room,classic:true,readyFaces,fits});
- await draw(4,true);assert.doesNotMatch(h.phases.at(-1)[1],/6人/);
- await draw(6,true);assert.match(h.phases.at(-1)[1],/6人/);
+ await draw(4,true);assert.doesNotMatch(h.phases.at(-1)[1],/040　夜明けの晩餐/);
+ await draw(6,true);assert.match(h.phases.at(-1)[1],/040　夜明けの晩餐/);
  await draw(6,false,1);await draw(6,false);await draw(6,true);
  assert(!h.phases.some(([,label])=>label?.includes('はみ出し')));
  h.control.offscreen();assert(!h.find('iframe'));
  await h.control.autostart();assert.equal(h.ports.length,2);
  assert.equal(h.calls.filter(x=>x==='read').length,1);
+ h.control.destroy()
+});
+
+test('040 reassembles matching files by name, omits newer files and rejects damaged updates',async()=>{
+ const hash=b=>createHash('sha256').update(b).digest('hex');
+ function head(tag,list){
+   const header=Buffer.from(JSON.stringify(list)),prefix=Buffer.alloc(8);
+   prefix.write(tag);prefix.writeUInt32LE(header.length,4);
+   return Buffer.concat([prefix,header])
+ }
+ const before=new Blob([head('TN47',[['b',2],['retired',3],['a',3]]),'bbXXXaaa']);
+ const prefix=Buffer.concat([head('TN40',[['changed',1],['a',3],['b',2]]),Buffer.from('Z')]);
+ const target=Buffer.concat([prefix,Buffer.from('aaabb')]);
+ const sourceData=source('slot-data.js')
+   .replace(/const size=\d+;/,'const size='+target.length+';')
+   .replace(/const parts=\[[^;]*;/,'const parts=["'+hash(target)+'"];')
+   .replace(/const deltaSize=\d+;/,'const deltaSize='+prefix.length+';')
+   .replace(/const prefixDigest='[^']+';/,"const prefixDigest='"+hash(prefix)+"';")
+   .replace(/const reusableSize=\d+;/,'const reusableSize='+before.size+';');
+ const w={};vm.runInNewContext(sourceData,{window:w,Blob,crypto:webcrypto});
+ const d=w.TNSlotData,part=new Blob([prefix]);
+ const result=await d.reconstruct(part,before);await d.verify(result);
+ assert.deepEqual(Buffer.from(await result.arrayBuffer()),target);
+ await assert.rejects(d.reconstruct(new Blob([Buffer.alloc(prefix.length)]),before));
+ await assert.rejects(d.reconstruct(part,before.slice(1)));
+ const modified=new Blob([before.slice(0,-1),'?']);
+ await assert.rejects(d.verify(await d.reconstruct(part,modified)));
+});
+test('040 intro can appear before cabinet initialization and keeps navigation inert until ready',async()=>{
+ const h=mount(sample);
+ await h.control.autostart();h.find('iframe').emit('load');
+ await h.ports[0].receive({kind:'init'});
+ const draw=intro=>h.ports[0].receive({kind:'draw',room:0,classic:true,intro,readyFaces:6,fits:!intro});
+ await draw(true);assert.equal(h.phases.at(-1)[0],'active');assert.match(h.phases.at(-1)[1],/序章/);
+ const nav=h.find('.tn-slot-nav');
+ assert.equal(nav.children[2].disabled,true);
+ await draw(false);assert.equal(nav.children[2].disabled,false);assert.match(h.phases.at(-1)[1],/040　夜明けの晩餐/);
  h.control.destroy()
 });
