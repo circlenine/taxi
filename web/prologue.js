@@ -61,9 +61,9 @@
    '<div class="np-controls"><button type="button" class="np-mode">自動</button><button type="button" hidden class="np-resume">前回の30連を再開</button><button type="button" class="np-sound">音量 OFF</button><button type="button" class="np-action">停止</button><button class="np-how" type="button" aria-expanded="false">遊び方・配当表</button></div>'+
    '<div class="np-guide" hidden><b>序章の配当表</b><div class="np-rates">'+legend+'</div><b>全員モード</b><p>六人の運転手が無線で協力する、三つの短い物語です。通常の回転を２回進めると、次のセリフに移ります。</p><b>遊び方</b><p>中央に同じ図柄が３つ並ぶと当たり。７が揃うと30連に突入。NEXT！は次の回転で再びリーチになります。手動では「回す」の後、左・中・右の順で止めてください。リーチ中に右を押すと、演出の後で止まります。</p><p>自動再生では、画面を開いて最初の12回転、本編の読み込み中、前回の30連が残っている間は、新しい30連に入りません。途中で閉じた30連は「前回の30連を再開」で続きから遊べます。表示されるのは残りの回転数と、その30連で獲得した合計です。</p><p>序章のポイントはこの端末のゲーム専用です。乗車記録や本編のポイントには影響しません。</p><b>大阪腐種 040 本編</b><p>本人連携が済むと、TA卍INOTEのこの枠で本編が始まります。初回は約99 MBを自動で読み込みます。未連携のときは「開始」で序章を遊べます。着せ替えとドライブは本編で使えます。</p></div>'+
    '<div class="np-info" hidden><span role="status"></span><button hidden type="button">本編を開く</button></div>';
-   // The installed player and the loading view have the same ten controls.
+   // The compact toolbar reuses the original actions and sound switch.
    // Only the local film runs here. Spins and story cues require a chosen game.
-   let standby=unified,local=false,ordinary=false,vibration=false;
+   let standby=unified,local=false,ordinary=false,vibration=false,installed=false,openMain=false;
    host.append(game);
    const q=s=>game.querySelector(s);
    const reels=q('.np-reels'),mode=q('.np-mode'),action=q('.np-action'),sound=q('.np-sound'),flash=q('.np-flash');
@@ -74,7 +74,7 @@
    // live play so a normal save (or a second win) cannot erase the remainder.
    const icon=(d,solid=false)=>'<svg aria-hidden="true" viewBox="0 0 24 24" fill="'+(solid?'currentColor':'none')+'" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="'+d+'"/></svg>';
    const vibrationLabel=()=>icon('M7 4h10v16H7z M4 8v8 M20 8v8 M1 10v4 M23 10v4')+'<span>振動 '+(vibration?'ON':'OFF')+'</span>';
-   let rail,dock,story,normal,feel,leave,slot,focus;
+   let rail,dock,story,normal,feel,leave,slot,focus,panel,menuOpen=false;
    if(unified){
      game.classList.add('np-unified','np-standby');
      rail=document.createElement('div');rail.className='np-rail';
@@ -315,7 +315,7 @@
        q('.np-chapter').textContent='全員モード';
        q('.np-where').textContent='';
        q('.np-line b').textContent='';
-       q('.np-line span').textContent=standby?(loading?'':'「開始」で全員の物語を最初から'):'通常モード';
+       q('.np-line span').textContent=standby?(loading?'':'六人の運転手が、夜の大阪を駆ける。'):'通常モード';
        return
      }
      const [place,who,line]=scenes[chapter];
@@ -358,8 +358,9 @@
      if(sound.textContent===label&&sound.getAttribute?.('aria-pressed')!=null)return;
      if(!unified)sound.textContent=label;
      else{
-       const mark=locked?'M6 4v16l13-8Z':!activeAudio?'M3 9h4l5-4v14l-5-4H3Zm13 0 6 6m0-6-6 6':'M3 9h4l5-4v14l-5-4H3Z M16 9q3 3 0 6m3-9q6 6 0 12';
-       sound.innerHTML=icon(mark,locked)+'<span>'+label+'</span>';
+       const mark=!activeAudio?'M3 9h4l5-4v14l-5-4H3Zm13 0 6 6m0-6-6 6':'M3 9h4l5-4v14l-5-4H3Z M16 9q3 3 0 6m3-9q6 6 0 12';
+       const text=panel?label:label.slice(0,2)+'<br>'+label.slice(2);
+       sound.innerHTML=icon(mark)+'<span>'+text+'</span>';
        sound.setAttribute('aria-label',locked?'音を出す':!audio?'音声をオンにする':'音声をオフにする')
      }
      sound.setAttribute('aria-pressed',String(audio&&activeAudio&&!locked))
@@ -380,13 +381,18 @@
        focus.disabled=standby||help;slot.disabled=standby&&loading;
        leave.disabled=standby&&!loading&&!help;
        if(standby){
-         action.textContent=loading?'Ⅱ':'開始';
-         action.setAttribute('aria-label',loading?'準備中':'序章を開始');
+         action.textContent=loading?'準備中':panel&&!openMain?'序章を開始':'開始';
+         action.setAttribute('aria-label',loading?'準備中':openMain?'本編を開始':'序章を開始');
          return
+       }
+       if(panel&&local){
+         const caption=guide.hidden?(ordinary?'通常モード':'序章')+'　'+(paused&&auto?'一時停止中':auto?'自動':'手動'):'遊び方';
+         if(q('.np-info span').textContent!==caption)q('.np-info span').textContent=caption;
+         info.hidden=false
        }
      }
      action.setAttribute('aria-label',name);
-     action.textContent=({'一時停止':'停止','停止予約済み':'予約中','左を止める':'左停止','中を止める':'中停止','右を止める':'右停止','次の挑戦':'次へ'})[name]||name;
+     action.textContent=({'一時停止':panel?'一時停止':'停止','停止予約済み':'予約中','左を止める':'左停止','中を止める':'中停止','右を止める':'右停止','次の挑戦':'次へ'})[name]||name;
    }
    function banner(text,style=''){
      flash.hidden=!text;flash.textContent=text;flash.className='np-flash '+style;
@@ -489,7 +495,7 @@
      if(audio&&ac?.state==='running'&&nextBeat<=0)scoreBeat();
      monitor();
      nextBeat-=40;
-     if(standby||paused)return;
+     if(standby||paused||menuOpen)return;
      if(!round){delay-=40;if(delay<=0){if(requested)beginResume();else roll()}return}
      if(round.reach&&stops===2){
        suspense+=40;
@@ -518,14 +524,21 @@
      controls()
    }
    const how=q('.np-how'),guide=q('.np-guide');
+   let done;
    function showHelp(value){
      help=value;guide.hidden=!help;
      how.setAttribute('aria-expanded',String(help));how.textContent=help?'閉じる':unified?'演出一覧':'遊び方・配当表';
      mode.disabled=action.disabled=sound.disabled=help;
+     if(panel){
+       panel.bar.inert=help;
+       if(help){guide.scrollTop=0;done.focus({preventScroll:true})}
+       else panel.more.focus({preventScroll:true})
+     }
      sync()
    }
    function startLocal(){
      if(!standby||loading||!visible||blocked())return;
+     if(openMain)return retry();
      // Detach a failed transfer before committing to local play. A late
      // installer response must never replace an in-progress round.
      if(again.hidden===false)cancel?.();
@@ -614,15 +627,39 @@
      if(unified&&local)leave.onclick();
      retry()
    };
+   if(unified&&w.TNControls){
+     q('.np-count small').textContent='PT';
+     const choices=()=>{
+       const list=[];
+       if(!standby){
+         list.push(['mode',auto?'手動に切替':'自動に切替',()=>mode.click()],
+          ['normal',ordinary?'物語に戻る':'通常モード',()=>ordinary?story.click():normal.click()],
+          ['vibration','振動 '+(vibration?'ON':'OFF'),()=>feel.click(),vibration],
+          ['size',game.classList.contains('np-focus')?'元に戻す':'映像を拡大',()=>focus.click()])
+       }
+       list.push(['help','遊び方',()=>how.click()]);
+       if(!again.hidden&&!openMain)list.push(['retry',again.textContent==='再接続'?'本編に再接続':'本編を開く',()=>again.click()]);
+       if(!standby||loading)list.push(['back',standby?'読込を中止':'タイトルへ',()=>leave.click()]);
+       return list
+     };
+     panel=w.TNControls({root:game,play:action,sound,items:choices,menuChange:on=>{menuOpen=on}});
+     done=document.createElement('button');done.type='button';done.className='np-done';
+     done.textContent='閉じる';done.onclick=()=>showHelp(false);guide.prepend(done);
+     guide.onkeydown=e=>{if(e.key==='Escape'){e.stopPropagation();showHelp(false)}}
+   }
    function message(state,text){
      if(unified&&state==='active'){
+       installed=true;
        if(help)showHelp(false);
        return
      }
+     openMain=installed&&state==='idle'&&text==='本編を閉じました。';
+     if(state==='failed')installed=false;
      loading=state==='loading'||unified&&state==='idle'&&!text;
      if(unified){
        if(loading){standby=true;local=false;game.classList.add('np-standby')}
        if(state==='failed'&&help)showHelp(false);
+       if(state!=='loading')panel?.dismiss(false);
        renderLine();controls()
      }
      const percent=text.match(/\d+%/);
@@ -630,7 +667,10 @@
      if(!unified&&game.classList.contains('np-pending')!==(state==='loading')){
        game.classList.toggle('np-pending',state==='loading');film?.refresh()
      }
-     const label=loading?(unified?'全員モードを準備中':'040 本編を準備中')+(percent?'　'+percent[0]:''):text;
+     const label=loading?(unified?'全員モードを準備中':'040 本編を準備中')+(percent?'　'+percent[0]:''):
+       panel&&problem?text+'　「その他」から再接続':
+       panel&&openMain?'「開始」で本編へ':
+       panel&&(text==='本編未連携'||text==='本編を閉じました。')?'序章から遊べます':text;
      if(q('.np-info span').textContent!==label)q('.np-info span').textContent=label;
      if(canRetry)again.textContent=problem?'再接続':'本編を開く';
      if(again.hidden===!!canRetry)again.hidden=!canRetry;
@@ -651,7 +691,7 @@
      show(on){
        if(on===visible||dead)return;
        if(on){song=null;stopSong();opening=openingSpins;readAudio()}
-       else parkAward();
+       else {panel?.dismiss(false);parkAward()}
        visible=on;sync()
      },
      destroy(){

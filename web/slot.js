@@ -158,6 +158,15 @@
    note.setAttribute('role','status');
    const reconnect=el('button','tn-retry-040','040に再接続');
    reconnect.onclick=()=>retry();
+   if(data.compact){
+     const simple=el('button','tn-simple-return','シンプル表示に戻す');
+     simple.onclick=()=>{
+       if(!session?.ready||!valid()||blocked()||!shell.classList.contains('tn-slot-wide'))return;
+       shell.classList.remove('tn-slot-wide');
+       session.device.send({kind:'zoom',full:false})
+     };
+     shell.append(simple)
+   }
    const install=el('button','tn-slot-get','再接続');
    const wind=w.TNWindshield?.mount(stage,shell);
    const meter=el('progress','tn-slot-progress');meter.max=100;meter.hidden=true;
@@ -165,6 +174,7 @@
    const cancel=el('button','tn-slot-dismiss','閉じる');
    setup.append(cancel,meter,install);
    bar.append(open);shell.append(nav,note,setup);shell.classList.add('tn-slot-host');
+   if(data.compact)shell.classList.add('tn-compact');
    function status(text='',state='loading'){
      reconnect.remove();
      note.textContent=text;note.hidden=!text;
@@ -224,8 +234,13 @@
      const s=session={frame,blob,current:previous!==blob,last:Date.now(),ready:false,badFit:0};
      pending=false;setup.hidden=true;controls();status('ゲームを起動しています…');
      if(!auto&&!options.phase)shell.scrollIntoView({block:'nearest'});
-     function fail(){
-       if(session===s)showSetup('ゲームを開けません。空き容量を確認して再度お試しください。')
+     function fail(reason){
+       if(session!==s)return;
+       const text=reason==='startup'?'本編の起動がタイムアウトしました':
+         reason==='heartbeat'?'本編の応答が止まりました':
+         reason?.name==='QuotaExceededError'?'保存領域の上限に達しました':
+         s.ready?'本編を再生できなくなりました':'本編を起動できませんでした';
+       showSetup(text)
      }
      function announce(){
        status([s.current?'':s.check?'':'保存版でプレイ中',temporary?'一時利用中 · 次回は再読み込みします':'',
@@ -235,6 +250,15 @@
        if(session!==s)return;
        if(!valid()||blocked()||document.hidden){stop();return}
        if(m.kind==='error')return fail();
+       if(m.kind==='cabinet'){
+         if(!s.ready||s.intro||shell.dataset.room!=='0'||!onscreen)return;
+         if(m.action==='close')return stop('',true);
+         if(m.action==='retry'&&!s.current&&paired())return retry();
+         if(m.action==='dress'||m.action==='drive'){
+           s.device.send({kind:'view',room:m.action==='dress'?1:4})
+         }
+         return
+       }
        if(m.kind==='backing'){
          if(s.ready)options.music?.(m.clip,m.level);
          return
@@ -284,19 +308,22 @@
            s.device.send({kind:'zoom',full:false})
          }
          wind?.visible(m.room===4);shell.dataset.room=String(m.room);
-         for(const b of nav.children)if(b.dataset.room==='4')b.textContent=m.room===1?'保存して走る':'ドライブ';
+         for(const b of nav.children){
+           if(b.dataset.room==='4')b.textContent=m.room===1?'保存して走る':'ドライブ';
+           if(b.dataset.room==='0'&&data.compact)b.textContent=m.room?'スロットに戻る':'スロット'
+         }
          announce();
          for(const b of nav.children)if(b.dataset.room!=='car')b.setAttribute('aria-pressed',String(b.dataset.room===String(m.room)));
        }
      }
      function begin(){
        if(session!==s)return;
-       s.timer=setTimeout(fail,15000);
-       s.device=data.start(frame,blob,key,receive);stage.append(frame);
+       s.timer=setTimeout(()=>fail('startup'),15000);
+       s.device=data.start(frame,blob,key,receive,!s.current&&paired());stage.append(frame);
        s.pulse=setInterval(()=>{
          if(session!==s)return;
          if(!valid()||blocked()||!frame.isConnected||document.hidden)return stop();
-         if(s.ready&&Date.now()-s.last>8500)return fail();
+         if(s.ready&&Date.now()-s.last>8500)return fail('heartbeat');
          s.device.send({kind:'ping'})
        },1000)
      }
@@ -307,7 +334,7 @@
          if(!lock){stop('別のタブで本編が開いています。',false,'failed');return}
          return new Promise(resolve=>{s.release=resolve;begin()})
        }).catch(fail)
-     }else try{begin()}catch{fail()}
+     }else try{begin()}catch(error){fail(error)}
    }
    function fallback(){
      if(!previous)return false;
@@ -331,7 +358,7 @@
        status('本編の通信が途切れました。','failed')
      },45000)
    }
-   function connect(){
+   function connect(retrying=false){
      if(!valid()||blocked()||document.hidden||!onscreen)return;
      release();
      setup.hidden=false;controls();
@@ -349,8 +376,7 @@
      setup.append(child);popup=child.contentWindow;
      // A verified local game must not wait through a network timeout.
      // An intentional retry allows the provider its full connection window.
-     const wait=previous&&!explicitUpdate?1250:20000;
-     explicitUpdate=false;
+     const wait=previous&&!retrying?1250:20000;
      status('この画面でゲームデータを確認しています…');
      const abort=()=>{
        if(child!==loader||connected||fallback())return;
@@ -370,6 +396,7 @@
    async function start(){
      if(!valid()||pending||session||blocked()||document.hidden||!onscreen)return;
      if(!setup.hidden)return stop('',true);
+     const retrying=explicitUpdate;explicitUpdate=false;
      closed=suspended=false;
      stopCar();const token=++serial;pending=true;controls();status('ゲームを確認しています…');
      // Only mount an authenticated source if the local edition is missing. Users
@@ -414,7 +441,7 @@
      }
      pending=false;controls();
      if(marked&&!previous)try{w.localStorage.removeItem(marker)}catch{}
-     if(setup.hidden)connect()
+     if(setup.hidden)connect(retrying)
    }
    async function add(blob,from,patch=false){
      if(!valid()||blocked()||pending||session||setup.hidden)return;
@@ -486,7 +513,7 @@
    }
    install.onclick=()=>{
      if(!valid()||blocked()||pending||setup.hidden||session)return;
-     connect()
+     connect(true)
    };
    cancel.onclick=()=>stop('',true);
    for(const [room,title] of [['car','閉じる'],[0,'スロット'],[1,'着せ替え'],[4,'ドライブ']]){
@@ -541,7 +568,9 @@
    function retry(){
      if(disposed||!onscreen||document.hidden||!valid()||blocked())return;
      if(session?.ready&&session.current)return;
-     explicitUpdate=!!session?.ready&&!session.current;
+     // A failed launch has already released its session. Keep the full
+     // update window for this request even when no ready frame survives.
+     explicitUpdate=true;
      stop();closed=false;wanted=true;
      return resume()
    }

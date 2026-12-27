@@ -240,7 +240,8 @@ test('the sandbox receives only its game saves and never reads or writes ledger 
   await port.receive({kind:'init'}); await port.receive({kind:'init'});
   assert.equal(port.sent.length,1);
   const [boot] = port.sent;
-  assert.deepEqual(Object.keys(boot).sort(),['blob','kind','values']);
+  assert.deepEqual(Object.keys(boot).sort(),['blob','canRetry','kind','values']);
+  assert.equal(boot.canRetry,false);
   assert.equal(boot.kind,'boot'); assert.equal(await boot.blob.text(),'abcdef');
   assert.deepEqual(boot.values,[['bg.story21.lens','low']]);
   assert.deepEqual(h.calls.filter(c => c.startsWith('get:')),['get:' + key + '/installed', 'get:' + key + '/bg.story21.lens']);
@@ -303,9 +304,46 @@ test('busy tabs allow reopening and startup timeout offers recovery', async () =
   h.gate.locked = false; await h.play.click();
   const [timeout] = [...h.timers].find(([,ms]) => ms === 15000);
   timeout();
+  assert.equal(h.phases.at(-1)[1],'本編の起動がタイムアウトしました');
   assert(!h.find("iframe") && h.bar.hidden && !h.setup.hidden && !h.install.disabled);
   assert.equal(h.timers.size,0);
   h.control.destroy();
+});
+
+test('a failed legacy frame gets a full reconnection window even after teardown',async()=>{
+  const h=mount(prior);
+  await h.control.autostart();
+  const [quick]=[...h.timers].find(([,ms])=>ms===1250);
+  quick();
+  await h.ports[0].receive({kind:'error',name:'QuotaExceededError'});
+  assert.equal(h.phases.at(-1)[1],'本編を起動できませんでした');
+  assert(!h.find('iframe'));
+  await h.control.retry();
+  assert.equal(h.popups.length,2);
+  assert.deepEqual([...h.timers.values()],[20000]);
+  h.message({kind:'ready'});h.message({kind:'pack',blob:sample});await h.settle();
+  assert(h.find('iframe'));assert(h.calls.includes('write'));
+  h.control.destroy();
+});
+
+test('only real quota failures report storage limits, with distinct playback and heartbeat errors',async()=>{
+  const quota=mount(sample);
+  quota.app.TNSlotData.start=()=>{throw Object.assign(new Error(),{name:'QuotaExceededError'})};
+  await quota.control.autostart();await quota.settle();
+  assert.equal(quota.phases.at(-1)[1],'保存領域の上限に達しました');
+  quota.control.destroy();
+  for(const stalled of [false,true]){
+    const h=mount(sample);h.app.Date={now:()=>0};
+    await h.control.autostart();
+    await h.ports[0].receive({kind:'draw',room:0});
+    if(stalled){
+      h.app.Date.now=()=>9000;
+      const [pulse]=[...h.timers].find(([,ms])=>ms===1000);
+      pulse();
+    }else await h.ports[0].receive({kind:'error'});
+    assert.equal(h.phases.at(-1)[1],stalled?'本編の応答が止まりました':'本編を再生できなくなりました');
+    assert.equal(h.timers.size,0);h.control.destroy();
+  }
 });
 
 test('invitation survives a login redirect, then is scoped to the installing account', () => {
@@ -860,4 +898,23 @@ test('legacy autoplay parks earlier credits until the resume option is chosen',(
  const second=start();second.next();assert.equal(second.get(),null);
  assert.equal(second.parked59.length,1);second.select();second.next();
  assert.deepEqual(second.get(),{left:4,total:200});assert.equal(second.parked59.length,0)
+});
+
+test('compact menu can only request the defined rooms in a visible running game',async()=>{
+ const h=mount(sample);
+ await h.control.autostart();
+ const p=h.ports[0],send=action=>p.receive({kind:'cabinet',action});
+ await send('drive');assert.equal(p.sent.length,0);
+ await p.receive({kind:'draw',room:0,classic:true,readyFaces:6,fits:true});
+ const n=p.sent.length;
+ for(const action of [0,1,4,'view','boot','retry','watch','unknown'])await send(action);
+ assert.equal(p.sent.length,n);
+ await send('drive');assert.deepEqual(p.sent.at(-1),{kind:'view',room:4});
+ await p.receive({kind:'draw',room:4});
+ await send('dress');assert.equal(p.sent.length,n+1);
+ await p.receive({kind:'draw',room:0});
+ await send('dress');assert.deepEqual(p.sent.at(-1),{kind:'view',room:1});
+ await send('close');assert(!h.find('iframe'));
+ assert.equal(h.phases.at(-1)[0],'idle');
+ h.control.destroy()
 });

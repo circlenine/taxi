@@ -160,7 +160,7 @@
  }
  // This function runs entirely inside the sandbox. All file references resolve
  // to frame-owned Blob URLs which the browser releases on frame removal.
- function player(art,guide,foil,layout,regulars,fitKaito,ponAccess,ensemble,sound,legacy59){
+ function player(art,guide,foil,layout,regulars,fitKaito,ponAccess,ensemble,sound,legacy59,controls){
    'use strict';
    // fitStage already measures the drums on resize. Match their bitmap to
    // that rectangle even when only the reel strip, not the LCD, has resized.
@@ -204,7 +204,7 @@
      removeEventListener('message',accept);
      const port=e.ports[0],send=message=>port.postMessage(message);
      const watches=new Map(),files=new Map(),links=new Map(),queries=new Map();
-     let seq=0,started=false,classic=false,readyFaces=0;
+     let seq=0,started=false,classic=false,readyFaces=0,reconnect=false,checkReady;
      const cast='dskajp';
      // Check the actual decoded sheets on this device. Never transmit images,
      // location, or measurements. Keep loading bounded on low-memory phones.
@@ -246,16 +246,42 @@
        send({kind:'draw',room,classic,readyFaces,fits,intro,billing})
      }
      function connect(){
+       if(controls){
+         const click=id=>()=>byId(id).click();
+         const pressed=id=>byId(id).getAttribute('aria-pressed')==='true';
+         const parentAction=action=>()=>send({kind:'cabinet',action});
+         controls({root:byId('game'),play:byId('miniLever'),sound:byId('sound'),installed:true,
+           menuChange:open=>{window.GameDevice44.menuOpen=open;byId('visual').inert=open},
+           items:()=>[
+             ['story','本編',click('regular'),pressed('regular')],
+             ['normal','通常モード',click('cab23'),pressed('cab23')],
+             ['film','演出一覧',click('scene'),pressed('scene')],
+             ['shirt','着せ替え',parentAction('dress')],
+             ['car','ドライブ',parentAction('drive')],
+             ['size','詳細操作',click('scope')],
+             ['mode',byId('miniMode').textContent==='手動'?'自動に切替':'手動に切替',click('miniMode')],
+             ['vibration','振動 '+byId('feelState26').textContent,click('feel26'),pressed('feel26')],
+             ['back','タイトルへ',parentAction('close')],
+             ...(reconnect?[['retry','本編に再接続',parentAction('retry')]]:[])
+           ]
+         })
+       }
        const watch=new MutationObserver(report);
        watch.observe(document.body,{attributes:true,attributeFilter:['data-room33','data-cast56']});
-       function ready(){
-         if(!byId('prologue32')?.open&&(!byId('lcd')?.getAttribute('aria-label')||byId('reels')?.getAttribute('aria-label')==='回転するリール'||!byId('modes33')?.children.length||!byId('miniLever')?.offsetWidth))return requestAnimationFrame(ready);
+       // The parent heartbeat can recheck readiness if a new hidden frame
+       // isn't receiving paint callbacks. Never bypass the first draw checks.
+       let next=0;
+       checkReady=function ready(){
+         if(started)return;
+         cancelAnimationFrame(next);
+         if(!byId('prologue32')?.open&&(!byId('lcd')?.getAttribute('aria-label')||byId('reels')?.getAttribute('aria-label')==='回転するリール'||!byId('modes33')?.children.length||!byId('miniLever')?.offsetWidth)){next=requestAnimationFrame(ready);return}
          if(byId('save').textContent){send({kind:'error'});return}
-         requestAnimationFrame(()=>{started=true;report()})
-       }
-       ready()
+         started=true;checkReady=null;report()
+       };
+       next=requestAnimationFrame(checkReady)
      }
-     async function boot({blob,values}){
+     async function boot({blob,values,canRetry}){
+       reconnect=canRetry===true;
        if(foil)window.TNReelFoil=foil;
        const head=await blob.slice(0,8).arrayBuffer();
        classic=String.fromCharCode(...new Uint8Array(head,0,4))==='TN40';
@@ -303,6 +329,14 @@
            if(fixed!==source)files.set(name,new Blob([fixed],{type:original.type}))
          }))
        }
+       if(controls&&files.has('game.js')){
+         const code=await files.get('game.js').text();
+         const simple=code.replace('function foreground(){return ',
+           'function foreground(){return !window.GameDevice44.menuOpen&&')
+           .replace("waiting?'play':muted?'mute':'vol'","waiting?'vol':muted?'mute':'vol'")
+           .replace("+'<span>'+state+'</span>'","+'<span>'+state.replace('音を 出す','音を出す').replace('音声 休止','音声休止')+'</span>'");
+         files.set('game.js',new Blob([simple],{type:types.js}))
+       }
        // Adapt in-memory display scripts only, after the package has passed
        // verification. Stored editions and the original symbols stay intact.
        if(layout&&files.has('reels.js')&&files.has('game.js')){
@@ -339,6 +373,17 @@
          'body.mini #modes33 svg{width:14px;height:14px}'+
          'body.mini #drive41{width:100%;height:100dvh;max-width:100%;--bw:clamp(29px,8vw,37px)}'+
          'body.mini #drive41 #cruise33{width:100%;max-width:100%;height:100%}'+
+         'body.mini #game.tnc{position:relative}'+
+         'body.mini #game.tnc .rail,body.mini #game.tnc #miniMode{display:none!important}'+
+         'body.mini:not(.inRoom33):not(.expanded) #game.tnc #visual{height:calc(100dvh - 60px)}'+
+         'body.mini #game.tnc #machine :is(#counter,#winMeter){display:grid;align-content:center;box-sizing:border-box;padding:0;clip-path:none;align-self:stretch;width:100%;margin:0;height:100%}'+
+         'body.mini #game.tnc #counter{grid-area:1/1}body.mini #game.tnc #winMeter{grid-area:1/3}'+
+         'body.mini #game.tnc #counterTitle{font-size:clamp(9px,16cqw,11px);letter-spacing:0}'+
+         'body.mini #game.tnc #counterTitle:is([data-chars="6"],[data-chars="7"]){font-size:min(14cqw,10px)}'+
+         'body.mini #game.tnc #miniLever:has(svg):after{content:attr(aria-label)}'+
+         'body.mini #game.tnc #miniLever[aria-label="再生"]:after{content:"再開"}'+
+         'body.mini #game.tnc #miniLever:not(:has(svg)):is([aria-label="リール停止"],[aria-label="演出中"],[aria-label="選択中"]):before{content:attr(aria-label);font-size:12px}'+
+         'body.mini #game.tnc #miniLever[aria-label="リール停止"]{font-size:12px}'+
          '</style>';
        const html=(await files.get('game.html').text()).replace(/@@([^@]+)@@/g,(_,path)=>asset(path)).replace('</head>',compactStyle+'</head>');
        const state=new Map(values);
@@ -385,7 +430,7 @@
        }
        if(m.kind==='view'&&started&&[0,1,2,3,4].includes(m.room))byId('modes33').children[m.room]?.click();
        if(m.kind==='soundSync'&&started)window.TNPlayback57?.(m.value);
-       if(m.kind==='ping')report();
+       if(m.kind==='ping'){if(started)report();else checkReady?.()}
        if(m.kind==='zoom'&&started){
          document.body.classList.toggle('mini',!m.full);
          document.body.classList.toggle('expanded',m.full);
@@ -398,13 +443,13 @@
  }
  const rules="default-src 'none'; img-src blob: data:; media-src blob:; font-src blob:; script-src 'unsafe-inline' blob:; worker-src blob:; style-src 'unsafe-inline'; connect-src blob:; form-action 'none'; base-uri 'none'; frame-src 'none'";
  const skin=w.TNReelArt&&w.TNCastGuide&&w.TNReelLayout?[w.TNReelArt.toString(),w.TNCastGuide.toString(),JSON.stringify(w.TNReelFoil||''),w.TNReelLayout.toString(),
-   ...[w.TNRegulars,w.TNFitKaito,w.TNPonAccess,w.TNEnsemble,w.TNSlotAudio,w.TNLegacy59].map(fn=>fn?fn.toString():'null')].join(','):'';
+   ...[w.TNRegulars,w.TNFitKaito,w.TNPonAccess,w.TNEnsemble,w.TNSlotAudio,w.TNLegacy59,w.TNControls].map(fn=>fn?fn.toString():'null')].join(','):'';
  const frameSource='<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="'+rules+'"><script>('+player.toString()+')('+skin+')<\/script>';
  const allowed=k=>typeof k==='string'&&/^(tn\.ng\.private\.v[69]|bg\.kaito\.head\.v1|bg\.story21\.[\w.-]{1,110})$/.test(k);
  // Keep a consistent in-memory snapshot after a storage failure. Never merge
  // a partial save with a different profile or with a newly reopened page.
  let volatile=null;
- function start(frame,blob,key,onEvent){
+ function start(frame,blob,key,onEvent,canRetry=false){
    if(volatile?.key!==key)volatile=null;
    const progress=volatile?.progress||new Map();
    function sessionOnly(){
@@ -459,7 +504,7 @@
            }
          }
        }catch{sessionOnly()}
-       send({kind:'boot',blob,values:[...progress]})
+       send({kind:'boot',blob,values:[...progress],canRetry})
      }
      if(begun&&m.kind==='save'&&allowed(m.key)){
        if(m.value===null)progress.delete(m.key);
@@ -483,7 +528,7 @@
          Number.isFinite(m.level)&&m.level>0&&m.level<=.6;
        onEvent({kind:'backing',clip:valid?m.clip:null,level:valid?m.level:0})
      }
-     if(['draw','expand','error','fitting'].includes(m.kind))onEvent(m)
+     if(['draw','expand','error','fitting','cabinet'].includes(m.kind))onEvent(m)
    };
    frame.setAttribute('sandbox','allow-scripts allow-downloads');
    frame.setAttribute('allow','autoplay');
@@ -494,5 +539,5 @@
    frame.srcdoc=frameSource;
    return {send,close(){closed=true;port.close();for(const id of watchers.keys())clear(id)}}
  }
- w.TNSlotData=Object.freeze({version,reusableSize,deltaSize,reconstruct,storage,verify,verifyLegacy,start});
+ w.TNSlotData=Object.freeze({version,reusableSize,deltaSize,reconstruct,storage,verify,verifyLegacy,start,compact:!!(skin&&w.TNControls)});
 })(window);
