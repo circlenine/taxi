@@ -272,7 +272,7 @@
          // cast modules before any blob URLs have been made for this frame.
          const names=['leads','program32','game','dispatch32','sheets','photography',
            'lead-art','audio','gold37','movie33','night23','venue27','screen23',
-           'avatar33','cast39','kaito-driver','combat23','closet33','studio35',
+           'avatar33','actors37','cast39','kaito-driver','combat23','closet33','studio35','mirror36','curb34',
            'speakers35','drive33','garage33','osaka','timeline','prologue32'].map(n=>n+'.js').concat('game.html');
          await Promise.all(names.map(async name=>{
            const original=files.get(name),source=await original.text();

@@ -19,10 +19,10 @@ test('the isolated adjustment leaves unrelated scripts and assets alone',()=>{
  assert.equal(fit('/* unknown layout */','cast39.js'),'/* unknown layout */');
  assert.doesNotMatch(fit.toString(),/fetch\(|localStorage|indexedDB|\.src\s*=|<\/script/i)
 });
-test('the shoulder adjustment is local to Kaito and raises the collar',()=>{
+test('the shoulder adjustment is local to Kaito and clears the jaw',()=>{
  const model=project('avatar33.js','({z:[7,8],k:[1,0],a:[4,3]})');
  assert(model.k[0]>.8&&model.k[0]<.95);
- assert(model.k[1]<0&&model.k[1]>=-5);
+ assert(model.k[1]>=3&&model.k[1]<=5);
  assert.deepEqual([...model.z],[7,8]);
  assert.deepEqual([...model.a],[4,3])
 });
@@ -48,16 +48,100 @@ test('radio reaction and mouth cover use the same framing above the captions',()
    assert.equal(reply[3],5)
  }
 });
-test('all three cabin shots keep headroom at the shortest supported height',()=>{
+test('all three cabin shots keep hair and shoulders inside the camera gate',()=>{
  const camera=[20,22,20].map((n,i)=>(i+70)+':.'+n);
- const focal=project('photography.js','({'+camera.join(',')+',other:.4})');
- assert.equal(focal.other,.4);
- for(const [shot,top] of [[70,15],[71,11],[72,7]]){
-   // Minimum measured hairline, in a 422 by 182 unscaled frame.
-   const scale=1200/422;
-   for(const height of [290,360,409,512]){
-     const headroom=top*scale+(height-182*scale)*focal[shot];
-     assert(headroom>5,shot+' at '+height)
+ const shotSize=project('photography.js',`(k,h,hat=0)=>{
+   const root={Movie33:{find:()=>({hat})}}, {min,max}=Math,sw=422,sh=182,focal={${camera.join(',')},other:.4};
+   const span=max(1200,h*sw/sh),high=span*sh/sw;
+   const aim=focal[k];
+   const y=(h-high)*aim;
+   return [span,high,y]
+ }`);
+ for(const [shot,top] of [['70',8],['71',5],['72',5]]){
+   // Lowest measured clearance across the eight poses and both face paths.
+   for(const h of [290,360,409,512,630]){
+     const [span,high,y]=shotSize(shot,h),scale=span/422;
+     assert(Math.abs(high/182-scale)<1e-6);
+     assert(top*scale+y>5,shot+' at '+h);
+     assert(147*scale+y<h,shot+' shoulder at '+h);
+     assert(high>=h && high<=1.106*h);
+     assert.equal(shotSize('other',h)[0],Math.max(1200,h*422/182));
+     const tops=[-14,-20,-16,-15,-19,-24,13,-33,-27,-40,-14,-28];
+     tops.forEach((line,i)=>{
+       const [w,v,offset]=shotSize(shot,h,i+1);
+       assert(offset+line*w/422>0);
+       assert(offset+147*w/422<h);
+       assert(offset+v>=h);
+       assert(Math.abs(w/422-v/182)<1e-6);
+     });
    }
+ }
+});
+test('twelve action poses share a steady camera with room above the hair or hat',()=>{
+ const model=project('combat23.js',`(id,hat)=>{
+   const root={Movie33:{find:()=>({hat})}},scale=1,n=0,cols=4,image={},fw=516,fh=258,floor=Math.floor;
+   let offset=0;
+   const c={scale(){},translate(x,y){offset+=y},drawImage(){},fillRect(){},
+     createLinearGradient(){return {addColorStop(){}}}};
+   c.scale(scale,scale);
+ c.drawImage(image,(n%cols)*fw);
+   return offset
+ }`);
+ const poses=[-15,-14,-14,-13,-8,10,3,6,-2,-3,-8,-2];
+ for(const y of poses)assert(model('k',0)+y>=5);
+ const top=[-31,-36,-33,-33,-33,-40,-6,-43,-39,-48,-27,-45];
+ top.forEach((y,i)=>{
+   assert(model('k',i+1)+y>=5);
+   assert.equal(model('p',i+1),0)
+ });
+});
+test('the verified player actually loads every fitted module before making script URLs',()=>{
+ const src=fs.readFileSync(path.join(__dirname,'../web/slot-data.js'),'utf8');
+ const names=src.match(/const names=\[([\s\S]*?)\]\.map\(n=>n\+'\.js'/);
+ assert(names);
+ const loaded=new Set([...names[1].matchAll(/'([^']+)'/g)].map(m=>m[1]+'.js'));
+ const cases=[...fit.toString().matchAll(/case '([^']+\.js)':/g)];
+ assert(cases.length>=12);
+ for(const [,file] of cases)assert(loaded.has(file),file);
+ assert(src.includes('fitKaito(source,name)'));
+});
+test('the fallback jacket has the same anchor and does not scale the head or other drivers',()=>{
+ const draw=project('actors37.js',`(id,headOnly)=>{
+  const calls=[],opts={headOnly},b={},o={};
+  const c={save:()=>calls.push('save'),restore:()=>calls.push('restore'),
+     translate:(x,y)=>calls.push([x,y]),scale:(x,y)=>calls.push([x,y])};
+  const clothes=()=>calls.push('body');
+  if(!opts.headOnly)clothes(b,o);
+  calls.push('head');return JSON.stringify(calls)
+ }`);
+ assert.deepEqual(JSON.parse(draw('k',false)),['save',[0,4],[.858,1],'body','restore','head']);
+ assert.deepEqual(JSON.parse(draw('k',true)),['head']);
+ assert.deepEqual(JSON.parse(draw('p',false)),['body','head']);
+});
+test('gold shot and cover track one another through the transformation',()=>{
+ const camera=project('gold37.js',`(id,h)=>{
+   const {min}=Math,x=579,y=h*.504,s=min(301,h*.449),w=min(301,h*.449)*1.15;
+   return [[x,y,s*1.15],[579,h*.504,w]]
+ }`);
+ for(const h of [290,409,524,630]){
+   const [subject,cover]=camera('k',h);
+   assert.deepEqual(subject,cover);
+   assert(subject[1]+subject[2]*.72<h*.78);
+   assert.equal(camera('p',h)[0][1],h*.504);
+ }
+});
+test('the two-choice windshield card preserves the driver aspect ratio',()=>{
+ const render=project('mirror36.js',`(w,h,hero)=>{
+   const root={Avatar33:{draw(){observed=s}}},look={hero},i=0,t=0;
+   let s=w/1200,observed=0,saved;
+   const c={save(){saved=s},restore(){s=saved},translate(){},scale(x){s*=x}};
+   if(!i){root.Avatar33.draw(c,look,601,201,225,t,{power:.01})}
+   return [observed,s]
+ }`);
+ for(const [w,h] of [[420,150],[360,140],[1200,410]]){
+   const [k,street]=render(w,h,'k');
+   assert(Math.abs(k-h/410)<1e-6);
+   assert.equal(street,w/1200);
+   assert.equal(render(w,h,'a')[0],street)
  }
 });
