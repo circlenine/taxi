@@ -145,3 +145,14 @@ test('the two-choice windshield card preserves the driver aspect ratio',()=>{
    assert.equal(render(w,h,'a')[0],street)
  }
 });
+
+test('later radio posture, cabin and jacket use the same framing as the installed player',()=>{
+ const jacket=project('avatar33.js','({k:[.835,-2],a:[.95,1]})');
+ assert.deepEqual([...jacket.k],[.858,4]);
+ assert.deepEqual([...jacket.a],[.95,1]);
+ const radio=project('gold37.js',"(h,s,t)=>{const c=null,actor=(_,id,...pos)=>pos;return actor(c,'k',394,h*.5,s*.93,t,false)}");
+ assert.deepEqual([...radio(1000,100,2)],[384,407,86,2,false]);
+ const cabin=project('kaito-driver.js',"(registered,day,size)=>{function cabinPlate(){} return registered?size:62;}");
+ assert.equal(cabin(false,false,50),66);
+ assert.equal(cabin(false,true,50),64)
+});

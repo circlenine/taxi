@@ -1,4 +1,4 @@
-// Serialized into the isolated player after 040 verification. All coordinates
+// Serialized into the isolated player after package verification. All coordinates
 // refer to the installed cels. No portraits, replacement frames or save data.
 window.TNFitKaito=function fitKaito(source,name){
  switch(name){
@@ -14,17 +14,22 @@ window.TNFitKaito=function fitKaito(source,name){
   5:[512,278,399,278,353,352,334,376,321,380,308,380,287,376,264,365,231,343,204,319,180,286,155,309,0,313]`)
      // Shared by the face, eyewear and mouth cover. Keep one uniform scale.
      .replace('[277,204,280,-.19]:[266,208,275,-.27]', '[278,208,291,-.16]:[267,210,284,-.21]');
- case 'avatar33.js':
+ case 'avatar33.js':{
    // The wardrobe, studio, windshield and custom dialogue suits share this
    // mannequin. Lower the collar to leave a neck between lapels and jaw.
-   if(!source.includes('k:[1,0],a:'))return source;
-   return source.replace('k:[1,0],a:', 'k:[.858,4],a:')
+   const later=source.includes('k:[.835,-2],a:');
+   if(!source.includes('k:[1,0],a:')&&!later)return source;
+   // The newer seated study has cooler reflected light under the jaw.
+   const light="g(-28,66,32,47,'#ffcda2','#d8916b','#b96f4a','#803827','#723625')";
+   const collar=later?"root.KaitoDriver?.cabinPlate?g(-28,66,32,47,'#e7b391','#ad7862','#985d4b','#693b2d','#603026'):"+light:light;
+   return source.replace(/k:\[(?:1,0|\.835,-2)\],a:/, 'k:[.858,4],a:')
      .replace('c.translate(2.6,-.7);c.rotate(lean)', 'c.translate(.45,.8);c.rotate(lean*.5)')
      .replace('=skin[hero],formal=',`=hero==='k'&&visible?[
     '#ffc99c45',
-    g(-28,66,32,47,'#ffcda2','#d8916b','#b96f4a','#803827','#723625'),
+    ${collar},
     g(-28,30,8,76,'#32160eae','#451711ae','#6f332456','#ab613600')
    ]:skin[hero],formal=`);
+ }
  case 'actors37.js':
    // A registered face or a still-loading atlas bypasses Cast39. Match the
    // jacket to the wardrobe in that path too, never scale the face with it.
@@ -35,9 +40,12 @@ window.TNFitKaito=function fitKaito(source,name){
  case 'kaito-driver.js':
    // Keep the individual steering poses, hands and wheel. The animated head
    // and accessories move together above the fixed 60-unit collar.
-   if(!source.includes('registered?size:70;'))return source;
-   return source.replace('registered?size:70;', 'registered?size*1.1:day?70:72;')
-     .replace('eye+(registered?0:3)', 'eye+(day?5:2)')
+   if(!/registered\?size:(?:70|62);/.test(source))return source;
+   // TN46's 247 px registration already enlarges the driver's head. Its
+   // one-piece cabin stays intact. Size only the live outfit and face paths.
+   return source.replace(/registered\?size:(?:70|62);/,source.includes('function cabinPlate(')
+       ?'registered?size*1.1:day?64:66;':'registered?size*1.1:day?70:72;')
+     .replace(/eye\+\(registered\?0:[35]\)/, 'eye+(day?5:2)')
      .replace('fh=66*image.height/image.width;', 'fh=72*image.height/image.width;')
      .replace('image,-33,-fh*.54,66,fh','image,-36,-fh*.54,72,fh')
      .replace('c.fillStyle=skin;c.fill();',`if(skin[0]==='#'&&!root.KaitoPhoto?.face?.()){
@@ -51,7 +59,8 @@ window.TNFitKaito=function fitKaito(source,name){
  case 'gold37.js':
    // Leave room for both shoulders above the radio captions. Track the
    // shout and both mouth-cover paths with the same camera change.
-   return source.replace("actor(c,'k',394,h*.5,s,t,", "actor(c,'k',384,h*.407,s*.86,t,")
+   return source.replace(/actor\(c,'k',394,h\*\.5,s(?:\*\.93)?,t,/, "actor(c,'k',384,h*.407,s*.86,t,")
+     .replace("cabinPlate?.(c,'70',796,h,t,suit)", "cabinPlate?.(c,'70',768,h*.93,t,suit)")
      .replaceAll('440,h*.45,s*1.14,t,','425,h*.423,s*.9,t,')
      .replace('440,h*.45+s*.35,s*1.13', '425,h*.423+s*.29,s*.9')
      .replace('x=579,y=h*.504,s=min(301,h*.449)',"x=579,y=h*(id==='k'?.428:.504),s=min(301,h*(id==='k'?.404:.449))")

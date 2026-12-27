@@ -1,5 +1,5 @@
 // Edition 046 is the signed installer protocol. The requested game is 040.
-// The built-in prologue remains available while the verified private package loads.
+// A single cabinet owns playback. The opening film cannot spin under the saved game.
 ((w)=>{
  'use strict';
  const tag='tn-install-44',edition='046';
@@ -140,7 +140,7 @@
    const pack=key+'/game';
    let resumeBlob=null,previous=null,deferred=null,connected=false,waiting=false,loader=null,deadline;
    const marker=key+'/installed';
-   let auto=false,onscreen=true,wanted=false,suspended=false,closed=false;
+   let explicitUpdate=false,auto=false,onscreen=true,wanted=false,suspended=false,closed=false;
    function phase(state,text=''){
      if(!disposed)options.phase?.(state,text)
    }
@@ -195,9 +195,12 @@
      if(wanted&&!closed&&!disposed&&(document.hidden||!onscreen||blocked()))suspended=true;
      // Only keep a verified immutable Blob across a brief off-screen pause
      // of this very mount. Drop it on error, identity change or destruction.
-     resumeBlob=suspended&&valid()&&!closed&&session?.ready&&session.current?session.blob:null;
+     if(suspended&&valid()&&!closed&&session?.ready){
+       resumeBlob={blob:session.blob,current:session.current}
+     }else if(!suspended||closed||disposed)resumeBlob=null;
      auto=false;const s=session;session=null;serial++;release();pending=false;deferred=previous=null;
      if(s){
+       options.music?.(null,0);
        clearTimeout(s.timer);clearInterval(s.pulse);s.device?.close();s.frame.remove();
        s.release?.()
      }
@@ -225,13 +228,17 @@
        if(session===s)showSetup('ゲームを開けません。空き容量を確認して再度お試しください。')
      }
      function announce(){
-       status([previous===blob?'040未接続・保存版を再生中':'',temporary?'一時利用中 · 次回は再読み込みします':'',
+       status([s.current?'':s.check?'':'保存版でプレイ中',temporary?'一時利用中 · 次回は再読み込みします':'',
          s.volatile?'進み具合はこのページを閉じると消えます。':'',s.volatile||temporary?'':s.check||''].filter(Boolean).join(' '))
      }
      function receive(m){
        if(session!==s)return;
        if(!valid()||blocked()||document.hidden){stop();return}
        if(m.kind==='error')return fail();
+       if(m.kind==='backing'){
+         if(s.ready)options.music?.(m.clip,m.level);
+         return
+       }
        if(m.kind==='fitting'){status('試着中のパーツは保存できません。入手済みのパーツを選んでください。');return}
        if(m.kind==='volatile'){s.volatile=true;announce();return}
        if(m.kind==='expand'&&shell.dataset.room==='0'){
@@ -247,7 +254,7 @@
          if(s.intro){s.check='040　序章';announce()}
        }
        if(m.intro||m.room!==0||shell.classList.contains('tn-slot-wide'))s.badFit=0;
-       else if(m.classic){
+       else if(m.classic||m.billing){
          if(m.fits)s.badFit=0;
          else if(!s.badFit)s.badFit=s.last;
          const code=typeof m.billing==='string'&&/^[dskajp][1-6]$/.test(m.billing)?m.billing:'';
@@ -259,7 +266,7 @@
          if(next!==s.check){s.check=next;announce()}
        }
        if(!s.ready){
-         if(m.classic){
+         {
            let value=null;
            try{value=w.localStorage.getItem(key+'/bg.story21.sound27')}catch{}
            s.device.send({kind:'soundSync',value:value==='0'||value==='1'?value:null})
@@ -330,9 +337,9 @@
      setup.hidden=false;controls();
      if(previous&&(!paired()||navigator.onLine===false))return fallback();
      if(!paired()){
-       // No trusted source on this device. Stay on the playable introduction.
+       // Only the user can start the local game when linking is unavailable.
        closed=true;
-       return stop('本編未連携・序章を再生中',false,'idle')
+       return stop('本編未連携',false,'idle')
      }
      const child=loader=el('iframe','tn-inline-source');
      child.hidden=true;child.title='ゲームデータの取得';
@@ -340,13 +347,17 @@
      child.setAttribute('sandbox','allow-scripts allow-same-origin');
      child.src=installer;
      setup.append(child);popup=child.contentWindow;
+     // A verified local game must not wait through a network timeout.
+     // An intentional retry allows the provider its full connection window.
+     const wait=previous&&!explicitUpdate?1250:20000;
+     explicitUpdate=false;
      status('この画面でゲームデータを確認しています…');
      const abort=()=>{
        if(child!==loader||connected||fallback())return;
-       release(false);status('040未接続・序章を再生中','failed')
+       release(false);status('本編に接続できません','failed')
      };
      child.onerror=abort;
-     if(!popup)abort();else deadline=setTimeout(abort,20000);
+     if(!popup)abort();else deadline=setTimeout(abort,wait);
      if(!auto&&!options.phase)setup.scrollIntoView({block:'nearest'})
    }
    function playWhenVisible(blob){
@@ -367,7 +378,8 @@
      try{marked=w.localStorage.getItem(marker)===edition}catch{}
      try{
        if(resumeBlob){
-         const blob=resumeBlob;resumeBlob=null;
+         const {blob,current}=resumeBlob;resumeBlob=null;
+         previous=current?null:blob;
          return playWhenVisible(blob)
        }
        const blob=temporary||await data.storage(pack,'read');
@@ -461,7 +473,7 @@
      }else if(kind==='failed'){
        if(fallback())return;
        release(false);
-       status(e.data.signIn?'040 本人認証待ち・序章を再生中':'本編の通信が途切れました。','failed')
+       status(e.data.signIn?'本編の本人確認が必要です':'本編の通信が途切れました。','failed')
      }else if(kind==='pack'&&blob instanceof Blob){
        if(e.data.delta!==true)return add(blob,popup);
        if(!previous||previous.size!==data.reusableSize||blob.size!==data.deltaSize){
@@ -529,10 +541,13 @@
    function retry(){
      if(disposed||!onscreen||document.hidden||!valid()||blocked())return;
      if(session?.ready&&session.current)return;
+     explicitUpdate=!!session?.ready&&!session.current;
      stop();closed=false;wanted=true;
      return resume()
    }
-   return {stop,controls:update,autostart,retry,offscreen(){
+   return {stop,controls:update,autostart,retry,
+     cancel(){closed=true;stop('本編を閉じました。')},
+     offscreen(){
      onscreen=false;
      if(session)stop()
    },destroy(){

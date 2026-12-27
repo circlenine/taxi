@@ -48,24 +48,24 @@ test('records load native game before the controller; no file input remains in t
   assert(!read('slot.js').includes('ファイルを選ぶ'));
   assert(!src.includes('fetch('));
 });
-function episode(initial={auto:false},AudioContext,master){
+function episode(initial={auto:false},AudioContext,master,device={},unified=false){
   const stock=new Map(),saved=[],rolls=[],listeners=new Map();
   let step,phase;
-  const el=()=>({style:{},children:[],append(...items){this.children.push(...items)},
+  const el=()=>({style:{},children:[],prepend(...items){this.children.unshift(...items)},append(...items){this.children.push(...items)},
     classList:{items:new Set(),add(...ids){for(const id of ids)this.items.add(id)},remove(...ids){for(const id of ids)this.items.delete(id)},
       toggle(id,on){if(on)this.add(id);else this.remove(id)},contains(id){return this.items.has(id)}},setAttribute(k,v){this[k]=v},
     querySelector(s){if(!stock.has(s))stock.set(s,el());return stock.get(s)},remove(){}});
   const document={createElement:el,addEventListener(k,f){listeners.set(k,f)},removeEventListener(k){listeners.delete(k)}};
   const localStorage={getItem:k=>k.endsWith('/prologue-1')?JSON.stringify(initial):master??null,
     setItem(k,value){if(k==='sample/bg.story21.sound27')master=value;else saved.push(JSON.parse(value))}};
-  const window={AudioContext,TNFilm:{mount(){return {run(){},refresh(){},destroy(){},frame(_n,_who,status){phase=status}}}}};
+  const window={AudioContext,...device,TNFilm:{mount(){return {run(){},refresh(){},destroy(){},frame(_n,_who,status){phase=status}}}}};
   vm.runInNewContext(src,{window,document,localStorage,Math:Object.assign(Object.create(Math),{random:()=>rolls.shift()??.99}),
     setInterval(fn){step=fn;return 1},clearInterval(){step=null}});
-  const game=window.TNPrologue.mount(el(),{key:'sample',blocked:()=>false});
+  const game=window.TNPrologue.mount(el(),{key:'sample',blocked:()=>false,unified});
   game.show(true);
   return {saved,rolls,game,phase:()=>phase,master:()=>master,restore:v=>master=v,listeners,
     view:k=>stock.get('.np-'+k),press(){stock.get('.np-action').onclick()},
-    advance(n){for(let i=0;i<n;i++)step?.()}};
+    advance(n){for(let i=0;i<n;i++){device.advance?.();step?.()}}};
 }
 test('manual early stop waits for the gold cue, then 30 awards without a false second jackpot',()=>{
   const e=episode();
@@ -191,41 +191,176 @@ test('explicitly resuming mid-spin settles the line first and pays only the rema
   assert.equal(e.phase(),'');
 });
 
-test('a suspended saved sound preference needs one tap and is shared with the main cabinet',()=>{
-  let permitted=false,tones=0,context;
-  class Audio{
-    constructor(){context=this;this.currentTime=0;this.state='suspended'}
-    async resume(){if(permitted){this.state='running';this.onstatechange?.()}}
-    async suspend(){this.state='suspended';this.onstatechange?.()}
-    async close(){this.state='closed'}
+function audioRig(ios=false){
+  let clock=0;
+  const rig={permitted:false,tones:0,contexts:[],direct:0,stopped:0,plays:0};
+  const session={type:'auto',state:'active',addEventListener(_,cb){this.notify=cb},removeEventListener(_,cb){if(this.notify===cb)this.notify=null}};
+  class Context{
+    constructor(){rig.context=this;rig.contexts.push(this);this.currentTime=0;this.state='suspended';this.destination={}}
+    change(state){this.state=state;this.onstatechange?.()}
+    async resume(){if(rig.permitted)this.change('running')}
+    async suspend(){this.change('suspended')}
+    async close(){this.change('closed')}
     createGain(){return {gain:{setValueAtTime(){},linearRampToValueAtTime(){},exponentialRampToValueAtTime(){}},connect(){}}}
-    createOscillator(){return {frequency:{},connect:n=>n,start(){tones++},stop(){}}}
+    createAnalyser(){
+      return {connect:target=>{if(target===this.destination)rig.direct++},disconnect(){},
+        getFloatTimeDomainData(samples){samples[0]=rig.silent?0:.05}}
+    }
+    createMediaStreamDestination(){
+      const track={stop(){rig.stopped++}};
+      return {stream:{getTracks:()=>[track]}}
+    }
+    createOscillator(){return {frequency:{},connect:n=>n,start(){rig.tones++},stop(){}}}
   }
-  const e=episode({auto:false,audio:true,pt:10,bonus:3,bonusWin:650},Audio);
+  class Audio{
+    constructor(){rig.media=this;this.currentTime=0;this.paused=true;this.readyState=4}
+    setAttribute(){}
+    play(){rig.plays++;this.paused=false;return rig.reject?Promise.reject(new Error('blocked')):Promise.resolve()}
+    pause(){this.paused=true}
+  }
+  const device={Audio,performance:{now:()=>clock},navigator:ios?{userAgent:'iPhone',audioSession:session}:{},
+    advance(){
+      clock+=40;
+      if(!rig.frozen&&rig.context?.state==='running')rig.context.currentTime+=.04;
+      if(rig.media&&!rig.media.paused&&!rig.still)rig.media.currentTime+=.04;
+    }};
+  return Object.assign(rig,{session,start:(initial={auto:false,audio:true})=>episode(initial,Context,undefined,device)});
+}
+test('a suspended saved sound preference needs one tap and is shared with the main cabinet',()=>{
+  const rig=audioRig(),e=rig.start({auto:false,audio:true,pt:10,bonus:3,bonusWin:650});
   const sound=e.view('sound');
   assert.equal(e.master(),'1');
-  assert.equal(sound.textContent,'音を再開');
+  assert.equal(sound.textContent,'音を出す');
   assert.equal(e.game.isSoundOn(),true);
-  permitted=true;
+  rig.permitted=true;
   e.listeners.get('pointerdown')({target:sound});
   sound.onclick();
+  assert.equal(sound.textContent,'音を出す');
   e.advance(10);
   assert.equal(sound.textContent,'音量 ON');
-  assert.equal(context.state,'running');
-  assert(tones>0);
-  const before=tones;
+  assert.equal(rig.context.state,'running');
+  assert(rig.tones>0);
+  const before=rig.tones;
   e.view('resume').onclick();
   e.advance(70);
-  assert(tones>before);
+  assert(rig.tones>before);
   e.game.show(false);
-  assert.equal(context.state,'suspended');
+  assert.equal(rig.context.state,'suspended');
   e.restore('0');e.game.show(true);
   assert.equal(sound.textContent,'音量 OFF');
   assert.equal(e.game.isSoundOn(),false);
-  sound.onclick();assert.equal(e.master(),'1');
+  sound.onclick();e.advance(2);assert.equal(e.master(),'1');
   sound.onclick();assert.equal(e.master(),'0');
-  assert.equal(context.state,'suspended');
+  assert.equal(rig.context.state,'suspended');
   e.game.destroy();
-  assert.equal(context.state,'closed');
+  assert.equal(rig.context.state,'closed');
   assert.equal(e.listeners.size,0);
+});
+test('running without a rendering clock or without samples never claims ON, and the tap repairs it',()=>{
+  for(const condition of ['frozen','silent']){
+    const rig=audioRig();rig.permitted=true;rig[condition]=true;
+    const e=rig.start(),sound=e.view('sound');
+    e.advance(40);
+    assert.equal(rig.context.state,'running');
+    assert.equal(sound.textContent,'音を出す');
+    assert.equal(sound['aria-pressed'],'false');
+    rig[condition]=false;
+    sound.onclick();e.advance(3);
+    assert.equal(rig.contexts[0].state,'closed');
+    assert.equal(e.master(),'1');
+    assert.equal(sound.textContent,'音量 ON');
+    rig[condition]=true;e.advance(40);
+    assert.equal(sound.textContent,'音を出す');
+    rig[condition]=false;
+    e.listeners.get('pointerup')({target:e.view('action')});e.advance(4);
+    assert.equal(sound.textContent,'音量 ON');
+    e.game.destroy()
+  }
+});
+test('iOS starts inline playback in the gesture, detects a stalled stream, and restores the previous session',()=>{
+  const rig=audioRig(true),e=rig.start({auto:false,audio:false}),sound=e.view('sound');
+  rig.permitted=true;rig.still=true;
+  sound.onclick();
+  assert.equal(rig.plays,1);
+  assert.equal(rig.media.playsInline,true);
+  assert.equal(rig.session.type,'playback');
+  e.advance(20);
+  assert.equal(sound.textContent,'音を出す');
+  e.advance(15);
+  assert.equal(rig.direct,1);
+  assert.equal(rig.stopped,1);
+  assert.equal(sound.textContent,'音量 ON');
+  e.game.show(false);
+  assert.equal(rig.session.type,'auto');
+  rig.still=false;e.game.show(true);e.advance(5);
+  assert.equal(sound.textContent,'音量 ON');
+  rig.context.change('interrupted');
+  assert.equal(sound.textContent,'音を出す');
+  rig.session.notify();e.advance(3);
+  assert.equal(sound.textContent,'音量 ON');
+  e.game.destroy();
+  assert.equal(rig.stopped,2);
+  assert.equal(rig.media.srcObject,null);
+  assert.equal(rig.session.type,'auto');
+  assert.equal(rig.session.notify,null)
+});
+test('rejected stream falls back directly, stale stream callbacks cannot revive sound after handoff',async()=>{
+  const rig=audioRig(true);rig.permitted=true;rig.reject=true;
+  const e=rig.start(),sound=e.view('sound');
+  await Promise.resolve();e.advance(3);
+  assert.equal(rig.direct,1);
+  assert.equal(sound.textContent,'音量 ON');
+  e.game.show(false);e.game.show(true);
+  const error=rig.media.onerror;
+  e.game.show(false);error();await Promise.resolve();
+  assert.equal(rig.direct,1);
+  assert.equal(rig.context.state,'suspended');
+  assert.equal(rig.session.type,'auto');
+  e.game.destroy()
+});
+test('a blocked iOS stream can start on the first tap and loses ON even if no interruption event arrives',async()=>{
+  const rig=audioRig(true);rig.reject=true;
+  const e=rig.start(),sound=e.view('sound');
+  await Promise.resolve();e.advance(2);
+  assert.equal(sound.textContent,'音を出す');
+  rig.reject=false;rig.permitted=true;
+  sound.onclick();
+  assert.equal(rig.plays,2);
+  e.advance(3);
+  assert.equal(sound.textContent,'音量 ON');
+  rig.context.state='interrupted';
+  e.advance(2);
+  assert.equal(sound.textContent,'音を出す');
+  sound.onclick();e.advance(3);
+  assert.equal(sound.textContent,'音量 ON');
+  assert.equal(e.master(),'1');
+  e.game.destroy()
+});
+
+test('the records cabinet waits through slow and failed installs without spending a turn or replaying a scene',()=>{
+  const saved={auto:true,six:true,at:9,half:true,pt:680,bonus:14,bonusWin:410};
+  const e=episode(saved,undefined,'0',{},true);
+  const {game,view,advance}=e;
+  for(const [state,message] of [['loading',''],['loading','26%'],['idle',''],['failed','オフライン']]){
+    game.message(state,message);advance(650);
+    assert.equal(view('chapter').textContent,'全員モード');
+    assert(!view('line span').textContent.includes('本番に間に合う'));
+    assert.equal(view('resume').hidden,true);
+    assert.equal(view('count strong').textContent,'680');
+    assert.equal(e.saved.length,0);
+    assert.equal(e.phase(),'');
+    assert.equal(view('action').disabled,state!=='failed');
+  }
+  assert.equal(view('action').textContent,'開始');
+  e.press();
+  assert.equal(view('line b').textContent,'ポンコツ');
+  assert.equal(view('resume').hidden,true);
+  view('how').onclick();
+  assert.equal(view('resume').hidden,false);
+  view('resume').onclick();
+  assert.equal(e.saved.at(-1).pt,680);
+  assert.equal(e.saved.at(-1).bonus,14);
+  assert.equal(e.saved.at(-1).bonusWin,410);
+  assert.equal(view('guide').hidden,true);
+  game.destroy()
 });

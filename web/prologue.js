@@ -51,7 +51,7 @@
    const other=()=>(a+1+Math.floor(rand()*5))%6;
    return {reach,jackpot,faces:[a,reach?a:other(),hit?a:other()],win:hit?prizes[a]:0};
  }
- function mount(host,{key,blocked,retry}){
+ function mount(host,{key,blocked,retry,unified=false,cancel}){
    const game=document.createElement('section');
    game.className='np';game.setAttribute('aria-label','大阪腐種　序章　赤い傘の忘れ物');
    const reelBadge=n=>'<canvas width="464" height="192" aria-hidden="true" data-reel="'+order[n]+'"></canvas>';
@@ -59,8 +59,11 @@
    game.innerHTML='<div class="np-scene"><canvas class="np-film" width="960" height="416" aria-hidden="true"></canvas><div class="np-copy"><h2>大阪<span>腐</span>種</h2><div class="np-chapter">序章　赤い傘の忘れ物</div><div class="np-where"></div></div><div class="np-line"><b></b><span></span></div><div class="np-flash" hidden></div></div>'+
    '<div class="np-deck"><div class="np-count"><small>序章 pt</small><strong>0</strong></div><div class="np-reels" role="img" aria-label="リール"></div><div class="np-count"><small>WIN</small><strong>0</strong></div></div>'+
    '<div class="np-controls"><button type="button" class="np-mode">自動</button><button type="button" hidden class="np-resume">前回の30連を再開</button><button type="button" class="np-sound">音量 OFF</button><button type="button" class="np-action">停止</button><button class="np-how" type="button" aria-expanded="false">遊び方・配当表</button></div>'+
-   '<div class="np-guide" hidden><b>序章の配当表</b><div class="np-rates">'+legend+'</div><b>全員モード</b><p>六人の運転手が無線で協力する、三つの短い物語です。通常の回転を２回進めると、次のセリフに移ります。</p><b>遊び方</b><p>中央に同じ図柄が３つ並ぶと当たり。７が揃うと30連に突入。NEXT！は次の回転で再びリーチになります。手動では「回す」の後、左・中・右の順で止めてください。リーチ中に右を押すと、演出の後で止まります。</p><p>自動再生では、画面を開いて最初の12回転、本編の読み込み中、前回の30連が残っている間は、新しい30連に入りません。途中で閉じた30連は「前回の30連を再開」で続きから遊べます。表示されるのは残りの回転数と、その30連で獲得した合計です。</p><p>序章のポイントはこの端末のゲーム専用です。乗車記録や本編のポイントには影響しません。</p><b>大阪腐種 040 本編</b><p>本人連携が済むと、TA卍INOTEのこの枠で本編が始まります。初回は約99 MBを自動で読み込みます。未連携のときは序章が流れます。</p></div>'+
+   '<div class="np-guide" hidden><b>序章の配当表</b><div class="np-rates">'+legend+'</div><b>全員モード</b><p>六人の運転手が無線で協力する、三つの短い物語です。通常の回転を２回進めると、次のセリフに移ります。</p><b>遊び方</b><p>中央に同じ図柄が３つ並ぶと当たり。７が揃うと30連に突入。NEXT！は次の回転で再びリーチになります。手動では「回す」の後、左・中・右の順で止めてください。リーチ中に右を押すと、演出の後で止まります。</p><p>自動再生では、画面を開いて最初の12回転、本編の読み込み中、前回の30連が残っている間は、新しい30連に入りません。途中で閉じた30連は「前回の30連を再開」で続きから遊べます。表示されるのは残りの回転数と、その30連で獲得した合計です。</p><p>序章のポイントはこの端末のゲーム専用です。乗車記録や本編のポイントには影響しません。</p><b>大阪腐種 040 本編</b><p>本人連携が済むと、TA卍INOTEのこの枠で本編が始まります。初回は約99 MBを自動で読み込みます。未連携のときは「開始」で序章を遊べます。着せ替えとドライブは本編で使えます。</p></div>'+
    '<div class="np-info" hidden><span role="status"></span><button hidden type="button">本編を開く</button></div>';
+   // The installed player and the loading view have the same ten controls.
+   // Only the local film runs here. Spins and story cues require a chosen game.
+   let standby=unified,local=false,ordinary=false,vibration=false;
    host.append(game);
    const q=s=>game.querySelector(s);
    const reels=q('.np-reels'),mode=q('.np-mode'),action=q('.np-action'),sound=q('.np-sound'),flash=q('.np-flash');
@@ -69,6 +72,28 @@
    const resume=q('.np-resume'),storage=key+'/prologue-1',soundKey=key+'/bg.story21.sound27';
    // An interrupted award remains available by choice. Keep it separate from
    // live play so a normal save (or a second win) cannot erase the remainder.
+   const icon=(d,solid=false)=>'<svg aria-hidden="true" viewBox="0 0 24 24" fill="'+(solid?'currentColor':'none')+'" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="'+d+'"/></svg>';
+   const vibrationLabel=()=>icon('M7 4h10v16H7z M4 8v8 M20 8v8 M1 10v4 M23 10v4')+'<span>振動 '+(vibration?'ON':'OFF')+'</span>';
+   let rail,dock,story,normal,feel,leave,slot,focus;
+   if(unified){
+     game.classList.add('np-unified','np-standby');
+     rail=document.createElement('div');rail.className='np-rail';
+     dock=document.createElement('div');dock.className='np-dock';
+     const button=(parent,label)=>{
+       const b=document.createElement('button');b.type='button';b.textContent=label;
+       parent.append(b);return b
+     };
+     normal=button(rail,'通常');story=button(rail,'本編');
+     rail.append(q('.np-how'));
+     feel=button(rail,'振動 OFF');rail.append(sound);
+     feel.innerHTML=vibrationLabel();
+     focus=button(rail,'');focus.innerHTML=icon('M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5');focus.setAttribute('aria-label','映像を拡大');
+     leave=button(dock,'閉じる');slot=button(dock,'スロット');
+     slot.setAttribute('aria-pressed','true');
+     button(dock,'着せ替え').disabled=button(dock,'ドライブ').disabled=true;
+     game.append(rail,dock);
+     q('.np-guide').prepend(resume)
+   }
    const pending=[];
    function remember(n,total){
      if(Number.isInteger(n)&&n>=1&&n<=30)pending.push({n,total:Number.isSafeInteger(total)&&total>=100?total:100});
@@ -81,7 +106,7 @@
      const saved=JSON.parse(localStorage.getItem(storage));
      if(saved){
        if(Number.isSafeInteger(saved.pt)&&saved.pt>=0)pt=saved.pt;
-       if(saved.six&&scenes[saved.at]&&Number.isInteger(saved.at)){
+       if(!unified&&saved.six&&scenes[saved.at]&&Number.isInteger(saved.at)){
          chapter=saved.at;half=saved.half===true
        }
        remember(saved.bonus,saved.bonusWin);
@@ -98,31 +123,164 @@
    }
    readAudio();
    const save=()=>{try{localStorage.setItem(storage,JSON.stringify({pt,at:chapter,half,six:true,auto,audio,bonus,bonusWin,pending}))}catch{}};
-   let ac,muted=false,beat=0,nextBeat=0,awardBeat=0;
-   function unlock(){
-     if(!audio||muted||blocked()||dead||help||!visible||paused&&(auto||bonus||requested))return;
+   let ac,bus,media,stream,previousType,activeAudio=false,beat=0,nextBeat=0,awardBeat=0;
+   const nav=w.navigator,apple=/iPhone|iPad|iPod/i.test(nav?.userAgent||'')||
+     (nav?.platform==='MacIntel'&&nav.maxTouchPoints>1);
+   const nowMs=()=>w.performance?.now()??Date.now();
+   let lastClock,lastMedia,startedAt,clockAt,mediaAt,signalAt,started,ready=false,stall=false,retryStream=false;
+   const samples=new Float32Array(256);
+   function resetSound(){
+     startedAt=clockAt=mediaAt=signalAt=nowMs();
+     lastClock=ac?.currentTime;lastMedia=media?.currentTime;
+     started=ready=stall=false;nextBeat=0
+   }
+   function playback(on){
      try{
-       if(!ac||ac.state==='closed'){
-         ac=new (w.AudioContext||w.webkitAudioContext)();
+       const s=nav?.audioSession;
+       if(!s)return;
+       if(on){
+         if(previousType===undefined)previousType=s.type||'auto';
+         if(s.type!=='playback')s.type='playback'
+       }else if(previousType!==undefined){
+         if(s.type==='playback')s.type=previousType;
+         previousType=undefined
+       }
+     }catch{}
+   }
+   function disconnect(){
+     const old=stream;
+     stream=null;
+     if(old){
+       media.onerror=media.onpause=media.onended=null;
+       try{media.pause();media.srcObject=null}catch{}
+       for(const track of old.stream.getTracks()){track.onended=null;track.stop()}
+     }
+     try{bus?.disconnect()}catch{}
+   }
+   // Keep the existing, user-activated sound route until the game sends
+   // a real signal. The pending decode must not play after a mute or logout.
+   let song=null,source=null,decoding=false;
+   function stopSong(){
+     try{source?.stop();source?.disconnect()}catch{}
+     source=null;decoding=false
+   }
+   async function startSong(){
+     if(!song||source||decoding||!bus||ac?.state!=='running')return;
+     const item=song,context=ac,output=bus;
+     decoding=true;
+     try{
+       const data=await context.decodeAudioData(await item.clip.arrayBuffer());
+       if(item!==song||context!==ac||output!==bus||dead||!activeAudio||blocked()||document.hidden)return;
+       const player=context.createBufferSource(),gain=context.createGain();
+       gain.gain.value=item.level;
+       player.buffer=data;player.loop=true;
+       player.connect(gain).connect(output);player.start();
+       source=player;started=true
+     }catch{item.failed=true}
+     finally{if(item===song)decoding=false}
+   }
+   function music(clip,level){
+     if(dead||(!clip&&!song))return;
+     if(clip)readAudio();
+     stopSong();
+     song=clip&&audio&&!blocked()&&!document.hidden?{clip,level}:null;
+     if(!visible)sync()
+   }
+   function stopAudio(close=false){
+     stopSong();
+     disconnect();bus=null;resetSound();playback(false);
+     if(!ac)return;
+     if(close){
+       ac.onstatechange=null;ac.close().catch(()=>{});ac=null
+     }else if(ac.state!=='closed')ac.suspend().catch(()=>{})
+   }
+   function direct(){
+     disconnect();resetSound();
+     try{bus.connect(ac.destination)}catch{stopAudio(true)}
+     soundLabel()
+   }
+   function playStream(route){
+     media.play()?.catch(()=>{
+       if(stream!==route)return;
+       // Automatic playback may be rejected before the first trusted tap.
+       retryStream=true;direct()
+     })
+   }
+   function connect(){
+     retryStream=false;
+     bus=ac.createAnalyser?.()||ac.createGain();
+     if(bus.getFloatTimeDomainData)bus.fftSize=samples.length;
+     resetSound();
+     if(!apple||!w.Audio||!ac.createMediaStreamDestination)return direct();
+     // Use the same element across interruptions. The stream is the game's
+     // own mix. Both resume() and play() must run inside the initiating tap.
+     try{
+       if(!media){media=new w.Audio();media.playsInline=true;media.setAttribute('playsinline','')}
+       const route=stream=ac.createMediaStreamDestination();
+       const fallback=()=>{if(stream===route)direct()};
+       bus.connect(route);media.srcObject=route.stream;
+       lastMedia=media.currentTime;
+       media.onerror=media.onended=fallback;
+       media.onpause=()=>{if(media.paused)fallback()};
+       for(const track of route.stream.getTracks())track.onended=fallback;
+       playStream(route)
+     }catch{direct()}
+   }
+   function unlock(gesture=false){
+     if(!audio||!activeAudio||dead||blocked()||document.hidden)return;
+     try{
+       if(stall||ac?.state==='closed')stopAudio(true);
+       playback(true);
+       if(!ac){
+         const context=ac=new (w.AudioContext||w.webkitAudioContext)();
          ac.onstatechange=()=>{
-           if(dead)return;
-           if(ac.state==='running'){
-             if(!audio||!visible||help||muted||blocked()||paused&&(auto||bonus||requested))ac.suspend().catch(()=>{});
-             else nextBeat=0;
-           }
+           if(context!==ac||dead)return;
+           if(!activeAudio||document.hidden||blocked()){
+             if(ac.state==='running')ac.suspend().catch(()=>{});
+           }else resetSound();
            soundLabel()
          }
        }
-       if(ac.state!=='running')ac.resume().then(()=>{if(!dead)soundLabel()}).catch(()=>{});
-     }catch{}
+       if(ac.state!=='running')ac.resume().catch(()=>{});
+       if(!bus)connect();
+       else if(gesture&&retryStream&&!ready){disconnect();connect()}
+       else if(stream&&media.paused)playStream(stream)
+     }catch{stopAudio(true)}
    }
-   function note(freq,len=.13,volume=.045,type='sine'){
-     if(!audio||muted||ac?.state!=='running')return;
+   // "running" alone can survive a phone call even when rendering stopped.
+   // Require a moving clock and actual samples, plus playback of any stream.
+   function monitor(){
+     if(!activeAudio||!bus)return;
+     if(ac?.state!=='running'||nav?.audioSession?.state==='interrupted'){
+       if(ready||started){resetSound();soundLabel()}
+       return
+     }
+     const t=nowMs(),limit=1200;
+     if(ac.currentTime>lastClock){lastClock=ac.currentTime;clockAt=t}
+     if(stream){
+       if(!media.paused&&media.readyState>=2&&media.currentTime>lastMedia){
+         lastMedia=media.currentTime;mediaAt=t
+       }else if(t-mediaAt>limit)return direct()
+     }
+     if(started){
+       if(bus.getFloatTimeDomainData){
+         bus.getFloatTimeDomainData(samples);
+         if(samples.some(v=>Math.abs(v)>.0005))signalAt=t
+       }else signalAt=clockAt
+     }
+     stall=t-Math.min(clockAt,signalAt)>limit;
+     ready=!stall&&started&&Math.min(clockAt,signalAt)>startedAt&&
+       (!stream||mediaAt>startedAt&&!media.paused&&media.readyState>=2);
+     soundLabel()
+   }
+   function note(freq,len=.13,volume=.08,type='sine'){
+     if(!audio||!activeAudio||!bus||stall||ac?.state!=='running')return;
      const voice=ac.createOscillator(),gain=ac.createGain(),now=ac.currentTime;
      voice.type=type;voice.frequency.value=freq;
      gain.gain.setValueAtTime(0,now);gain.gain.linearRampToValueAtTime(volume,now+.012);
+     gain.gain.exponentialRampToValueAtTime(volume*.42,now+len*.58);
      gain.gain.exponentialRampToValueAtTime(.0001,now+len);
-     voice.connect(gain).connect(ac.destination);voice.start(now);voice.stop(now+len+.01)
+     voice.connect(gain).connect(bus);voice.start(now);voice.stop(now+len+.01);started=true
    }
    // The small edition can play before any private media has loaded.
    // Keep the score on the reel clock, with no loop timers left on hide.
@@ -135,23 +293,31 @@
      if(bonus){
        const bar=Math.floor(awardBeat/8)%4,step=awardBeat%8;
        const bass=[45,41,43,38][bar],lift=bonus<=10;
-       if(step%2===0)note(hz(bass+(step===4?12:0)),.38,.064,'triangle');
+       if(step%2===0)note(hz(bass+(step===4?12:0)),.38,.09,'triangle');
        if(!step||step===4){
          note(hz(bass+19),.7,.021);
          note(hz(bass+(!bar?15:16)),.68,.023)
        }
        const melody=theme[bar][step];
-       note(hz(melody),.35,step%2?.032:.048,'triangle');
+       note(hz(melody),.35,step%2?.07:.092,'triangle');
        if(lift||step===0)note(hz(melody+12),.38,.012);
        awardBeat++;nextBeat=lift?160:200
      }else{
        const root=[110,87.31,130.81,98][(beat>>3)%4],r=beat%8;
-       if(!r)note(root,1.7,.06,'triangle');
-       note(root*[2,3,4,4.75,6,4.75,4,3][r],.52,.024);
+       if(r%4===0)note(root*2,1.65,.065,'triangle');
+       note(root*[3,4,5,6,8,6,5,4][r],.64,.068,'triangle');
        beat++;nextBeat=390
      }
    }
    function renderLine(){
+     if(standby||ordinary){
+       game.setAttribute('aria-label','大阪腐種　全員モード');
+       q('.np-chapter').textContent='全員モード';
+       q('.np-where').textContent='';
+       q('.np-line b').textContent='';
+       q('.np-line span').textContent=standby?(loading?'':'「開始」で全員の物語を最初から'):'通常モード';
+       return
+     }
      const [place,who,line]=scenes[chapter];
      const title=chapter<12?'赤い傘の忘れ物':chapter<24?'父の見た花火':'青い手袋';
      game.classList.toggle('harbour',chapter>=12&&chapter<24);
@@ -181,24 +347,44 @@
    function paint(dt=0){
      if(!film)return;
      const phase=bonus?'bonus':game.classList.contains('finale')?'finale':game.classList.contains('hot')?'hot':game.classList.contains('reach')?'reach':'';
+     if(standby)return film.frame(24,'','',dt,0);
      film.frame(chapter,scenes[chapter][1],phase,dt,bonus)
    }
    let dead=false,visible=false,paused=!auto,clock=null,stops=0,round=null,elapsed=0,delay=460;
-   const needsTap=()=>audio&&ac?.state!=='running'&&!help&&(!paused||!auto&&!bonus&&!requested);
+   const needsTap=()=>audio&&activeAudio&&(!ready||ac?.state!=='running');
    function soundLabel(){
      const locked=needsTap();
-     const label=!audio?'音量 OFF':locked?'音を再開':'音量 ON';
-     if(sound.textContent!==label)sound.textContent=label;
-     sound.setAttribute('aria-pressed',String(audio&&!locked))
+     const label=!audio?'音量 OFF':!activeAudio?'音声休止':locked?'音を出す':'音量 ON';
+     if(sound.textContent===label&&sound.getAttribute?.('aria-pressed')!=null)return;
+     if(!unified)sound.textContent=label;
+     else{
+       const mark=locked?'M6 4v16l13-8Z':!activeAudio?'M3 9h4l5-4v14l-5-4H3Zm13 0 6 6m0-6-6 6':'M3 9h4l5-4v14l-5-4H3Z M16 9q3 3 0 6m3-9q6 6 0 12';
+       sound.innerHTML=icon(mark,locked)+'<span>'+label+'</span>';
+       sound.setAttribute('aria-label',locked?'音を出す':!audio?'音声をオンにする':'音声をオフにする')
+     }
+     sound.setAttribute('aria-pressed',String(audio&&activeAudio&&!locked))
    }
    function controls(){
      mode.textContent=auto?'自動':'手動';mode.setAttribute('aria-pressed',String(auto));
      soundLabel();
-     resume.hidden=!pending.length||!!bonus;
-     resume.disabled=help||requested;
+     resume.hidden=!pending.length||!!bonus||unified&&!help;
+     resume.disabled=(!unified&&help)||requested;
      resume.textContent=requested?'停止後に再開':'前回の30連を再開';
      const automatic=auto||bonus||requested;
      const name=paused?(automatic?'再開':nextChance?'次の挑戦':'回す'):automatic?'一時停止':queued?'停止予約済み':['左を止める','中を止める','右を止める'][stops]||'回す';
+     if(unified){
+       normal.setAttribute('aria-pressed',String(ordinary));
+       story.setAttribute('aria-pressed',String(!ordinary));
+       mode.disabled=help||standby;action.disabled=help||standby&&loading;
+       normal.disabled=story.disabled=feel.disabled=help||standby;
+       focus.disabled=standby||help;slot.disabled=standby&&loading;
+       leave.disabled=standby&&!loading&&!help;
+       if(standby){
+         action.textContent=loading?'Ⅱ':'開始';
+         action.setAttribute('aria-label',loading?'準備中':'序章を開始');
+         return
+       }
+     }
      action.setAttribute('aria-label',name);
      action.textContent=({'一時停止':'停止','停止予約済み':'予約中','左を止める':'左停止','中を止める':'中停止','右を止める':'右停止','次の挑戦':'次へ'})[name]||name;
    }
@@ -261,6 +447,7 @@
      score.classList.toggle('compact',pt>=10000);
      win.textContent=result.win;
      game.classList.remove('reach','hot');
+     if(vibration&&result.win)nav?.vibrate?.(45);
      if(result.win){game.classList.add('won');note(988,.52);note(1318,.55,.025)}
      if(bonus){
        bonus--;bonusWin+=result.win;
@@ -272,7 +459,7 @@
        }
        delay=bonus?620:2100
      }else{
-       half=!half;
+       if(!ordinary)half=!half;
        if(result.jackpot){
          requested=false;bonus=30;bonusWin=result.win;awardBeat=nextBeat=0;game.classList.add('bonus','rainbow');
          banner('大当たり\n30連突入','gold rush');delay=1600;
@@ -287,16 +474,22 @@
          delay=result.reach?(result.win?850:nextChance?920:2080):240;
          if(!auto&&!requested)paused=true;
        }
-       if(!half){chapter=(chapter+1)%scenes.length;renderLine()}
+       if(!half&&!ordinary){chapter=(chapter+1)%scenes.length;renderLine()}
      }
      save();if(paused)sync();else controls()
    }
    function tick(){
-     if(dead||!visible||help||blocked())return;
+     if(dead||(!visible&&!song)||help||blocked())return;
+     if(!visible){
+       if(!song.failed)startSong();
+       if(!source&&nextBeat<=0&&ac?.state==='running')scoreBeat();
+       nextBeat-=40;monitor();return
+     }
      paint(.04);
      if(audio&&ac?.state==='running'&&nextBeat<=0)scoreBeat();
+     monitor();
      nextBeat-=40;
-     if(paused)return;
+     if(standby||paused)return;
      if(!round){delay-=40;if(delay<=0){if(requested)beginResume();else roll()}return}
      if(round.reach&&stops===2){
        suspense+=40;
@@ -312,32 +505,84 @@
      if(elapsed>=target[stops])land()
    }
    function sync(){
-     const running=visible&&!help&&!dead&&!blocked()&&(!paused||!auto&&!bonus&&!requested);
+     const running=visible&&!help&&!dead&&!blocked()&&(standby||!paused||!auto&&!bonus&&!requested);
      game.classList.toggle('frozen',!running);
      film?.run(running);if(!dead)paint();
-     const ticking=running&&(!paused||audio);
+     const backing=!visible&&song&&audio&&!document.hidden&&!blocked()&&!dead;
+     const ticking=backing||running&&(standby||!paused||audio);
      if(ticking&&clock===null)clock=setInterval(tick,40);
      if(!ticking&&clock!==null){clearInterval(clock);clock=null}
-     if(!running||!audio)ac?.suspend().catch(()=>{});
-     else unlock();
+     activeAudio=!!backing||running&&audio;
+     if(activeAudio)unlock();
+     else stopAudio(dead);
      controls()
    }
    const how=q('.np-how'),guide=q('.np-guide');
    function showHelp(value){
      help=value;guide.hidden=!help;
-     how.setAttribute('aria-expanded',String(help));how.textContent=help?'× 閉じる':'遊び方・配当表';
+     how.setAttribute('aria-expanded',String(help));how.textContent=help?'閉じる':unified?'演出一覧':'遊び方・配当表';
      mode.disabled=action.disabled=sound.disabled=help;
      sync()
    }
+   function startLocal(){
+     if(!standby||loading||!visible||blocked())return;
+     // Detach a failed transfer before committing to local play. A late
+     // installer response must never replace an in-progress round.
+     if(again.hidden===false)cancel?.();
+     standby=false;local=true;ordinary=false;
+     game.classList.remove('np-standby');
+     if(help)showHelp(false);
+     chapter=24;half=false;paused=!auto;delay=1450;opening=openingSpins;
+     renderLine();sync()
+   }
+   if(unified){
+     how.textContent='演出一覧';
+     normal.onclick=story.onclick=e=>{
+       if(standby||help||blocked())return;
+       ordinary=e.currentTarget===normal;renderLine();controls()
+     };
+     feel.onclick=()=>{
+       vibration=!vibration;feel.setAttribute('aria-pressed',String(vibration));
+       feel.innerHTML=vibrationLabel();if(vibration)nav?.vibrate?.(35)
+     };
+     focus.onclick=()=>{
+       const on=!game.classList.contains('np-focus');
+       game.classList.toggle('np-focus',on);focus.setAttribute('aria-pressed',String(on));
+       focus.setAttribute('aria-label',on?'元の大きさに戻す':'映像を拡大')
+     };
+     leave.onclick=()=>{
+       if(!visible||blocked())return;
+       if(help)return showHelp(false);
+       if(standby&&!loading)return;
+       parkAward();local=false;standby=true;game.classList.add('np-standby');
+       game.classList.remove('np-focus','lost','won','hot','reach','rainbow','finale');
+       focus.setAttribute('aria-pressed','false');focus.setAttribute('aria-label','映像を拡大');
+       banner('');round=null;nextChance=false;stops=0;
+       [3,0,4].forEach((v,i)=>settle(i,v));win.textContent='0';
+       cancel?.();renderLine();sync()
+     };
+     slot.onclick=()=>{
+       if(help)return showHelp(false);
+       if(standby)return startLocal();
+       if(game.classList.contains('np-focus'))return focus.onclick();
+       if(paused)action.onclick()
+     }
+   }
    how.onclick=()=>{if(visible&&!blocked())showHelp(!help)};
    resume.onclick=()=>{
-     if(!visible||blocked()||help||requested||bonus||!pending.length)return;
+     if(!visible||blocked()||(!unified&&help)||requested||bonus||!pending.length)return;
+     if(unified&&standby){
+       if(loading)cancel?.();
+       startLocal()
+     }
+     if(help)showHelp(false);
      unlock();
      if(!round)beginResume();
      else{requested=true;paused=false;sync()}
    };
    action.onclick=()=>{
      if(!visible||blocked())return;
+     if(standby)return startLocal();
      unlock();
      if(auto||bonus||requested)paused=!paused;
      else if(!round){paused=false;roll()}
@@ -351,44 +596,69 @@
      if(!bonus&&!requested)paused=!auto&&!round;
      save();sync()
    };
+   let askedForAudio=false;
+   sound.onpointerdown=()=>{askedForAudio=!audio||needsTap()};
+   sound.onpointercancel=()=>{askedForAudio=false};
    sound.onclick=()=>{
+     const start=askedForAudio;askedForAudio=false;
      if(!visible||blocked())return;
      // A saved ON preference can still be waiting for a user gesture.
      // In that case the first tap must start sound, not switch it off.
-     audio=!audio||needsTap();
+     if(needsTap()||start&&audio)unlock(true);
+     else audio=!audio;
      try{localStorage.setItem(soundKey,audio?'1':'0')}catch{}
-     nextBeat=0;save();sync();note(660,.3)
+     nextBeat=0;if(!standby)save();sync();note(660,.3)
    };
-   again.onclick=()=>{if(visible&&!blocked())retry()};
+   again.onclick=()=>{
+     if(!visible||blocked())return;
+     if(unified&&local)leave.onclick();
+     retry()
+   };
    function message(state,text){
-     loading=state==='loading';
+     if(unified&&state==='active'){
+       if(help)showHelp(false);
+       return
+     }
+     loading=state==='loading'||unified&&state==='idle'&&!text;
+     if(unified){
+       if(loading){standby=true;local=false;game.classList.add('np-standby')}
+       if(state==='failed'&&help)showHelp(false);
+       renderLine();controls()
+     }
      const percent=text.match(/\d+%/);
      const problem=state==='failed',canRetry=problem||state==='idle'&&!!text&&!text.startsWith('本編未連携');
-     if(game.classList.contains('np-pending')!==(state==='loading')){
+     if(!unified&&game.classList.contains('np-pending')!==(state==='loading')){
        game.classList.toggle('np-pending',state==='loading');film?.refresh()
      }
-     const label=state==='loading'?'040 本編を準備中'+(percent?'　'+percent[0]:''):text;
+     const label=loading?(unified?'全員モードを準備中':'040 本編を準備中')+(percent?'　'+percent[0]:''):text;
      if(q('.np-info span').textContent!==label)q('.np-info span').textContent=label;
      if(canRetry)again.textContent=problem?'再接続':'本編を開く';
      if(again.hidden===!!canRetry)again.hidden=!canRetry;
      if(info.hidden===!!label)info.hidden=!label
    }
    score.textContent=pt.toLocaleString('ja-JP');score.classList.toggle('compact',pt>=10000);renderLine();controls();
-   const requestAudio=event=>{if(event?.target!==sound)unlock()};
-   const gestures=['pointerdown','touchend','keydown'];
+   const requestAudio=event=>{if(event?.target!==sound&&!sound.contains?.(event?.target))unlock(true)};
+   const gestures=['pointerdown','pointerup','touchend','keydown'];
    for(const name of gestures)document.addEventListener(name,requestAudio,{passive:true});
+   const sessionChange=()=>{
+     if(!activeAudio||dead)return;
+     if(nav.audioSession.state==='active')unlock();
+     else{resetSound();soundLabel()}
+   };
+   nav?.audioSession?.addEventListener?.('statechange',sessionChange);
    return {
-     root:game,message,isSoundOn:()=>audio,
+     root:game,message,music,isSoundOn:()=>audio,
      show(on){
        if(on===visible||dead)return;
-       if(on){opening=openingSpins;readAudio()}
+       if(on){song=null;stopSong();opening=openingSpins;readAudio()}
        else parkAward();
-       visible=on;muted=!on;sync()
+       visible=on;sync()
      },
      destroy(){
        dead=true;film?.destroy();
        for(const name of gestures)document.removeEventListener(name,requestAudio);
-       sync();if(ac){ac.onstatechange=null;ac.close().catch(()=>{})}game.remove()
+       nav?.audioSession?.removeEventListener?.('statechange',sessionChange);
+       sync();game.remove()
      }
    }
  }

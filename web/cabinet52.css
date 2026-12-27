@@ -197,3 +197,66 @@ body[data-hand=l] #tnRace .tnrx.tn-slot-host .tnrx-toolbar,
 #tnRace .tnrx[data-room="4"] .tn-slot-note{visibility:hidden}
 #tnRace .tnrx .tn-slot-note:has(.tn-retry-040){display:flex;align-items:center;justify-content:center;gap:8px}
 #tnRace .tn-slot-note .tn-retry-040{font:inherit;font-weight:700;color:#ffdda8;padding:3px 8px;border:1px solid #866340;border-radius:6px;background:#261b19;min-height:28px}
+
+/* Keep the same pixel boundaries as the frame, including at fractional
+   viewport widths and when the address bar appears or disappears. */
+@supports (height:round(nearest,1vw,1px)){
+  #tnRace{
+    --tn-rounded:round(nearest,var(--tn-cab-height),1px);
+    height:var(--tn-rounded);min-height:var(--tn-rounded);max-height:var(--tn-rounded)
+  }
+}
+#tnRace .np-unified .np-rail,#tnRace .np-unified .np-dock{
+  display:grid;box-sizing:border-box;gap:4px;min-width:0;min-height:0;
+  align-items:stretch;grid-template-rows:minmax(0,1fr);
+}
+#tnRace .np-unified .np-rail{
+  grid-area:3/1/4/-1;padding:1px 3px;
+  grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1.36fr) minmax(0,1.32fr) minmax(0,1.62fr) 44px;
+}
+#tnRace .np-unified .np-rail button{
+  grid-area:auto;display:flex;align-items:center;justify-content:center;gap:2px;
+  box-sizing:border-box;min-height:44px;min-width:0;width:100%;margin:0;
+  padding:0 1px;font-size:clamp(11px,3.45cqw,14px);line-height:1.15;
+  white-space:normal;word-break:keep-all;overflow:hidden
+}
+#tnRace .np-unified .np-rail .np-how{background:linear-gradient(#292331,#181620);border-color:#534654}
+#tnRace .np-unified .np-rail button:last-child{font:22px/1 system-ui,sans-serif}
+#tnRace .np-unified .np-dock{
+  grid-area:4/1/5/-1;grid-template-columns:repeat(4,minmax(0,1fr));padding:5px;
+}
+#tnRace .np-unified .np-dock button{
+  border-color:#34435b;background:#121f33;color:#fff;margin:0;padding:0;
+  font-size:clamp(12px,3.32vw,14px);white-space:nowrap;
+}
+#tnRace .np-unified .np-dock button:first-child{border-color:#518e8d;color:#aef0e0}
+#tnRace .np-unified .np-dock button[aria-pressed=true]{color:#ffdf93;background:#3e2822;border-color:#e3ab62}
+#tnRace .np-unified .np-rail button:disabled,#tnRace .np-unified .np-dock button:disabled{opacity:.72;cursor:default}
+#tnRace .np-unified .np-reels{height:auto;margin:2px 0 1px}
+#tnRace .np-unified .np-mode,#tnRace .np-unified .np-action{margin:2px 3px 1px}
+#tnRace .np-unified .np-mode{background:#2b202d;color:white;border-color:#ffffff2a}
+#tnRace .np-unified .np-action:disabled{font-weight:900;font-size:20px}
+#tnRace .np-unified .np-guide .np-resume{display:block;margin:0 auto 8px;padding:0 16px}
+#tnRace .np-unified .np-guide{bottom:calc(var(--tn-cab-rail) + var(--tn-cab-dock) + var(--tn-cab-note))}
+#tnRace .np-unified .np-count{grid-area:5/1/6/3;z-index:1;display:flex;align-items:center;justify-content:center;gap:5px;background:#100e16}
+#tnRace .np-unified .np-count:last-child{grid-area:5/3/6/5}
+#tnRace .np-unified .np-count strong{font-size:clamp(12px,3.5cqw,16px)}
+#tnRace .np-unified:not(.np-standby) .np-info{grid-column:5/-1;gap:0;padding:0}
+#tnRace .np-unified:not(.np-standby) .np-info span,#tnRace .np-unified.np-standby .np-count{display:none}
+#tnRace .np-unified.np-standby .np-copy{top:0;bottom:0;display:grid;align-content:center;justify-items:center;padding:0;gap:3px;background:linear-gradient(90deg,#09061133,#07041070,#09061133)}
+#tnRace .np-unified.np-standby .np-copy h2{font-size:clamp(24px,8.4cqw,39px);letter-spacing:.08em}
+#tnRace .np-unified.np-standby .np-copy .np-chapter{letter-spacing:.18em;font-size:clamp(12px,3.2cqw,16px)}
+#tnRace .np-unified.np-standby .np-line{justify-content:center}
+#tnRace .np-unified.np-focus .np-scene{grid-row:1/3;z-index:3}
+#tnRace .np-unified.np-focus :is(.np-mode,.np-action,.np-reels){visibility:hidden}
+#tnRace .tnrx.tn-slot-host .tn-slot-nav{padding:5px;gap:4px}
+#tnRace .tnrx.tn-slot-host .tn-slot-nav button{margin:0}
+#tnRace .np-unified .np-rail svg{height:21px;width:19px;flex:none;pointer-events:none}
+#tnRace .np-unified .np-rail button span{display:block;width:32px;white-space:normal;word-break:keep-all;pointer-events:none}
+#tnRace .np-unified .np-rail button.np-sound[aria-pressed=true]{background:linear-gradient(#d51d48,#8c0526)}
+#tnRace .np-unified .np-rail button.np-sound[aria-pressed=false]{background:linear-gradient(#ffe7b5,#e8b779);color:#21131b}
+#tnRace .np-unified .np-action:disabled{font-size:0}
+#tnRace .np-unified .np-action:disabled::after{content:"";display:inline-block;width:5px;height:16px;border-inline:4px solid white;border-radius:2px}
+@container (max-width:360px){
+  #tnRace .np-unified .np-rail :is(button:nth-child(4),button:nth-child(5)) svg{display:none}
+}

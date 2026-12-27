@@ -1,4 +1,4 @@
-// The built-in opening remains playable while the optional private edition loads.
+// Hold one footprint and one active player through verification and handoff.
 (() => {
   const mounts=new WeakMap();
   function mount(host,settings){
@@ -19,7 +19,8 @@
     const blocked=()=>dead||paused||!current()||moving()||
       !!document.querySelector('dialog[open],.modal:not([hidden])');
     const episode=window.TNPrologue.mount(host,{
-      key:settings.key||settings.slot?.key,blocked,retry:()=>cabinet?.retry()
+      key:settings.key||settings.slot?.key,blocked,retry:()=>cabinet?.retry(),
+      unified:!!(settings.slot&&window.TNCarSlot&&window.TNSlotData),cancel:()=>cabinet?.cancel()
     });
     function paint(){
       if(dead)return;
@@ -38,10 +39,13 @@
       episode.message(state,text);paint()
     }
     if(settings.slot){
-      cabinet=window.TNCarSlot?.attach(shell,{...settings.slot,phase},()=>{},blocked)
+      cabinet=window.TNCarSlot?.attach(shell,{...settings.slot,phase,music:(clip,level)=>episode.music(clip,level)},()=>{},blocked)
     }
     const unsubscribe=log?.subscribe(change=>{
-      if(log.moving||change==='external')cabinet?.stop();
+      if(log.moving||change==='external'){
+        cabinet?.stop();
+        if(!log.moving&&!away&&!document.hidden)cabinet?.autostart()
+      }
       cabinet?.controls();paint()
     });
     const leave=()=>{away=true;cabinet?.offscreen();paint()};
@@ -71,6 +75,7 @@
       }
     };
     mounts.set(host,api);
+    if(cabinet)episode.message("loading","");
     paint();cabinet?.autostart();
     return api
   }

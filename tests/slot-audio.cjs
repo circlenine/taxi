@@ -88,3 +88,22 @@ test('finished fanfare, a missing cruise track and a late unlock leave a local f
  assert.equal(fallback({section:'lounge'}),true);
  assert.equal(fallback({section:'lounge',lounge33:{}}),false);
 });
+
+test('the installed status requires a real output signal and yields the backup when sound starts',()=>{
+ const src=adapt(`function running(){return live}
+ root.TNSound={bind35,running};
+ `,'audio.js');
+ const requests=[];
+ const context={root:{GameDevice44:{backing:(...args)=>requests.push(args)}},bind35:null,live:true,open:true,menu:false,
+  usingMedia:false,masterLevel:1,levels:{bgm:.5},all:['skyline41'],section:'drive',mainSong:'radio28',
+  shock:()=>false,sample:0,now:5000,Date:{now:()=>context.now}};
+ vm.runInNewContext(src+';meter59={getFloatTimeDomainData:a=>a.fill(sample)}',context);
+ const output=context.root.TNSound;
+ assert.equal(output.heard59(),false);output.backing59();
+ assert.deepEqual(requests.pop(),['radio28',.24]);
+ context.sample=.1;context.now+=60;assert(output.heard59());output.backing59();
+ assert.deepEqual(requests.pop(),[]);
+ context.live=false;context.section='win';output.backing59();
+ assert.deepEqual(requests.pop(),['skyline41',.24]);
+ context.levels.bgm=0;output.backing59();assert.deepEqual(requests.pop(),[])
+});

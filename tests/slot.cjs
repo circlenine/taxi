@@ -616,7 +616,7 @@ test('clean install exposes only the prologue and never asks for a package',asyn
   const h=mount(null,false,true);
   await h.control.autostart();
   assert.equal(h.find('input'),undefined);
-  assert(h.setup.hidden);assert.deepEqual(h.phases.at(-1),['idle','本編未連携・序章を再生中']);
+  assert(h.setup.hidden);assert.deepEqual(h.phases.at(-1),['idle','本編未連携']);
   assert.equal(h.popups.length,0);
   for(let i=0;i<10;i++)h.changed();
   await h.settle();
@@ -814,4 +814,50 @@ test('a verified but outdated game can reconnect without another tab',async()=>{
  await h.find('.tn-retry-040').click();assert.equal(h.popups.length,2);
  h.message({kind:'ready'});h.message({kind:'pack',blob:sample});await h.settle();
  assert(h.calls.includes('write'));assert.equal(h.ports.length,2);h.control.destroy()
+});
+
+test('a paired verified save has a short launch deadline and keeps its sound preference across scrolling',async()=>{
+ const h=mount(prior);
+ h.values.set(key+'/bg.story21.sound27','1');
+ await h.control.autostart();
+ const [quick]=[...h.timers].find(([,ms])=>ms===1250);
+ quick();await h.settle();
+ for(let i=0;i<2;i++){
+   h.find('iframe').emit('load');
+   const port=h.ports[i];
+   await port.receive({kind:'init'});
+   const report={kind:'draw',room:0,classic:false,billing:'t01',readyFaces:6,fits:true};
+   await port.receive(report);await port.receive(report);
+   assert.deepEqual(port.sent.filter(m=>m.kind==='soundSync'),[{kind:'soundSync',value:'1'}]);
+   assert.equal(h.phases.at(-1)[1],'全員モード　はぐれた兄弟　1/6');
+   if(!i){h.control.offscreen();await h.control.autostart()}
+ }
+ assert.equal(h.popups.length,1);
+ assert.equal(h.calls.filter(x=>x==='read').length,1);
+ assert.equal(h.calls.includes('write'),false);
+ h.control.destroy()
+});
+test('legacy autoplay parks earlier credits until the resume option is chosen',()=>{
+ const window={TNTeam57:{prepare:text=>text}};
+ vm.runInNewContext(source('legacy59.js'),{window});
+ const fixture=`
+ let mix32,mainHero=false,ensemble=true;
+ mix32=ensemble&&!mainHero?Program32.create(record):null;
+ const saved45=Continuation45.read(record);
+ let autoRush41=saved45.rush,autoPool=saved45.pool;
+ function next(){ if(beginBonus())return; }
+ function save(){Continuation45.save(record,autoRush41,autoPool)}
+ ({next,save,parked59,select(){requested59=true},get:()=>autoRush41})`;
+ const updated=window.TNLegacy59(fixture,'game.js');
+ const saved=new Map([['autoContinuation45',JSON.stringify({v:1,rush:{left:4,total:200},pool:{left:0}})]]);
+ const record=(k,v)=>v==null?saved.get(k):saved.set(k,v);
+ const Continuation45={
+   read:read=>JSON.parse(read('autoContinuation45')),
+   save:(write,rush,pool)=>write('autoContinuation45',JSON.stringify({v:1,rush,pool}))
+ };
+ const start=()=>vm.runInNewContext(updated,{window,record,Continuation45,manual:false,TNTeam57:{create:()=>({team:true})},S:{base:()=>({left:0})},beginBonus:()=>false});
+ const first=start();first.next();assert.equal(first.get(),null);first.save();
+ const second=start();second.next();assert.equal(second.get(),null);
+ assert.equal(second.parked59.length,1);second.select();second.next();
+ assert.deepEqual(second.get(),{left:4,total:200});assert.equal(second.parked59.length,0)
 });

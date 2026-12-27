@@ -58,3 +58,19 @@ test('every action stays anchored and a pending award can share the navigation r
   assert.equal(value('#tnRace .np .np-deck','display'),'contents');
   assert.equal(value('#tnRace .np .np-controls','display'),'contents');
 });
+
+test('the actual loading rail and saved iframe share every row and column',()=>{
+  const frame=read('slot-data.js'),styles=frame.slice(frame.indexOf('const compactStyle='),frame.indexOf('const html='));
+  assert.doesNotMatch(styles,/classic\?|63fr|37fr/);
+  assert.match(styles,/height:calc\(100dvh - 46px\).*grid-template-rows:minmax\(0,68fr\) minmax\(0,32fr\)/);
+  const rail=value('#tnRace .np-unified .np-rail','grid-template-columns');
+  assert.equal(rail.split(' ').length,6);
+  assert(styles.includes('grid-template-columns:'+rail+'}'));
+  assert.match(styles,/#machine\{padding:2px 0 1px\}/);
+  assert.equal(value('#tnRace .np-unified .np-reels','margin'),'2px 0 1px');
+  assert.equal(value('#tnRace .np-unified .np-dock','grid-template-columns'),'repeat(4,minmax(0,1fr))');
+  assert.equal(value('#tnRace .np-unified .np-dock','padding'),'5px');
+  assert.equal(value('#tnRace .tnrx.tn-slot-host .tn-slot-nav','padding'),'5px');
+  assert.match(frame,/native\?\s*fitClassic\(original\)\.replace\(.+464\/192/);
+  assert(html.indexOf('legacy59.js?')>0&&html.indexOf('legacy59.js?')<html.indexOf('slot-data.js?'))
+});

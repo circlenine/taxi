@@ -160,7 +160,7 @@
  }
  // This function runs entirely inside the sandbox. All file references resolve
  // to frame-owned Blob URLs which the browser releases on frame removal.
- function player(art,guide,foil,layout,regulars,fitKaito,ponAccess,ensemble,sound){
+ function player(art,guide,foil,layout,regulars,fitKaito,ponAccess,ensemble,sound,legacy59){
    'use strict';
    // fitStage already measures the drums on resize. Match their bitmap to
    // that rectangle even when only the reel strip, not the LCD, has resized.
@@ -209,7 +209,7 @@
      // Check the actual decoded sheets on this device. Never transmit images,
      // location, or measurements. Keep loading bounded on low-memory phones.
      function warmCast(){
-       if(!classic||!window.Cast39)return;
+       if(!window.Cast39?.available)return;
        const id=[...cast].find(id=>!window.Cast39.available(id));
        if(id)window.Cast39.warm(id)
      }
@@ -233,23 +233,23 @@
      function report(){
        if(!started)return;
        const room=Number(document.body.dataset.room33||0);
-       if(classic&&readyFaces<6){
+       if(readyFaces<6&&window.Cast39?.available){
          warmCast();
          readyFaces=[...cast].filter(id=>window.Cast39?.available(id)).length
        }
-       const intro=classic&&!!byId('prologue32')?.open;
+       const intro=!!byId('prologue32')?.open;
        const fits=!intro&&room===0&&['lcd','reels','miniLever'].every(id=>{
          const r=byId(id)?.getBoundingClientRect();
          return r?.width>0&&r.height>0&&r.top>=-1&&r.bottom<=innerHeight+1&&r.left>=-1&&r.right<=innerWidth+1
        });
-       const billing=classic&&room===0?document.body.dataset.cast56:'';
+       const billing=room===0?document.body.dataset.cast56:'';
        send({kind:'draw',room,classic,readyFaces,fits,intro,billing})
      }
      function connect(){
        const watch=new MutationObserver(report);
        watch.observe(document.body,{attributes:true,attributeFilter:['data-room33','data-cast56']});
        function ready(){
-         if(!(classic&&byId('prologue32')?.open)&&(!byId('lcd')?.getAttribute('aria-label')||byId('reels')?.getAttribute('aria-label')==='回転するリール'||!byId('modes33')?.children.length||!byId('miniLever')?.offsetWidth))return requestAnimationFrame(ready);
+         if(!byId('prologue32')?.open&&(!byId('lcd')?.getAttribute('aria-label')||byId('reels')?.getAttribute('aria-label')==='回転するリール'||!byId('modes33')?.children.length||!byId('miniLever')?.offsetWidth))return requestAnimationFrame(ready);
          if(byId('save').textContent){send({kind:'error'});return}
          requestAnimationFrame(()=>{started=true;report()})
        }
@@ -282,14 +282,39 @@
            if(fixed!==source)files.set(name,new Blob([fixed],{type:original.type}))
          }))
        }
+       if(!classic){
+         // Saved releases use a different cast and continuation API. Adapt
+         // their own code in memory. Never write a patched file to storage.
+         window.TNSix=regulars?.();
+         window.TNTeam57=ensemble?.();
+         const names=['game.js','screen23.js','timeline.js','osaka.js','speakers35.js',
+           'audio.js','prologue32.js','game.html','actors37.js','avatar33.js','cast39.js','combat23.js',
+           'curb34.js','gold37.js','kaito-driver.js','mirror36.js','photography.js','sheets.js','venue27.js'];
+         await Promise.all(names.map(async name=>{
+           const original=files.get(name);
+           if(!original)return;
+           const source=await original.text();
+           let fixed=fitKaito?fitKaito(source,name):source;
+           if(legacy59&&window.TNTeam57&&window.TNSix){
+             if(name==='speakers35.js'&&ponAccess)fixed=ponAccess(source,name);
+             fixed=legacy59(fixed,name)
+           }
+           if(sound)fixed=sound(fixed,name);
+           if(fixed!==source)files.set(name,new Blob([fixed],{type:original.type}))
+         }))
+       }
        // Adapt in-memory display scripts only, after the package has passed
        // verification. Stored editions and the original symbols stay intact.
        if(layout&&files.has('reels.js')&&files.has('game.js')){
          window.TNReelLayout=layout;
          const source=await files.get('game.js').text();
          const updated=classic?source:guide(source);
-         if(classic||updated!==source){
-           const render=classic?fitClassic(await files.get('reels.js').text()):'('+art.toString()+')(window);';
+         const original=await files.get('reels.js').text();
+         const native=!classic&&source.includes('TNReels.marks')&&original.includes('ht=wd*(192/464)');
+         if(classic||native||updated!==source){
+           const render=classic?fitClassic(original):native?
+             fitClassic(original).replace('TNReelLayout(rw,h,376/218)','TNReelLayout(rw,h,464/192)'):
+             '('+art.toString()+')(window);';
            files.set('reels.js',new Blob([render],{type:types.js}));
            files.set('game.js',new Blob([sizeDrums(updated)],{type:types.js}))
          }
@@ -298,9 +323,15 @@
          'html,body{max-width:100%;overflow-x:hidden}'+
          'body.mini main,body.mini #rooms33,body.mini #game{width:100%;max-width:100%;min-width:0}'+
          'body.mini #machine{grid-template-columns:minmax(46px,14%) minmax(0,1fr) minmax(46px,14%)}'+
-         (classic?'body.mini:not(.inRoom33):not(.expanded) #game:not([hidden]){display:block!important}'+
+         'body.mini:not(.inRoom33):not(.expanded) #game:not([hidden]){display:block!important}'+
           'body.mini:not(.inRoom33):not(.expanded) #game .deck{display:none!important}'+
-          'body.mini:not(.inRoom33):not(.expanded) #visual{height:calc(100dvh - 46px);grid-template-rows:minmax(0,68fr) minmax(0,32fr)}':'body.mini #visual{grid-template-rows:minmax(0,63fr) minmax(0,37fr)}')+
+          'body.mini:not(.inRoom33):not(.expanded) #visual{height:calc(100dvh - 46px);min-height:0;max-height:none;grid-template-rows:minmax(0,68fr) minmax(0,32fr)}'+
+         'body.mini #machine{padding:2px 0 1px}'+
+         'body.mini:not(.inRoom33) #game .rail{display:grid;position:static;box-sizing:border-box;padding:1px 3px;gap:4px;height:46px;min-height:46px;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1.36fr) minmax(0,1.32fr) minmax(0,1.62fr) 44px}'+
+         'body.mini #game .rail :is(#cab23,#regular,#scene,#feel26,#sound,#scope){display:flex;align-items:center;justify-content:center;font-size:clamp(11px,3.45vw,14px);min-width:0;overflow:hidden}'+
+         'body.mini #game .rail #cab23{grid-column:1}body.mini #game .rail #regular{grid-column:2}body.mini #game .rail #scene{grid-column:3}'+
+         '@media(max-width:360px){body.mini #game .rail :is(#sound,#feel26) svg{display:none}body.mini #game .rail #regular:after{display:none}}'+
+         'body.mini #game .rail #scene .full26{display:inline}'+
          'body.mini #miniMode,body.mini #miniLever{margin:0 3px;font-size:12px}'+
          'body.mini #crew33{grid-auto-columns:minmax(0,1fr);gap:2px}'+
          'body.mini #crew33 button{font-size:clamp(9px,2.7vw,12px);min-width:0}'+
@@ -321,7 +352,19 @@
          k=mapped(k);
          state.set(k,String(v));send({kind:'save',key:k,value:String(v)})
        },removeItem(k){k=mapped(k);state.delete(k);send({kind:'save',key:k,value:null})}};
-       window.GameDevice44={storage,geo,device:{geolocation:geo,permissions},asset,connect,send,face:id=>asset(window.Cast39.fileFor(id))};
+       // If WebKit suspends a new frame, keep the already unlocked parent
+       // playing a local score. Only these songs from the verified file are
+       // available, with no remote URL or third-party audio player.
+       let lastSong='';
+       function backing(song='',level=0){
+         const allowed=['radio28','boulevard23','urban28','tension28','chase28','skyline41','fanfare25'];
+         const clip=allowed.includes(song)&&files.get('mix/'+song+'.mp3');
+         const target=clip&&Number.isFinite(level)&&level>0?song+':'+level:'';
+         if(target===lastSong)return;
+         lastSong=target;
+         send({kind:'backing',clip:target?clip:null,level:target?Math.min(.6,level):0})
+       }
+       window.GameDevice44={storage,geo,backing,device:{geolocation:geo,permissions},asset,connect,send,face:id=>asset(window.Cast39.fileFor(id))};
        const src=Object.getOwnPropertyDescriptor(HTMLImageElement.prototype,'src');
        Object.defineProperty(HTMLImageElement.prototype,'src',{...src,set(url){src.set.call(this,asset(url))}});
        const get=window.fetch.bind(window);
@@ -341,7 +384,7 @@
          else save?.click()
        }
        if(m.kind==='view'&&started&&[0,1,2,3,4].includes(m.room))byId('modes33').children[m.room]?.click();
-       if(m.kind==='soundSync'&&classic&&started)window.TNPlayback57?.(m.value);
+       if(m.kind==='soundSync'&&started)window.TNPlayback57?.(m.value);
        if(m.kind==='ping')report();
        if(m.kind==='zoom'&&started){
          document.body.classList.toggle('mini',!m.full);
@@ -355,7 +398,7 @@
  }
  const rules="default-src 'none'; img-src blob: data:; media-src blob:; font-src blob:; script-src 'unsafe-inline' blob:; worker-src blob:; style-src 'unsafe-inline'; connect-src blob:; form-action 'none'; base-uri 'none'; frame-src 'none'";
  const skin=w.TNReelArt&&w.TNCastGuide&&w.TNReelLayout?[w.TNReelArt.toString(),w.TNCastGuide.toString(),JSON.stringify(w.TNReelFoil||''),w.TNReelLayout.toString(),
-   ...[w.TNRegulars,w.TNFitKaito,w.TNPonAccess,w.TNEnsemble,w.TNSlotAudio].map(fn=>fn?fn.toString():'null')].join(','):'';
+   ...[w.TNRegulars,w.TNFitKaito,w.TNPonAccess,w.TNEnsemble,w.TNSlotAudio,w.TNLegacy59].map(fn=>fn?fn.toString():'null')].join(','):'';
  const frameSource='<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="'+rules+'"><script>('+player.toString()+')('+skin+')<\/script>';
  const allowed=k=>typeof k==='string'&&/^(tn\.ng\.private\.v[69]|bg\.kaito\.head\.v1|bg\.story21\.[\w.-]{1,110})$/.test(k);
  // Keep a consistent in-memory snapshot after a storage failure. Never merge
@@ -435,6 +478,11 @@
      }
      if(m.kind==='watch')watch(m.id,m.parking===true);
      if(m.kind==='unwatch')clear(m.id);
+     if(m.kind==='backing'&&begun){
+       const valid=m.clip instanceof Blob&&m.clip.type==='audio/mpeg'&&m.clip.size<=4194304&&
+         Number.isFinite(m.level)&&m.level>0&&m.level<=.6;
+       onEvent({kind:'backing',clip:valid?m.clip:null,level:valid?m.level:0})
+     }
      if(['draw','expand','error','fitting'].includes(m.kind))onEvent(m)
    };
    frame.setAttribute('sandbox','allow-scripts allow-downloads');
