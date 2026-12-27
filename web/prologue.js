@@ -1,29 +1,31 @@
 // A small self-contained episode. Its local score is separate from rides and the private game.
 ((w)=>{
  'use strict';
+ // The six drivers take turns over the radio. Passenger and narrator lines
+ // leave that order intact, including at the wrap from the harbour to the bridge.
  const scenes=[
    ['北新地　午前５時','赤い傘の客','「中之島の公会堂まで」'],
-   ['北新地　午前５時','乗務員','「正面玄関でいいですか？」'],
+   ['北新地　午前５時','ポンコツ','「正面玄関でいいですか？」'],
    ['淀屋橋　橋のたもと','赤い傘の客','「はい。娘が待ってるんです」'],
-   ['中之島　降車後','乗務員','「後ろの席に、封筒と鍵が……」'],
+   ['中之島　無線','カイト','「後ろの席に封筒と鍵？　宛名は？」'],
    ['中之島　降車後','封筒の表書き','「初舞台を迎える娘へ」'],
-   ['中之島　降車後','乗務員','「赤い傘のお客さんのや。届けよう！」'],
-   ['公会堂　正面玄関','係員','「赤い傘の方なら、楽屋口へ」'],
-   ['公会堂　楽屋口','乗務員','「この鍵、お忘れやないですか？」'],
+   ['中之島　無線','シュン','「赤い傘のお客さんや！　今どこや？」'],
+   ['公会堂　正面玄関','アナル','「赤い傘の方なら、楽屋口へ」'],
+   ['公会堂　楽屋口','ジンキチ','「この鍵、お忘れやないですか？」'],
    ['公会堂　楽屋口','赤い傘の客','「娘の楽器ケースの鍵なんです」'],
    ['公会堂　夜明け','娘','「これで舞台に立てます！」'],
-   ['公会堂　夜明け','乗務員','「ほな、頑張ってな」'],
+   ['公会堂　夜明け','ダイスケ','「ほな、頑張ってな」'],
    ['公会堂　夜明け','午前６時','窓からバイオリンの音が響いた。'],
    ['道頓堀　午後７時','乗客','「この写真の場所へ行けますか？」'],
-   ['道頓堀　午後７時','乗務員','「観覧車が写ってますね」'],
+   ['道頓堀　午後７時','ポンコツ','「観覧車が写ってますね」'],
    ['道頓堀　午後７時','乗客','「父が若い頃に撮った写真です」'],
-   ['車内　古い写真','乗客','「同じ場所で花火を撮りたくて」'],
-   ['車内　古い写真','乗務員','「港のそばに、この観覧車……」'],
-   ['車内　古い写真','乗務員','「天保山や。海側へ回りましょ」'],
+   ['道頓堀　無線','カイト','「同じ場所で花火を撮りたいんやて」'],
+   ['車内　古い写真','シュン','「港のそばに、この観覧車……」'],
+   ['車内　無線','アナル','「天保山や。海側へ回ってみて」'],
    ['天保山　海岸通','乗客','「あの街灯も、写真と一緒！」'],
-   ['天保山　海岸通','乗務員','「ちょうど始まりましたね」'],
+   ['天保山　海岸通','ジンキチ','「ちょうど始まりましたね」'],
    ['天保山　海岸通','乗客','「今度は私が、ここから撮るね」'],
-   ['天保山　海岸通','午後８時','白い花火が夜空に開いた。'],
+   ['天保山　午後８時','ダイスケ','「白い花火や。今やで！」'],
    ['天保山　海岸通','乗客','「撮れた！　父と同じ景色です」'],
    ['天保山　海岸通','乗客','「帰ったら、父に見せますね」'],
    ['道頓堀　午前２時','ポンコツ','「迷子や！　お母さんを探してる」'],
@@ -32,12 +34,12 @@
    ['御堂筋　南行き','アナル','「さっき乗せた人も、青い手袋を！」'],
    ['難波　無線','ジンキチ','「その人、どこで降りたん？」'],
    ['道頓堀　西詰','ダイスケ','「西の船着き場か？　見てくるわ」'],
-   ['道頓堀　無線','アナル','「待って。降りたんは東側やよ」'],
-   ['戎橋　北詰','シュン','「この子も東を指さしてる」'],
-   ['日本橋　船着き場','ジンキチ','「青い手袋を持った人がおる！」'],
-   ['日本橋　船着き場','ダイスケ','「お母さんや！　戎橋に案内するわ」'],
-   ['戎橋　北詰','カイト','「ほら、向こうから走ってきたで」'],
-   ['戎橋　再会','ポンコツ','「両手とも、あったかくなったな」']
+   ['戎橋　北詰','ポンコツ','「待って。この子、東を指さしてる」'],
+   ['道頓堀　無線','カイト','「東の船着き場や！　誰か近くに？」'],
+   ['日本橋　船着き場','シュン','「青い手袋を持った人がおる！」'],
+   ['日本橋　船着き場','アナル','「お母さんや！　戎橋に案内するわ」'],
+   ['戎橋　北詰','ジンキチ','「ほら、向こうから走ってきたで」'],
+   ['戎橋　再会','ダイスケ','「両手とも、あったかくなったな」']
  ];
  const prizes=[100,40,20,10,30,15];
  const order=[0,1,5,4,2,3];
@@ -65,21 +67,22 @@
    const score=q('.np-count strong'),win=q('.np-count:last-child strong');
    const info=q('.np-info'),again=q('.np-info button');
    const storage=key+'/prologue-1';
-   let pair=0,auto=true,audio=false,pt=0,chapter=24,help=false,bonus=0,bonusWin=0;
+   let half=false,auto=true,audio=false,pt=0,chapter=24,help=false,bonus=0,bonusWin=0;
    let suspense=0,queued=false,continuing=false,nextChance=false;
    try{
      const saved=JSON.parse(localStorage.getItem(storage));
      if(saved){
        if(Number.isSafeInteger(saved.pt)&&saved.pt>=0)pt=saved.pt;
-       if([0,1,2].includes(saved.pair))pair=saved.pair;
-       if(saved.six&&scenes[saved.at]&&Number.isInteger(saved.at))chapter=saved.at;
+       if(saved.six&&scenes[saved.at]&&Number.isInteger(saved.at)){
+         chapter=saved.at;half=saved.half===true
+       }
        if(Number.isInteger(saved.bonus)&&saved.bonus>=1&&saved.bonus<=30){
          bonus=saved.bonus;bonusWin=Number.isInteger(saved.bonusWin)?saved.bonusWin:100
        }
        auto=saved.auto!==false;audio=saved.audio===true;
      }
    }catch{}
-   const save=()=>{try{localStorage.setItem(storage,JSON.stringify({pt,at:chapter,pair,six:true,auto,audio,bonus,bonusWin}))}catch{}};
+   const save=()=>{try{localStorage.setItem(storage,JSON.stringify({pt,at:chapter,half,six:true,auto,audio,bonus,bonusWin}))}catch{}};
    let ac,muted=false,beat=0,nextBeat=0;
    function unlock(){
      if(!audio||muted||blocked())return;
@@ -96,10 +99,8 @@
      gain.gain.exponentialRampToValueAtTime(.0001,now+len);
      voice.connect(gain).connect(ac.destination);voice.start(now);voice.stop(now+len+.01)
    }
-   const speaker=()=>scenes[chapter][1]==='乗務員'?
-     ['ポンコツ','カイト','ダイスケ','シュン','ジンキチ','アナル'][pair*2+(chapter<12?0:1)]:scenes[chapter][1];
    function renderLine(){
-     const [place,,line]=scenes[chapter],who=speaker();
+     const [place,who,line]=scenes[chapter];
      const title=chapter<12?'赤い傘の忘れ物':chapter<24?'父の見た花火':'青い手袋';
      game.classList.toggle('harbour',chapter>=12&&chapter<24);
      game.classList.toggle('rainy',chapter<3);
@@ -128,9 +129,9 @@
    function paint(dt=0){
      if(!film)return;
      const phase=bonus?'bonus':game.classList.contains('finale')?'finale':game.classList.contains('hot')?'hot':game.classList.contains('reach')?'reach':'';
-     film.frame(chapter,speaker(),phase,dt,bonus)
+     film.frame(chapter,scenes[chapter][1],phase,dt,bonus)
    }
-   let dead=false,visible=false,paused=!auto&&!bonus,clock=null,stops=0,round=null,rounds=0,elapsed=0,delay=460;
+   let dead=false,visible=false,paused=!auto&&!bonus,clock=null,stops=0,round=null,elapsed=0,delay=460;
    function controls(){
      mode.textContent=auto?'自動':'手動';mode.setAttribute('aria-pressed',String(auto));
      sound.textContent=audio?'音量 ON':'音量 OFF';sound.setAttribute('aria-pressed',String(audio));
@@ -182,7 +183,7 @@
        if(!bonus){game.classList.remove('bonus');game.classList.add('finale');if(!auto)paused=true}
        delay=bonus?620:2100
      }else{
-       rounds++;
+       half=!half;
        if(result.jackpot){
          bonus=30;bonusWin=result.win;game.classList.add('bonus','rainbow');
          banner('大当たり\n30連突入','gold rush');delay=1600;
@@ -197,7 +198,7 @@
          delay=result.reach?(result.win?850:nextChance?920:2080):240;
          if(!auto)paused=true;
        }
-       if(rounds%2===0){chapter=(chapter+1)%scenes.length;if(chapter===24)pair=(pair+1)%3;renderLine()}
+       if(!half){chapter=(chapter+1)%scenes.length;renderLine()}
      }
      save();if(paused)sync();else controls()
    }

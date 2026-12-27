@@ -160,7 +160,7 @@
  }
  // This function runs entirely inside the sandbox. All file references resolve
  // to frame-owned Blob URLs which the browser releases on frame removal.
- function player(art,guide,foil,layout){
+ function player(art,guide,foil,layout,regulars,fitKaito,ponAccess){
    'use strict';
    // fitStage already measures the drums on resize. Match their bitmap to
    // that rectangle even when only the reel strip, not the LCD, has resized.
@@ -230,11 +230,12 @@
          const r=byId(id)?.getBoundingClientRect();
          return r?.width>0&&r.height>0&&r.top>=-1&&r.bottom<=innerHeight+1&&r.left>=-1&&r.right<=innerWidth+1
        });
-       send({kind:'draw',room,classic,readyFaces,fits,intro})
+       const billing=classic&&room===0?document.body.dataset.cast56:'';
+       send({kind:'draw',room,classic,readyFaces,fits,intro,billing})
      }
      function connect(){
        const watch=new MutationObserver(report);
-       watch.observe(document.body,{attributes:true,attributeFilter:['data-room33']});
+       watch.observe(document.body,{attributes:true,attributeFilter:['data-room33','data-cast56']});
        function ready(){
          if(!(classic&&byId('prologue32')?.open)&&(!byId('lcd')?.getAttribute('aria-label')||byId('reels')?.getAttribute('aria-label')==='回転するリール'||!byId('modes33')?.children.length||!byId('miniLever')?.offsetWidth))return requestAnimationFrame(ready);
          if(byId('save').textContent){send({kind:'error'});return}
@@ -251,6 +252,20 @@
        const types={webp:'image/webp',mp3:'audio/mpeg',woff:'font/woff',js:'text/javascript',html:'text/html'};
        for(const [path,size] of JSON.parse(await blob.slice(8,end).text())){
          files.set(path,blob.slice(offset,offset+size,types[path.split('.').pop()]||'application/octet-stream'));offset+=size
+       }
+       if(classic&&regulars&&fitKaito&&ponAccess){
+         const six=window.TNSix=regulars();
+         // The pinned package is immutable. Only adapt the small display and
+         // cast modules before any blob URLs have been made for this frame.
+         const names=['leads','program32','game','dispatch32','sheets','photography',
+           'lead-art','audio','gold37','movie33','night23','venue27','screen23',
+           'avatar33','cast39','kaito-driver','combat23','closet33','studio35',
+           'speakers35','drive33','garage33'].map(n=>n+'.js').concat('game.html');
+         await Promise.all(names.map(async name=>{
+           const original=files.get(name),source=await original.text();
+           const fixed=six.prepare(ponAccess(fitKaito(source,name),name),name);
+           if(fixed!==source)files.set(name,new Blob([fixed],{type:original.type}))
+         }))
        }
        // Adapt in-memory display scripts only, after the package has passed
        // verification. Stored editions and the original symbols stay intact.
@@ -321,7 +336,8 @@
    })
  }
  const rules="default-src 'none'; img-src blob: data:; media-src blob:; font-src blob:; script-src 'unsafe-inline' blob:; worker-src blob:; style-src 'unsafe-inline'; connect-src blob:; form-action 'none'; base-uri 'none'; frame-src 'none'";
- const skin=w.TNReelArt&&w.TNCastGuide&&w.TNReelLayout?[w.TNReelArt.toString(),w.TNCastGuide.toString(),JSON.stringify(w.TNReelFoil||''),w.TNReelLayout.toString()].join(','):'';
+ const skin=w.TNReelArt&&w.TNCastGuide&&w.TNReelLayout?[w.TNReelArt.toString(),w.TNCastGuide.toString(),JSON.stringify(w.TNReelFoil||''),w.TNReelLayout.toString(),
+   ...[w.TNRegulars,w.TNFitKaito,w.TNPonAccess].map(fn=>fn?fn.toString():'null')].join(','):'';
  const frameSource='<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="'+rules+'"><script>('+player.toString()+')('+skin+')<\/script>';
  const allowed=k=>typeof k==='string'&&/^(tn\.ng\.private\.v[69]|bg\.kaito\.head\.v1|bg\.story21\.[\w.-]{1,110})$/.test(k);
  // Keep a consistent in-memory snapshot after a storage failure. Never merge

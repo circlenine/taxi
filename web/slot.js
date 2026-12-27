@@ -250,7 +250,10 @@
        else if(m.classic){
          if(m.fits)s.badFit=0;
          else if(!s.badFit)s.badFit=s.last;
-         const next=m.readyFaces===6&&m.fits?'040　夜明けの晩餐':s.badFit&&s.last-s.badFit>=2000?'画面の一部が枠からはみ出しています。':m.fits?'':s.check;
+         const code=typeof m.billing==='string'&&/^[dskajp][1-6]$/.test(m.billing)?m.billing:'';
+         const lead=code&&({d:'ダイスケ',s:'シュン',k:'カイト',a:'アナル',j:'ジンキチ',p:'ポンコツ'})[code[0]];
+         const showing=lead?'040　全員モード　'+code[1]+'/6　主役 '+lead:'040　夜明けの晩餐';
+         const next=m.readyFaces===6&&m.fits?showing:s.badFit&&s.last-s.badFit>=2000?'画面の一部が枠からはみ出しています。':m.fits?'':s.check;
          if(next!==s.check){s.check=next;announce()}
        }
        if(!s.ready){
