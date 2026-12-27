@@ -16,7 +16,10 @@ const pieces = ['abcd', 'ef'], sample = new Blob(pieces);
 const hashes = pieces.map(s => createHash('sha256').update(s).digest('hex'));
 const priorPieces=['wxyz','zyxw','x'],prior=new Blob(priorPieces);
 const priorHashes=priorPieces.map(s=>createHash('sha256').update(s).digest('hex'));
+const older=['older release 44','edition 45'];
+const oldPins=older.map(value=>({size:Buffer.byteLength(value),parts:Array.from({length:Math.ceil(value.length/4)},(_,i)=>createHash('sha256').update(value.slice(i*4,i*4+4)).digest('hex'))}));
 const dataScript = source('slot-data.js')
+  .replace(/const olderBuilds=\[[^;]+;/,'const olderBuilds='+JSON.stringify(oldPins)+';')
   .replace(/const legacySize=\d+;/,'const legacySize='+prior.size+';')
   .replace(/const legacyParts=\[[^\]]+\];/,'const legacyParts='+JSON.stringify(priorHashes)+';')
   .replace(/const size=\d+;/, 'const size=' + sample.size + ';')
@@ -607,7 +610,7 @@ test('clean install exposes only the prologue and never asks for a package',asyn
   const h=mount(null,false,true);
   await h.control.autostart();
   assert.equal(h.find('input'),undefined);
-  assert(h.setup.hidden);assert.deepEqual(h.phases.at(-1),['idle','']);
+  assert(h.setup.hidden);assert.deepEqual(h.phases.at(-1),['idle','本編未連携・序章を表示中']);
   assert.equal(h.popups.length,0);
   for(let i=0;i<10;i++)h.changed();
   await h.settle();
@@ -654,7 +657,17 @@ test('only verified account-local previous builds may run unpaired',async()=>{
     j.control.destroy()
   }
   const absent=mount(prior,false,true);absent.values.delete(key+'/installed');
-  await absent.control.autostart();assert.equal(absent.ports.length,0);absent.control.destroy()
+  await absent.control.autostart();assert.equal(absent.ports.length,1);assert.equal(absent.popups.length,0);absent.control.destroy()
+});
+test('restoring old 044 and 045 is account-local and digest-checked even after losing the install marker',async()=>{
+  for(const value of older){
+    const h=mount(new Blob([value]),false,true);
+    h.values.delete(key+'/installed');
+    await h.control.autostart();assert.equal(h.ports.length,1);assert.equal(h.popups.length,0);
+    h.control.destroy();
+    const j=mount(new Blob([value.slice(0,-1)+'?']),false,true);
+    await j.control.autostart();assert.equal(j.ports.length,0);j.control.destroy();
+  }
 });
 test('authenticated update either boots the current build or resumes verified local bytes',async()=>{
   for(const end of ['offline','denied','outdated','corrupt','timeout','saved']){

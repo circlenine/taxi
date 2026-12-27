@@ -3,6 +3,8 @@ window.TNReelArt=function reelArt(root){
 'use strict';
 const TAU=Math.PI*2,ink='#100d1b',gold=['#fff4b0','#ffb627','#8d3b01','#ffe367','#fff9d2','#e38807','#723202'],steel=['#eeeefa','#aebed7','#4e5d7a','#f7feff','#8090ad','#333d58','#c4d6ec'];
 let sprites=[],casePlate=null,glass=null,cacheKey='';
+const foilImage=typeof Image!=='undefined'&&root.TNReelFoil?new Image():null;
+if(foilImage)foilImage.src=root.TNReelFoil;
 function surface(ctx,w,h){
  let c;
  if(typeof document!=='undefined'&&document.createElement){
@@ -150,7 +152,7 @@ const marks=Object.freeze([
 ].map(([id,name,symbol,lo,mid,hi])=>Object.freeze({id,name,symbol,lo,mid,hi})));
 const faceWidth=[66,65,68,64,64,70];
 const badgeRim=[-114,-28,-98,-45,104,-45,114,-36,114,27,97,45,-103,45,-114,34];
-function plate(c,n,portrait){
+function plate(c,n,portrait,renderFoil){
  const {id,lo,mid,hi}=marks[n];
  const foil=ramp(c,[lo,hi,'#fffef0',mid,hi,lo],-98,29,101,-43);
  c.save();
@@ -180,8 +182,14 @@ function plate(c,n,portrait){
  const iconScale=[.70,.605,.69,.65,.79,.71][n];
  c.save();
  c.translate(portrait?53:0,0);
- c.scale(iconScale,iconScale*1.05);
- [seven,eye,flower,mask,bell,gem][n](c,false);
+ if(renderFoil){
+  const sw=foilImage.naturalWidth/3,sh=foilImage.naturalHeight/2;
+  c.globalCompositeOperation='screen';
+  c.drawImage(foilImage,n%3*sw,Math.floor(n/3)*sh,sw,sh,-44,-44,88,88);
+ }else{
+  c.scale(iconScale,iconScale*1.05);
+  [seven,eye,flower,mask,bell,gem][n](c,false);
+ }
  c.restore();c.restore();
  poly(c,badgeRim,null,foil,2.8);
  stroke(c,[-106,-26,-94,-38,-80,-38],hi,2);
@@ -190,13 +198,12 @@ function plate(c,n,portrait){
 }
 function icon(ctx,mode,n){
  const cached=sprites[n],cast=root.Cast39,id=marks[n].id;
- if(cached?.portrait)return cached;
- const portrait=!!cast?.available(id);
- if(cached&&!portrait)return cached;
+ const portrait=!!cast?.available(id),foil=!!foilImage?.naturalWidth;
+ if(cached&&cached.portrait===portrait&&cached.foil===foil)return cached;
  if(!portrait)cast?.warm(id);
  const w=464,h=192,normal=surface(ctx,w,h),c=normal.getContext('2d');
  c.lineJoin='round';c.lineCap='round';c.translate(w/2,h/2);c.scale(2,2);
- plate(c,n,portrait);
+ plate(c,n,portrait,foil);
  raster(normal);
  const fast=surface(ctx,w,h),g=fast.getContext('2d');
  g.globalCompositeOperation='lighter';
@@ -205,7 +212,7 @@ function icon(ctx,mode,n){
  g.globalAlpha=.2;
  g.drawImage(normal,0,0);
  raster(fast);
- return sprites[n]=Object.assign([normal,fast],{portrait})
+ return sprites[n]=Object.assign([normal,fast],{portrait,foil})
 }
 // Paytable previews share the very same raster as a stopped reel. A first
 // visit can race image decode, so upgrade the previews while the dialog is open.
@@ -221,7 +228,7 @@ function legend(container){
    const sprite=icon(c,'night',n);
    c.clearRect(0,0,node.width,node.height);
    c.drawImage(sprite[0],0,0,node.width,node.height);
-   if(!sprite.portrait)loading=true
+   if(!sprite.portrait||(foilImage&&!sprite.foil))loading=true
   }
   if(loading&&remaining-- > 0)setTimeout(update,160)
  }

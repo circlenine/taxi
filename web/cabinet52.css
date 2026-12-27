@@ -1,0 +1,108 @@
+/* One cabinet footprint for every normal scene, reach, award and local edition.
+   Status and help remain within the cabinet, never resize the ledger. */
+#tnRace {
+  --tn-cab-height:clamp(278px,78vw,372px);
+  --tn-cab-dock:50px;
+  --tn-cab-note:32px;
+  height:var(--tn-cab-height);
+  min-height:var(--tn-cab-height);
+  max-height:var(--tn-cab-height);
+  padding:0;
+  box-sizing:border-box;
+  overflow:hidden;
+  overflow-anchor:none;
+}
+#tnRace .np,#tnRace .tnrx,#tnRace .np-locked {
+  box-sizing:border-box;
+  position:absolute;
+  inset:0;
+  width:100%;
+  height:100%;
+  max-width:none;
+  margin:0;
+  min-height:0;
+}
+#tnRace .np {
+  display:grid;
+  grid-template-rows:minmax(0,1fr) clamp(55px,15vw,88px) var(--tn-cab-dock) var(--tn-cab-note);
+  grid-template-rows:minmax(0,1fr) clamp(55px,15cqw,88px) var(--tn-cab-dock) var(--tn-cab-note);
+}
+#tnRace .np .np-scene{
+  height:100%;
+  width:100%;
+  min-height:0;
+  aspect-ratio:auto;
+}
+#tnRace .np .np-film{
+  object-fit:cover;
+}
+#tnRace .np .np-deck,#tnRace .np.rainbow .np-deck,#tnRace .np.finale .np-deck{
+  height:100%;min-height:0;box-sizing:border-box;border-block-width:3px;
+}
+#tnRace .np .np-controls{
+  height:100%;min-height:0;box-sizing:border-box;
+}
+#tnRace .np .np-info{
+  min-height:0;height:var(--tn-cab-note);box-sizing:border-box;
+  overflow:hidden;
+  font-size:11px;
+  line-height:1.2;
+  padding:2px 7px;
+  background:#100e16;
+}
+#tnRace .np .np-info[hidden]{display:flex!important;visibility:hidden}
+#tnRace .np .np-info span{min-width:0;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:center}
+#tnRace .np .np-info button{min-height:28px;font-size:11px;padding:0 8px}
+#tnRace .np .np-guide{
+  position:absolute;inset:0 0 calc(var(--tn-cab-dock) + var(--tn-cab-note));z-index:7;
+  overflow:auto;overscroll-behavior:contain;
+  box-sizing:border-box;
+}
+#tnRace .np .np-line{box-sizing:border-box;white-space:normal;align-items:end;line-height:1.22}
+#tnRace .np .np-line b{flex:none;max-width:30%}
+#tnRace .np .np-line span{min-width:0;overflow-wrap:anywhere}
+#tnRace .np-locked{display:grid;place-items:center;padding:12px}
+#tnRace .tnrx.tn-slot-host{
+  display:grid;
+  grid-template-columns:minmax(0,1fr);
+  grid-template-rows:minmax(0,1fr) var(--tn-cab-dock) var(--tn-cab-note);
+  grid-auto-flow:row;
+}
+#tnRace .tnrx.tn-slot-host .tnrx-stage,
+#tnRace .tnrx.tn-slot-active:is([data-room="1"],[data-room="2"],[data-room="3"]) .tnrx-stage,
+#tnRace .tnrx.tn-slot-active.tn-slot-wide:not([data-room="4"]) .tnrx-stage{
+  display:block;
+  grid-area:1/1;
+  height:100%;
+  min-height:0;
+  width:100%;
+}
+#tnRace .tnrx .tn-slot-frame{width:100%;max-width:none;height:100%}
+#tnRace .tnrx.tn-slot-host .tnrx-toolbar,
+#tnRace .tnrx.tn-slot-host.tnrx .tnrx-toolbar:not(.tn-slot-nav){
+  grid-area:2/1;grid-template-rows:1fr;align-self:stretch;
+  margin:0;max-width:none;height:100%;box-sizing:border-box;
+}
+#tnRace .tnrx.tn-slot-host .tn-slot-nav{grid-template-columns:repeat(4,minmax(0,1fr))!important}
+#tnRace .tnrx .tn-slot-note{
+  grid-area:3/1;display:grid;align-content:center;
+  padding:1px 6px;height:100%;min-height:0;box-sizing:border-box;overflow:hidden;
+  color:#d2c8b7;font-size:11px;line-height:1.2;
+}
+#tnRace .tnrx .tn-slot-note[hidden]{display:grid!important;visibility:hidden}
+#tnRace .tnrx[data-room="4"] .tn-wind-controls{
+  grid-area:3/1;height:100%;min-height:0;box-sizing:border-box;display:flex;flex-wrap:nowrap;padding:0 3px;gap:3px;
+  align-items:stretch;overflow:hidden
+}
+#tnRace .tnrx[data-room="4"] .tn-wind-controls button{font-size:10px;min-height:30px;padding:0 3px}
+#tnRace .tnrx[data-room="4"] .tn-wind-controls span{width:auto;flex:1;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;align-self:center;font-size:10px}
+#tnRace .tnrx .tn-slot-setup{position:absolute;inset:auto 0 var(--tn-cab-note);z-index:8}
+#tnRace .tn-wait {visibility:hidden}
+@media (min-width:560px) and (max-height:540px){
+  #tnRace{--tn-cab-height:clamp(245px,60vh,305px)}
+}
+
+#tnRace .tnrx.tn-slot-host:not(.tn-slot-active){height:100%;display:grid}
+#tnRace .tnrx.tn-slot-host .tn-slot-nav{grid-template-rows:1fr!important}
+#tnRace .tnrx.tn-slot-host .tnrx-toolbar button{min-height:40px}
+#tnRace .tnrx[data-room="4"] .tn-slot-note{visibility:hidden}

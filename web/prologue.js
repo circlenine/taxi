@@ -266,7 +266,10 @@
    again.onclick=()=>{if(visible&&!blocked())retry()};
    function message(state,text){
      const percent=text.match(/\d+%/);
-     const problem=state==='failed',canRetry=problem||state==='idle'&&!!text;
+     const problem=state==='failed',canRetry=problem||state==='idle'&&!!text&&!text.startsWith('本編未連携');
+     if(game.classList.contains('np-pending')!==(state==='loading')){
+       game.classList.toggle('np-pending',state==='loading');film?.refresh()
+     }
      const label=state==='loading'?'本編を準備中'+(percent?'　'+percent[0]:''):text;
      if(q('.np-info span').textContent!==label)q('.np-info span').textContent=label;
      if(again.hidden===!!canRetry)again.hidden=!canRetry;

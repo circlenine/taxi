@@ -7,10 +7,12 @@
  const parts=["c95e4932f292823e69933c2116c0af1938cf7d0c6b7ac9bcaf2836650f795e5a", "be872c81c28e545ce02477cb9c515f8d2f2659713102925d6f95fcbafff88fa2", "d97dce156836965ed74f5c1351eb96b497527fa4f2317a060ca18e4abded7eb8", "69ee0f2a7f4a0bfd7d288039797fd2af6d2f737b1eace5f5370c4ec8335a25d5", "8028f35fb62a1262113e400a75cca8c3c4f7905c791296d39a546c55eb9bfe7b", "b4a9e67d3e83aa79eee19a589569c650d674d3aef20b2fed534a0e2b0bc04e30", "118628641a1629e00b235eed68a1f5b8db0c9996c6c8f6d18c86e5b7506acac6"];
  const legacySize=105694801;
  const legacyParts=["f217ed5f470c50313dccf482ccf27a872df391d14b6c25480c8e4a6fa1848ece","98c8920633846214f731e69f08059b3c884cb9b7ec1fb03a4969fb191c17f41a","96f135ce9ea51fba34b4f659a338ad41786377e7be4fd8e3ef98341f81018a6d","36f04919ce44b324ac198d4ecb947f0d2c9aa957c887d08425330e159c99e0e0","ef0cd4922613632234ae28ea5ad0038719ddde60da8337d358b05ea415ad94de","c30628b3017d46cfdef1e41a4561afbe225f56285653fa12242de438ab466af2","ff4d3ec02dc3d3d399bbe2abe76121692632bbe91e5fb13f28439241936d4c73"];
+ const olderBuilds=[{"size":105311658,"parts":["598e3fbed5d789e185878ef2d6f77e3b7a2652271b50c9a7e6d5663b10a8d8a8","1f9c9f57d90a4d31ab6dabb8e03b3ef0cff798d4ed322e74aab2d7b1d83ddd78","4adc1b36e3b642ce5609d67cc7c137b0235ebe1395c901e85fa476ced27a243f","33d289f9a2b3bf676203b52c7165aedec7fe6e1a4ada8ba383acdb055377aee2","e7acd4fc176b6b963d115ba436123edd81b389b1e829eafef5e45c4cd47fd3c6","e7fc42d3979802befb3d79d96df69e7838f71785152e9b08ed79420a072bf391","e83aeb7eca453fd6cd162622c9bd28026e4dcf73ddcafcb4e67110d6fbd00ae0"]},{"size":105269713,"parts":["d0bfa8fc42bfc8602d2cb101efe8868c8f7ff343e5b6756203a5ac42d2fa670d","7e2abbec70026586853106835ec7f6cd2670a0896b5d91181a5f7a0c3483382d","c733d5dee6d27b871466483a3349c632d74421c968a997549b70780efca75767","a5f4117f971c11b41cdc849d429957fc793cdc31b06275eb01a0a86429ae3871","1dade653492e31092a5bef038ce7b6a0bc1295775a3f4e6a30995b788bc6bf7f","f647547bf396d79cd7852c5836c1ff9c68cfa4e8ea03baf52afe992d3cdf1838","6f10f8e974b720a6dd4f151bc639f7470ea1639ef0df9a015e5977284aa6c8a4"]}];
  const piece=16777216;
  const hex=bytes=>Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,'0')).join('');
  const verify=(blob,progress)=>check(blob,size,parts,progress);
- const verifyLegacy=blob=>check(blob,legacySize,legacyParts);
+ const localBuilds=()=>[{size:legacySize,parts:legacyParts},...olderBuilds];
+ const verifyLegacy=blob=>{const pin=localBuilds().find(b=>b.size===blob?.size);return pin?check(blob,pin.size,pin.parts):Promise.reject(Error("未確認のゲームデータです。"))};
  async function check(blob,size,parts,progress=()=>{}){
    if(!(blob instanceof Blob)||blob.size!==size)throw Error('大阪腐種 046 のデータを最後まで読み込めませんでした。');
    for(let i=0;i<parts.length;i++){
@@ -53,7 +55,7 @@
      tx.oncomplete=()=>{clearTimeout(timeout);resolve(req.result)};
      tx.onabort=()=>{clearTimeout(timeout);reject(tx.error||Error('端末に保存できません。'))}
    });
-   const count=Math.max(parts.length,legacyParts.length);
+   const count=Math.max(parts.length,...localBuilds().map(b=>b.parts.length));
    const drop=async uid=>{
      for(let i=0;i<count;i++)await run([key,uid,i],'delete')
    };
@@ -70,7 +72,7 @@
        }
        const saved=new Blob(chunks);
        // The caller verifies both size and digest before starting a stored game.
-       return chunks.length===parts.length||chunks.length===legacyParts.length?saved:null
+       return chunks.length===parts.length||localBuilds().some(b=>b.parts.length===chunks.length)?saved:null
      }
      if(mode==='write'){
        const uid=crypto.randomUUID();
@@ -101,7 +103,7 @@
      if(mode==='read'||mode==='probe'){
        const file=await handle.getFile();
        if(file.size===size)return mode==='probe'?true:file;
-       if(file.size===legacySize){
+       if(localBuilds().some(b=>b.size===file.size)){
          if(mode==='probe')return true;
          // An OPFS write can fail while IndexedDB successfully saved the upgrade.
          const newer=await indexed(key,'read').catch(()=>null);
@@ -126,7 +128,7 @@
  }
  // This function runs entirely inside the sandbox. All file references resolve
  // to frame-owned Blob URLs which the browser releases on frame removal.
- function player(art,guide){
+ function player(art,guide,foil){
    'use strict';
    addEventListener('message',function accept(e){
      if(e.source!==parent||e.data!=='game-device-44'||!e.ports[0])return;
@@ -166,6 +168,7 @@
        ready()
      }
      async function boot({blob,values}){
+       window.TNReelFoil=foil;
        const head=await blob.slice(0,8).arrayBuffer();
        const end=8+new DataView(head).getUint32(4,true);
        let offset=end;
@@ -183,7 +186,20 @@
            files.set('game.js',new Blob([updated],{type:types.js}))
          }
        }
-       const html=(await files.get('game.html').text()).replace(/@@([^@]+)@@/g,(_,path)=>asset(path));
+       const compactStyle='<style id="tn-cabinet-fixed">\n'+
+         'html,body{max-width:100%;overflow-x:hidden}'+
+         'body.mini main,body.mini #rooms33,body.mini #game{width:100%;max-width:100%;min-width:0}'+
+         'body.mini #machine{grid-template-columns:minmax(46px,14%) minmax(0,1fr) minmax(46px,14%)}'+
+         'body.mini #visual{grid-template-rows:minmax(0,63fr) minmax(0,37fr)}'+
+         'body.mini #miniMode,body.mini #miniLever{margin:0 3px;font-size:12px}'+
+         'body.mini #crew33{grid-auto-columns:minmax(0,1fr);gap:2px}'+
+         'body.mini #crew33 button{font-size:clamp(9px,2.7vw,12px);min-width:0}'+
+         'body.mini #modes33 button{font-size:clamp(10px,3vw,13px);gap:2px}'+
+         'body.mini #modes33 svg{width:14px;height:14px}'+
+         'body.mini #drive41{width:100%;height:100dvh;max-width:100%;--bw:clamp(29px,8vw,37px)}'+
+         'body.mini #drive41 #cruise33{width:100%;max-width:100%;height:100%}'+
+         '</style>';
+       const html=(await files.get('game.html').text()).replace(/@@([^@]+)@@/g,(_,path)=>asset(path)).replace('</head>',compactStyle+'</head>');
        const state=new Map(values);
        const storage={getItem:k=>state.get(k)??null,setItem(k,v){
          state.set(k,String(v));send({kind:'save',key:k,value:String(v)})
@@ -220,7 +236,7 @@
    })
  }
  const rules="default-src 'none'; img-src blob: data:; media-src blob:; font-src blob:; script-src 'unsafe-inline' blob:; worker-src blob:; style-src 'unsafe-inline'; connect-src blob:; form-action 'none'; base-uri 'none'; frame-src 'none'";
- const skin=w.TNReelArt&&w.TNCastGuide?[w.TNReelArt,w.TNCastGuide].map(fn=>fn.toString()).join(','):'';
+ const skin=w.TNReelArt&&w.TNCastGuide?[w.TNReelArt.toString(),w.TNCastGuide.toString(),JSON.stringify(w.TNReelFoil||'')].join(','):'';
  const frameSource='<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="'+rules+'"><script>('+player.toString()+')('+skin+')<\/script>';
  const allowed=k=>typeof k==='string'&&/^(tn\.ng\.private\.v[69]|bg\.kaito\.head\.v1|bg\.story21\.[\w.-]{1,110})$/.test(k);
  // Keep a consistent in-memory snapshot after a storage failure. Never merge

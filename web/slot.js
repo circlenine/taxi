@@ -208,7 +208,7 @@
        if(m.kind==='expand'&&shell.dataset.room==='0'){
          const full=shell.classList.toggle('tn-slot-wide');
          s.device.send({kind:'zoom',full});
-         shell.scrollIntoView({block:'nearest'});return
+         return
        }
        if(m.kind!=='draw'||!Number.isInteger(m.room)||m.room<0||m.room>4)return;
        s.last=Date.now();
@@ -281,7 +281,7 @@
      if(!paired()){
        // No trusted source on this device. Stay on the playable introduction.
        closed=true;
-       return stop()
+       return stop('本編未連携・序章を表示中',false,'idle')
      }
      const child=loader=el('iframe','tn-inline-source');
      child.hidden=true;child.title='ゲームデータの取得';
@@ -322,7 +322,7 @@
          catch(error){
            // Recovery is restricted to this account's existing verified file.
            // Incoming transfers below must always match the new release.
-           if(!marked||temporary||token!==serial)throw error;
+           if(temporary||token!==serial)throw error;
            await data.verifyLegacy(blob);
            if(token!==serial)return;
            previous=blob

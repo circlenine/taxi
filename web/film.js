@@ -25,12 +25,13 @@ function mount(root){
    const s=im.naturalWidth/3;
    ctx.drawImage(im,n%3*s,Math.floor(n/3)*s,s,s,x,y,size,size)
  }
- const art={Cast39:{
-   available:()=>!!bitmap('crew'),warm:()=>bitmap('crew'),
+ const art={TNReelFoil:w.TNReelFoil,Cast39:{
+   available:()=>!root.classList.contains('np-pending')&&!!bitmap('crew'),warm:()=>{if(!root.classList.contains('np-pending'))bitmap('crew')},
    draw(ctx,id,x,y){face(ctx,bitmap('crew'),cast.indexOf(id),x-52,y-46,103)}
  }};
  w.TNReelArt(art);art.TNReels.legend(root);
  function portrait(n){
+   if(root.classList.contains('np-pending'))return;
    const im=bitmap('cast');if(!im)return;
    c.save();
    const x=545,edge=art.TNReels.marks[n].hi;
@@ -88,6 +89,7 @@ function mount(root){
    if(selected>=0)portrait(selected);
  }
  return {
+   refresh(){art.TNReels.legend(root);paint()},
    frame(chapter,who,status,dt,remaining){
      if(chapter!==prev){t=0;prev=at=chapter;selected=names.indexOf(who)}
      if(phase!==status&&status==='bonus'){

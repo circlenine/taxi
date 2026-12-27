@@ -62,7 +62,7 @@ test('records display the cabinet after login and below alerts even without game
     assert.equal(p.mounts.length,0);
     p.login();
     assert.equal(p.mounts.length,1);
-    assert.equal(p.mounts[0].settings.slot,null);
+    assert.equal(p.mounts[0].settings.slot?.key,linked==='denied'?undefined:'tn.slot.one');
     assert.deepEqual(p.order,['alerts','ridesStatus','tnRace','panesTop']);
     const markup=p.context.bannerCard();
     assert.doesNotMatch(markup,/id="tnRace"/);

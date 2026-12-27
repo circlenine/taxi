@@ -223,7 +223,10 @@
       ME.accountSignal===signal && owner===accountKey_('tn.slot');
     const settings={key:owner,current,events:false,slot:null};
     try{
-      if(window.TNCarSlot?.offered(owner))settings.slot={key:owner,current};
+      if(window.TNCarSlot){
+        window.TNCarSlot.offered(owner);
+        settings.slot={key:owner,current};
+      }
     }catch(_){/* Local play remains available when device storage is denied. */}
     try{
       drive=window.TNFreeDrive.mount(node,settings);
