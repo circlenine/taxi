@@ -271,7 +271,7 @@
   };
   // The session can resolve while the last script files are still streaming.
   const previous=lane.querySelector('.bncard');
-  if(previous && !previous.querySelector('#tnRace'))previous.outerHTML=bannerCard();
+  if(previous && !previous.classList.contains("tnTrack"))previous.outerHTML=bannerCard();
   new MutationObserver(paint).observe(lane,{childList:true});
   window.TNTrack={speaker,portrait,activeDriver:()=>own()?driver.id:null};
   paint();

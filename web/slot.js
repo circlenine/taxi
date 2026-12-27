@@ -88,17 +88,7 @@
    const pack=key+'/game';
    let deferred=null,connected=false,waiting=false,loader=null,deadline;
    const marker=key+'/installed';
-   // Check only the storage directory entry (or IndexedDB ready marker).
-   // A browser may evict the package and leave the small preference intact.
-   // Detecting that before the tap preserves mobile popup activation.
-   let evicted=false;
-   if(activeKey===key&&!temporary)try{
-     if(w.localStorage.getItem(marker)===edition){
-       data.storage(pack,'probe').then(present=>{
-         if(!disposed&&!serial)evicted=present===false
-       }).catch(()=>{})
-     }
-   }catch{}
+   let auto=false;
    const paired=()=>!!installer&&(!pairedKey||pairedKey===key);
    const valid=()=>!disposed&&options.current()&&shell.isConnected;
    const el=(tag,name,text='')=>{
@@ -131,13 +121,17 @@
      connected=waiting=false;popup=null;meter.hidden=true
    }
    function controls(){
+     const hideBar=!!session||pending||!setup.hidden;
+     if(bar.hidden!==hideBar)bar.hidden=hideBar;
+     shell.classList.toggle('tn-loading',!!session||pending);
      open.disabled=!!session||pending||blocked()||checking;
-     install.hidden=!paired();install.disabled=choose.disabled=pending;
+     if(install.hidden===paired())install.hidden=!paired();
+     install.disabled=choose.disabled=pending;
      open.setAttribute('aria-busy',String(pending));
      open.setAttribute('aria-expanded',String(!setup.hidden))
    }
    function stop(msg='',focus=false){
-     const s=session;session=null;serial++;release();pending=false;deferred=null;
+     auto=false;const s=session;session=null;serial++;release();pending=false;deferred=null;
      if(s){
        clearTimeout(s.timer);clearInterval(s.pulse);s.device?.close();s.frame.remove();
        s.release?.()
@@ -150,10 +144,10 @@
      if(focus&&valid())open.focus({preventScroll:true})
    }
    function showSetup(text=''){
-     stop(text);
+     const shouldScroll=!auto;stop(text);
      if(!valid()||blocked())return;
      setup.hidden=false;controls();
-     setup.scrollIntoView({block:'nearest'})
+     if(shouldScroll)setup.scrollIntoView({block:'nearest'})
    }
    function launch(blob){
      if(!valid()||blocked()||document.hidden){stop();return}
@@ -161,12 +155,12 @@
      frame.title='大阪腐種　停車中のスロット';frame.referrerPolicy='no-referrer';frame.inert=true;
      const s=session={frame,last:Date.now(),ready:false};
      pending=false;setup.hidden=true;controls();status('ゲームを起動しています…');
-     shell.scrollIntoView({block:'nearest'});
+     if(!auto)shell.scrollIntoView({block:'nearest'});
      function fail(){
        if(session===s)showSetup('ゲームを開けません。空き容量を確認して再度お試しください。')
      }
      function announce(){
-       status([temporary?'一時利用中です。ページを閉じると次回また読み込みます。':'',
+       status([temporary?'一時利用中 · 次回は再読み込みします':'',
          s.volatile?'進み具合はこのページを閉じると消えます。':''].filter(Boolean).join(' '))
      }
      function receive(m){
@@ -227,7 +221,7 @@
      if(!waiting||pending||!popup||!valid()||blocked()||setup.hidden)return;
      clearTimeout(deadline);waiting=false;connected=true;
      post('hello',{edition});
-     status('本人限定ページで読み込みを開始します…')
+     status('大阪腐種を読み込んでいます…')
    }
    function connect(){
      if(!valid()||blocked()||document.hidden)return;
@@ -250,7 +244,7 @@
      };
      child.onerror=abort;
      if(!popup)abort();else deadline=setTimeout(abort,20000);
-     setup.scrollIntoView({block:'nearest'})
+     if(!auto)setup.scrollIntoView({block:'nearest'})
    }
    function playWhenVisible(blob){
      if(!valid()||blocked())return stop();
@@ -268,7 +262,7 @@
      let marked=false;
      try{marked=w.localStorage.getItem(marker)===edition}catch{}
 
-     evicted=false;
+
      try{
        const blob=temporary||await data.storage(pack,'read');
        if(token!==serial)return;
@@ -347,7 +341,7 @@
    choose.onclick=()=>{if(valid()&&!blocked())input.click()};
    input.onchange=()=>{const f=input.files[0];input.value='';if(f)add(f)};
    cancel.onclick=()=>stop('',true);
-   for(const [room,title] of [['car','車に戻る'],[0,'スロット'],[1,'着せ替え'],[4,'ドライブ']]){
+   for(const [room,title] of [['car','閉じる'],[0,'スロット'],[1,'着せ替え'],[4,'ドライブ']]){
      const b=el('button','',title);b.dataset.room=String(room);
      b.onclick=()=>{
        if(room==='car')return stop('',true);
@@ -376,7 +370,13 @@
    w.addEventListener('message',onMessage);
    document.addEventListener('visibilitychange',hidden);document.addEventListener('keydown',escape);
    open.onclick=start;controls();ready?.then(()=>{if(valid())controls()});
-   return {stop,controls,offscreen(){if(session)stop()},destroy(){
+   async function autostart(){
+     await ready;
+     if(serial||disposed||!valid()||document.hidden||blocked())return;
+     auto=true;
+     return start()
+   }
+   return {stop,controls,autostart,offscreen(){if(session)stop()},destroy(){
      disposed=true;wind?.destroy();temporary=null;gate.disconnect();stop();w.removeEventListener('message',onMessage);
      document.removeEventListener('visibilitychange',hidden);document.removeEventListener('keydown',escape);
      open.remove();nav.remove();note.remove();setup.remove()

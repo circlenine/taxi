@@ -215,7 +215,7 @@ test('the sandbox receives only its game saves and never reads or writes ledger 
   const h = mount(sample);
   await h.play.click();
   const frame = h.find('iframe'), port = h.ports[0];
-  assert(frame.inert && !h.bar.hidden);
+  assert(frame.inert && h.bar.hidden);
   assert.equal(frame.referrerPolicy,'no-referrer');
   assert.equal(frame.getAttribute('sandbox'),'allow-scripts allow-downloads');
   assert.match(frame.srcdoc,/default-src 'none'/); assert.match(frame.srcdoc,/connect-src blob:/);
@@ -248,7 +248,7 @@ test('a valid draw mounts once, room controls use the port, and every exit relea
     const frame = h.find('iframe'), nav = h.find('.tn-slot-nav'), port = h.ports[0];
     frame.emit('load'); await port.receive({kind:'init'});
     for (const room of [null,-1,1.5,5,'0']) await port.receive({kind:'draw',room});
-    assert(frame.inert && !h.bar.hidden && nav.hidden);
+    assert(frame.inert && h.bar.hidden && nav.hidden);
     await port.receive({kind:'draw',room:0});
     assert(!frame.inert && h.bar.hidden && !nav.hidden);
     assert.equal(h.canvas.getAttribute('aria-hidden'),'true');
@@ -271,7 +271,7 @@ test('a valid draw mounts once, room controls use the port, and every exit relea
     if (end === 'error') await port.receive({kind:'error'});
     if (end === 'offscreen') h.control.offscreen();
     if (end === 'destroy') h.control.destroy();
-    assert(port.closed && !frame.isConnected && !h.bar.hidden && nav.hidden, end);
+    assert(port.closed && !frame.isConnected && (end==='error' ? h.bar.hidden && !h.setup.hidden : !h.bar.hidden) && nav.hidden, end);
     assert.equal(h.timers.size + h.watches.size,0,end);
     assert.equal(h.canvas.getAttribute('aria-hidden'),undefined);
     assert(!h.shell.classList.contains('tn-slot-wide'));
@@ -282,14 +282,14 @@ test('a valid draw mounts once, room controls use the port, and every exit relea
   }
 });
 
-test('busy tabs and a startup timeout leave the car available', async () => {
+test('busy tabs allow reopening and startup timeout offers recovery', async () => {
   const h = mount(sample);
   h.gate.locked = true; await h.play.click();
   assert(!h.find('iframe') && !h.bar.hidden && !h.play.disabled);
   h.gate.locked = false; await h.play.click();
   const [timeout] = [...h.timers].find(([,ms]) => ms === 15000);
   timeout();
-  assert(!h.find('iframe') && !h.bar.hidden && !h.play.disabled);
+  assert(!h.find("iframe") && h.bar.hidden && !h.setup.hidden && !h.install.disabled);
   assert.equal(h.timers.size,0);
   h.control.destroy();
 });
@@ -560,4 +560,21 @@ test('the wardrobe explicitly offers to save before driving, and regular drive s
  assert.equal(drive.textContent,'ドライブ');
  drive.click();assert.deepEqual(port.sent.at(-1),{kind:'view',room:4});
  h.control.destroy();
+});
+
+test('records panel starts saved slot without a click or network',async()=>{
+  const h=mount(sample);
+  await h.control.autostart();
+  assert(h.find('iframe'));assert.equal(h.popups.length,0);
+  assert(h.bar.hidden);
+  h.control.destroy();
+});
+test('initial visit downloads in place, while motion blocks automatic play',async()=>{
+  const h=mount();
+  await h.control.autostart();
+  assert.equal(h.popups.length,1);
+  h.message({kind:'ready'});h.message({kind:'pack',blob:sample});await h.settle();
+  assert(h.find('iframe'));h.control.destroy();
+  const j=mount(sample);j.gate.moving=true;await j.control.autostart();
+  assert(!j.find('iframe'));assert.equal(j.popups.length,0);j.control.destroy();
 });

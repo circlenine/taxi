@@ -4582,7 +4582,7 @@ function bannerCard(){
   const sky = bnSky(now.getHours());
   const wx = bnWx;
   return '<div class="bncard">' +
-    bnPlate_(area, sky) + bannerSvg(area, sky, wx) +
+    (window.TNCarSlot ? '<div id="tnRace"></div><div id="tnReward" class="tnEarned" role="status" hidden></div>' : bnPlate_(area, sky) + bannerSvg(area, sky, wx)) +
     /* ★車を押したときの ふきだしの置き場（ご指示・2026/11/29）。
          字は絵（SVG）の中に書くと 横に伸びて読みにくいので、
          普通の字として 絵の上に重ねます。 */
@@ -4833,14 +4833,14 @@ function bannerWeatherHTML(){
   const status = bnWxState === 'loading' ? '気温を取得中…' : '気温を取得できません';
   const label = available ? (wx.source + ' · ' + time + (bnWxState === 'error' ? '（前回）' : '')) : status;
   const icon = wx && wx.code != null ? wcIcon(wx.code).e : '';
-  const rain = wx && bnRainLine_(wx);
-  return (icon ? '<span class="bnic" aria-hidden="true">' + icon + '</span>' : '') +
-    '<span class="bnweatherlabel">' + (available ? '<strong class="bnbig">' + Math.round(wx.temp) + '℃</strong>' : '') +
-      '<small>' + esc(label) + '</small></span>' +
-    (bnWxState === 'error' ? '<button class="mini" type="button" data-wx-retry>再取得</button>' : '') +
-    (rain && wx.rainHours && wx.rainHours.length ?
-      '<button class="bnrain" type="button" data-rain="1">' + esc(rain) + '<i class="rmore">詳しく ›</i></button>' :
-      (rain ? '<span class="bnrain">' + esc(rain) + '</span>' : ''));
+  const rain = wx && bnRainLine_(wx).replace('直近の予報では降水確率30%未満','降水確率 30%未満');
+  const more = rain && wx.rainHours && wx.rainHours.length;
+  return '<div class="wxNow">' + (icon ? '<span class="bnic" aria-hidden="true">' + icon + '</span>' : '') +
+    (available ? '<strong class="bnbig">' + Math.round(wx.temp) + '℃</strong>' : '') +
+    '<small>' + esc(label) + '</small></div>' +
+    (rain ? '<span class="wxForecast">' + esc(rain) + '</span>' : '') +
+    (more ? '<button class="wxMore" type="button" data-rain="1">詳しく<span aria-hidden="true"> ›</span></button>' : '') +
+    (bnWxState === 'error' ? '<button class="mini" type="button" data-wx-retry>再取得</button>' : '');
 }
 function refreshBannerWeather(){
   const row = document.querySelector('.bncard .bnwx');
