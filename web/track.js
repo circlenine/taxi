@@ -22,17 +22,8 @@
     const mine=read().driver;
     return engine.crew.map(c=>c.id===mine.id?mine:{...c,gear:{},stats:engine.stats({})});
   }
-  function openGarage(section='car'){
-    if(!saved || !window.TNGarage)return;
-    window.TNGarage.open(api,typeof section==='string'?section:'car');
-  }
-  const api={
-    read:()=>read(),preview:id=>read(id)?.driver,
-    subscribe:fn=>{listeners.add(fn);return ()=>listeners.delete(fn)},
-    act:(action,value)=>transact({action,value})
-  };
   const event=()=>document.documentElement.classList.contains('tn-guiding');
-  const driveSettings=()=>({drivers:lineup(),userId:driver.id,openGarage,events:!funOff(),
+  const driveSettings=()=>({drivers:lineup(),userId:driver.id,events:false,
     slot:window.TNCarSlot?.offered(accountKey_('tn.slot'))?{key:accountKey_('tn.slot'),current:own}:null});
   function update(external=true){
     if(!saved || !own())return;
@@ -195,7 +186,7 @@
     syncing=true;
     try{
       if(k!==key){
-        window.TNGarage?.close();
+        
         drive?.destroy();drive=null;host=null;
         key=k;saved=null;canSave=false;problem='';
         window.TNArt?.preload?.();
@@ -225,13 +216,13 @@
     }
     host=fresh;
     if(!window.TNFreeDrive || !window.TNArt){
-      host.innerHTML='<button type="button" class="tnWorkshop" data-tn-workshop="car">ガレージを開く</button>';
+      host.replaceChildren();
       return;
     }
     try {
       drive=window.TNFreeDrive.mount(host,driveSettings());
     } catch(_){
-      host.innerHTML='<button type="button" class="tnWorkshop" data-tn-workshop="car">ガレージを開く</button>';
+      host.replaceChildren();
     }
   }
   function paint(){
@@ -282,23 +273,6 @@
   const previous=lane.querySelector('.bncard');
   if(previous && !previous.querySelector('#tnRace'))previous.outerHTML=bannerCard();
   new MutationObserver(paint).observe(lane,{childList:true});
-  document.addEventListener('click',e=>{
-    const b=e.target.closest?.('[data-tn-workshop]');
-    if(b)openGarage(b.dataset.tnWorkshop);
-  });
-  if(typeof APP_GUIDE!=='undefined')APP_GUIDE.push({i:'🚕',h:'フリーモードとガレージ',l:[
-    '記録画面は静止画で開きます。安全な場所に車を止めてから「停車中に再生」を押してください。',
-    'ほかのメンバーの車との並走やすれ違いは演出です。実際の居場所は表示しません。ハプニングは「設定」でオフにできます。',
-    '「経路」→「この端末に経路を保存」は初期設定でオフです。オンにして位置情報を許可すると、記録ページを表示中に取得した位置をブラウザにアカウントごとに保存します。',
-    '「経路」で過去24時間の区間を選び、「地図を重ねる」で周辺の道路を確認できます。破線は未計測の区間です。画面を閉じていた間など、実際に通った道が分からない区間を直線で示します。',
-    '「経路の履歴を消す」で、この端末の自分の経路だけを消せます。乗車記録は残ります。',
-    '「ガレージ」→「車種」で、後ろ姿と性能を比べて乗り換えられます。標準のタクシーには無料で戻せます。',
-    '「ガチャ」で毎回、全部おまかせ・車本体・車パーツ・顔アクセサリーから選べます。1回100pt。重複したら30pt戻ります。',
-    '全部おまかせか車本体を引くと、スタンプが1個貯まります。5〜25個で「車種」から好きな車と交換できます。「目標にする」と「クエスト」で残りの個数が分かります。',
-    '「パーツ」→「通常色」は何度でも無料です。「動く塗装」と「行灯」は車パーツガチャや全部おまかせガチャで手に入ります。',
-    '車体色やパーツ、ナンバーは乗り換えても引き継がれます。所持品とポイントはこのブラウザに保存されます。',
-    'カイトとポンコツは「ガレージ」→「顔」→「顔写真登録」で自分の写真からアイコンを作れます。ほかの端末には共有されません。',
-    '初回は10,000pt。新しい乗車記録1件とレベルアップ1回につき各100ptです。']});
-  window.TNTrack={openGarage,speaker,portrait,activeDriver:()=>own()?driver.id:null};
+  window.TNTrack={speaker,portrait,activeDriver:()=>own()?driver.id:null};
   paint();
 })();

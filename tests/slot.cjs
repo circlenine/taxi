@@ -38,7 +38,7 @@ function mount(cached = null, noSpace = false) {
     [key + '/ledger', 'trip-secret'], [key + '/gear', 'gear-secret'],
     ['another-game/bg.story21.lens', 'another-secret'], [key + '/bg.story21.lens', 'low']
   ]);
-  if(cached) values.set(key+'/installed','045');
+  if(cached) values.set(key+'/installed','046');
   function node(type, name = '') {
     const classes = new Set(name.split(' ')), attrs = new Map();
     const el = {
@@ -51,7 +51,8 @@ function mount(cached = null, noSpace = false) {
       },
       setAttribute: (n, v) => attrs.set(n, String(v)), getAttribute: n => attrs.get(n),
       removeAttribute: n => attrs.delete(n), focus: noop, scrollIntoView: noop,
-      append(...items) { for (const child of items) { child.parent = this; this.children.push(child); } },
+      append(...items) { for (const child of items) { if(child.className==='tn-inline-source')child.contentWindow=app.loader(child.src);
+        child.parent = this; this.children.push(child); } },
       remove() {
         this.isConnected = false;
         if (this.parent) this.parent.children = this.parent.children.filter(n => n !== this);
@@ -82,7 +83,8 @@ function mount(cached = null, noSpace = false) {
       observe() { observers.add(this.fn); }
       disconnect() { observers.delete(this.fn); }
     },
-    open(url) {
+    open(){throw Error('must not open a new tab')},
+    loader(url) {
       const popup = { url, origin: new URL(url).origin, postMessage(m, to) { outgoing.push([structuredClone(m), to]); } };
       popups.push(popup); return popup;
     },
@@ -131,15 +133,15 @@ function mount(cached = null, noSpace = false) {
   // Install an inert test identity for the synchronous tap tests below.
   // The real handoff is exercised with a throwaway publisher key separately.
   const fixture=shellScript.replace('let installer=null,source=null,',
-    "let installer='https://fixture.invalid/asset?slot=045',source='https://fixture.invalid',");
+    "let installer='https://fixture.invalid/asset?slot=046',source='https://fixture.invalid',");
   vm.runInContext(fixture, app);
   const current = () => gate.current;
   const control = app.TNCarSlot.attach(shell, {key, current}, () => calls.push('stopCar'), () => gate.moving);
-  const find = selector => shell.querySelector(selector);
+  const find = selector => shell.querySelector(selector==='iframe'?'.tn-slot-frame':selector);
   const play = find('.tn-play-slot'), setup = find('.tn-slot-setup'), install = find('.tn-slot-get');
   function message(payload, extra = {}) {
     const popup = popups.at(-1);
-    app.emit('message', {source: popup, origin: popup?.origin, data: {tag, edition:'045', ...payload}, ...extra});
+    app.emit('message', {source: popup, origin: popup?.origin, data: {tag, edition:'046', ...payload}, ...extra});
   }
   return {
     app, document, shell, canvas, bar, gate, calls, timers, observers, watches, values, ports, outgoing, transfers, popups,
@@ -182,7 +184,7 @@ test('only the active installer window, exact origin and tag can transfer a file
   h.message({kind:'pack', blob:{size:sample.size}}); h.message({kind:'pack', blob:null});
   assert.deepEqual(h.calls, ['stopCar','get:'+key+'/installed','read']); assert.deepEqual(h.outgoing, []);
   h.message({kind:'ready'});
-  assert.deepEqual(h.outgoing, [[{tag,kind:'hello',edition:'045'},sender.origin]]);
+  assert.deepEqual(h.outgoing, [[{tag,kind:'hello',edition:'046'},sender.origin]]);
   for (const blob of [new Blob(),new Blob(['abcdefg']),new Blob(['abcde!'])]) {
     h.message({kind:'pack',blob}); await h.settle();
     assert.deepEqual(h.outgoing.at(-1), [{tag,kind:'error'},sender.origin]);
@@ -309,8 +311,8 @@ test('invitation survives a login redirect, then is scoped to the installing acc
   assert(next.offered(key));
   assert(!next.offered('other'));
   assert(!page('').offered(key));
-  assert(page('?slot=045').offered(key));
-  assert(!page('?slot=046').offered(key));
+  assert(page('?slot=046').offered(key));
+  assert(!page('?slot=047').offered(key));
   store.setItem(key+'/installed','044');
   assert(page('').offered(key));
   assert(!page('').offered('other'));
@@ -386,23 +388,23 @@ test('the on-device file survives reopen and an aborted replacement', async()=>{
 test('one tap authorizes only the requested edition after local lookup and auto-plays on return', async () => {
   const h=mount();
   const attempt=h.play.click();
-  // A browser may block a popup if any asynchronous work preceded window.open.
+  assert.equal(h.popups.length,0);
+  await attempt;
+  assert(h.find('.tn-inline-source').hidden);
   assert.equal(h.popups.length,1);
-  assert.equal(new URL(h.popups[0].url).search,'?slot=045');
+  assert.equal(new URL(h.popups[0].url).search,'?slot=046');
   h.message({kind:'ready',edition:'044'});
   h.message({kind:'pack',blob:sample});
   assert.equal(h.outgoing.length,0);
   h.document.hidden=true;h.document.emit('visibilitychange');
   h.message({kind:'ready'});
-  assert.equal(h.outgoing.length,0);
-  await attempt;
   assert.deepEqual(h.outgoing.map(([m])=>m.kind),['hello']);
   h.message({kind:'progress',value:52});
   h.message({kind:'progress',value:200});
   assert.equal(h.find('progress').value,52);
   h.message({kind:'pack',blob:sample});await h.settle();
   assert.equal(h.outgoing.at(-1)[0].kind,'saved');
-  assert.equal(h.values.get(key+'/installed'),'045');
+  assert.equal(h.values.get(key+'/installed'),'046');
   assert(!h.find('iframe'));
   h.document.hidden=false;h.document.emit('visibilitychange');
   assert(h.find('iframe'));assert.equal(h.ports.length,1);
@@ -421,23 +423,23 @@ test('cached game opens locally with no request; stale or missing files trigger 
   h.control.destroy();
   for(const stale of [new Blob(['abcde!']),new Blob(['earlier edition']),null]){
     const j=mount(stale);
-    j.values.set(key+'/installed','045');
+    j.values.set(key+'/installed','046');
     await j.play.click();
     assert(!j.find('iframe'));assert.equal(j.popups.length,1);
     assert.equal(j.values.get(key+'/installed'),undefined);
     j.message({kind:'ready'});j.message({kind:'pack',blob:sample});await j.settle();
-    assert(j.find('iframe'));assert.equal(j.values.get(key+'/installed'),'045');
+    assert(j.find('iframe'));assert.equal(j.values.get(key+'/installed'),'046');
     j.control.destroy();
   }
 });
 
 test('manual selection works after a blocked initial tab and a denied storage write',async()=>{
   const h=mount(null,true);
-  h.app.open=()=>null;
+  h.app.loader=()=>null;
   await h.play.click();
   assert(!h.setup.hidden && !h.install.disabled);
   assert.equal(h.find('a'),undefined);
-  assert.match(h.find('.tn-slot-note').textContent,/ポップアップ/);
+  assert.match(h.find('.tn-slot-note').textContent,/本人認証/);
   const input=h.find('input');
   input.files=[sample];input.onchange();await h.settle();
   assert(h.find('iframe'));assert.equal(h.values.get(key+'/installed'),undefined);
@@ -510,7 +512,7 @@ test('an evicted package can reopen the installer within the next tap',async()=>
   await h.settle();
   assert.equal(h.popups.length,0);
   const attempt=h.find('.tn-play-slot').click();
-  assert.equal(h.popups.length,1);
+  assert.equal(h.popups.length,0);
   await attempt;
   assert.equal(h.popups.length,1);
   control.destroy();
@@ -521,7 +523,7 @@ test('only the issuer can supply an endpoint, and the handoff clears the fragmen
   const {publicKey,privateKey}=generateKeyPairSync('ec',{namedCurve:'prime256v1'});
   const key=publicKey.export({type:'spki',format:'der'}).toString('base64');
   const origin='https://fixture.invalid';
-  const endpoint=origin+'/asset?slot=045';
+  const endpoint=origin+'/asset?slot=046';
   const signature=sign('sha256',Buffer.from(endpoint),{key:privateKey,dsaEncoding:'ieee-p1363'}).toString('base64');
   const code=shellScript.replace(/const issuer='[^']+';/,"const issuer='"+key+"';")
     .replace('w.TNCarSlot={attach,offered,guard}', 'w.TNCarSlot={attach,offered,guard,ready,address:()=>installer}');
@@ -529,10 +531,10 @@ test('only the issuer can supply an endpoint, and the handoff clears the fragmen
     setItem:(k,v)=>values.set(k,v),getItem:k=>values.get(k),removeItem:k=>values.delete(k)
   };
   async function page(arg){
-    const location={href:'https://app.invalid/?slot=045'+(arg?'#tn-pair='+encodeURIComponent(JSON.stringify(arg)):'')};
+    const location={href:'https://app.invalid/?slot=046'+(arg?'#tn-pair='+encodeURIComponent(JSON.stringify(arg)):'')};
     const window={location,sessionStorage:storage,history:{replaceState(_,x,url){location.href=url}}};
     vm.runInNewContext(code,{window,URL,atob,crypto:webcrypto,TextEncoder});
-    assert.equal(location.href,'https://app.invalid/?slot=045');
+    assert.equal(location.href,'https://app.invalid/?slot=046');
     await window.TNCarSlot.ready;
     return window.TNCarSlot
   }

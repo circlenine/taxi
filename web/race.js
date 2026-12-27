@@ -114,12 +114,9 @@
     if(!host||!settings?.drivers?.length)return;
     const shell=document.createElement('div');
     shell.className='tnrx';
-    shell.innerHTML='<div class="tnrx-stage"><canvas role="img" aria-label="フリーモード・後方から見たタクシー"></canvas><span class="d-label"></span></div>'+
-      '<div class="tnrx-toolbar"><button type="button" data-drive-play></button><button type="button" data-drive-route>'+symbol('route')+'経路</button>'+
-      '<button type="button" data-race-garage>'+symbol('garage')+'ガレージ</button></div>';
+    shell.innerHTML='<div class="tnrx-stage"><canvas role="img" aria-label="現在地周辺のタクシーのイラスト"></canvas></div><div class="tnrx-toolbar"></div>';
     host.replaceChildren(shell);
     const canvas=shell.querySelector('canvas'),g=canvas.getContext('2d',{alpha:false});
-    const label=shell.querySelector('.d-label'),[play,route,garage]=shell.querySelectorAll('button');
     const log=window.TNDriveLog?.open(),off=[],night=window.TNNightRoad.create();
     const road={me:{x:-.25,pos:0},course:{at:ambient,length:1800}};
     const reduced=matchMedia('(prefers-reduced-motion: reduce)');
@@ -206,75 +203,19 @@
       canvas.width=Math.round(w*f);canvas.height=Math.round(h*f);
       g.setTransform(canvas.width/w,0,0,canvas.height/h,0,0);draw();
     }
-    function ui(){
-      const moving=!!log?.moving;cabinet?.controls();
-      const title=moving?'移動中は停止':playing?'再生を終了':'停車中に再生';
-      if(title!==shown){shown=title;play.innerHTML=(moving?'':symbol(playing?'stop':'start'))+title}
-      play.disabled=moving;play.setAttribute('aria-pressed',String(playing));
-      route.disabled=!log||!window.TNDriveMap||moving;
-      route.toggleAttribute('data-on',!!log?.enabled);
-      route.setAttribute('aria-label',log?.enabled?'経路・記録オン':'経路・記録オフ');
-      if(moving)label.textContent='';
-      else label.textContent=log?.problem?'経路を保存できません':replay?(replay.gap?'未計測・2地点のイメージ':'記録した経路の再生'):'フリーモード';
-    }
-    function stop(){
-      cancelAnimationFrame(frame);frame=0;last=0;
-      const restore=!!replay;
-      playing=false;act=replay=null;road.course.at=ambient;
-      if(dead)return;
-      if(restore){road.me.pos=0;picture()}
-      draw();ui();
-    }
-    function tick(stamp){
-      frame=0;
-      if(dead||!playing)return;
-      if(!host.isConnected||document.hidden||log?.moving||document.documentElement.classList.contains('tn-guiding')||document.querySelector('dialog[open],.modal')){
-        stop();return;
-      }
-      const dt=(stamp-(last||stamp-42))/1000;
-      if(dt>=.039){
-        last=stamp;now+=Math.min(dt,.12);clock+=Math.min(dt,.12);
-        if(replay){
-          const current=replay.sample(clock);
-          road.me.pos=current.s;
-          // During breaks only the two known districts are used. Never infer
-          // which streets or landmarks were passed while the page was closed.
-          const screen=replay.gap?(clock>=replay.duration/2?replay.last:replay.first):current;
-          const token=replay.gap?screen.t:Math.floor(clock/2);
-          if(leg!==token){picture(screen);leg=token}
-          if(clock>=replay.duration){stop();label.textContent='再生が終わりました';return}
-        }else{
-          if(clock>=120){stop();return}
-          road.me.pos+=Math.min(dt,.12)*(10.4+.85*Math.sin(now*.42));
-          if(act&&now>=act.start+act.length){act=null;next=now+6+Math.random()*10}
-          encounter();
-        }
-        draw();
-      }
-      frame=requestAnimationFrame(tick);
-    }
-    function start(trip){
-      if(dead||document.hidden||log?.moving||document.documentElement.classList.contains('tn-guiding'))return;
-      cabinet?.stop();if(playing)stop();
-      replay=trip?timeline(trip):null;
-      if(trip&&!replay)return;
-      playing=true;next=now+2;clock=0;leg='';until=now+18+Math.random()*8;
-      road.course.at=replay?.at||ambient;
-      if(replay){road.me.pos=0;picture(replay.first)}
-      else picture();
-      ui();draw();frame=requestAnimationFrame(tick);
-    }
+    function ui(){cabinet?.controls()}
+    function stop(){if(!dead){draw();ui()}}
     function location(change){
       if(log?.moving||change==='external'){
         cabinet?.stop();
-        window.TNDriveMap?.close();
+        
         if(playing)stop();
       }
       ui();
     }
     function destroy(){
       if(dead)return;dead=true;
-      cabinet?.destroy();stop();window.TNDriveMap?.close();log?.disconnect();
+      cabinet?.destroy();stop();log?.disconnect();
       off.forEach(fn=>fn());shell.remove();mounts.delete(host);
       if(loading)loading.onload=loading.onerror=null;
     }
@@ -288,13 +229,7 @@
     cabinet=window.TNCarSlot?.attach(shell,settings.slot,stop,()=>dead||!!log?.moving||
       document.documentElement.matches('.tn-guiding,.tn-trip-open')||!!document.querySelector('dialog[open],.modal:not([hidden])'));
     on(window,'pagehide',()=>cabinet?.stop());
-    on(play,'click',()=>playing?stop():start());
-    on(garage,'click',()=>{cabinet?.stop();stop();settings.openGarage?.()});
-    on(route,'click',()=>{
-      cabinet?.stop();stop();if(log.moving)return;
-      window.TNDriveMap.open({enabled:log.enabled,trips:log.trips,problem:log.problem,moving:log.moving,
-        toggle:on=>log.toggle(on),erase:()=>log.erase(),replay:start});
-    });
+    shell.querySelector('.tnrx-toolbar').hidden=!cabinet;
     on(document,'visibilitychange',hidden);on(window,'pagehide',stop);on(window,'blur',stop);
     on(document,'tn-art-ready',draw);
     if(reduced.addEventListener)on(reduced,'change',stop);

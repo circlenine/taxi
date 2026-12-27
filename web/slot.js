@@ -1,7 +1,7 @@
 // TAXINOTE's car and the private game never own the display at the same time.
 ((w)=>{
  'use strict';
- const tag='tn-install-44',edition='045';
+ const tag='tn-install-44',edition='046';
  // Only an authenticated external launch can supply a download address.
  // No address or payload ships with the ledger. This verification key can
  // authenticate the publisher's handoff, never generate one or grant access.
@@ -46,7 +46,7 @@
 
  // An account that has already installed the game can play its local
  // package even if the original launching tab has since been closed.
- const trial=v=>v==='044'||v===edition;
+ const trial=v=>v==='044'||v==='045'||v===edition;
  const invite='tn.cabinet.preview.044';
  let requested=false,activeKey=null,volatileGame=null;
  try{
@@ -86,7 +86,7 @@
    const key=options.key;
    let temporary=volatileGame?.key===key?volatileGame.blob:null,session=null,disposed=false,popup=null,pending=false,serial=0;
    const pack=key+'/game';
-   let deferred=null,connected=false,waiting=false;
+   let deferred=null,connected=false,waiting=false,loader=null,deadline;
    const marker=key+'/installed';
    // Check only the storage directory entry (or IndexedDB ready marker).
    // A browser may evict the package and leave the small preference intact.
@@ -112,6 +112,7 @@
    nav.hidden=note.hidden=setup.hidden=true;
    note.setAttribute('role','status');
    const install=el('button','tn-slot-get','再接続');
+   const wind=w.TNWindshield?.mount(stage,shell);
    const meter=el('progress','tn-slot-progress');meter.max=100;meter.hidden=true;
    meter.setAttribute('aria-label','ゲームデータの読み込み');
    const choose=el('button','','ファイルを選ぶ'),input=el('input',''),cancel=el('button','tn-slot-dismiss','閉じる');
@@ -126,6 +127,7 @@
    }
    function release(cancel=true){
      if(cancel&&(connected||waiting))post('cancel');
+     clearTimeout(deadline);loader?.remove();loader=null;
      connected=waiting=false;popup=null;meter.hidden=true
    }
    function controls(){
@@ -140,7 +142,7 @@
        clearTimeout(s.timer);clearInterval(s.pulse);s.device?.close();s.frame.remove();
        s.release?.()
      }
-     delete shell.dataset.room;
+     wind?.visible(false);delete shell.dataset.room;
      shell.classList.remove('tn-slot-wide','tn-slot-active');
      stage.querySelector('canvas')?.removeAttribute('aria-hidden');
      nav.hidden=true;bar.hidden=false;setup.hidden=true;
@@ -193,7 +195,7 @@
            shell.classList.remove('tn-slot-wide');
            s.device.send({kind:'zoom',full:false})
          }
-         shell.dataset.room=String(m.room);
+         wind?.visible(m.room===4);shell.dataset.room=String(m.room);
          for(const b of nav.children)if(b.dataset.room==='4')b.textContent=m.room===1?'保存して走る':'ドライブ';
          announce();
          for(const b of nav.children)if(b.dataset.room!=='car')b.setAttribute('aria-pressed',String(b.dataset.room===String(m.room)));
@@ -223,7 +225,7 @@
      // The originating tap has already opened the private page, but don't
      // authorize any bytes until we have ruled out a valid local package.
      if(!waiting||pending||!popup||!valid()||blocked()||setup.hidden)return;
-     waiting=false;connected=true;
+     clearTimeout(deadline);waiting=false;connected=true;
      post('hello',{edition});
      status('本人限定ページで読み込みを開始します…')
    }
@@ -235,12 +237,19 @@
        status('この端末にデータがありません。初回と更新時は、本人限定の連携ページから開いてください。');
        return
      }
-     try{popup=w.open(installer,'_blank')}catch{popup=null}
-     if(popup){
-       status('本人限定ページに接続中です。サインインが求められた場合は、本人のアカウントで続けてください。')
-     }else{
-       status('自動で開けませんでした。ポップアップを許可して「再接続」を押してください。')
-     }
+     const child=loader=el('iframe','tn-inline-source');
+     child.hidden=true;child.title='ゲームデータの取得';
+     child.referrerPolicy='no-referrer';
+     child.setAttribute('sandbox','allow-scripts allow-same-origin');
+     child.src=installer;
+     setup.append(child);popup=child.contentWindow;
+     status('この画面でゲームデータを確認しています…');
+     const abort=()=>{
+       if(child!==loader||connected)return;
+       release(false);status('本人認証またはブラウザの制限で読み込めません。再接続するか、端末のファイルを選択してください。')
+     };
+     child.onerror=abort;
+     if(!popup)abort();else deadline=setTimeout(abort,20000);
      setup.scrollIntoView({block:'nearest'})
    }
    function playWhenVisible(blob){
@@ -254,11 +263,11 @@
      if(!valid()||pending||session||blocked()||document.hidden)return;
      if(!setup.hidden)return stop('',true);
      stopCar();const token=++serial;pending=true;controls();status('ゲームを確認しています…');
-     // iOS requires the first window.open to run inline in the tap. Users
+     // Only mount an authenticated source if the local edition is missing. Users
      // with a current save stay in TAXINOTE, even when playing offline.
      let marked=false;
      try{marked=w.localStorage.getItem(marker)===edition}catch{}
-     if(!temporary&&(!marked||evicted))connect();
+
      evicted=false;
      try{
        const blob=temporary||await data.storage(pack,'read');
@@ -269,7 +278,7 @@
          if(!valid()||blocked())return stop();
          if(!temporary)try{w.localStorage.setItem(marker,edition)}catch{}
          if(popup&&waiting)release();
-         else if(popup){try{popup.close()}catch{}release()}
+         else if(popup)release()
          return playWhenVisible(blob)
        }
      }catch{/* An unavailable, corrupt or outdated cache gets one clean load. */}
@@ -328,7 +337,7 @@
        release(false);stop('読み込みを中止しました。')
      }else if(kind==='failed'){
        meter.hidden=true;
-       status(e.data.signIn?'本人限定ページにサインインしてから再接続してください。':'読み込みが途切れました。本人限定ページからもう一度お試しください。')
+       status(e.data.signIn?'認証を確認できません。本人限定の連携ページから開始してください。':'読み込みが途切れました。本人限定ページからもう一度お試しください。')
      }else if(kind==='pack'&&blob instanceof Blob)add(blob,popup)
    }
    install.onclick=()=>{
@@ -368,7 +377,7 @@
    document.addEventListener('visibilitychange',hidden);document.addEventListener('keydown',escape);
    open.onclick=start;controls();ready?.then(()=>{if(valid())controls()});
    return {stop,controls,offscreen(){if(session)stop()},destroy(){
-     disposed=true;temporary=null;gate.disconnect();stop();w.removeEventListener('message',onMessage);
+     disposed=true;wind?.destroy();temporary=null;gate.disconnect();stop();w.removeEventListener('message',onMessage);
      document.removeEventListener('visibilitychange',hidden);document.removeEventListener('keydown',escape);
      open.remove();nav.remove();note.remove();setup.remove()
    }}

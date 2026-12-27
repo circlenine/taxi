@@ -76,24 +76,17 @@
   }
 
   if (typeof LEADS !== 'undefined' && LEADS.tro) Object.assign(LEADS.tro, {
-    w:['トロフィーの獲得条件とレベル','手に入れたトロフィーをガレージで車に飾れます。'],
+    w:['トロフィーの獲得条件とレベル','獲得済みのトロフィーと次の目標を確認できます。'],
     m:'絞り込みに関係なく、全期間の本人の記録を集計します。',
     c:'トロフィーを3個獲得するごとに1レベル上がり、100ptを獲得します。',
-    n:'ガレージの利用開始後に追加された本人の乗車記録1件につき100pt。ガチャ1回分です。',
+    n:'本人の新しい乗車記録1件につき100ptです。',
     f:['Lv＝1＋トロフィーの獲得数÷3（小数点以下切り捨て）','一度到達したレベルの報酬は再度付与されません。']
   });
-  const garage = '<button class="tnWorkshop" type="button" data-tn-workshop="trophy" aria-haspopup="dialog">ガレージでトロフィーを飾る <span aria-hidden="true">›</span></button>';
   const previousTro = paneTro, previousSet = paneSet;
   paneTro = function () {
     return previousTro.apply(this,arguments).replace('つぎの段まで あと ','次のレベルまであと').replace('</b> つ','</b>個')
       .replace('そろった</i>','獲得済み</i>').replace('ぜんぶで ','獲得率 ')
       .replace('もう少しで届くもの','もうすぐ獲得')
-      .replace(/(<div class="trolvsub">獲得率 [^<]+<\/div>)/,'$1'+garage);
-  };
-  paneSet = function () {
-    return previousSet.apply(this,arguments)
-      .replace('<h2>設定</h2>','$&'+garage.replace('="trophy"','="car"').replace('ガレージでトロフィーを飾る','ガレージ・ナンバー変更'))
-      .replace('走行中のハプニング','フリーモードのハプニング')
-      .replace('走行シーンに隕石や落雷など、架空の出来事が時々起こります。','停車中に再生すると、時々ハプニングが起こります。自動再生はせず、1回約2分で終了します。');
+;
   };
 })();

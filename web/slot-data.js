@@ -2,13 +2,13 @@
 // The frame has an opaque origin and no network, cookie or ledger access.
 ((w)=>{
  'use strict';
- const version='045';
- const size=105269713;
- const parts=["d0bfa8fc42bfc8602d2cb101efe8868c8f7ff343e5b6756203a5ac42d2fa670d", "7e2abbec70026586853106835ec7f6cd2670a0896b5d91181a5f7a0c3483382d", "c733d5dee6d27b871466483a3349c632d74421c968a997549b70780efca75767", "a5f4117f971c11b41cdc849d429957fc793cdc31b06275eb01a0a86429ae3871", "1dade653492e31092a5bef038ce7b6a0bc1295775a3f4e6a30995b788bc6bf7f", "f647547bf396d79cd7852c5836c1ff9c68cfa4e8ea03baf52afe992d3cdf1838", "6f10f8e974b720a6dd4f151bc639f7470ea1639ef0df9a015e5977284aa6c8a4"];
+ const version='046';
+ const size=105694801;
+ const parts=["f217ed5f470c50313dccf482ccf27a872df391d14b6c25480c8e4a6fa1848ece", "98c8920633846214f731e69f08059b3c884cb9b7ec1fb03a4969fb191c17f41a", "96f135ce9ea51fba34b4f659a338ad41786377e7be4fd8e3ef98341f81018a6d", "36f04919ce44b324ac198d4ecb947f0d2c9aa957c887d08425330e159c99e0e0", "ef0cd4922613632234ae28ea5ad0038719ddde60da8337d358b05ea415ad94de", "c30628b3017d46cfdef1e41a4561afbe225f56285653fa12242de438ab466af2", "ff4d3ec02dc3d3d399bbe2abe76121692632bbe91e5fb13f28439241936d4c73"];
  const piece=16777216;
  const hex=bytes=>Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,'0')).join('');
  async function verify(blob,progress=()=>{}){
-   if(!(blob instanceof Blob)||blob.size!==size)throw Error('大阪腐種 045 のファイルを選んでください。');
+   if(!(blob instanceof Blob)||blob.size!==size)throw Error('大阪腐種 046 のファイルを選んでください。');
    for(let i=0;i<parts.length;i++){
      const bytes=await blob.slice(i*piece,(i+1)*piece).arrayBuffer();
      if(hex(await crypto.subtle.digest('SHA-256',bytes))!==parts[i])throw Error('ファイルを確認できません。本人限定ページから再取得してください。');
@@ -206,11 +206,11 @@
        let seen=0;
        const reuse=()=>{
          if(!bnPermissionOK){clear(id);error({code:1});return}
-         if(!bnPos||bnPosAt===seen||Date.now()-bnPosAt>30000)return;
+         if(!bnPos||bnPosAt===seen||Date.now()-bnPosAt>15000)return;
          seen=bnPosAt;
          send({kind:'geo',id,position:{timestamp:seen,coords:{latitude:bnPos.la,longitude:bnPos.lo,accuracy:bnPosAcc}}})
        };
-       const timer=setInterval(reuse,1000);
+       const timer=setInterval(reuse,350);
        watchers.set(id,()=>clearInterval(timer));reuse();return
      }
      try{
@@ -218,7 +218,7 @@
          if(!watchers.has(id)||closed)return;
          const {latitude,longitude,accuracy,speed}=p.coords;
          send({kind:'geo',id,position:{coords:{latitude,longitude,accuracy,speed},timestamp:p.timestamp}})
-       },error,{maximumAge:parking?0:6000,timeout:15000,enableHighAccuracy:true});
+       },error,{maximumAge:parking?0:1000,timeout:15000,enableHighAccuracy:true});
        watchers.set(id,()=>navigator.geolocation.clearWatch(token))
      }catch{error({code:1})}
    }
