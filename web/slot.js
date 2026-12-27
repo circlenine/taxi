@@ -1,4 +1,4 @@
-// TAXINOTE's car and the private game never own the display at the same time.
+// The built-in prologue remains available while the verified private package loads.
 ((w)=>{
  'use strict';
  const tag='tn-install-44',edition='046';
@@ -8,6 +8,19 @@
  const issuer='MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEJHFUxP68ZlIRqieC9+93rzlpZxEJ2bEfuKb+IMLZmVp2tK6ioRBOStm3I0qS2MvuHn7SEAU+uJI2Z2I6S+UMPg==';
  const pairing='tn.slot.pair.'+edition;
  let installer=null,source=null,checking=false,pairedKey=null;
+ let signed=null;
+ const remembered=key=>key+'/source.'+edition;
+ function storedSource(key){
+   try{return w.localStorage.getItem(remembered(key))}catch{return null}
+ }
+ // This is only the signed location. The provider still authenticates each request.
+ // Never persist login links, access tokens, or a fragment as part of a pairing.
+ function persist(key){
+   if(!signed||!installer||pairedKey!==key||activeKey!==key)return;
+   const params=new URL(installer).searchParams;
+   if([...params].some(([k,v])=>k!=='slot'||!/^\d{3}$/.test(v)))return;
+   try{w.localStorage.setItem(remembered(key),signed)}catch{}
+ }
  async function authenticate(raw){
    if(!raw||raw.length>1024)return;
    const pair=JSON.parse(raw);
@@ -19,8 +32,7 @@
    const decode=s=>Uint8Array.from(atob(s),ch=>ch.charCodeAt(0));
    const key=await crypto.subtle.importKey('spki',decode(issuer),{name:'ECDSA',namedCurve:'P-256'},false,['verify']);
    if(!await crypto.subtle.verify({name:'ECDSA',hash:'SHA-256'},key,decode(signature),new TextEncoder().encode(address)))return;
-   installer=address;source=u.origin;
-   try{w.sessionStorage.setItem(pairing,raw)}catch{}
+   return {address,origin:u.origin}
  }
  function receive(){
    try{
@@ -39,10 +51,23 @@
      }
      if(!raw)return;
      checking=true;
-     return authenticate(raw).catch(()=>{}).finally(()=>{checking=false})
+     return authenticate(raw).then(result=>{
+       if(!result)return;
+       installer=result.address;source=result.origin;signed=raw;
+       try{w.sessionStorage.setItem(pairing,raw)}catch{}
+     }).catch(()=>{}).finally(()=>{checking=false})
    }catch{}
  }
  const ready=receive();
+ async function restore(key,valid){
+   if(activeKey!==key||pairedKey!==key||installer)return;
+   const raw=storedSource(key);
+   if(!raw)return;
+   const result=await authenticate(raw).catch(()=>null);
+   if(!valid()||key!==activeKey||pairedKey!==key||installer)return;
+   if(!result)return;
+   installer=result.address;source=result.origin;signed=raw
+ }
 
  // An account that has already installed the game can play its local
  // package even if the original launching tab has since been closed.
@@ -60,14 +85,19 @@
    if(activeKey!==null){volatileGame=null;activeKey=null}
    let enabled=requested;
    try{enabled=enabled||trial(w.localStorage.getItem(key+'/installed'))}catch{}
-   if(!enabled)return false;
+   if(!enabled&&!storedSource(key)&&!(pairedKey===key&&(installer||checking)))return false;
    activeKey=key;requested=false;
-   if(pairedKey&&pairedKey!==key){installer=source=null}
-   if(!pairedKey){
-     pairedKey=key;
-     try{w.sessionStorage.setItem(pairing+'.account',key)}catch{}
-   }
+   if(pairedKey&&pairedKey!==key){installer=source=signed=null}
+   const previous=pairedKey;
+   pairedKey=key;
+   if(!previous)try{w.sessionStorage.setItem(pairing+'.account',key)}catch{}
    try{w.sessionStorage.removeItem(invite)}catch{}
+   const claim=()=>{
+     if(activeKey!==key)return;
+     if(previous&&previous!==key){installer=source=signed=null;return}
+     persist(key)
+   };
+   if(checking)ready.then(claim);else claim();
    return true
  }
  // Let live ride fetches, storage, GPS, and explicit screen changes continue.
@@ -88,7 +118,10 @@
    const pack=key+'/game';
    let deferred=null,connected=false,waiting=false,loader=null,deadline;
    const marker=key+'/installed';
-   let auto=false;
+   let auto=false,onscreen=true,wanted=false,suspended=false,closed=false;
+   function phase(state,text=''){
+     if(!disposed)options.phase?.(state,text)
+   }
    const paired=()=>!!installer&&(!pairedKey||pairedKey===key);
    const valid=()=>!disposed&&options.current()&&shell.isConnected;
    const el=(tag,name,text='')=>{
@@ -105,13 +138,13 @@
    const wind=w.TNWindshield?.mount(stage,shell);
    const meter=el('progress','tn-slot-progress');meter.max=100;meter.hidden=true;
    meter.setAttribute('aria-label','ゲームデータの読み込み');
-   const choose=el('button','','ファイルを選ぶ'),input=el('input',''),cancel=el('button','tn-slot-dismiss','閉じる');
-   input.type='file';input.hidden=true;
-   const heading=el('strong','','大阪腐種 '+edition+'　試用版');
-   const intro=el('p','','初回と更新時は本人限定ページから自動で読み込みます。ゲームのポイントは売上や乗車記録に影響しません。');
-   setup.append(heading,cancel,meter,intro,install,choose,input);
+   const cancel=el('button','tn-slot-dismiss','閉じる');
+   setup.append(cancel,meter,install);
    bar.append(open);shell.append(nav,note,setup);shell.classList.add('tn-slot-host');
-   function status(text=''){note.textContent=text;note.hidden=!text}
+   function status(text='',state='loading'){
+     note.textContent=text;note.hidden=!text;
+     phase(session?.ready?'active':state,text)
+   }
    function post(kind,fields){
      try{popup?.postMessage({tag,kind,...fields},source)}catch{}
    }
@@ -126,11 +159,14 @@
      shell.classList.toggle('tn-loading',!!session||pending);
      open.disabled=!!session||pending||blocked()||checking;
      if(install.hidden===paired())install.hidden=!paired();
-     install.disabled=choose.disabled=pending;
+     install.disabled=pending;
      open.setAttribute('aria-busy',String(pending));
      open.setAttribute('aria-expanded',String(!setup.hidden))
    }
-   function stop(msg='',focus=false){
+   function stop(msg='',focus=false,state='idle'){
+     if(focus){closed=true;msg='本編を閉じました。'}
+     if(state==='failed')closed=true;
+     if(wanted&&!closed&&!disposed&&(document.hidden||!onscreen||blocked()))suspended=true;
      auto=false;const s=session;session=null;serial++;release();pending=false;deferred=null;
      if(s){
        clearTimeout(s.timer);clearInterval(s.pulse);s.device?.close();s.frame.remove();
@@ -140,11 +176,11 @@
      shell.classList.remove('tn-slot-wide','tn-slot-active');
      stage.querySelector('canvas')?.removeAttribute('aria-hidden');
      nav.hidden=true;bar.hidden=false;setup.hidden=true;
-     controls();status(msg);
-     if(focus&&valid())open.focus({preventScroll:true})
+     controls();status(msg,state);
+     if(focus&&valid()&&!options.phase)open.focus({preventScroll:true})
    }
    function showSetup(text=''){
-     const shouldScroll=!auto;stop(text);
+     const shouldScroll=!auto&&!options.phase;stop(text,false,'failed');
      if(!valid()||blocked())return;
      setup.hidden=false;controls();
      if(shouldScroll)setup.scrollIntoView({block:'nearest'})
@@ -155,7 +191,7 @@
      frame.title='大阪腐種　停車中のスロット';frame.referrerPolicy='no-referrer';frame.inert=true;
      const s=session={frame,last:Date.now(),ready:false};
      pending=false;setup.hidden=true;controls();status('ゲームを起動しています…');
-     if(!auto)shell.scrollIntoView({block:'nearest'});
+     if(!auto&&!options.phase)shell.scrollIntoView({block:'nearest'});
      function fail(){
        if(session===s)showSetup('ゲームを開けません。空き容量を確認して再度お試しください。')
      }
@@ -180,7 +216,7 @@
          s.ready=true;clearTimeout(s.timer);
          stage.querySelector('canvas')?.setAttribute('aria-hidden','true');
          bar.hidden=true;nav.hidden=false;frame.inert=false;
-         shell.classList.add('tn-slot-active');announce()
+         shell.classList.add('tn-slot-active')
        }
        if(shell.dataset.room!==String(m.room)){
          // Switching views always returns to the compact camera. In particular
@@ -210,26 +246,34 @@
      if(navigator.locks?.request){
        navigator.locks.request('tn.cabinet:'+key,{ifAvailable:true},lock=>{
          if(session!==s)return;
-         if(!lock){stop('別のタブでスロットが開いています。');return}
+         if(!lock){stop('別のタブで本編が開いています。',false,'failed');return}
          return new Promise(resolve=>{s.release=resolve;begin()})
        }).catch(fail)
      }else try{begin()}catch{fail()}
    }
    function handshake(){
-     // The originating tap has already opened the private page, but don't
-     // authorize any bytes until we have ruled out a valid local package.
+     // Use the signed origin and the specific child window only.
      if(!waiting||pending||!popup||!valid()||blocked()||setup.hidden)return;
-     clearTimeout(deadline);waiting=false;connected=true;
+     waiting=false;connected=true;watchTransfer();
      post('hello',{edition});
      status('大阪腐種を読み込んでいます…')
    }
+   function watchTransfer(){
+     clearTimeout(deadline);
+     deadline=setTimeout(()=>{
+       if(!connected||pending)return;
+       release(false);
+       status('本編の通信が途切れました。','failed')
+     },45000)
+   }
    function connect(){
-     if(!valid()||blocked()||document.hidden)return;
+     if(!valid()||blocked()||document.hidden||!onscreen)return;
      release();
      setup.hidden=false;controls();
      if(!paired()){
-       status('この端末にデータがありません。初回と更新時は、本人限定の連携ページから開いてください。');
-       return
+       // No trusted source on this device. Stay on the playable introduction.
+       closed=true;
+       return stop()
      }
      const child=loader=el('iframe','tn-inline-source');
      child.hidden=true;child.title='ゲームデータの取得';
@@ -240,29 +284,28 @@
      status('この画面でゲームデータを確認しています…');
      const abort=()=>{
        if(child!==loader||connected)return;
-       release(false);status('本人認証またはブラウザの制限で読み込めません。再接続するか、端末のファイルを選択してください。')
+       release(false);status('本編の接続を確認できませんでした。','failed')
      };
      child.onerror=abort;
      if(!popup)abort();else deadline=setTimeout(abort,20000);
-     if(!auto)setup.scrollIntoView({block:'nearest'})
+     if(!auto&&!options.phase)setup.scrollIntoView({block:'nearest'})
    }
    function playWhenVisible(blob){
      if(!valid()||blocked())return stop();
-     if(!document.hidden)return launch(blob);
+     if(!document.hidden&&onscreen)return launch(blob);
      deferred=blob;setup.hidden=false;pending=true;
      status('読み込みが終わりました。TAXINOTEに戻ると自動で始まります。');
      controls()
    }
    async function start(){
-     if(!valid()||pending||session||blocked()||document.hidden)return;
+     if(!valid()||pending||session||blocked()||document.hidden||!onscreen)return;
      if(!setup.hidden)return stop('',true);
+     closed=suspended=false;
      stopCar();const token=++serial;pending=true;controls();status('ゲームを確認しています…');
      // Only mount an authenticated source if the local edition is missing. Users
      // with a current save stay in TAXINOTE, even when playing offline.
      let marked=false;
      try{marked=w.localStorage.getItem(marker)===edition}catch{}
-
-
      try{
        const blob=temporary||await data.storage(pack,'read');
        if(token!==serial)return;
@@ -271,27 +314,28 @@
          if(token!==serial)return;
          if(!valid()||blocked())return stop();
          if(!temporary)try{w.localStorage.setItem(marker,edition)}catch{}
-         if(popup&&waiting)release();
-         else if(popup)release()
+         if(popup)release();
          return playWhenVisible(blob)
        }
      }catch{/* An unavailable, corrupt or outdated cache gets one clean load. */}
      if(token!==serial)return;
      if(!valid()||blocked())return stop();
      temporary=volatileGame=null;
+     await restore(key,()=>valid()&&token===serial);
+     if(token!==serial)return;
+     if(!valid()||blocked()||document.hidden||!onscreen){
+       suspended=wanted;
+       return stop()
+     }
      pending=false;controls();
      if(marked)try{w.localStorage.removeItem(marker)}catch{}
-     if(setup.hidden){
-       if(document.hidden)return showSetup('データを確認できませんでした。「再接続」を押してください。');
-       connect()
-     }
-     handshake()
+     if(setup.hidden)connect()
    }
    async function add(blob,from){
      if(!valid()||blocked()||pending||session||setup.hidden)return;
      const token=++serial;
      pending=true;controls();
-     if(!from)release();
+     clearTimeout(deadline);
      const reply=kind=>{if(from&&from===popup)post(kind)};
      try{
        await data.verify(blob,p=>{if(token===serial)status('データを確認中　'+p+'%')});
@@ -307,7 +351,7 @@
      }catch(e){
        if(token===serial){
          pending=false;controls();reply('error');meter.hidden=true;
-         status(e.name==='Error'?e.message:'保存できません。端末の空き容量を確認してください。')
+         status('本編のデータを確認できませんでした。','failed')
        }
      }
    }
@@ -316,30 +360,29 @@
      if(blocked())return stop();
      const {kind,value,blob}=e.data;
      if(kind==='ready'){
+       if(connected||pending)return;
        if(e.data.edition!==edition){
-         status('本人限定ページを開き直してください。版が異なります。');return
+         status('本編のバージョンを確認できませんでした。','failed');return
        }
        waiting=true;handshake();return
      }
      if(!connected||pending)return;
      if(kind==='progress'&&Number.isInteger(value)&&value>=0&&value<=100){
        if(meter.hidden||meter.value!==value){
-         meter.hidden=false;meter.value=value;
+         watchTransfer();meter.hidden=false;meter.value=value;
          status('ゲームを読み込み中　'+value+'%')
        }
      }else if(kind==='cancelled'){
        release(false);stop('読み込みを中止しました。')
      }else if(kind==='failed'){
-       meter.hidden=true;
-       status(e.data.signIn?'認証を確認できません。本人限定の連携ページから開始してください。':'読み込みが途切れました。本人限定ページからもう一度お試しください。')
+       release(false);
+       status(e.data.signIn?'本編の本人認証を確認できませんでした。':'本編の通信が途切れました。','failed')
      }else if(kind==='pack'&&blob instanceof Blob)add(blob,popup)
    }
    install.onclick=()=>{
      if(!valid()||blocked()||pending||setup.hidden||session)return;
      connect()
    };
-   choose.onclick=()=>{if(valid()&&!blocked())input.click()};
-   input.onchange=()=>{const f=input.files[0];input.value='';if(f)add(f)};
    cancel.onclick=()=>stop('',true);
    for(const [room,title] of [['car','閉じる'],[0,'スロット'],[1,'着せ替え'],[4,'ドライブ']]){
      const b=el('button','',title);b.dataset.room=String(room);
@@ -350,33 +393,57 @@
    }
    const gate=new MutationObserver(records=>{
      // Rebuilding a parent can unload an iframe even if the shell was reattached.
-     if(session&&records?.some(r=>[...r.removedNodes].some(n=>n===session.frame||n.contains?.(session.frame))))return stop();
-     if((!valid()||blocked())&&(session||!setup.hidden||pending))stop();
-     controls()
+     if(session&&records?.some(r=>[...r.removedNodes].some(n=>n===session.frame||n.contains?.(session.frame)))){
+       stop();return
+     }
+     update()
    });
    gate.observe(document.documentElement,{attributes:true,attributeFilter:['class']});
    gate.observe(document.body,{attributes:true,attributeFilter:['class','hidden','open'],subtree:true,childList:true});
+   function update(){
+     if(disposed)return;
+     if((!valid()||blocked())&&(session||!setup.hidden||pending))stop();
+     controls();
+     if(suspended&&wanted&&onscreen&&!document.hidden&&valid()&&!blocked())resume()
+   }
    function hidden(){
      if(document.hidden){if(session)stop();return}
-     if(deferred){
+     if(deferred&&onscreen){
        const blob=deferred;deferred=null;
        if(!valid()||blocked())return stop();
        launch(blob)
-     }else if(!pending&&popup?.closed&&!setup.hidden){
-       status('読み込みが完了していません。「再接続」を押すと再試行できます。')
-     }
+     }else update()
    }
    function escape(e){if(e.key==='Escape'&&(session||!setup.hidden))stop('',true)}
+   function restored(e){
+     if(e.persisted&&wanted&&!closed&&onscreen)resume()
+   }
+   w.addEventListener('pageshow',restored);
    w.addEventListener('message',onMessage);
    document.addEventListener('visibilitychange',hidden);document.addEventListener('keydown',escape);
    open.onclick=start;controls();ready?.then(()=>{if(valid())controls()});
-   async function autostart(){
+   async function resume(){
+     suspended=false;
      await ready;
-     if(serial||disposed||!valid()||document.hidden||blocked())return;
+     if(closed||!valid()||!wanted||session)return;
+     if(!onscreen||document.hidden||blocked()){suspended=true;return}
+     if(deferred)return hidden();
+     if(pending||!setup.hidden)return;
      auto=true;
      return start()
    }
-   return {stop,controls,autostart,offscreen(){if(session)stop()},destroy(){
+   function autostart(){wanted=onscreen=true;return resume()}
+   function retry(){
+     if(disposed||!onscreen||document.hidden||!valid()||blocked())return;
+     if(session?.ready)return;
+     stop();closed=false;wanted=true;
+     return resume()
+   }
+   return {stop,controls:update,autostart,retry,offscreen(){
+     onscreen=false;
+     if(session)stop()
+   },destroy(){
+     w.removeEventListener('pageshow',restored);
      disposed=true;wind?.destroy();temporary=null;gate.disconnect();stop();w.removeEventListener('message',onMessage);
      document.removeEventListener('visibilitychange',hidden);document.removeEventListener('keydown',escape);
      open.remove();nav.remove();note.remove();setup.remove()

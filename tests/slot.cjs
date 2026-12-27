@@ -29,7 +29,8 @@ function events() {
   };
 }
 
-function mount(cached = null, noSpace = false) {
+function mount(cached = null, noSpace = false, unpaired = false) {
+  const phases=[];
   const timers = new Map(), observers = new Set(), watches = new Map();
   const calls = [], popups = [], outgoing = [], transfers = [], ports = [];
   const gate = { moving: false, current: true, locked: false };
@@ -134,9 +135,9 @@ function mount(cached = null, noSpace = false) {
   // The real handoff is exercised with a throwaway publisher key separately.
   const fixture=shellScript.replace('let installer=null,source=null,',
     "let installer='https://fixture.invalid/asset?slot=046',source='https://fixture.invalid',");
-  vm.runInContext(fixture, app);
+  vm.runInContext(unpaired?shellScript:fixture, app);
   const current = () => gate.current;
-  const control = app.TNCarSlot.attach(shell, {key, current}, () => calls.push('stopCar'), () => gate.moving);
+  const control = app.TNCarSlot.attach(shell, {key, current, phase:(...args)=>phases.push(args)}, () => calls.push('stopCar'), () => gate.moving);
   const find = selector => shell.querySelector(selector==='iframe'?'.tn-slot-frame':selector);
   const play = find('.tn-play-slot'), setup = find('.tn-slot-setup'), install = find('.tn-slot-get');
   function message(payload, extra = {}) {
@@ -145,9 +146,9 @@ function mount(cached = null, noSpace = false) {
   }
   return {
     app, document, shell, canvas, bar, gate, calls, timers, observers, watches, values, ports, outgoing, transfers, popups,
-    control, find, play, setup, install, message,
+    control, find, play, setup, install, message, phases,
     changed() { for (const fn of observers) fn([]); },
-    async settle() { await checked?.catch(noop); await new Promise(resolve => setImmediate(resolve)); }
+    async settle() { await new Promise(resolve => setImmediate(resolve)); await checked?.catch(noop); await new Promise(resolve => setImmediate(resolve)); }
   };
 }
 
@@ -198,14 +199,15 @@ test('only the active installer window, exact origin and tag can transfer a file
   h.control.destroy();
 });
 
-test('invalid file selection or cached bytes never start a player, and cancelled checks cannot save', async () => {
+test('invalid downloads or cached bytes never start a player, and cancelled checks cannot save', async () => {
   const h = mount(new Blob(['abcde!']));
   await h.play.click();
   assert(!h.setup.hidden); assert.equal(h.ports.length, 0);
-  const input = h.find('input');
-  input.files = [new Blob(['!bcdef'])]; input.onchange(); await h.settle();
+  assert.equal(h.find('input'),undefined);
+  h.message({kind:'ready'});
+  h.message({kind:'pack',blob:new Blob(['!bcdef'])}); await h.settle();
   assert(!h.calls.includes('write')); assert(!h.find('iframe'));
-  input.files = [sample]; input.onchange();
+  h.message({kind:'pack',blob:sample});
   h.gate.moving = true; h.changed(); await h.settle();
   assert(!h.calls.includes('write')); assert(!h.find('iframe'));
   h.control.destroy();
@@ -433,15 +435,18 @@ test('cached game opens locally with no request; stale or missing files trigger 
   }
 });
 
-test('manual selection works after a blocked initial tab and a denied storage write',async()=>{
+test('same-page retry recovers from an unreachable provider with no file chooser',async()=>{
   const h=mount(null,true);
-  h.app.loader=()=>null;
+  const loader=h.app.loader;h.app.loader=()=>null;
   await h.play.click();
   assert(!h.setup.hidden && !h.install.disabled);
   assert.equal(h.find('a'),undefined);
-  assert.match(h.find('.tn-slot-note').textContent,/本人認証/);
-  const input=h.find('input');
-  input.files=[sample];input.onchange();await h.settle();
+  assert.equal(h.phases.at(-1)[0],'failed');
+  assert.equal(h.find('input'),undefined);
+  h.app.loader=loader;
+  await h.control.retry();
+  assert.equal(h.popups.length,1);
+  h.message({kind:'ready'});h.message({kind:'pack',blob:sample});await h.settle();
   assert(h.find('iframe'));assert.equal(h.values.get(key+'/installed'),undefined);
   h.control.destroy();
 });
@@ -526,13 +531,13 @@ test('only the issuer can supply an endpoint, and the handoff clears the fragmen
   const endpoint=origin+'/asset?slot=046';
   const signature=sign('sha256',Buffer.from(endpoint),{key:privateKey,dsaEncoding:'ieee-p1363'}).toString('base64');
   const code=shellScript.replace(/const issuer='[^']+';/,"const issuer='"+key+"';")
-    .replace('w.TNCarSlot={attach,offered,guard}', 'w.TNCarSlot={attach,offered,guard,ready,address:()=>installer}');
+    .replace('w.TNCarSlot={attach,offered,guard}', 'w.TNCarSlot={attach,offered,guard,ready,restore,address:()=>installer}');
   const values=new Map(),storage={
     setItem:(k,v)=>values.set(k,v),getItem:k=>values.get(k),removeItem:k=>values.delete(k)
   };
   async function page(arg){
     const location={href:'https://app.invalid/?slot=046'+(arg?'#tn-pair='+encodeURIComponent(JSON.stringify(arg)):'')};
-    const window={location,sessionStorage:storage,history:{replaceState(_,x,url){location.href=url}}};
+    const window={location,sessionStorage:storage,localStorage:storage,history:{replaceState(_,x,url){location.href=url}}};
     vm.runInNewContext(code,{window,URL,atob,crypto:webcrypto,TextEncoder});
     assert.equal(location.href,'https://app.invalid/?slot=046');
     await window.TNCarSlot.ready;
@@ -545,6 +550,18 @@ test('only the issuer can supply an endpoint, and the handoff clears the fragmen
   assert(approved.offered('a'));
   const another=await page();assert.equal(another.address(),endpoint);
   assert(another.offered('b'));assert.equal(another.address(),null);
+  await another.restore('b',()=>true);
+  assert.equal(another.address(),null);
+  assert.equal(values.get('a/source.046'),JSON.stringify([endpoint,signature]));
+  for(const k of values.keys())if(k.startsWith('tn.'))values.delete(k);
+  const restored=await page();
+  assert(restored.offered('a'));
+  await restored.restore('a',()=>true);
+  assert.equal(restored.address(),endpoint);
+  values.set('a/source.046',JSON.stringify([endpoint+'.invalid',signature]));
+  const tampered=await page();assert(tampered.offered('a'));
+  await tampered.restore('a',()=>true);
+  assert.equal(tampered.address(),null);
 });
 
 test('the wardrobe explicitly offers to save before driving, and regular drive stays separate',async()=>{
@@ -577,4 +594,41 @@ test('initial visit downloads in place, while motion blocks automatic play',asyn
   assert(h.find('iframe'));h.control.destroy();
   const j=mount(sample);j.gate.moving=true;await j.control.autostart();
   assert(!j.find('iframe'));assert.equal(j.popups.length,0);j.control.destroy();
+});
+
+test('clean install exposes only the prologue and never asks for a package',async()=>{
+  const h=mount(null,false,true);
+  await h.control.autostart();
+  assert.equal(h.find('input'),undefined);
+  assert(h.setup.hidden);assert.deepEqual(h.phases.at(-1),['idle','']);
+  assert.equal(h.popups.length,0);
+  for(let i=0;i<10;i++)h.changed();
+  await h.settle();
+  assert.equal(h.calls.filter(c=>c==='read').length,1);
+  h.control.destroy();
+});
+
+test('automatic playback waits for visibility, an unobstructed view and an actual draw',async()=>{
+  const h=mount(sample);
+  h.gate.moving=true;
+  await h.control.autostart();assert.equal(h.calls.length,0);
+  h.gate.moving=false;h.changed();await h.settle();
+  assert(h.find('iframe'));
+  assert.equal(h.phases.at(-1)[0],'loading');
+  h.find('iframe').emit('load');
+  await h.ports[0].receive({kind:'init'});
+  await h.ports[0].receive({kind:'draw',room:0});
+  assert.equal(h.phases.at(-1)[0],'active');
+  h.document.hidden=true;h.document.emit('visibilitychange');
+  assert.equal(h.phases.at(-1)[0],'idle');
+  assert(!h.find('iframe'));
+  h.document.hidden=false;h.document.emit('visibilitychange');await h.settle();
+  assert(h.find('iframe'));assert.equal(h.ports.length,2);
+  h.control.offscreen();assert(!h.find('iframe'));
+  h.changed();await h.settle();assert(!h.find('iframe'));
+  await h.control.autostart();assert(h.find('iframe'));
+  h.document.emit('keydown',{key:'Escape'});assert(!h.find('iframe'));
+  await h.control.autostart();assert(!h.find('iframe'));
+  await h.control.retry();assert(h.find('iframe'));
+  h.control.destroy();
 });

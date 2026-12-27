@@ -3,7 +3,8 @@
 (() => {
   'use strict';
   const engine=window.TNCrew, lane=document.getElementById('panesTop');
-  if(!lane || !engine || typeof bannerCard!=='function' || typeof syncRides_!=='function')return;
+  const app=document.getElementById('app');
+  if(!app || !lane || typeof bannerCard!=='function' || typeof syncRides_!=='function')return;
   const listeners=new Set();
   let key='',driver,level=1,saved,cups=[],host,drive,observed,canSave=false,problem='',syncing=false;
   function human(){
@@ -13,21 +14,14 @@
     const id=({'w-dai':'dai','w-shun':'shun','w-kaito':'kai','w-ana':'ana','w-jin':'jin','w-mark':'pon'})[key];
     return engine.crew.find(d=>d.id===id) || {id:'dai',name:'自分',plate:'1'};
   }
-  const own=()=>!!(key && ME?.user?.id && key===accountKey_('tn.garage.v1'));
+  const own=()=>!!(key && ME?.user?.id && !ME.accountSignal?.aborted && key===accountKey_('tn.garage.v1'));
   function read(preview) {
     if(!saved || !driver || !own())return null;
     return {...engine.snapshot(saved,driver,level,cups,problem||'この端末のブラウザに保存',preview),canSave};
   }
-  function lineup(){
-    const mine=read().driver;
-    return engine.crew.map(c=>c.id===mine.id?mine:{...c,gear:{},stats:engine.stats({})});
-  }
   const event=()=>document.documentElement.classList.contains('tn-guiding');
-  const driveSettings=()=>({drivers:lineup(),userId:driver.id,events:false,
-    slot:window.TNCarSlot?.offered(accountKey_('tn.slot'))?{key:accountKey_('tn.slot'),current:own}:null});
   function update(external=true){
     if(!saved || !own())return;
-    if(drive)drive.update(driveSettings());
     if(external)for(const fn of listeners)fn();
     headerPortrait();
   }
@@ -77,6 +71,7 @@
   const changed = document.getElementById('hFace');
   if(changed)new MutationObserver(headerPortrait).observe(changed,{childList:true});
   document.addEventListener('tn-art-ready',({detail:id})=>{
+    if(!engine)return;
     const localSlot=id==='kai'||id==='pon';
     // A replacement or removal must also update an already open preview.
     for(const el of document.querySelectorAll('#hFace .facebox,.facebig')){
@@ -119,7 +114,7 @@
     const k=key;
     const expected=action && saved;
     const work=()=>{
-      if(!k || key!==k || !ME?.user?.id || k!==accountKey_('tn.garage.v1'))return unable('再読み込みしてください。');
+      if(!k || key!==k || !own())return unable('再読み込みしてください。');
       if(action && event())return unable('見学中はポイントを使えません。');
       // Loading a partial garage must not charge for an invisible car or
       // silently change the advertised odds. Returning to stock still works.
@@ -180,14 +175,12 @@
     return Promise.resolve().then(work);
   }
   async function sync(){
-    if(!ME?.user?.id || !lastRideLoad || rideLoadFailed || syncing)return;
+    if(!engine || !ME?.user?.id || ME.accountSignal?.aborted || !lastRideLoad || rideLoadFailed || syncing)return;
     const k=accountKey_('tn.garage.v1'),current=human();
     if(k===key && current.id===driver?.id && current.name===driver.name && observed===records && saved?.daily.day===engine.dayAt(Date.now()) && canSave)return;
     syncing=true;
     try{
       if(k!==key){
-        
-        drive?.destroy();drive=null;host=null;
         key=k;saved=null;canSave=false;problem='';
         window.TNArt?.preload?.();
       }
@@ -203,34 +196,44 @@
       if(observed!==records)queueMicrotask(sync);
     }
   }
+  // Keep the live cabinet outside panesTop. Replacing an iframe's parent
+  // unloads it on Safari, even when that same node is reattached afterwards.
+  // Ride reads, garage saves and score reconciliation must never gate startup.
+  let mountedKey='',accountSignal;
+  function disconnect(){
+    accountSignal?.removeEventListener('abort',disconnect);
+    accountSignal=null;mountedKey='';
+    drive?.destroy();drive=null;
+    host?.remove();host=null;
+  }
   function connect(){
-    const fresh=document.getElementById('tnRace');
-    if(!fresh || !saved || !own()){
-      drive?.destroy();drive=null;host=null;
-      return;
-    }
-    if(fresh===host && drive)return;
-    if(drive && host && !host.isConnected){
-      // Background reconciliation rebuilds panels. Keep the same view while editing.
-      fresh.replaceWith(host);return;
-    }
-    host=fresh;
-    if(!window.TNFreeDrive || !window.TNArt){
-      host.replaceChildren();
-      return;
-    }
-    try {
-      drive=window.TNFreeDrive.mount(host,driveSettings());
-    } catch(_){
-      host.replaceChildren();
+    const active=()=>!!(ME?.user?.id && !ME.accountSignal?.aborted && !app.hidden && tab==='in');
+    if(!active() || !window.TNFreeDrive)return disconnect();
+    const owner=accountKey_('tn.slot'),signal=ME.accountSignal;
+    if(host?.isConnected && drive && owner===mountedKey && signal===accountSignal)return;
+    disconnect();
+    const node=document.createElement('div');
+    node.id='tnRace';
+    node.className='bncard tnTrack';
+    node.style.marginBottom='6px';
+    lane.before(node);
+    host=node;mountedKey=owner;accountSignal=signal;
+    signal?.addEventListener('abort',disconnect,{once:true});
+    const current=()=>host===node && node.isConnected && active() &&
+      ME.accountSignal===signal && owner===accountKey_('tn.slot');
+    const settings={key:owner,current,events:false,slot:null};
+    try{
+      if(window.TNCarSlot?.offered(owner))settings.slot={key:owner,current};
+    }catch(_){/* Local play remains available when device storage is denied. */}
+    try{
+      drive=window.TNFreeDrive.mount(node,settings);
+    }catch(_){
+      disconnect();
     }
   }
   function paint(){
-    sync().then(connect).catch(()=>{});
-  }
-  if(window.TNCarSlot && typeof requestRidePaint_==='function' && typeof liveRides_!=='undefined'){
-    requestRidePaint_=window.TNCarSlot.guard(requestRidePaint_,liveRides_,()=>tab==='in' &&
-      !!lane.querySelector('.tn-slot-frame,.tn-slot-setup:not([hidden]),.tn-play-slot[aria-busy=true]'));
+    connect();
+    sync().catch(()=>{});
   }
   const originalSync=syncRides_;
   syncRides_=async function(...args){
@@ -238,7 +241,6 @@
     paint();return value;
   };
   window.addEventListener('storage',e=>{
-    if(e.key==='tn_fun_off' && drive && own())drive.update({events:!funOff()});
     if(!own() || e.key!==key && e.key!==null)return;
     try{
       const next=readState(key);
@@ -248,7 +250,7 @@
     update();
   });
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)paint()});
-  setInterval(()=>{if(!document.hidden && saved && saved.daily.day!==engine.dayAt(Date.now()))paint();},15000);
+  setInterval(()=>{if(engine && !document.hidden && saved && saved.daily.day!==engine.dayAt(Date.now()))paint();},15000);
   // Keep the existing location, weather and planned-shift controls.
   const base=bannerCard;
   bnPlate_=()=>'';
@@ -256,6 +258,7 @@
   bnDrawMap_=()=>{};
   bannerCard=function(){
     return base().replace('class="bncard"','class="bncard tnTrack"')
+      .replace('<div id="tnRace"></div>','')
       .replace(/<div class="bncaption"[^>]*>[^<]*<\/div>/,'');
   };
   refreshDriveSky_=function(){
@@ -273,6 +276,12 @@
   const previous=lane.querySelector('.bncard');
   if(previous && !previous.classList.contains("tnTrack"))previous.outerHTML=bannerCard();
   new MutationObserver(paint).observe(lane,{childList:true});
-  window.TNTrack={speaker,portrait,activeDriver:()=>own()?driver.id:null};
+  new MutationObserver(paint).observe(app,{attributes:true,attributeFilter:['hidden']});
+  // An outage can leave panesTop empty, so changing tabs might not mutate it.
+  window.addEventListener('popstate',()=>queueMicrotask(connect));
+  window.addEventListener('click',e=>{
+    if(e.target?.closest?.('[data-t],[data-goto],[data-go]'))queueMicrotask(connect);
+  });
+  window.TNTrack={speaker,portrait,activeDriver:()=>own()?driver?.id:null};
   paint();
 })();

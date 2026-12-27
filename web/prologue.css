@@ -1,0 +1,74 @@
+#tnRace{position:relative;isolation:isolate;container-type:inline-size;overflow:hidden;background:#0e0b12}
+#tnRace[hidden],#tnRace .np [hidden],#tnRace .np[hidden],#tnRace .np-locked[hidden]{display:none!important}
+#tnRace .tn-wait{position:absolute;inset:0;opacity:0;z-index:-1;pointer-events:none;overflow:hidden}
+#tnRace .np-locked{padding:12px;text-align:center;color:#c1c8d4;font-size:13px;background:#111927}
+#tnRace .np{--gold:#ffdc94;width:100%;max-width:600px;margin:auto;color:white;background:#110d16;letter-spacing:normal;line-height:1.3;font:700 13px/1.35 system-ui,sans-serif;touch-action:pan-y pinch-zoom;user-select:none;-webkit-user-select:none}
+.np .np-defs{position:absolute;width:0;height:0;overflow:hidden}
+.np .np-scene{position:relative;isolation:isolate;aspect-ratio:3/1;min-height:107px;overflow:hidden;background:#130e1d}
+.np .np-art{position:absolute;inset:0;z-index:-2;background-color:#0e101d;background-size:100% 300%;background-repeat:no-repeat}
+.np .np-scene:before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(0deg,#050611fa 0%,#0705148f 17%,transparent 40%),linear-gradient(90deg,#080912ed,#0a0813a1 30%,transparent 69%)}
+.np .np-copy{position:absolute;left:4%;top:9%;font-family:"Yu Mincho",serif}
+#tnRace .np h2{display:block;margin:0;padding:0;border:0;box-shadow:none;font:900 clamp(24px,7.3cqw,39px)/1.15 "Hiragino Mincho ProN","Yu Mincho",serif;letter-spacing:.035em;color:#fff5e6;background:none;text-shadow:0 2px 5px #000}
+#tnRace .np h2:before,#tnRace .np h2:after{display:none}
+.np .np-copy h2 span{color:#ff3356;font-size:1.13em;text-shadow:0 0 12px #e20841a8}
+.np .np-chapter{color:var(--gold);font-size:clamp(11px,3.2cqw,17px);margin-top:4%;letter-spacing:.04em}
+.np .np-where{font:600 clamp(10px,2.7cqw,13px)/1.4 system-ui,sans-serif;color:#d1d0de;margin-top:2px}
+.np .np-line{position:absolute;inset:auto 0 0;display:flex;gap:2%;padding:0 3% 1.6%;align-items:baseline;white-space:nowrap;text-shadow:0 1px 5px black,1px 1px 2px black;font-size:clamp(11px,3.7cqw,19px)}
+.np .np-line b{color:var(--gold);font-size:.83em}
+.np .np-line span{font-family:"Hiragino Mincho ProN","Yu Mincho",serif}
+.np .np-deck{position:relative;display:grid;grid-template-columns:21% 58% 21%;align-items:center;border-block:1px solid #885d55;background:radial-gradient(ellipse at center,#4d2737,#16111d 64%,#080811);height:clamp(52px,15cqw,84px);box-shadow:inset 0 1px #f8c9ac59,inset 0 -2px #0b060b}
+.np .np-count{display:grid;justify-items:center;gap:1px;position:relative}
+.np .np-count small{font-size:clamp(10px,2.7cqw,14px);color:#f1cfa9;font-weight:800;letter-spacing:.06em}
+.np .np-count strong{font:italic 900 clamp(15px,5.2cqw,25px)/1.2 system-ui,sans-serif;letter-spacing:-.05em;color:#ff496c;text-shadow:0 0 12px #ff153991;font-variant-numeric:tabular-nums}
+.np .np-count:last-child strong{color:#ffdf87;text-shadow:0 0 11px #fc833caa}
+.np .np-reels{display:flex;position:relative;gap:2px;background:#302332;border:2px solid #a1918c;border-radius:5px;box-shadow:0 0 0 2px #0b080f;height:100%;min-height:0;box-sizing:border-box}
+.np .np-reels:before,.np .np-reels:after{content:"";position:absolute;top:calc(50% - 5px);left:-2px;z-index:1;border:5px solid transparent;border-left:7px solid #df1641;filter:drop-shadow(0 1px 1px black)}
+.np .np-reels:after{left:auto;right:-2px;transform:rotate(180deg)}
+.np .np-reels>div{flex:1;position:relative;overflow:hidden;min-width:0;border-radius:2px;background:linear-gradient(#3a3446,#aa9fa8 11%,#faf7ee 30%,#fff 51%,#e2e1e6 73%,#6b6272 95%,#272331);box-shadow:inset 0 0 7px #201928aa}
+.np .np-reels>div>div{height:576%;position:relative;top:14%}
+.np .np-reels span{height:12.5%;display:grid;place-items:center}
+.np .np-reels span svg{height:100%;max-width:92%;display:block;filter:drop-shadow(0 1px 1px #361a2a7a)}
+.np .rolling>div{animation:np-turn .22s linear infinite;filter:blur(2px)}
+.np .rolling:nth-child(2)>div{animation-duration:.19s}
+.np .rolling:nth-child(3)>div{animation-duration:.17s}
+.np.frozen .rolling>div{animation-play-state:paused}
+@keyframes np-turn{from{transform:translateY(-62.5%)}to{transform:translateY(-12.5%)}}
+.np .np-flash{position:absolute;right:4%;top:25%;color:#fff6d6;font:italic 900 clamp(22px,6.4cqw,34px)/1.1 system-ui,sans-serif;transform:rotate(-5deg);text-shadow:0 2px 3px black,0 0 7px #ff0c38,0 0 15px red}
+.np .np-flash.gold{color:#ffe68a;text-shadow:0 2px 3px #250508,0 0 8px #d76105}
+.np .np-flash.gray{color:#ddd9e4;text-shadow:0 2px 4px black}
+.np .np-flash.rush{font-size:clamp(16px,4.8cqw,24px)}
+.np.bonus .np-flash{font-size:clamp(16px,4.7cqw,24px)}
+.np.lost .np-scene{filter:grayscale(1) brightness(.76)}
+.np.reach .np-scene{box-shadow:inset 0 0 20px #f60c42}
+.np.won .np-reels{border-color:#fff496;box-shadow:0 0 14px #ffc400}
+.np.bonus .np-scene{box-shadow:inset 0 0 20px #f49728}
+.np .np-controls{display:grid;grid-template-columns:1fr 1.12fr 1.7fr;gap:5px;padding:5px;background:#0b0a11}
+#tnRace .np button{min-width:0;min-height:40px;border:1px solid #534654;border-radius:8px;box-shadow:inset 0 1px #ffffff0d;color:#ffedf0;background:linear-gradient(#292331,#181620);padding:1px 6px;cursor:pointer;font:750 clamp(12px,3.35cqw,15px)/1.2 system-ui,sans-serif;touch-action:manipulation;white-space:nowrap}
+#tnRace .np button[aria-pressed=true]{border-color:#9c764e;color:#ffe5aa;background:linear-gradient(#47322a,#2a1c1c)}
+#tnRace .np button.np-action{border-color:#ff5377;background:linear-gradient(155deg,#e8204f,#a40333);color:#fff}
+#tnRace .np button:active{filter:brightness(1.35)}
+.np .np-action:before{content:"◆";font-size:.82em;margin-right:.5em}
+.np .np-info{display:flex;justify-content:center;align-items:center;gap:8px;background:#17141c;color:#ddcfce;font-size:12px;padding:4px 8px}
+#tnRace .np .np-info button{min-height:32px;color:#ffdaa1;flex:none}
+@media(prefers-reduced-motion:reduce){.np .rolling>div{animation:none;filter:blur(4px)}.np .np-flash{transform:none}}
+.np .np-controls{grid-template-columns:1fr 1.18fr 1.6fr 40px}
+#tnRace .np button.np-how{font-size:17px;color:#f8d3a2}
+.np .np-guide{padding:8px 14px;line-height:1.6;color:#fff3ed;background:#201720;font-size:13px}
+.np .np-guide b{color:var(--gold)}
+.np .np-guide p{margin:2px 0 9px}
+.np .np-count .compact{font-size:clamp(12px,4cqw,20px)}
+.np.hot .np-scene{box-shadow:inset 0 0 22px #ffd444}
+.np .np-art{transition:filter .25s}
+@media(prefers-reduced-motion:no-preference){
+  .np.rainy .np-art::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(101deg,transparent 0 14px,#adc8ff37 14.5px,transparent 15px 25px);mask-image:repeating-linear-gradient(3deg,#0001 0,black 8px,transparent 20px 35px);animation:np-rain 1.8s linear infinite}
+  .np .np-scene::after{content:"";position:absolute;inset:0;z-index:-1;background:radial-gradient(ellipse at 82% 59%,#ffaa632b,transparent 28%);animation:np-glow 3s ease-in-out infinite alternate;pointer-events:none}
+  .np.frozen .np-scene::after,.np.frozen .np-art::after{animation-play-state:paused}
+  @keyframes np-rain{to{mask-position:0 140px}}
+  @keyframes np-glow{from{opacity:.04}to{opacity:.92}}
+}
+@container (max-width:330px){
+  #tnRace .np button{padding:0 2px}
+  .np .np-controls{gap:3px;grid-template-columns:1fr 1.25fr 1.68fr 34px}
+  .np .np-action:before{display:none}
+  .np .np-line{font-size:clamp(10px,3.9cqw,12px)}
+}

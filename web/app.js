@@ -112,6 +112,10 @@ function tabSave(replace = false){
 }
 function tabLoad(){
   try {
+    if (sessionStorage.getItem('tn.cabinet.preview.044') === '1') {
+      tab = 'in';
+      return;
+    }
     const at = Number(localStorage.getItem(accountKey_(TAB_AT_KEY)) || 0);
     if (!at || (Date.now() - at) > TAB_HOLD_MIN * 60000) return;
     const current = history.state?.taxiRoute;

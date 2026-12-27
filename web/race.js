@@ -1,43 +1,77 @@
-// Keep the original mount interface for the records panel. No road renderer.
+// The built-in opening remains playable while the optional private edition loads.
 (() => {
   const mounts=new WeakMap();
   function mount(host,settings){
     mounts.get(host)?.destroy();
     host.replaceChildren();
-    if(!settings?.slot)return;
     const shell=document.createElement('div');
-    shell.className='tnrx';
+    shell.className='tnrx tn-wait';
+    shell.inert=true;
     shell.innerHTML='<div class="tnrx-stage"></div><div class="tnrx-toolbar"></div>';
-    host.append(shell);
+    const lock=document.createElement('div');
+    lock.className='np-locked';lock.hidden=true;
+    lock.textContent='移動中はスロットを休止します';
+    host.append(shell,lock);
     const log=window.TNDriveLog?.open();
-    let dead=false,paused=false;
-    const blocked=()=>dead||paused||!!log?.moving||
-      document.documentElement.matches('.tn-guiding,.tn-trip-open')||
+    let dead=false,paused=false,away=false,active=false,cabinet;
+    const current=settings.current||settings.slot?.current||(()=>true);
+    const moving=()=>!!log?.moving||document.documentElement.matches('.tn-guiding,.tn-trip-open');
+    const blocked=()=>dead||paused||!current()||moving()||
       !!document.querySelector('dialog[open],.modal:not([hidden])');
-    const cabinet=window.TNCarSlot.attach(shell,settings.slot,()=>{},blocked);
-    if(!cabinet){log?.disconnect();shell.remove();return}
+    const episode=window.TNPrologue.mount(host,{
+      key:settings.key||settings.slot?.key,blocked,retry:()=>cabinet?.retry()
+    });
+    function paint(){
+      if(dead)return;
+      const locked=moving();
+      if(lock.hidden===locked)lock.hidden=!locked;
+      const real=active&&!locked;
+      if(shell.classList.contains('tn-wait')===real)shell.classList.toggle('tn-wait',!real);
+      if(shell.inert===real)shell.inert=!real;
+      const hide=active||locked;
+      if(episode.root.hidden!==hide)episode.root.hidden=hide;
+      episode.show(!hide&&!document.hidden&&!away&&!blocked())
+    }
+    function phase(state,text=''){
+      if(dead)return;
+      active=state==='active';
+      episode.message(state,text);paint()
+    }
+    if(settings.slot){
+      cabinet=window.TNCarSlot?.attach(shell,{...settings.slot,phase},()=>{},blocked)
+    }
     const unsubscribe=log?.subscribe(change=>{
-      if(log.moving||change==='external')cabinet.stop();
-      cabinet.controls();
+      if(log.moving||change==='external')cabinet?.stop();
+      cabinet?.controls();paint()
     });
-    const leave=()=>cabinet.stop();
+    const leave=()=>{away=true;cabinet?.offscreen();paint()};
+    const resume=()=>{if(dead)return;away=false;paint();cabinet?.autostart()};
+    const visibility=()=>{if(document.hidden)leave();else resume()};
+    const gate=new MutationObserver(paint);
+    gate.observe(document.documentElement,{attributes:true,attributeFilter:['class']});
+    gate.observe(document.body,{attributes:true,attributeFilter:['hidden','open','class'],subtree:true,childList:true});
     window.addEventListener('pagehide',leave);
+    window.addEventListener('pageshow',resume);
+    document.addEventListener('visibilitychange',visibility);
     const io=window.IntersectionObserver && new IntersectionObserver(entries=>{
-      if(!entries[entries.length-1].isIntersecting)cabinet.offscreen();
+      if(entries[entries.length-1].isIntersecting){if(away&&!document.hidden)resume()}
+      else leave()
     });
-    io?.observe(shell);
+    io?.observe(host);
     const api={
-      update(){cabinet.controls()},
-      setPaused(v){paused=!!v;if(paused)leave();cabinet.controls()},
+      update(){cabinet?.controls();paint()},
+      setPaused(v){paused=!!v;if(paused)leave();else resume()},
       destroy(){
         if(dead)return;
-        dead=true;io?.disconnect();unsubscribe?.();log?.disconnect();
+        dead=true;io?.disconnect();gate.disconnect();unsubscribe?.();log?.disconnect();
         window.removeEventListener('pagehide',leave);
-        cabinet.destroy();shell.remove();mounts.delete(host)
+        window.removeEventListener('pageshow',resume);
+        document.removeEventListener('visibilitychange',visibility);
+        cabinet?.destroy();episode.destroy();shell.remove();lock.remove();mounts.delete(host)
       }
     };
     mounts.set(host,api);
-    cabinet.autostart();
+    paint();cabinet?.autostart();
     return api
   }
   window.TNFreeDrive={mount};

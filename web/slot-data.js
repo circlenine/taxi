@@ -8,10 +8,10 @@
  const piece=16777216;
  const hex=bytes=>Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,'0')).join('');
  async function verify(blob,progress=()=>{}){
-   if(!(blob instanceof Blob)||blob.size!==size)throw Error('大阪腐種 046 のファイルを選んでください。');
+   if(!(blob instanceof Blob)||blob.size!==size)throw Error('大阪腐種 046 のデータを最後まで読み込めませんでした。');
    for(let i=0;i<parts.length;i++){
      const bytes=await blob.slice(i*piece,(i+1)*piece).arrayBuffer();
-     if(hex(await crypto.subtle.digest('SHA-256',bytes))!==parts[i])throw Error('ファイルを確認できません。本人限定ページから再取得してください。');
+     if(hex(await crypto.subtle.digest('SHA-256',bytes))!==parts[i])throw Error('ゲームデータを確認できませんでした。もう一度お試しください。');
      progress(Math.round((i+1)*100/parts.length))
    }
    return blob
@@ -21,16 +21,33 @@
  async function indexed(key,mode,blob){
    const db=await new Promise((resolve,reject)=>{
      const request=indexedDB.open('tn-cabinet',1);
+     let abandoned=false;
+     const fail=()=>{
+       abandoned=true;
+       clearTimeout(timeout);
+       reject(Error('端末の保存領域を開けません。'))
+     };
+     // A blocked request may still succeed after another page closes.
+     // Release a late connection rather than keeping the database open.
+     const timeout=setTimeout(fail,12000);
      request.onupgradeneeded=()=>request.result.createObjectStore('edition');
-     request.onerror=request.onblocked=()=>reject(Error('端末の保存領域を開けません。'));
-     request.onsuccess=()=>resolve(request.result)
+     request.onerror=request.onblocked=fail;
+     request.onsuccess=()=>{
+       clearTimeout(timeout);
+       if(abandoned)request.result.close();
+       else resolve(request.result)
+     }
    });
    const run=(id,action,value)=>new Promise((resolve,reject)=>{
      const tx=db.transaction('edition',action==='get'?'readonly':'readwrite');
      const shelf=tx.objectStore('edition');
      const req=action==='put'?shelf.put(value,id):shelf[action](id);
-     tx.oncomplete=()=>resolve(req.result);
-     tx.onabort=()=>reject(tx.error||Error('端末に保存できません。'))
+     const timeout=setTimeout(()=>{
+       try{tx.abort()}catch{}
+       reject(Error('端末の保存領域が応答しません。'))
+     },15000);
+     tx.oncomplete=()=>{clearTimeout(timeout);resolve(req.result)};
+     tx.onabort=()=>{clearTimeout(timeout);reject(tx.error||Error('端末に保存できません。'))}
    });
    const drop=async uid=>{
      for(let i=0;i<parts.length;i++)await run([key,uid,i],'delete')
@@ -64,9 +81,9 @@
  // Prefer a single file and an atomic write. This avoids putting the whole
  // package into memory on launch and avoids large IndexedDB clones on iOS.
  async function storage(key,mode,blob){
-   if(!navigator.storage?.getDirectory)return indexed(key,mode,blob);
-   let root,handle;
+   let root,handle,opfsError;
    try{
+     if(!navigator.storage?.getDirectory)return indexed(key,mode,blob);
      root=await navigator.storage.getDirectory();
      const name=hex(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(key)))+'.tnslot';
      if(mode==='remove'){
@@ -78,7 +95,7 @@
        const file=await handle.getFile();
        if(file.size===size)return mode==='probe'?true:file
      }
-   }catch(e){if(e.name==='QuotaExceededError')throw e}
+   }catch(e){opfsError=e}
    if(mode==='write'&&handle?.createWritable){
      let stream;
      try{
@@ -86,9 +103,12 @@
        await stream.write(blob);await stream.close();return
      }catch(e){
        try{await stream?.abort()}catch{}
-       if(e.name==='QuotaExceededError'||e.name==='NotAllowedError')throw e
+       opfsError=e
      }
    }
+   // Directory access does not imply writable file support. Try the
+   // independent IndexedDB API before falling back to tab-only playback.
+   if(opfsError && typeof indexedDB==='undefined')throw opfsError;
    return indexed(key,mode,blob)
  }
  // This function runs entirely inside the sandbox. All file references resolve
