@@ -7,7 +7,7 @@
    ['淀屋橋　橋のたもと','赤い傘の客','「はい。娘が待ってるんです」'],
    ['中之島　降車後','乗務員','「後ろの席に、封筒と鍵が……」'],
    ['中之島　降車後','封筒の表書き','「初舞台を迎える娘へ」'],
-   ['中之島　降車後','乗務員','「赤い傘のお客さんや。届けよ！」'],
+   ['中之島　降車後','乗務員','「赤い傘のお客さんのや。届けよう！」'],
    ['公会堂　正面玄関','係員','「赤い傘の方なら、楽屋口へ」'],
    ['公会堂　楽屋口','乗務員','「この鍵、お忘れやないですか？」'],
    ['公会堂　楽屋口','赤い傘の客','「娘の楽器ケースの鍵なんです」'],
@@ -25,32 +25,39 @@
    ['天保山　海岸通','乗客','「今度は私が、ここから撮るね」'],
    ['天保山　海岸通','午後８時','白い花火が夜空に開いた。'],
    ['天保山　海岸通','乗客','「撮れた！　父と同じ景色です」'],
-   ['天保山　海岸通','乗客','「帰ったら、父に見せますね」']
+   ['天保山　海岸通','乗客','「帰ったら、父に見せますね」'],
+   ['道頓堀　午前２時','ポンコツ','「迷子や！　お母さんを探してる」'],
+   ['道頓堀　無線','カイト','「一緒におってや。目印は？」'],
+   ['戎橋　北詰','シュン','「この子、青い手袋が片方だけや」'],
+   ['御堂筋　南行き','アナル','「さっき乗せた人も、青い手袋を！」'],
+   ['難波　無線','ジンキチ','「その人、どこで降りたん？」'],
+   ['道頓堀　西詰','ダイスケ','「西の船着き場か？　見てくるわ」'],
+   ['道頓堀　無線','アナル','「待って。降りたんは東側やよ」'],
+   ['戎橋　北詰','シュン','「この子も東を指さしてる」'],
+   ['日本橋　船着き場','ジンキチ','「青い手袋を持った人がおる！」'],
+   ['日本橋　船着き場','ダイスケ','「お母さんや！　戎橋に案内するわ」'],
+   ['戎橋　北詰','カイト','「ほら、向こうから走ってきたで」'],
+   ['戎橋　再会','ポンコツ','「両手とも、あったかくなったな」']
  ];
- const prizes=[100,40,20,10];
+ const prizes=[100,40,20,10,30,15];
+ const order=[0,1,5,4,2,3];
+ const names=['カイトの赤７','ダイスケの紅眼','アナルの水晶','ポンコツのベル','シュンの彼岸花','ジンキチの仮面'];
  function draw(rand=Math.random){
-   const target=Math.floor(rand()*4),r=rand();
+   const seed=rand(),target=Math.floor(seed*6),r=rand();
    const jackpot=r<.025,hit=r<.21;
-   const reach=hit||r<.36, a=jackpot?0:hit?1+target%3:target;
-   const other=()=>(a+1+Math.floor(rand()*3))%4;
+   const reach=hit||r<.36, a=jackpot?0:hit?1+Math.floor(seed*5):target;
+   const other=()=>(a+1+Math.floor(rand()*5))%6;
    return {reach,jackpot,faces:[a,reach?a:other(),hit?a:other()],win:hit?prizes[a]:0};
  }
- const symbols=[
-  '<path fill="url(#nr)" stroke="#631020" stroke-width="4" d="M7 10Q27 17 46 11L55 6L62 16Q43 27 36 48L14 50Q22 36 41 21Q23 28 13 24L8 30L3 28Z"/><path d="M9 14Q37 20 54 10L57 14Q37 30 32 44L22 46Q28 35 47 17Q29 25 10 21Z" fill="none" stroke="#ffde8e" stroke-width="2"/>',
-  '<path d="M3 27Q28 -2 61 25Q29 53 3 27Z" fill="#310d2a" stroke="#ff4669" stroke-width="3"/><circle cx="32" cy="26" r="15" fill="url(#nr)" stroke="#7b0825" stroke-width="2"/><path d="M32 13Q22 26 32 39Q42 26 32 13Z" fill="#120818"/><circle cx="26" cy="20" r="4" fill="white"/>',
-  '<path d="M3 21L16 8H48L61 21L32 47Z" fill="url(#nd)" stroke="#132750" stroke-width="3"/><path d="M4 21H60M16 9L32 46L48 9M21 21L32 9L43 21" stroke="#bcecff" fill="none" stroke-width="2"/><path d="M7 20L17 10L21 20Z" fill="white"/>',
-  '<circle cx="32" cy="11" r="6" fill="#955117"/><circle cx="32" cy="40" r="8" fill="#743317"/><path d="M9 37Q15 32 16 22A16 14 0 0 1 48 22Q49 32 55 37L56 42Q32 38 8 42Z" fill="url(#ng)" stroke="#703712" stroke-width="3"/><path d="M13 35Q32 31 51 35" fill="none" stroke="#fff9aa" stroke-width="2"/>'
- ];
- const names=['７','赤い目','ダイヤ','ベル'];
  function mount(host,{key,blocked,retry}){
    const game=document.createElement('section');
    game.className='np';game.setAttribute('aria-label','大阪腐種　序章　赤い傘の忘れ物');
-   const gradient=(id,colors)=>'<linearGradient id="'+id+'" x2="0" y2="1">'+colors.map((c,i)=>'<stop offset="'+i/(colors.length-1)+'" stop-color="#'+c+'"/>').join('')+'</linearGradient>';
-   game.innerHTML='<svg class="np-defs" aria-hidden="true"><defs>'+gradient('nr',['ffbe75','ff2540','8f0029','ff2345'])+gradient('nd',['c4faff','24beff','01247c','40ecff'])+gradient('ng',['fff19c','ffaf15','fff7b1','c26b03','ffcf40'])+'</defs></svg>'+
-   '<div class="np-scene"><div class="np-art"></div><div class="np-copy"><h2>大阪<span>腐</span>種</h2><div class="np-chapter">序章　赤い傘の忘れ物</div><div class="np-where"></div></div><div class="np-line"><b></b><span></span></div><div class="np-flash" hidden></div></div>'+
+   const reelBadge=n=>'<canvas width="464" height="192" aria-hidden="true" data-reel="'+order[n]+'"></canvas>';
+   const legend=names.map((name,i)=>'<div>'+reelBadge(i)+'<span>'+name+'</span><strong>'+prizes[i]+' pt</strong></div>').join('');
+   game.innerHTML='<div class="np-scene"><div class="np-art"></div><canvas class="np-film" width="960" height="320" aria-hidden="true"></canvas><div class="np-copy"><h2>大阪<span>腐</span>種</h2><div class="np-chapter">序章　赤い傘の忘れ物</div><div class="np-where"></div></div><div class="np-line"><b></b><span></span></div><div class="np-flash" hidden></div></div>'+
    '<div class="np-deck"><div class="np-count"><small>序章 pt</small><strong>0</strong></div><div class="np-reels" role="img" aria-label="リール"></div><div class="np-count"><small>WIN</small><strong>0</strong></div></div>'+
    '<div class="np-controls"><button type="button" class="np-mode">自動</button><button type="button" class="np-sound">音量 OFF</button><button type="button" class="np-action">一時停止</button><button class="np-how" type="button" aria-label="遊び方と本編の開き方" aria-expanded="false">？</button></div>'+
-   '<div class="np-guide" hidden><b>序章の遊び方</b><p>中央に同じ図柄が３つ並ぶと当たり。７が揃うと30連に突入。NEXT！は次の回転で再びリーチになります。手動では「回す」の後、左・中・右の順で止めてください。リーチ中に右を押すと、演出の後で止まります。</p><p>序章のポイントはこの端末のゲーム専用です。乗車記録や本編のポイントには影響しません。</p><b>大阪腐種 046 本編</b><p>初回は、チャットで届いた「本編を連携する」リンクを同じブラウザで開いてください。記録画面で約106 MBを自動取得し、準備ができると本編に切り替わります。</p></div>'+
+   '<div class="np-guide" hidden><b>序章の配当表</b><div class="np-rates">'+legend+'</div><b>遊び方</b><p>中央に同じ図柄が３つ並ぶと当たり。７が揃うと30連に突入。NEXT！は次の回転で再びリーチになります。手動では「回す」の後、左・中・右の順で止めてください。リーチ中に右を押すと、演出の後で止まります。</p><p>序章のポイントはこの端末のゲーム専用です。乗車記録や本編のポイントには影響しません。</p><b>大阪腐種 046 本編</b><p>本編連携済みの方はこのままお待ちください。初めての方はチャットの本編連携リンクからTAXINOTEを開いてください。記録画面で約106 MBを自動取得し、準備ができると本編に切り替わります。</p></div>'+
    '<div class="np-info" hidden><span role="status"></span><button hidden type="button">本編を開く</button></div>';
    host.append(game);
    const q=s=>game.querySelector(s);
@@ -58,20 +65,21 @@
    const score=q('.np-count strong'),win=q('.np-count:last-child strong');
    const info=q('.np-info'),again=q('.np-info button');
    const storage=key+'/prologue-1';
-   let auto=true,audio=false,pt=0,chapter=0,help=false,bonus=0,bonusWin=0;
+   let pair=0,auto=true,audio=false,pt=0,chapter=24,help=false,bonus=0,bonusWin=0;
    let suspense=0,queued=false,continuing=false,nextChance=false;
    try{
      const saved=JSON.parse(localStorage.getItem(storage));
      if(saved){
        if(Number.isSafeInteger(saved.pt)&&saved.pt>=0)pt=saved.pt;
-       if(scenes[saved.at]&&Number.isInteger(saved.at))chapter=saved.at;
+       if([0,1,2].includes(saved.pair))pair=saved.pair;
+       if(saved.six&&scenes[saved.at]&&Number.isInteger(saved.at))chapter=saved.at;
        if(Number.isInteger(saved.bonus)&&saved.bonus>=1&&saved.bonus<=30){
          bonus=saved.bonus;bonusWin=Number.isInteger(saved.bonusWin)?saved.bonusWin:100
        }
        auto=saved.auto!==false;audio=saved.audio===true;
      }
    }catch{}
-   const save=()=>{try{localStorage.setItem(storage,JSON.stringify({pt,at:chapter,auto,audio,bonus,bonusWin}))}catch{}};
+   const save=()=>{try{localStorage.setItem(storage,JSON.stringify({pt,at:chapter,pair,six:true,auto,audio,bonus,bonusWin}))}catch{}};
    let ac,muted=false,beat=0,nextBeat=0;
    function unlock(){
      if(!audio||muted||blocked())return;
@@ -88,10 +96,12 @@
      gain.gain.exponentialRampToValueAtTime(.0001,now+len);
      voice.connect(gain).connect(ac.destination);voice.start(now);voice.stop(now+len+.01)
    }
+   const speaker=()=>scenes[chapter][1]==='乗務員'?
+     ['ポンコツ','カイト','ダイスケ','シュン','ジンキチ','アナル'][pair*2+(chapter<12?0:1)]:scenes[chapter][1];
    function renderLine(){
-     const [place,who,line]=scenes[chapter],page=chapter%12;
-     const title=chapter<12?'赤い傘の忘れ物':'父の見た花火';
-     game.classList.toggle('harbour',chapter>=12);
+     const [place,,line]=scenes[chapter],who=speaker(),page=chapter%12;
+     const title=chapter<12?'赤い傘の忘れ物':chapter<24?'父の見た花火':'青い手袋';
+     game.classList.toggle('harbour',chapter>=12&&chapter<24);
      game.classList.toggle('rainy',chapter<3);
      game.setAttribute('aria-label','大阪腐種　序章　'+title);
      q('.np-chapter').textContent='序章　'+title;
@@ -102,19 +112,25 @@
    const columns=[0,1,2].map(i=>{
      const cell=document.createElement('div');reels.append(cell);
      const strip=document.createElement('div');cell.append(strip);
-     for(let j=0;j<8;j++){
+     for(let j=0;j<12;j++){
        const badge=document.createElement('span');
-       badge.innerHTML='<svg viewBox="0 0 64 54" aria-hidden="true">'+symbols[j%4]+'</svg>';
+       badge.innerHTML=reelBadge(j%6);
        strip.append(badge)
      }
      return {cell,strip}
    });
    function settle(i,id){
      const {cell,strip}=columns[i];
-     strip.style.transform='translateY('+((id===0?4:id)*-12.5)+'%)';
+     strip.style.transform='translateY('+((id===0?6:id)*(-100/12))+'%)';
      cell.classList.remove('rolling');
    }
-   [0,2,3].forEach((v,i)=>settle(i,v));
+   [3,0,4].forEach((v,i)=>settle(i,v));
+   const film=w.TNFilm?.mount(game);
+   function paint(dt=0){
+     if(!film)return;
+     const phase=bonus?'bonus':game.classList.contains('finale')?'finale':game.classList.contains('hot')?'hot':game.classList.contains('reach')?'reach':'';
+     film.frame(chapter,speaker(),phase,dt,bonus)
+   }
    let dead=false,visible=false,paused=!auto&&!bonus,clock=null,stops=0,round=null,rounds=0,elapsed=0,delay=460;
    function controls(){
      mode.textContent=auto?'自動':'手動';mode.setAttribute('aria-pressed',String(auto));
@@ -132,7 +148,7 @@
      round=draw();stops=0;elapsed=0;suspense=0;queued=false;
      continuing=nextChance;nextChance=false;
      if(bonus){
-       const v=1+bonus%3;
+       const v=1+bonus%5;
        round={faces:[v,v,v],win:prizes[v],reach:false,jackpot:false}
      }else if(continuing&&!round.reach){
        // NEXT guarantees a fresh reach, while the new spin still decides the payout.
@@ -162,7 +178,7 @@
      if(result.win){game.classList.add('won');note(988,.52);note(1318,.55,.025)}
      if(bonus){
        bonus--;bonusWin+=result.win;
-       if(bonus&&bonus%4===0){chapter=(chapter+1)%scenes.length;renderLine()}
+       
        prizeBoard();
        if(!bonus){game.classList.remove('bonus');game.classList.add('finale');if(!auto)paused=true}
        delay=bonus?620:2100
@@ -182,12 +198,13 @@
          delay=result.reach?(result.win?850:nextChance?920:2080):240;
          if(!auto)paused=true;
        }
-       if(rounds%2===0){chapter=(chapter+1)%scenes.length;renderLine()}
+       if(rounds%2===0){chapter=(chapter+1)%scenes.length;if(chapter===24)pair=(pair+1)%3;renderLine()}
      }
      save();if(paused)sync();else controls()
    }
    function tick(){
      if(dead||!visible||paused||blocked())return;
+     paint(.04);
      if(audio&&nextBeat<=0){
        const root=[110,87.31,130.81,98][(beat>>3)%4],r=beat%8;
        if(!r)note(root,1.7,.06,'triangle');
@@ -212,6 +229,7 @@
    function sync(){
      const running=visible&&!help&&!paused&&!dead&&!blocked();
      game.classList.toggle('frozen',!running);
+     film?.run(running);if(!dead)paint();
      if(running&&clock===null)clock=setInterval(tick,40);
      if(!running&&clock!==null){clearInterval(clock);clock=null}
      if(!running||!audio)ac?.suspend().catch(()=>{});
@@ -265,9 +283,9 @@
        visible=on;muted=!on;sync()
      },
      destroy(){
-       dead=true;document.removeEventListener('pointerdown',requestAudio);sync();ac?.close().catch(()=>{});game.remove()
+       dead=true;film?.destroy();document.removeEventListener('pointerdown',requestAudio);sync();ac?.close().catch(()=>{});game.remove()
      }
    }
  }
- w.TNPrologue={mount,draw};
+ w.TNPrologue={mount,draw,scenes};
 })(window);

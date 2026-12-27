@@ -5,14 +5,14 @@ const read=file=>fs.readFileSync(path.join(__dirname,'../web',file),'utf8');
 const src=read('prologue.js');
 test('every payoff matches the visible centre line; misses cannot show three alike',()=>{
   const w={};vm.runInNewContext(src,{window:w});
-  for(let sym=0;sym<4;sym++)for(let roll=0;roll<1000;roll++){
-    let queue=[sym/4,roll/1000];
+  for(let sym=0;sym<6;sym++)for(let roll=0;roll<1000;roll++){
+    let queue=[sym/6,roll/1000];
     const spin=w.TNPrologue.draw(()=>queue.shift()??.9);
     const [a,b,c]=spin.faces;
     assert.equal(a===b,spin.reach);
     assert.equal(a===b&&b===c,spin.win>0);
     assert.equal(a===0&&b===0&&c===0,spin.jackpot);
-    assert.equal(spin.win,spin.jackpot?100:spin.win?[100,40,20,10][a]:0);
+    assert.equal(spin.win,spin.jackpot?100:spin.win?[100,40,20,10,30,15][a]:0);
   }
 });
 test('direct mount is playable without private data and stops on movement, hide or logout',()=>{
@@ -73,15 +73,15 @@ test('manual early stop waits for the gold cue, then 30 awards without a false s
   assert.equal(e.saved.length,0);
   e.advance(16);
   assert.equal(e.saved.at(-1).bonus,30);
-  assert.equal(e.view('reels')['aria-label'],'７、７、７');
+  assert.equal(e.view('reels')['aria-label'],'カイトの赤７、カイトの赤７、カイトの赤７');
   let elapsed=0;
   while(elapsed<1700&&e.saved.at(-1).bonus){
     e.advance(1);elapsed++;
-    if(e.saved.length>1)assert.notEqual(e.view('reels')['aria-label'],'７、７、７');
+    if(e.saved.length>1)assert.notEqual(e.view('reels')['aria-label'],'カイトの赤７、カイトの赤７、カイトの赤７');
   }
   assert(elapsed*40>55000&&elapsed*40<59000);
-  assert.equal(e.saved.length,31);assert.equal(e.saved.at(-1).pt,800);
-  assert.equal(e.view('flash').textContent,'30連達成\n＋800 pt');
+  assert.equal(e.saved.length,31);assert.equal(e.saved.at(-1).pt,790);
+  assert.equal(e.view('flash').textContent,'30連達成\n＋790 pt');
   assert.equal(e.view('action').textContent,'回す');
 });
 test('NEXT guarantees another reach, never a forced win or an endless continuation',()=>{
@@ -95,4 +95,17 @@ test('NEXT guarantees another reach, never a forced win or an endless continuati
   e.press();e.advance(28);
   assert.equal(e.view('flash').textContent,'ハズレ');
   assert.equal(e.saved.at(-1).pt,0);
+});
+
+test('six regulars share the opening, with the same names on the reels',()=>{
+  const window={};vm.runInNewContext(src,{window});
+  const cast=['カイト','ダイスケ','アナル','ポンコツ','シュン','ジンキチ'];
+  const lines=window.TNPrologue.scenes.slice(24);
+  for(const [n,name] of cast.entries()){
+    for(const half of [lines.slice(0,6),lines.slice(6)])assert.equal(half.filter(line=>line[1]===name).length,1);
+    const e=episode();
+    e.rolls.push((n+.5)/6,.95,.1,.8);for(let i=0;i<4;i++)e.press();
+    assert(e.view('reels')['aria-label'].startsWith(name+'の'));
+    assert.equal(e.saved.at(-1).pt,0)
+  }
 });

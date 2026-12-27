@@ -1,13 +1,17 @@
-// Only this exact, privately distributed build can run. A file is never uploaded.
+// Only pinned private builds can run. The old pins are for local recovery only. A file is never uploaded.
 // The frame has an opaque origin and no network, cookie or ledger access.
 ((w)=>{
  'use strict';
  const version='046';
- const size=105694801;
- const parts=["f217ed5f470c50313dccf482ccf27a872df391d14b6c25480c8e4a6fa1848ece", "98c8920633846214f731e69f08059b3c884cb9b7ec1fb03a4969fb191c17f41a", "96f135ce9ea51fba34b4f659a338ad41786377e7be4fd8e3ef98341f81018a6d", "36f04919ce44b324ac198d4ecb947f0d2c9aa957c887d08425330e159c99e0e0", "ef0cd4922613632234ae28ea5ad0038719ddde60da8337d358b05ea415ad94de", "c30628b3017d46cfdef1e41a4561afbe225f56285653fa12242de438ab466af2", "ff4d3ec02dc3d3d399bbe2abe76121692632bbe91e5fb13f28439241936d4c73"];
+ const size=105722560;
+ const parts=["c95e4932f292823e69933c2116c0af1938cf7d0c6b7ac9bcaf2836650f795e5a", "be872c81c28e545ce02477cb9c515f8d2f2659713102925d6f95fcbafff88fa2", "d97dce156836965ed74f5c1351eb96b497527fa4f2317a060ca18e4abded7eb8", "69ee0f2a7f4a0bfd7d288039797fd2af6d2f737b1eace5f5370c4ec8335a25d5", "8028f35fb62a1262113e400a75cca8c3c4f7905c791296d39a546c55eb9bfe7b", "b4a9e67d3e83aa79eee19a589569c650d674d3aef20b2fed534a0e2b0bc04e30", "118628641a1629e00b235eed68a1f5b8db0c9996c6c8f6d18c86e5b7506acac6"];
+ const legacySize=105694801;
+ const legacyParts=["f217ed5f470c50313dccf482ccf27a872df391d14b6c25480c8e4a6fa1848ece","98c8920633846214f731e69f08059b3c884cb9b7ec1fb03a4969fb191c17f41a","96f135ce9ea51fba34b4f659a338ad41786377e7be4fd8e3ef98341f81018a6d","36f04919ce44b324ac198d4ecb947f0d2c9aa957c887d08425330e159c99e0e0","ef0cd4922613632234ae28ea5ad0038719ddde60da8337d358b05ea415ad94de","c30628b3017d46cfdef1e41a4561afbe225f56285653fa12242de438ab466af2","ff4d3ec02dc3d3d399bbe2abe76121692632bbe91e5fb13f28439241936d4c73"];
  const piece=16777216;
  const hex=bytes=>Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,'0')).join('');
- async function verify(blob,progress=()=>{}){
+ const verify=(blob,progress)=>check(blob,size,parts,progress);
+ const verifyLegacy=blob=>check(blob,legacySize,legacyParts);
+ async function check(blob,size,parts,progress=()=>{}){
    if(!(blob instanceof Blob)||blob.size!==size)throw Error('大阪腐種 046 のデータを最後まで読み込めませんでした。');
    for(let i=0;i<parts.length;i++){
      const bytes=await blob.slice(i*piece,(i+1)*piece).arrayBuffer();
@@ -49,8 +53,9 @@
      tx.oncomplete=()=>{clearTimeout(timeout);resolve(req.result)};
      tx.onabort=()=>{clearTimeout(timeout);reject(tx.error||Error('端末に保存できません。'))}
    });
+   const count=Math.max(parts.length,legacyParts.length);
    const drop=async uid=>{
-     for(let i=0;i<parts.length;i++)await run([key,uid,i],'delete')
+     for(let i=0;i<count;i++)await run([key,uid,i],'delete')
    };
    try{
      const old=await run(key,'get');
@@ -58,12 +63,14 @@
      if(mode==='read'){
        if(!old)return null;
        const chunks=[];
-       for(let i=0;i<parts.length;i++){
+       for(let i=0;i<count;i++){
          const bytes=await run([key,old,i],'get');
-         if(!bytes)return null;
+         if(!bytes)break;
          chunks.push(new Blob([bytes]))
        }
-       return new Blob(chunks)
+       const saved=new Blob(chunks);
+       // The caller verifies both size and digest before starting a stored game.
+       return chunks.length===parts.length||chunks.length===legacyParts.length?saved:null
      }
      if(mode==='write'){
        const uid=crypto.randomUUID();
@@ -93,7 +100,13 @@
      handle=await root.getFileHandle(name,{create:mode==='write'});
      if(mode==='read'||mode==='probe'){
        const file=await handle.getFile();
-       if(file.size===size)return mode==='probe'?true:file
+       if(file.size===size)return mode==='probe'?true:file;
+       if(file.size===legacySize){
+         if(mode==='probe')return true;
+         // An OPFS write can fail while IndexedDB successfully saved the upgrade.
+         const newer=await indexed(key,'read').catch(()=>null);
+         return newer?.size===size?newer:file
+       }
      }
    }catch(e){opfsError=e}
    if(mode==='write'&&handle?.createWritable){
@@ -113,7 +126,7 @@
  }
  // This function runs entirely inside the sandbox. All file references resolve
  // to frame-owned Blob URLs which the browser releases on frame removal.
- function player(){
+ function player(art,guide){
    'use strict';
    addEventListener('message',function accept(e){
      if(e.source!==parent||e.data!=='game-device-44'||!e.ports[0])return;
@@ -160,6 +173,16 @@
        for(const [path,size] of JSON.parse(await blob.slice(8,end).text())){
          files.set(path,blob.slice(offset,offset+size,types[path.split('.').pop()]||'application/octet-stream'));offset+=size
        }
+       // Keep the verified distribution intact. The ledger supplies only the
+       // current renderer and matching legend, never faces or saved settings.
+       if(art&&guide&&files.has('reels.js')&&files.has('game.js')){
+         const source=await files.get('game.js').text();
+         const updated=guide(source);
+         if(updated!==source){
+           files.set('reels.js',new Blob(['(',art.toString(),')(window);'],{type:types.js}));
+           files.set('game.js',new Blob([updated],{type:types.js}))
+         }
+       }
        const html=(await files.get('game.html').text()).replace(/@@([^@]+)@@/g,(_,path)=>asset(path));
        const state=new Map(values);
        const storage={getItem:k=>state.get(k)??null,setItem(k,v){
@@ -197,7 +220,8 @@
    })
  }
  const rules="default-src 'none'; img-src blob: data:; media-src blob:; font-src blob:; script-src 'unsafe-inline' blob:; worker-src blob:; style-src 'unsafe-inline'; connect-src blob:; form-action 'none'; base-uri 'none'; frame-src 'none'";
- const frameSource='<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="'+rules+'"><script>('+player.toString()+')()<\/script>';
+ const skin=w.TNReelArt&&w.TNCastGuide?[w.TNReelArt,w.TNCastGuide].map(fn=>fn.toString()).join(','):'';
+ const frameSource='<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="'+rules+'"><script>('+player.toString()+')('+skin+')<\/script>';
  const allowed=k=>typeof k==='string'&&/^(tn\.ng\.private\.v[69]|bg\.kaito\.head\.v1|bg\.story21\.[\w.-]{1,110})$/.test(k);
  // Keep a consistent in-memory snapshot after a storage failure. Never merge
  // a partial save with a different profile or with a newly reopened page.
@@ -287,5 +311,5 @@
    frame.srcdoc=frameSource;
    return {send,close(){closed=true;port.close();for(const id of watchers.keys())clear(id)}}
  }
- w.TNSlotData=Object.freeze({version,storage,verify,start});
+ w.TNSlotData=Object.freeze({version,storage,verify,verifyLegacy,start});
 })(window);

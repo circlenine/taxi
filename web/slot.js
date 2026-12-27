@@ -116,7 +116,7 @@
    const key=options.key;
    let temporary=volatileGame?.key===key?volatileGame.blob:null,session=null,disposed=false,popup=null,pending=false,serial=0;
    const pack=key+'/game';
-   let deferred=null,connected=false,waiting=false,loader=null,deadline;
+   let previous=null,deferred=null,connected=false,waiting=false,loader=null,deadline;
    const marker=key+'/installed';
    let auto=false,onscreen=true,wanted=false,suspended=false,closed=false;
    function phase(state,text=''){
@@ -167,7 +167,7 @@
      if(focus){closed=true;msg='本編を閉じました。'}
      if(state==='failed')closed=true;
      if(wanted&&!closed&&!disposed&&(document.hidden||!onscreen||blocked()))suspended=true;
-     auto=false;const s=session;session=null;serial++;release();pending=false;deferred=null;
+     auto=false;const s=session;session=null;serial++;release();pending=false;deferred=previous=null;
      if(s){
        clearTimeout(s.timer);clearInterval(s.pulse);s.device?.close();s.frame.remove();
        s.release?.()
@@ -196,7 +196,7 @@
        if(session===s)showSetup('ゲームを開けません。空き容量を確認して再度お試しください。')
      }
      function announce(){
-       status([temporary?'一時利用中 · 次回は再読み込みします':'',
+       status([previous===blob?'保存済みの旧版でプレイ中です。':'',temporary?'一時利用中 · 次回は再読み込みします':'',
          s.volatile?'進み具合はこのページを閉じると消えます。':''].filter(Boolean).join(' '))
      }
      function receive(m){
@@ -251,6 +251,12 @@
        }).catch(fail)
      }else try{begin()}catch{fail()}
    }
+   function fallback(){
+     if(!previous)return false;
+     release(false);
+     playWhenVisible(previous);
+     return true
+   }
    function handshake(){
      // Use the signed origin and the specific child window only.
      if(!waiting||pending||!popup||!valid()||blocked()||setup.hidden)return;
@@ -262,6 +268,7 @@
      clearTimeout(deadline);
      deadline=setTimeout(()=>{
        if(!connected||pending)return;
+       if(fallback())return;
        release(false);
        status('本編の通信が途切れました。','failed')
      },45000)
@@ -270,6 +277,7 @@
      if(!valid()||blocked()||document.hidden||!onscreen)return;
      release();
      setup.hidden=false;controls();
+     if(previous&&(!paired()||navigator.onLine===false))return fallback();
      if(!paired()){
        // No trusted source on this device. Stay on the playable introduction.
        closed=true;
@@ -283,7 +291,7 @@
      setup.append(child);popup=child.contentWindow;
      status('この画面でゲームデータを確認しています…');
      const abort=()=>{
-       if(child!==loader||connected)return;
+       if(child!==loader||connected||fallback())return;
        release(false);status('本編の接続を確認できませんでした。','failed')
      };
      child.onerror=abort;
@@ -310,12 +318,22 @@
        const blob=temporary||await data.storage(pack,'read');
        if(token!==serial)return;
        if(blob){
-         await data.verify(blob);
+         try{await data.verify(blob)}
+         catch(error){
+           // Recovery is restricted to this account's existing verified file.
+           // Incoming transfers below must always match the new release.
+           if(!marked||temporary||token!==serial)throw error;
+           await data.verifyLegacy(blob);
+           if(token!==serial)return;
+           previous=blob
+         }
          if(token!==serial)return;
          if(!valid()||blocked())return stop();
-         if(!temporary)try{w.localStorage.setItem(marker,edition)}catch{}
-         if(popup)release();
-         return playWhenVisible(blob)
+         if(!previous){
+           if(!temporary)try{w.localStorage.setItem(marker,edition)}catch{}
+           if(popup)release();
+           return playWhenVisible(blob)
+         }
        }
      }catch{/* An unavailable, corrupt or outdated cache gets one clean load. */}
      if(token!==serial)return;
@@ -328,7 +346,7 @@
        return stop()
      }
      pending=false;controls();
-     if(marked)try{w.localStorage.removeItem(marker)}catch{}
+     if(marked&&!previous)try{w.localStorage.removeItem(marker)}catch{}
      if(setup.hidden)connect()
    }
    async function add(blob,from){
@@ -345,13 +363,14 @@
        if(!valid()||token!==serial)return;
        volatileGame=temporary?{key,blob:temporary}:null;
        if(!temporary)try{w.localStorage.setItem(marker,edition)}catch{}
+       previous=null;
        reply(temporary?'temporary':'saved');
        release(false);
        playWhenVisible(blob)
      }catch(e){
        if(token===serial){
          pending=false;controls();reply('error');meter.hidden=true;
-         status('本編のデータを確認できませんでした。','failed')
+         if(!fallback())status('本編のデータを確認できませんでした。','failed')
        }
      }
    }
@@ -362,6 +381,7 @@
      if(kind==='ready'){
        if(connected||pending)return;
        if(e.data.edition!==edition){
+         if(fallback())return;
          status('本編のバージョンを確認できませんでした。','failed');return
        }
        waiting=true;handshake();return
@@ -375,6 +395,7 @@
      }else if(kind==='cancelled'){
        release(false);stop('読み込みを中止しました。')
      }else if(kind==='failed'){
+       if(fallback())return;
        release(false);
        status(e.data.signIn?'本編の本人認証を確認できませんでした。':'本編の通信が途切れました。','failed')
      }else if(kind==='pack'&&blob instanceof Blob)add(blob,popup)

@@ -14,7 +14,11 @@ const noop = () => {};
 // without reading, downloading or sharing any part of the private game.
 const pieces = ['abcd', 'ef'], sample = new Blob(pieces);
 const hashes = pieces.map(s => createHash('sha256').update(s).digest('hex'));
+const priorPieces=['wxyz','zyxw','x'],prior=new Blob(priorPieces);
+const priorHashes=priorPieces.map(s=>createHash('sha256').update(s).digest('hex'));
 const dataScript = source('slot-data.js')
+  .replace(/const legacySize=\d+;/,'const legacySize='+prior.size+';')
+  .replace(/const legacyParts=\[[^\]]+\];/,'const legacyParts='+JSON.stringify(priorHashes)+';')
   .replace(/const size=\d+;/, 'const size=' + sample.size + ';')
   .replace(/const piece=\d+;/, 'const piece=' + pieces[0].length + ';')
   .replace(/const parts=\[[^\]]+\];/, 'const parts=' + JSON.stringify(hashes) + ';');
@@ -378,6 +382,9 @@ test('the on-device file survives reopen and an aborted replacement', async()=>{
     vm.runInNewContext(dataScript,{window,crypto:webcrypto,TextEncoder,Blob,navigator:{storage:{getDirectory:async()=>directory}}});
     return window.TNSlotData;
   };
+  await open().storage(key,'write',prior);
+  await open().verifyLegacy(await open().storage(key,'read'));
+  await assert.rejects(open().verify(await open().storage(key,'read')));
   await open().storage(key,'write',sample);
   assert.equal(await open().storage(key,'probe'),true);
   await open().verify(await open().storage(key,'read'));
@@ -631,4 +638,51 @@ test('automatic playback waits for visibility, an unobstructed view and an actua
   await h.control.autostart();assert(!h.find('iframe'));
   await h.control.retry();assert(h.find('iframe'));
   h.control.destroy();
+});
+
+test('only verified account-local previous builds may run unpaired',async()=>{
+  const h=mount(prior,false,true);
+  await h.control.autostart();
+  assert(h.find('iframe'));assert.equal(h.popups.length,0);
+  assert.equal(h.values.get(key+'/installed'),'046');
+  assert(!h.calls.includes('write'));assert(!h.calls.includes('network'));
+  h.control.destroy();
+  for(const bad of [new Blob(['wxyzzyxw!']),new Blob(['bad'])]){
+    const j=mount(bad,false,true);
+    await j.control.autostart();
+    assert.equal(j.popups.length+j.ports.length,0);
+    j.control.destroy()
+  }
+  const absent=mount(prior,false,true);absent.values.delete(key+'/installed');
+  await absent.control.autostart();assert.equal(absent.ports.length,0);absent.control.destroy()
+});
+test('authenticated update either boots the current build or resumes verified local bytes',async()=>{
+  for(const end of ['offline','denied','outdated','corrupt','timeout','saved']){
+    const h=mount(prior);
+    await h.control.autostart();
+    assert.equal(h.popups.length,1);assert.equal(h.ports.length,0);
+    if(end==='offline')h.find('.tn-inline-source').onerror();
+    else if(end==='outdated')h.message({kind:'ready',edition:'044'});
+    else{
+      h.message({kind:'ready'});
+      if(end==='denied')h.message({kind:'failed',signIn:true});
+      else if(end==='timeout')[...h.timers].find(([,ms])=>ms===45000)[0]();
+      else h.message({kind:'pack',blob:end==='saved'?sample:prior});
+    }
+    await h.settle();
+    assert.equal(h.ports.length,1);assert.equal(h.calls.includes('write'),end==='saved');
+    assert.equal(h.values.get(key+'/installed'),'046');
+    h.find('iframe').emit('load');await h.ports[0].receive({kind:'init'});
+    const boot=h.ports[0].sent.find(m=>m.kind==='boot');
+    assert.equal(await boot.blob.text(),await (end==='saved'?sample:prior).text());
+    h.control.destroy()
+  }
+  const offline=mount(prior);offline.app.navigator.onLine=false;await offline.control.autostart();
+  assert.equal(offline.popups.length,0);assert.equal(offline.ports.length,1);offline.control.destroy();
+  const stale=mount(prior);await stale.control.autostart();
+  stale.message({kind:'ready'});stale.gate.current=false;stale.message({kind:'failed'});
+  assert.equal(stale.ports.length,0);stale.control.destroy();
+  const fresh=mount();await fresh.control.autostart();
+  fresh.message({kind:'ready'});fresh.message({kind:'pack',blob:prior});await fresh.settle();
+  assert.equal(fresh.ports.length,0);assert(!fresh.calls.includes('write'));fresh.control.destroy()
 });

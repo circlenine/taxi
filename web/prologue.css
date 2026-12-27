@@ -3,8 +3,7 @@
 #tnRace .tn-wait{position:absolute;inset:0;opacity:0;z-index:-1;pointer-events:none;overflow:hidden}
 #tnRace .np-locked{padding:12px;text-align:center;color:#c1c8d4;font-size:13px;background:#111927}
 #tnRace .np{--gold:#ffdc94;width:100%;max-width:600px;margin:auto;color:white;background:#110d16;letter-spacing:normal;line-height:1.3;font:700 13px/1.35 system-ui,sans-serif;touch-action:pan-y pinch-zoom;user-select:none;-webkit-user-select:none}
-.np .np-defs{position:absolute;width:0;height:0;overflow:hidden}
-.np .np-scene{position:relative;isolation:isolate;aspect-ratio:3/1;min-height:107px;overflow:hidden;background:#130e1d}
+.np .np-scene{position:relative;isolation:isolate;width:100%;aspect-ratio:3/1;min-height:0;overflow:hidden;background:#130e1d}
 .np .np-art{position:absolute;inset:0;z-index:-2;background-color:#0e101d;background-size:100% 300%;background-repeat:no-repeat}
 .np .np-scene:before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(0deg,#050611fa 0%,#0705148f 17%,transparent 40%),linear-gradient(90deg,#080912ed,#0a0813a1 30%,transparent 69%)}
 .np .np-copy{position:absolute;left:4%;top:9%;font-family:"Yu Mincho",serif}
@@ -16,23 +15,23 @@
 .np .np-line{position:absolute;inset:auto 0 0;display:flex;gap:2%;padding:0 3% 1.6%;align-items:baseline;white-space:nowrap;text-shadow:0 1px 5px black,1px 1px 2px black;font-size:clamp(11px,3.7cqw,19px)}
 .np .np-line b{color:var(--gold);font-size:.83em}
 .np .np-line span{font-family:"Hiragino Mincho ProN","Yu Mincho",serif}
-.np .np-deck{position:relative;display:grid;grid-template-columns:21% 58% 21%;align-items:center;border-block:1px solid #885d55;background:radial-gradient(ellipse at center,#4d2737,#16111d 64%,#080811);height:clamp(52px,15cqw,84px);box-shadow:inset 0 1px #f8c9ac59,inset 0 -2px #0b060b}
+.np .np-deck{position:relative;display:grid;grid-template-columns:17% 66% 17%;align-items:center;border-block:1px solid #885d55;background:radial-gradient(ellipse at center,#4d2737,#16111d 64%,#080811);height:clamp(52px,15cqw,84px);box-shadow:inset 0 1px #f8c9ac59,inset 0 -2px #0b060b}
 .np .np-count{display:grid;justify-items:center;gap:1px;position:relative}
 .np .np-count small{font-size:clamp(10px,2.7cqw,14px);color:#f1cfa9;font-weight:800;letter-spacing:.06em}
-.np .np-count strong{font:italic 900 clamp(15px,5.2cqw,25px)/1.2 system-ui,sans-serif;letter-spacing:-.05em;color:#ff496c;text-shadow:0 0 12px #ff153991;font-variant-numeric:tabular-nums}
+.np .np-count strong{font:italic 900 clamp(14px,4.6cqw,25px)/1.2 system-ui,sans-serif;letter-spacing:-.05em;color:#ff496c;text-shadow:0 0 12px #ff153991;font-variant-numeric:tabular-nums}
 .np .np-count:last-child strong{color:#ffdf87;text-shadow:0 0 11px #fc833caa}
 .np .np-reels{display:flex;position:relative;gap:2px;background:#302332;border:2px solid #a1918c;border-radius:5px;box-shadow:0 0 0 2px #0b080f;height:100%;min-height:0;box-sizing:border-box}
 .np .np-reels:before,.np .np-reels:after{content:"";position:absolute;top:calc(50% - 5px);left:-2px;z-index:1;border:5px solid transparent;border-left:7px solid #df1641;filter:drop-shadow(0 1px 1px black)}
 .np .np-reels:after{left:auto;right:-2px;transform:rotate(180deg)}
 .np .np-reels>div{flex:1;position:relative;overflow:hidden;min-width:0;border-radius:2px;background:linear-gradient(#3a3446,#aa9fa8 11%,#faf7ee 30%,#fff 51%,#e2e1e6 73%,#6b6272 95%,#272331);box-shadow:inset 0 0 7px #201928aa}
-.np .np-reels>div>div{height:576%;position:relative;top:14%}
-.np .np-reels span{height:12.5%;display:grid;place-items:center}
-.np .np-reels span svg{height:100%;max-width:92%;display:block;filter:drop-shadow(0 1px 1px #361a2a7a)}
+.np .np-reels>div>div{height:864%;position:relative;top:14%}
+.np .np-reels span{height:calc(100% / 12);display:flex;align-items:center;justify-content:center}
+.np .np-reels span canvas{height:100%;width:99%;object-fit:contain;display:block;filter:drop-shadow(0 1px 1px #361a2a7a)}
 .np .rolling>div{animation:np-turn .22s linear infinite;filter:blur(2px)}
 .np .rolling:nth-child(2)>div{animation-duration:.19s}
 .np .rolling:nth-child(3)>div{animation-duration:.17s}
 .np.frozen .rolling>div{animation-play-state:paused}
-@keyframes np-turn{from{transform:translateY(-62.5%)}to{transform:translateY(-12.5%)}}
+@keyframes np-turn{from{transform:translateY(-58.333333%)}to{transform:translateY(-8.333333%)}}
 .np .np-flash{position:absolute;right:4%;top:25%;color:#fff6d6;font:italic 900 clamp(22px,6.4cqw,34px)/1.1 system-ui,sans-serif;transform:rotate(-5deg);text-shadow:0 2px 3px black,0 0 7px #ff0c38,0 0 15px red}
 .np .np-flash.gold{color:#ffe68a;text-shadow:0 2px 3px #250508,0 0 8px #d76105}
 .np .np-flash.gray{color:#ddd9e4;text-shadow:0 2px 4px black}
@@ -68,7 +67,7 @@
 }
 @container (max-width:330px){
   #tnRace .np button{padding:0 2px}
-  .np .np-controls{gap:3px;grid-template-columns:1fr 1.25fr 1.68fr 34px}
+  .np .np-controls{gap:3px;grid-template-columns:1fr 1.25fr 1.68fr 40px}
   .np .np-action:before{display:none}
   .np .np-line{font-size:clamp(10px,3.9cqw,12px)}
 }
@@ -92,4 +91,23 @@
 @media(prefers-reduced-motion:reduce){
   .np .rolling>div{visibility:hidden}
   .np .rolling:after{content:"•••";display:grid;height:100%;place-items:center;color:#713b56;position:absolute;inset:0;letter-spacing:.12em}
+}
+
+.np .np-film{position:absolute;inset:0;width:100%;height:100%;z-index:-2;pointer-events:none}
+.np .np-line{padding-top:3%;background:linear-gradient(transparent,#07060de6);font-size:clamp(10px,3.5cqw,19px)}
+.np .np-rates{margin:4px 0 10px}
+.np .np-rates>div{display:grid;grid-template-columns:26% auto max-content;gap:8px;align-items:center;padding:3px 0;border-bottom:1px solid #fff2}
+.np .np-rates canvas{display:block;width:100%;height:auto}
+.np .np-rates strong{color:var(--gold);font-variant-numeric:tabular-nums}
+.np.bonus .np-line,.np.finale .np-line,.np.bonus .np-copy,.np.finale .np-copy{visibility:hidden}
+.np.bonus .np-scene:before,.np.finale .np-scene:before{background:linear-gradient(90deg,#06060b66,transparent 55%)}
+.np .np-flash.rush{left:2%;top:23%;right:auto}
+.np .np-flash:not(.rush){right:35%;top:35%;font-size:clamp(14px,5.5cqw,32px)}
+.np .np-count .compact{font-size:clamp(10px,3.6cqw,18px)}
+@container (max-width:295px){
+  #tnRace .np h2{font-size:20px}
+  .np .np-copy{top:6%}
+  .np .np-line{padding-inline:1.6%;font-size:clamp(9px,3.85cqw,11px)}
+  .np .np-where,.np .np-chapter{font-size:10px}
+  .np .np-count strong{font-size:12px}
 }

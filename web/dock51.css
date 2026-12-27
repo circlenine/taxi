@@ -1,0 +1,117 @@
+/* Separate, full-height targets for notices and navigation. dock.js measures
+   the two rows, including the home indicator and the software keyboard. */
+body.dock51 {
+  --brief-edge:max(env(safe-area-inset-left,0px),env(safe-area-inset-right,0px));
+  --brief-side:max(calc(4px + var(--brief-edge)),calc(50% - 370px));
+  --brief-up:44px;--brief-toc:44px;
+}
+@supports selector(body:has(#toc)) {
+  body.dock51:not(:has(#topFab:not([hidden]))) { --brief-up:0px }
+  body.dock51:not(:has(#toc.fold:not([hidden]))) { --brief-toc:0px }
+}
+body.dock51:not(.hdrcl) #app>.topline {display:none}
+body.dock51:not(.hdrcl) #taxiDock {
+  padding:0 calc(4px + var(--brief-edge)) env(safe-area-inset-bottom,0px);
+  border-top-color:#465467;
+  background:linear-gradient(#141f2d 0,#121c28 44px,#283542 44px,#283542 45px,#0e1117 45px);
+}
+#tnBrief51 {
+  display:flex;align-items:center;position:relative;
+  width:100%;max-width:740px;height:44px;flex:none;margin:0 auto;
+  padding-left:var(--brief-up);line-height:1.25;letter-spacing:0;
+}
+#tnBrief51 .briefDigest {flex:1 1 0;min-width:0;display:grid;gap:2px;padding-inline:6px;container-type:inline-size}
+#tnBrief51 .briefLine {
+  display:flex;gap:6px;min-width:0;align-items:baseline;
+  line-height:16px;font-size:12px;font-weight:650;white-space:nowrap;color:#f1f5fc;
+}
+#tnBrief51 .briefLine b {color:#ffda8e;font-size:11px;flex:none;letter-spacing:0}
+#tnBrief51 [data-kind=alert] b {color:#ffb5a0}
+#tnBrief51 [data-kind=alert] {color:#ffd6c8}
+#tnBrief51 [data-kind=weather] b {color:#a2e1ff}
+#tnBrief51 [data-kind=period],#tnBrief51 time {font-size:11px;color:#c2d2e4;font-weight:550}
+#tnBrief51 time {margin-left:auto}
+#tnBrief51 .briefLine>span {white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+#tnBrief51 .briefLine :empty,#tnBrief51 [hidden],#tnNotice51[hidden],#tnNotice51 [hidden] {display:none!important}
+@container (max-width:215px) {
+  #tnBrief51 .briefLine {font-size:11px;gap:4px}
+  #tnBrief51 .briefLine time {display:none}
+}
+@container (max-width:164px) {
+  #tnBrief51 [data-kind=road] b {display:none}
+  #tnBrief51 [data-kind=road] span {color:#ffe1a3}
+}
+#tnBrief51 .briefOpen,#tnNotice51 button {
+  min-height:44px;min-width:44px;cursor:pointer;touch-action:manipulation;
+  font:700 12px/1.2 system-ui,sans-serif;letter-spacing:0;color:#eff7ff;
+}
+#tnBrief51 .briefOpen {
+  position:relative;display:flex;align-items:center;justify-content:center;gap:3px;flex:none;
+  padding:0 8px;border:0;border-radius:8px;background:linear-gradient(#2a425b,#1d3249) center / 100% 30px no-repeat;
+  margin:0 calc(var(--brief-toc) + 2px) 0 0;
+}
+#tnBrief51 .briefOpen[aria-expanded=true] svg {transform:rotate(180deg)}
+#tnBrief51 .hasSignal::after {
+  content:"";width:7px;height:7px;position:absolute;top:6px;right:0;
+  background:#ff927c;border:1px solid #4d2729;border-radius:50%;
+}
+body.dock51:not(.hdrcl) #taxiDock #hFold {
+  flex:none;height:44px;min-height:44px;width:44px;margin:0;background:transparent;border-radius:0;
+}
+body.dock51 #taxiDock #hFold::before {content:none}
+body.dock51 #taxiDock #hFold i {color:#bfcee1}
+body.dock51.hdrcl #taxiDock {padding-bottom:env(safe-area-inset-bottom,0px)}
+body.dock51.hdrcl #tnBrief51 {padding:0}
+body.dock51.hdrcl #tnBrief51 :is(.briefDigest,.briefOpen),body.dock51.hdrcl #tnNotice51 {display:none}
+body.dock51.hdrcl #taxiDock #hFold {height:44px;margin:0 auto}
+body.dock51:not(.hdrcl) #topFab,body.dock51:not(.hdrcl) #toc.tocfab.fold {
+  width:44px;height:44px;min-height:44px;bottom:calc(var(--dockSpace) - 45px)!important;
+  background:transparent;color:#d4e7fc;touch-action:manipulation;
+}
+body.dock51:not(.hdrcl) #topFab {left:var(--brief-side);font-size:0}
+body.dock51:not(.hdrcl) #topFab::after {content:"↑ 上へ";font-size:11px;font-weight:700}
+body.dock51:not(.hdrcl) #toc.tocfab.fold {right:calc(var(--brief-side) + 44px)}
+body.dock51:not(.hdrcl) #toc.tocfab.fold .toch {height:44px;width:44px;gap:1px;font-size:11px}
+body.dock51:not(.hdrcl) #toc.tocfab.fold .fmark {margin-left:1px}
+body.dock51 #taxiDock #tabs {margin-top:1px}
+body.dock51 #taxiDock #tabs button {min-height:44px;gap:2px;padding:3px 0;border-radius:7px}
+body.dock51 #taxiDock #tabs button .dockIcon {width:18px;height:18px}
+body.dock51 #taxiDock #tabs button b {font-size:clamp(10px,3.1vw,12px);line-height:1.23}
+body.dock51 #taxiDock #tabs button:not([aria-current=page],.open,.hasPage) {color:#dce4ef}
+body.dock51 #taxiDock #tabs button[aria-current=page] {background:#30291f}
+#tnNotice51 {
+  position:absolute;inset:auto var(--brief-side) 100%;z-index:1;max-width:670px;margin:auto;
+  display:flex;flex-direction:column;overflow:hidden;isolation:isolate;
+  background:#141f2e;color:#f4f6fa;border:1px solid #455b73;border-radius:14px 14px 0 0;
+  box-shadow:0 -6px 22px #03060d80;font-size:14px;line-height:1.5;overflow-wrap:anywhere;
+  max-height:calc(100vh - var(--dockSpace) - var(--topH,64px) - 6px);
+  max-height:calc(100dvh - var(--dockSpace) - var(--topH,64px) - 6px);
+}
+#tnNotice51 .briefHead {
+  display:flex;align-items:center;justify-content:space-between;flex:none;padding:0 12px;
+  background:#1a2a3d;border-bottom:1px solid #364456;font-size:15px;
+}
+#tnNotice51 .briefHead button {padding:0 5px;border:0;background:transparent;color:#bde0ff;font-size:14px}
+#tnNotice51 .briefBody {padding:0 12px 10px;overflow-y:auto;overscroll-behavior:contain;min-height:0}
+#tnNotice51 .briefWeather {padding:8px 0;margin:0;display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+#tnNotice51 .briefWeather:empty {display:none}
+#tnNotice51 h3 {font-size:13px;margin:10px 0 4px;color:#ffdb8f}
+#tnNotice51 article {padding:10px 0;border-top:1px solid #374658}
+#tnNotice51 article p,#tnNotice51 .briefRoads>p {font-size:13px;line-height:1.55;margin:4px 0;color:#d6e1ef}
+#tnNotice51 article span {display:block;color:#b6d8fe;margin:2px 0;line-height:1.5;font-size:13px;font-weight:650}
+#tnNotice51 .briefWarnings p {display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:4px;margin:5px 0;font-weight:700;color:#ffbcaa}
+#tnNotice51 .briefWarnings time {font-size:12px;white-space:nowrap;color:#e0eaf6}
+#tnNotice51 a {display:inline-flex;align-items:center;min-height:44px;color:#a5d6ff;font-weight:700;text-underline-offset:.2em}
+#tnNotice51 .briefLinks {display:flex;flex-wrap:wrap;gap:0 14px;align-items:center}
+#tnNotice51 #wakeTop:not(:empty) {position:static;display:flex;max-width:none;flex-direction:column;background:none;padding:8px 0 0;border-top:1px solid #374658}
+#tnNotice51 #wakeTop .tnSignal {width:100%;min-height:44px;border-radius:8px}
+#tnNotice51 #wakeTop #tnSignalInfo {max-height:none}
+@media(max-width:370px) {
+  #tnBrief51 .briefOpen {padding:0 5px;gap:2px}
+  #tnBrief51 .briefDigest {padding-inline:3px}
+  #tnBrief51 .briefLine {font-size:11px;gap:4px}
+  #tnBrief51 .briefLine time {font-size:10px}
+}
+@media(max-height:480px) {
+  body.dock51 #taxiDock #tabs button {gap:4px}
+}
