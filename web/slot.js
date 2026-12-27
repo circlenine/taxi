@@ -116,7 +116,7 @@
    const key=options.key;
    let temporary=volatileGame?.key===key?volatileGame.blob:null,session=null,disposed=false,popup=null,pending=false,serial=0;
    const pack=key+'/game';
-   let previous=null,deferred=null,connected=false,waiting=false,loader=null,deadline;
+   let resumeBlob=null,previous=null,deferred=null,connected=false,waiting=false,loader=null,deadline;
    const marker=key+'/installed';
    let auto=false,onscreen=true,wanted=false,suspended=false,closed=false;
    function phase(state,text=''){
@@ -167,6 +167,9 @@
      if(focus){closed=true;msg='本編を閉じました。'}
      if(state==='failed')closed=true;
      if(wanted&&!closed&&!disposed&&(document.hidden||!onscreen||blocked()))suspended=true;
+     // Only keep a verified immutable Blob across a brief off-screen pause
+     // of this very mount. Drop it on error, identity change or destruction.
+     resumeBlob=suspended&&valid()&&!closed&&session?.ready&&session.current?session.blob:null;
      auto=false;const s=session;session=null;serial++;release();pending=false;deferred=previous=null;
      if(s){
        clearTimeout(s.timer);clearInterval(s.pulse);s.device?.close();s.frame.remove();
@@ -189,7 +192,7 @@
      if(!valid()||blocked()||document.hidden){stop();return}
      const frame=el('iframe','tn-slot-frame');
      frame.title='大阪腐種　停車中のスロット';frame.referrerPolicy='no-referrer';frame.inert=true;
-     const s=session={frame,last:Date.now(),ready:false};
+     const s=session={frame,blob,current:previous!==blob,last:Date.now(),ready:false,badFit:0};
      pending=false;setup.hidden=true;controls();status('ゲームを起動しています…');
      if(!auto&&!options.phase)shell.scrollIntoView({block:'nearest'});
      function fail(){
@@ -197,7 +200,7 @@
      }
      function announce(){
        status([previous===blob?'保存済みの旧版でプレイ中です。':'',temporary?'一時利用中 · 次回は再読み込みします':'',
-         s.volatile?'進み具合はこのページを閉じると消えます。':''].filter(Boolean).join(' '))
+         s.volatile?'進み具合はこのページを閉じると消えます。':'',s.volatile||temporary?'':s.check||''].filter(Boolean).join(' '))
      }
      function receive(m){
        if(session!==s)return;
@@ -212,6 +215,13 @@
        }
        if(m.kind!=='draw'||!Number.isInteger(m.room)||m.room<0||m.room>4)return;
        s.last=Date.now();
+       if(m.room!==0||shell.classList.contains('tn-slot-wide'))s.badFit=0;
+       else if(m.classic){
+         if(m.fits)s.badFit=0;
+         else if(!s.badFit)s.badFit=s.last;
+         const next=m.readyFaces===6&&m.fits?'040版の原画　6人分を読み込みました':s.badFit&&s.last-s.badFit>=2000?'画面の一部が枠からはみ出しています。':m.fits?'':s.check;
+         if(next!==s.check){s.check=next;announce()}
+       }
        if(!s.ready){
          s.ready=true;clearTimeout(s.timer);
          stage.querySelector('canvas')?.setAttribute('aria-hidden','true');
@@ -261,7 +271,7 @@
      // Use the signed origin and the specific child window only.
      if(!waiting||pending||!popup||!valid()||blocked()||setup.hidden)return;
      waiting=false;connected=true;watchTransfer();
-     post('hello',{edition});
+     post('hello',{edition,cast:'040',reuse:!!previous&&previous.size===data.reusableSize});
      status('大阪腐種を読み込んでいます…')
    }
    function watchTransfer(){
@@ -315,6 +325,10 @@
      let marked=false;
      try{marked=w.localStorage.getItem(marker)===edition}catch{}
      try{
+       if(resumeBlob){
+         const blob=resumeBlob;resumeBlob=null;
+         return playWhenVisible(blob)
+       }
        const blob=temporary||await data.storage(pack,'read');
        if(token!==serial)return;
        if(blob){
@@ -349,7 +363,7 @@
      if(marked&&!previous)try{w.localStorage.removeItem(marker)}catch{}
      if(setup.hidden)connect()
    }
-   async function add(blob,from){
+   async function add(blob,from,patch=false){
      if(!valid()||blocked()||pending||session||setup.hidden)return;
      const token=++serial;
      pending=true;controls();
@@ -361,6 +375,14 @@
        try{await data.storage(pack,'write',blob);temporary=null}
        catch{if(!valid()||token!==serial)return;temporary=blob}
        if(!valid()||token!==serial)return;
+       // Replacing a file can invalidate the OPFS snapshot underlying a patch.
+       // Reopen and verify the committed file before creating frame Blob URLs.
+       if(patch&&!temporary){
+         const committed=await data.storage(pack,'read');
+         await data.verify(committed);
+         if(!valid()||blocked()||token!==serial)return;
+         blob=committed
+       }
        volatileGame=temporary?{key,blob:temporary}:null;
        if(!temporary)try{w.localStorage.setItem(marker,edition)}catch{}
        previous=null;
@@ -398,7 +420,15 @@
        if(fallback())return;
        release(false);
        status(e.data.signIn?'本編の本人認証を確認できませんでした。':'本編の通信が途切れました。','failed')
-     }else if(kind==='pack'&&blob instanceof Blob)add(blob,popup)
+     }else if(kind==='pack'&&blob instanceof Blob){
+       if(e.data.delta!==true)return add(blob,popup);
+       if(!previous||previous.size!==data.reusableSize||blob.size!==data.deltaSize){
+         if(!fallback()){release(false);status('本編の更新データを確認できませんでした。','failed')}
+         return
+       }
+       // Only the full reassembled release can pass verification or be saved.
+       return add(new Blob([blob,previous]),popup,true)
+     }
    }
    install.onclick=()=>{
      if(!valid()||blocked()||pending||setup.hidden||session)return;

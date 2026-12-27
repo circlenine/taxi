@@ -16,9 +16,11 @@ const pieces = ['abcd', 'ef'], sample = new Blob(pieces);
 const hashes = pieces.map(s => createHash('sha256').update(s).digest('hex'));
 const priorPieces=['wxyz','zyxw','x'],prior=new Blob(priorPieces);
 const priorHashes=priorPieces.map(s=>createHash('sha256').update(s).digest('hex'));
-const older=['older release 44','edition 45'];
+const older=['older release 44','edition 45','ef'];
 const oldPins=older.map(value=>({size:Buffer.byteLength(value),parts:Array.from({length:Math.ceil(value.length/4)},(_,i)=>createHash('sha256').update(value.slice(i*4,i*4+4)).digest('hex'))}));
 const dataScript = source('slot-data.js')
+  .replace(/const reusableSize=\d+;/,'const reusableSize=2;')
+  .replace(/const deltaSize=\d+;/,'const deltaSize=4;')
   .replace(/const olderBuilds=\[[^;]+;/,'const olderBuilds='+JSON.stringify(oldPins)+';')
   .replace(/const legacySize=\d+;/,'const legacySize='+prior.size+';')
   .replace(/const legacyParts=\[[^\]]+\];/,'const legacyParts='+JSON.stringify(priorHashes)+';')
@@ -192,7 +194,7 @@ test('only the active installer window, exact origin and tag can transfer a file
   h.message({kind:'pack', blob:{size:sample.size}}); h.message({kind:'pack', blob:null});
   assert.deepEqual(h.calls, ['stopCar','get:'+key+'/installed','read']); assert.deepEqual(h.outgoing, []);
   h.message({kind:'ready'});
-  assert.deepEqual(h.outgoing, [[{tag,kind:'hello',edition:'046'},sender.origin]]);
+  assert.deepEqual(h.outgoing, [[{tag,kind:'hello',edition:'046',cast:'040',reuse:false},sender.origin]]);
   for (const blob of [new Blob(),new Blob(['abcdefg']),new Blob(['abcde!'])]) {
     h.message({kind:'pack',blob}); await h.settle();
     assert.deepEqual(h.outgoing.at(-1), [{tag,kind:'error'},sender.origin]);
@@ -698,4 +700,37 @@ test('authenticated update either boots the current build or resumes verified lo
   const fresh=mount();await fresh.control.autostart();
   fresh.message({kind:'ready'});fresh.message({kind:'pack',blob:prior});await fresh.settle();
   assert.equal(fresh.ports.length,0);assert(!fresh.calls.includes('write'));fresh.control.destroy()
+});
+
+test('same-page art patch needs a verified base and a verified combined release',async()=>{
+ for(const [before,prefix,success] of [['ef','abcd',true],['ef','xxxx',false],['ef','abc',false],['gh','abcd',false]]){
+   const h=mount(new Blob([before]));
+   await h.control.autostart();h.message({kind:'ready'});
+   assert.equal(h.outgoing[0][0].reuse,before==='ef');
+   h.message({kind:'pack',blob:new Blob([prefix]),delta:true});
+   await h.settle();await h.settle();
+   assert.equal(h.calls.includes('write'),success);
+   assert.equal(h.ports.length,before==='ef'?1:0);
+   if(h.ports.length){
+     h.find('iframe').emit('load');await h.ports[0].receive({kind:'init'});
+     const boot=h.ports[0].sent.find(m=>m.kind==='boot');
+     assert.equal(await boot.blob.text(),success?'abcdef':before)
+   }
+   h.control.destroy()
+ }
+});
+
+test('only stable layout and decoded art report readiness, and scroll reuses verified bytes',async()=>{
+ const h=mount(sample);
+ await h.control.autostart();
+ h.find('iframe').emit('load');await h.ports[0].receive({kind:'init'});
+ const draw=(readyFaces,fits,room=0)=>h.ports[0].receive({kind:'draw',room,classic:true,readyFaces,fits});
+ await draw(4,true);assert.doesNotMatch(h.phases.at(-1)[1],/6人/);
+ await draw(6,true);assert.match(h.phases.at(-1)[1],/6人/);
+ await draw(6,false,1);await draw(6,false);await draw(6,true);
+ assert(!h.phases.some(([,label])=>label?.includes('はみ出し')));
+ h.control.offscreen();assert(!h.find('iframe'));
+ await h.control.autostart();assert.equal(h.ports.length,2);
+ assert.equal(h.calls.filter(x=>x==='read').length,1);
+ h.control.destroy()
 });

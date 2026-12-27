@@ -11,6 +11,8 @@
   box-sizing:border-box;
   overflow:hidden;
   overflow-anchor:none;
+  -webkit-text-size-adjust:100%;
+  text-size-adjust:100%;
 }
 #tnRace .np,#tnRace .tnrx,#tnRace .np-locked {
   box-sizing:border-box;
@@ -18,9 +20,10 @@
   inset:0;
   width:100%;
   height:100%;
-  max-width:none;
-  margin:0;
+  max-width:440px;
+  margin:0 auto;
   min-height:0;
+  min-width:0;
 }
 #tnRace .np {
   display:grid;
@@ -32,9 +35,16 @@
   width:100%;
   min-height:0;
   aspect-ratio:auto;
+  container:tn-cinema / size;
 }
+/* The right-hand portrait is part of the picture. Crop the empty backdrop
+   on narrow screens and retain the full film when the phone is sideways. */
 #tnRace .np .np-film{
   object-fit:cover;
+}
+#tnRace .np .np-film.np-portrait{object-position:right center}
+@container tn-cinema (min-aspect-ratio:3/1){
+  #tnRace .np .np-film{object-fit:contain}
 }
 #tnRace .np .np-deck,#tnRace .np.rainbow .np-deck,#tnRace .np.finale .np-deck{
   height:100%;min-height:0;box-sizing:border-box;border-block-width:3px;
@@ -56,14 +66,18 @@
 #tnRace .np .np-guide{
   position:absolute;inset:0 0 calc(var(--tn-cab-dock) + var(--tn-cab-note));z-index:7;
   overflow:auto;overscroll-behavior:contain;
+  touch-action:pan-y pinch-zoom;
+  scroll-padding-block:8px;
   box-sizing:border-box;
 }
 #tnRace .np .np-line{box-sizing:border-box;white-space:normal;align-items:end;line-height:1.22}
 #tnRace .np .np-line b{flex:none;max-width:30%}
 #tnRace .np .np-line span{min-width:0;overflow-wrap:anywhere}
 #tnRace .np-locked{display:grid;place-items:center;padding:12px}
-#tnRace .tnrx.tn-slot-host{
+#tnRace .tnrx.tn-slot-host,
+body[data-hand=l] #tnRace .tnrx.tn-slot-host{
   display:grid;
+  height:100%;
   grid-template-columns:minmax(0,1fr);
   grid-template-rows:minmax(0,1fr) var(--tn-cab-dock) var(--tn-cab-note);
   grid-auto-flow:row;
@@ -75,10 +89,12 @@
   grid-area:1/1;
   height:100%;
   min-height:0;
+  min-width:0;
   width:100%;
 }
-#tnRace .tnrx .tn-slot-frame{width:100%;max-width:none;height:100%}
+#tnRace .tnrx .tn-slot-frame{width:100%;max-width:560px;height:100%}
 #tnRace .tnrx.tn-slot-host .tnrx-toolbar,
+body[data-hand=l] #tnRace .tnrx.tn-slot-host .tnrx-toolbar,
 #tnRace .tnrx.tn-slot-host.tnrx .tnrx-toolbar:not(.tn-slot-nav){
   grid-area:2/1;grid-template-rows:1fr;align-self:stretch;
   margin:0;max-width:none;height:100%;box-sizing:border-box;
@@ -98,8 +114,20 @@
 #tnRace .tnrx[data-room="4"] .tn-wind-controls span{width:auto;flex:1;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;align-self:center;font-size:10px}
 #tnRace .tnrx .tn-slot-setup{position:absolute;inset:auto 0 var(--tn-cab-note);z-index:8}
 #tnRace .tn-wait {visibility:hidden}
-@media (min-width:560px) and (max-height:540px){
-  #tnRace{--tn-cab-height:clamp(245px,60vh,305px)}
+/* Keep the LCD near its authored 3:1 field. A wide phone previously
+   had a 560 x 80 viewport, cropping the title and the last subtitle. */
+@media (min-width:480px) and (orientation:landscape){
+  #tnRace{--tn-cab-height:335px}
+  #tnRace .np,#tnRace .tnrx,#tnRace .np-locked{max-width:384px}
+  #tnRace .np{grid-template-rows:minmax(0,1fr) 58px var(--tn-cab-dock) var(--tn-cab-note)}
+}
+@container tn-cinema (max-height:152px){
+  #tnRace .np .np-copy{top:5%}
+  #tnRace .np h2{font-size:clamp(20px,19cqh,26px)}
+  #tnRace .np .np-chapter,#tnRace .np .np-where{margin-top:1px;font-size:clamp(10px,9cqh,13px)}
+  #tnRace .np .np-line{padding-block:4px;font-size:clamp(10px,10cqh,14px)}
+  #tnRace .np .np-flash:not(.rush){font-size:clamp(15px,18cqh,23px)}
+  #tnRace .np .np-flash.rush{font-size:clamp(14px,15cqh,20px)}
 }
 
 #tnRace .tnrx.tn-slot-host:not(.tn-slot-active){height:100%;display:grid}

@@ -10,7 +10,7 @@ function mount(root){
  const screen=root.querySelector('.np-film'),c=screen.getContext('2d');
  if(!c)return;
  const cache=new Map();
- let alive=true,playing=false,t=0,b=0,prev=-1,video,selected,at=0,phase='',seen=false;
+ let alive=true,playing=false,t=0,b=0,prev=-1,video,selected,at=0,phase='',seen=false,closeup=false;
  const still=w.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
  const bitmap=key=>{
    if(!cache.has(key)){
@@ -19,13 +19,13 @@ function mount(root){
      im.src='film/'+key+'.webp'
    }
    const im=cache.get(key);
-   return im.naturalWidth>0?im:null
+   return im.naturalWidth>0&&im.naturalHeight>0?im:null
  };
  function face(ctx,im,n,x,y,size){
    const s=im.naturalWidth/3;
    ctx.drawImage(im,n%3*s,Math.floor(n/3)*s,s,s,x,y,size,size)
  }
- const art={TNReelFoil:w.TNReelFoil,Cast39:{
+ const art={TNReelFoil:w.TNReelFoil,onReelArtReady(){if(alive)art.TNReels.legend(root)},Cast39:{
    available:()=>!root.classList.contains('np-pending')&&!!bitmap('crew'),warm:()=>{if(!root.classList.contains('np-pending'))bitmap('crew')},
    draw(ctx,id,x,y){face(ctx,bitmap('crew'),cast.indexOf(id),x-52,y-46,103)}
  }};
@@ -68,14 +68,20 @@ function mount(root){
  }
  function paint(){
    if(!alive||prev<0)return;
+   const award=phase==='bonus'||phase==='finale';
+   const cut=award?Math.max(0,Math.floor((b-10.8)/3.6))%12:0;
+   const faceIndex=award?(cut%2&&phase==='bonus'?order[(cut-1)/2]:-1):selected;
+   if(closeup!==(faceIndex>=0)){
+     closeup=faceIndex>=0;
+     screen.classList.toggle('np-portrait',closeup)
+   }
    c.clearRect(0,0,960,320);
    const time=still?0:t;
-   if(phase==='bonus'||phase==='finale'){
+   if(award){
      if(b<10.8&&phase==='bonus'&&vault())return;
-     const i=Math.max(0,Math.floor((b-10.8)/3.6))%12;
-     take(i===10?'vk0':parts[i%6],time);
+     take(cut===10?'vk0':parts[cut%6],time);
      w.TNFilmFX.draw(c,960,320,time,at,phase,b);
-     if(i%2&&phase==='bonus')portrait(order[(i-1)/2]);
+     if(faceIndex>=0)portrait(faceIndex);
      return
    }
    if(at>=24){
@@ -91,7 +97,8 @@ function mount(root){
  return {
    refresh(){art.TNReels.legend(root);paint()},
    frame(chapter,who,status,dt,remaining){
-     if(chapter!==prev){t=0;prev=at=chapter;selected=names.indexOf(who)}
+     if(chapter!==prev){t=0;prev=at=chapter}
+     selected=names.indexOf(who);
      if(phase!==status&&status==='bonus'){
        b=remaining===30?0:1.6+(30-remaining)*1.84;seen=false;
        if(video)video.currentTime=0
@@ -100,7 +107,12 @@ function mount(root){
      syncMovie();paint()
    },
    run(value){playing=value;if(!value)seen=false;syncMovie()},
-   destroy(){alive=false;playing=false;syncMovie();if(video){video.removeAttribute('src');video.load()}cache.clear()}
+   destroy(){
+     alive=false;playing=false;syncMovie();
+     if(video){video.removeAttribute('src');video.load()}
+     for(const im of cache.values())im.onload=null;
+     cache.clear()
+   }
  }
 }
 w.TNFilm=Object.freeze({mount});

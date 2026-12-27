@@ -4,7 +4,10 @@ window.TNReelArt=function reelArt(root){
 const TAU=Math.PI*2,ink='#100d1b',gold=['#fff4b0','#ffb627','#8d3b01','#ffe367','#fff9d2','#e38807','#723202'],steel=['#eeeefa','#aebed7','#4e5d7a','#f7feff','#8090ad','#333d58','#c4d6ec'];
 let sprites=[],casePlate=null,glass=null,cacheKey='';
 const foilImage=typeof Image!=='undefined'&&root.TNReelFoil?new Image():null;
-if(foilImage)foilImage.src=root.TNReelFoil;
+if(foilImage){
+ foilImage.onload=()=>root.onReelArtReady?.();
+ foilImage.src=root.TNReelFoil
+}
 function surface(ctx,w,h){
  let c;
  if(typeof document!=='undefined'&&document.createElement){
@@ -198,7 +201,7 @@ function plate(c,n,portrait,renderFoil){
 }
 function icon(ctx,mode,n){
  const cached=sprites[n],cast=root.Cast39,id=marks[n].id;
- const portrait=!!cast?.available(id),foil=!!foilImage?.naturalWidth;
+ const portrait=!!cast?.available(id),foil=!!(foilImage?.naturalWidth&&foilImage.naturalHeight);
  if(cached&&cached.portrait===portrait&&cached.foil===foil)return cached;
  if(!portrait)cast?.warm(id);
  const w=464,h=192,normal=surface(ctx,w,h),c=normal.getContext('2d');
@@ -214,9 +217,13 @@ function icon(ctx,mode,n){
  raster(fast);
  return sprites[n]=Object.assign([normal,fast],{portrait,foil})
 }
-// Paytable previews share the very same raster as a stopped reel. A first
-// visit can race image decode, so upgrade the previews while the dialog is open.
+// Strip and paytable share each exact stopped raster. Public assets signal
+// readiness on load. Only the local edition needs a bounded retry loop.
+const drawn=new WeakMap(),retries=new WeakMap();
 function legend(container){
+ if(retries.has(container)){
+  clearTimeout(retries.get(container));retries.delete(container)
+ }
  const cells=Array.from(container.querySelectorAll('canvas[data-reel]'));
  let remaining=48;
  function update(){
@@ -226,11 +233,15 @@ function legend(container){
    const c=node.getContext('2d'),n=Number(node.dataset.reel);
    if(!c||!marks[n])continue;
    const sprite=icon(c,'night',n);
-   c.clearRect(0,0,node.width,node.height);
-   c.drawImage(sprite[0],0,0,node.width,node.height);
+   if(drawn.get(node)!==sprite[0]){
+    c.clearRect(0,0,node.width,node.height);
+    c.drawImage(sprite[0],0,0,node.width,node.height);
+    drawn.set(node,sprite[0])
+   }
    if(!sprite.portrait||(foilImage&&!sprite.foil))loading=true
   }
-  if(loading&&remaining-- > 0)setTimeout(update,160)
+  if(loading&&!root.onReelArtReady&&remaining-- > 0)retries.set(container,setTimeout(update,160));
+  else retries.delete(container)
  }
  update()
 }

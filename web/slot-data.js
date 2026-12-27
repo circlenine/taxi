@@ -3,11 +3,13 @@
 ((w)=>{
  'use strict';
  const version='046';
- const size=105722560;
- const parts=["c95e4932f292823e69933c2116c0af1938cf7d0c6b7ac9bcaf2836650f795e5a", "be872c81c28e545ce02477cb9c515f8d2f2659713102925d6f95fcbafff88fa2", "d97dce156836965ed74f5c1351eb96b497527fa4f2317a060ca18e4abded7eb8", "69ee0f2a7f4a0bfd7d288039797fd2af6d2f737b1eace5f5370c4ec8335a25d5", "8028f35fb62a1262113e400a75cca8c3c4f7905c791296d39a546c55eb9bfe7b", "b4a9e67d3e83aa79eee19a589569c650d674d3aef20b2fed534a0e2b0bc04e30", "118628641a1629e00b235eed68a1f5b8db0c9996c6c8f6d18c86e5b7506acac6"];
+ const reusableSize=105722560;
+ const deltaSize=2700112;
+ const size=108422672;
+ const parts=["e8f9d5d503e9898b8a56dd2c19c7a06903c1b1747047a6e47965afd33880ab26","4bd443f6c7b33e8cac88a512ff532b631010b8eea7703a217f9566c94f2dfb6b","eabe514fb9a4a20cc248cfd5e3f20cf05fa5d4439dd92d92737bd576d4a9dc74","3b8f441377a9ab78f610aa4a0a967e95fa8dec82acde73721c10f7e0ccec7c6b","743fc949c43c77fbdd631f72911507b98f33193ee262ba4a1c6ce473b3ec7e67","aa5c66831b9f8fa65845b3dc5a6b91082522e6227f1dc3f2ce111680fa78580a","bc41a45040d920cad1434192ac725d74ab59737c56da7312dcdf187a482adb9c"];
  const legacySize=105694801;
  const legacyParts=["f217ed5f470c50313dccf482ccf27a872df391d14b6c25480c8e4a6fa1848ece","98c8920633846214f731e69f08059b3c884cb9b7ec1fb03a4969fb191c17f41a","96f135ce9ea51fba34b4f659a338ad41786377e7be4fd8e3ef98341f81018a6d","36f04919ce44b324ac198d4ecb947f0d2c9aa957c887d08425330e159c99e0e0","ef0cd4922613632234ae28ea5ad0038719ddde60da8337d358b05ea415ad94de","c30628b3017d46cfdef1e41a4561afbe225f56285653fa12242de438ab466af2","ff4d3ec02dc3d3d399bbe2abe76121692632bbe91e5fb13f28439241936d4c73"];
- const olderBuilds=[{"size":105311658,"parts":["598e3fbed5d789e185878ef2d6f77e3b7a2652271b50c9a7e6d5663b10a8d8a8","1f9c9f57d90a4d31ab6dabb8e03b3ef0cff798d4ed322e74aab2d7b1d83ddd78","4adc1b36e3b642ce5609d67cc7c137b0235ebe1395c901e85fa476ced27a243f","33d289f9a2b3bf676203b52c7165aedec7fe6e1a4ada8ba383acdb055377aee2","e7acd4fc176b6b963d115ba436123edd81b389b1e829eafef5e45c4cd47fd3c6","e7fc42d3979802befb3d79d96df69e7838f71785152e9b08ed79420a072bf391","e83aeb7eca453fd6cd162622c9bd28026e4dcf73ddcafcb4e67110d6fbd00ae0"]},{"size":105269713,"parts":["d0bfa8fc42bfc8602d2cb101efe8868c8f7ff343e5b6756203a5ac42d2fa670d","7e2abbec70026586853106835ec7f6cd2670a0896b5d91181a5f7a0c3483382d","c733d5dee6d27b871466483a3349c632d74421c968a997549b70780efca75767","a5f4117f971c11b41cdc849d429957fc793cdc31b06275eb01a0a86429ae3871","1dade653492e31092a5bef038ce7b6a0bc1295775a3f4e6a30995b788bc6bf7f","f647547bf396d79cd7852c5836c1ff9c68cfa4e8ea03baf52afe992d3cdf1838","6f10f8e974b720a6dd4f151bc639f7470ea1639ef0df9a015e5977284aa6c8a4"]}];
+ const olderBuilds=[{"size":105722560,"parts":["c95e4932f292823e69933c2116c0af1938cf7d0c6b7ac9bcaf2836650f795e5a","be872c81c28e545ce02477cb9c515f8d2f2659713102925d6f95fcbafff88fa2","d97dce156836965ed74f5c1351eb96b497527fa4f2317a060ca18e4abded7eb8","69ee0f2a7f4a0bfd7d288039797fd2af6d2f737b1eace5f5370c4ec8335a25d5","8028f35fb62a1262113e400a75cca8c3c4f7905c791296d39a546c55eb9bfe7b","b4a9e67d3e83aa79eee19a589569c650d674d3aef20b2fed534a0e2b0bc04e30","118628641a1629e00b235eed68a1f5b8db0c9996c6c8f6d18c86e5b7506acac6"]},{"size":105311658,"parts":["598e3fbed5d789e185878ef2d6f77e3b7a2652271b50c9a7e6d5663b10a8d8a8","1f9c9f57d90a4d31ab6dabb8e03b3ef0cff798d4ed322e74aab2d7b1d83ddd78","4adc1b36e3b642ce5609d67cc7c137b0235ebe1395c901e85fa476ced27a243f","33d289f9a2b3bf676203b52c7165aedec7fe6e1a4ada8ba383acdb055377aee2","e7acd4fc176b6b963d115ba436123edd81b389b1e829eafef5e45c4cd47fd3c6","e7fc42d3979802befb3d79d96df69e7838f71785152e9b08ed79420a072bf391","e83aeb7eca453fd6cd162622c9bd28026e4dcf73ddcafcb4e67110d6fbd00ae0"]},{"size":105269713,"parts":["d0bfa8fc42bfc8602d2cb101efe8868c8f7ff343e5b6756203a5ac42d2fa670d","7e2abbec70026586853106835ec7f6cd2670a0896b5d91181a5f7a0c3483382d","c733d5dee6d27b871466483a3349c632d74421c968a997549b70780efca75767","a5f4117f971c11b41cdc849d429957fc793cdc31b06275eb01a0a86429ae3871","1dade653492e31092a5bef038ce7b6a0bc1295775a3f4e6a30995b788bc6bf7f","f647547bf396d79cd7852c5836c1ff9c68cfa4e8ea03baf52afe992d3cdf1838","6f10f8e974b720a6dd4f151bc639f7470ea1639ef0df9a015e5977284aa6c8a4"]}];
  const piece=16777216;
  const hex=bytes=>Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,'0')).join('');
  const verify=(blob,progress)=>check(blob,size,parts,progress);
@@ -135,7 +137,15 @@
      removeEventListener('message',accept);
      const port=e.ports[0],send=message=>port.postMessage(message);
      const watches=new Map(),files=new Map(),links=new Map(),queries=new Map();
-     let seq=0,started=false;
+     let seq=0,started=false,classic=false,readyFaces=0;
+     const cast='dskajp';
+     // Check the actual decoded sheets on this device. Never transmit images,
+     // location, or measurements. Keep loading bounded on low-memory phones.
+     function warmCast(){
+       if(!classic||!window.Cast39)return;
+       const id=[...cast].find(id=>!window.Cast39.available(id));
+       if(id)window.Cast39.warm(id)
+     }
      const geo={
        watchPosition(ok,fail,options){
          const id=++seq;watches.set(id,{ok,fail});send({kind:'watch',id,parking:options?.maximumAge===0});return id
@@ -155,7 +165,16 @@
      const byId=id=>document.getElementById(id);
      function report(){
        if(!started)return;
-       send({kind:'draw',room:Number(document.body.dataset.room33||0)})
+       const room=Number(document.body.dataset.room33||0);
+       if(classic&&readyFaces<6){
+         warmCast();
+         readyFaces=[...cast].filter(id=>window.Cast39?.available(id)).length
+       }
+       const fits=room===0&&['lcd','reels','miniLever'].every(id=>{
+         const r=byId(id)?.getBoundingClientRect();
+         return r?.width>0&&r.height>0&&r.top>=-1&&r.bottom<=innerHeight+1&&r.left>=-1&&r.right<=innerWidth+1
+       });
+       send({kind:'draw',room,classic,readyFaces,fits})
      }
      function connect(){
        const watch=new MutationObserver(report);
@@ -170,6 +189,7 @@
      async function boot({blob,values}){
        window.TNReelFoil=foil;
        const head=await blob.slice(0,8).arrayBuffer();
+       classic=String.fromCharCode(...new Uint8Array(head,0,4))==='TN47';
        const end=8+new DataView(head).getUint32(4,true);
        let offset=end;
        const types={webp:'image/webp',mp3:'audio/mpeg',woff:'font/woff',js:'text/javascript',html:'text/html'};
@@ -327,5 +347,5 @@
    frame.srcdoc=frameSource;
    return {send,close(){closed=true;port.close();for(const id of watchers.keys())clear(id)}}
  }
- w.TNSlotData=Object.freeze({version,storage,verify,verifyLegacy,start});
+ w.TNSlotData=Object.freeze({version,reusableSize,deltaSize,storage,verify,verifyLegacy,start});
 })(window);
