@@ -17,7 +17,8 @@ function session(initial){
   }
   const window={TNFilm:{mount:()=>({run(){},destroy(){},frame(at,who){frame={at,who}}})}};
   const document={createElement:element,addEventListener(){},removeEventListener(){}};
-  const localStorage={getItem:()=>JSON.stringify(saved),setItem(k,data){saved=JSON.parse(data)}};
+  const localStorage={getItem:k=>k.endsWith('/prologue-1')?JSON.stringify(saved):null,
+    setItem(k,data){if(k.endsWith('/prologue-1'))saved=JSON.parse(data)}};
   vm.runInNewContext(source,{window,document,localStorage,Math:Object.assign(Object.create(Math),{random:()=>.99}),
     setInterval(fn){tick=fn;return 1},clearInterval(){tick=null}});
   function open(){
@@ -27,6 +28,13 @@ function session(initial){
   }
   open();
   return {open,
+    resume(){
+      const button=nodes.get('.np-resume');
+      assert.equal(button.hidden,false);
+      assert.equal(button.textContent,'前回の30連を再開');
+      button.onclick();
+      assert.equal(button.hidden,true);
+    },
     current(){
       assert.equal(nodes.get('.np-line b').textContent,frame.who);
       assert.equal(nodes.get('.np-line span').textContent,window.TNPrologue.scenes[frame.at][2]);
@@ -63,9 +71,10 @@ for(const reload of [false,true]){
   });
 }
 
-test('legacy pair saves keep chapter, settings and bonus without spending a dialogue turn',()=>{
+test('legacy pair saves keep chapter, settings and bonus until explicit resume without spending a dialogue turn',()=>{
   const game=session({six:true,at:31,pair:2,auto:false,audio:true,pt:120,bonus:1,bonusWin:100});
   assert.deepEqual(game.current(),{at:31,who:'カイト'});
+  game.resume();
   const result=game.spin();
   assert.equal(result.pt,140);
   assert.equal(result.bonusWin,120);

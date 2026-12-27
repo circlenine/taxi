@@ -2,6 +2,7 @@
    Status and help remain within the cabinet, never resize the ledger. */
 #tnRace {
   --tn-cab-height:clamp(278px,78vw,372px);
+  --tn-cab-rail:46px;
   --tn-cab-dock:50px;
   --tn-cab-note:32px;
   height:var(--tn-cab-height);
@@ -25,12 +26,17 @@
   min-height:0;
   min-width:0;
 }
+/* The same LCD, drum window, sound rail and navigation rows as the
+   embedded player. A save, loading message or award cannot resize them. */
 #tnRace .np {
+  --tn-side:max(46px,14%);
   display:grid;
-  grid-template-rows:minmax(0,1fr) clamp(55px,15vw,88px) var(--tn-cab-dock) var(--tn-cab-note);
-  grid-template-rows:minmax(0,1fr) clamp(55px,15cqw,88px) var(--tn-cab-dock) var(--tn-cab-note);
+  grid-template-columns:var(--tn-side) repeat(4,minmax(0,1fr)) var(--tn-side);
+  grid-template-rows:minmax(0,68fr) minmax(0,32fr) var(--tn-cab-rail) var(--tn-cab-dock) var(--tn-cab-note);
+  background:linear-gradient(#16111a calc(100% - var(--tn-cab-dock) - var(--tn-cab-note)),#080f1b 0);
 }
 #tnRace .np .np-scene{
+  grid-area:1/1/2/-1;
   height:100%;
   width:100%;
   min-height:0;
@@ -45,19 +51,71 @@
 #tnRace .np .np-copy h2{font-size:clamp(14px,5cqw,22px);letter-spacing:.01em}
 #tnRace .np .np-copy .np-chapter,#tnRace .np .np-copy .np-where{margin:0;font-size:clamp(9px,2.85cqw,13px)}
 #tnRace .np .np-copy .np-where{margin-left:auto}
+@container tn-cinema (max-width:300px){
+  #tnRace .np .np-copy{gap:1.5%;padding-inline:2%}
+  #tnRace .np .np-copy .np-chapter{letter-spacing:0}
+}
 #tnRace .np .np-flash:not(.rush){top:37%;right:4%}
-#tnRace .np .np-flash.rush{left:0;right:0;top:auto;bottom:0;max-width:100%;width:100%;white-space:pre-line;font-size:clamp(13px,4.5cqw,20px);padding:1.5% 0;line-height:1.15;background:linear-gradient(0deg,#100617f0,transparent);border:0}
+#tnRace .np .np-flash.rush{
+  left:0;right:0;top:auto;bottom:0;max-width:100%;width:100%;
+  white-space:pre-line;font-size:clamp(13px,12cqh,18px);padding:2% 0 1%;
+  line-height:1.15;background:linear-gradient(0deg,#100617f0,#100617a3 62%,transparent);
+  border:0;transform-origin:center bottom;
+}
 #tnRace .np .np-line{background:linear-gradient(transparent,#05030cf0);text-shadow:0 1px 3px black,1px 1px 4px black}
-@container tn-cinema (min-aspect-ratio:3/1){
-  #tnRace .np .np-film{object-fit:contain}
+#tnRace .np .np-deck,#tnRace .np .np-controls{display:contents}
+#tnRace .np::before{
+  content:"";grid-area:2/1/3/-1;pointer-events:none;
+  background:linear-gradient(#4e414a,#1b111b 14%,#24121f 76%,#0c070d);
 }
-#tnRace .np .np-deck,#tnRace .np.rainbow .np-deck,#tnRace .np.finale .np-deck{
-  height:100%;min-height:0;box-sizing:border-box;border-block-width:3px;
+#tnRace .np::after{
+  content:"";grid-area:2/1/3/-1;pointer-events:none;
+  align-self:start;height:2px;z-index:1;
+  background:repeating-linear-gradient(90deg,#d12b4f 0 4px,#ffdaac 4px 5px,#150515 5px 6px);
 }
-#tnRace .np .np-controls{
-  height:100%;min-height:0;box-sizing:border-box;
+#tnRace .np:is(.bonus,.finale)::after{
+  background:linear-gradient(90deg,#ff426d,#ffc355,#fcfcc8,#7dffcb,#83cfff,#e285ff,#ff426d);
 }
+#tnRace .np .np-reels{
+  grid-area:2/2/3/-2;
+  min-width:0;
+  box-sizing:border-box;
+}
+#tnRace .np .np-mode,#tnRace .np .np-action{
+  margin:0 3px;padding:0;line-height:1.1;
+  font-size:clamp(12px,3.2cqw,14px);
+  border-radius:7px;
+}
+#tnRace .np .np-mode{grid-area:2/1}
+#tnRace .np .np-action{grid-area:2/-2}
+#tnRace .np .np-action:before{content:none}
+#tnRace .np .np-count{
+  grid-area:3/1/4/3;align-content:center;min-width:0;
+  border-inline-end:1px solid #56424a;
+  background:linear-gradient(#211925,#0c0810);
+  font-variant-numeric:tabular-nums;
+}
+#tnRace .np .np-count:last-child{grid-area:3/3/4/5}
+#tnRace .np .np-count strong{font-size:clamp(16px,4.7cqw,20px)}
+#tnRace .np .np-count .compact{font-size:clamp(12px,3.5cqw,16px)}
+#tnRace .np .np-sound{
+  grid-area:3/5/4/-1;margin:1px 3px;
+  color:#22131c;background:linear-gradient(#ffe7b5,#e8b779);
+  border-color:#ffc581;font-size:clamp(12px,3.6cqw,14px);
+}
+#tnRace .np .np-sound[aria-pressed=true]{
+  color:white;border-color:#ffbb9d;background:linear-gradient(#d51d48,#8c0526);
+}
+#tnRace .np .np-how,#tnRace .np .np-resume{
+  grid-area:4/1/5/-1;margin:5px;
+  font-size:clamp(12px,3.55cqw,14px);
+  background:#121f33;border-color:#34435b;color:#fff;
+}
+#tnRace .np .np-resume{grid-column:1/4;margin-right:2px;color:#ffe4a6;border-color:#b28c53;background:#3e2822}
+#tnRace .np .np-resume:not([hidden])~.np-how{grid-column:4/-1;margin-left:2px}
+#tnRace .np button:focus-visible{outline:2px solid #ffde83;outline-offset:-3px}
 #tnRace .np .np-info{
+  grid-area:5/1/6/-1;
   min-height:0;height:var(--tn-cab-note);box-sizing:border-box;
   overflow:hidden;
   font-size:11px;
@@ -124,7 +182,6 @@ body[data-hand=l] #tnRace .tnrx.tn-slot-host .tnrx-toolbar,
 @media (min-width:480px) and (orientation:landscape){
   #tnRace{--tn-cab-height:335px}
   #tnRace .np,#tnRace .tnrx,#tnRace .np-locked{max-width:384px}
-  #tnRace .np{grid-template-rows:minmax(0,1fr) 58px var(--tn-cab-dock) var(--tn-cab-note)}
 }
 @container tn-cinema (max-height:152px){
   #tnRace .np .np-copy{top:5%}
@@ -132,7 +189,6 @@ body[data-hand=l] #tnRace .tnrx.tn-slot-host .tnrx-toolbar,
   #tnRace .np .np-chapter,#tnRace .np .np-where{margin-top:1px;font-size:clamp(10px,9cqh,13px)}
   #tnRace .np .np-line{padding-block:4px;font-size:clamp(10px,10cqh,14px)}
   #tnRace .np .np-flash:not(.rush){font-size:clamp(15px,18cqh,23px)}
-  #tnRace .np .np-flash.rush{font-size:clamp(14px,15cqh,20px)}
 }
 
 #tnRace .tnrx.tn-slot-host:not(.tn-slot-active){height:100%;display:grid}

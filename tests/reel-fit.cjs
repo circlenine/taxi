@@ -52,3 +52,29 @@ test('the public strip centers every stopped badge and hides the rows on either 
   assert.match(css,/\.np \.np-reels span canvas\{[^}]*object-fit:contain/);
   assert.match(css,/\.np \.np-reels span\{[^}]*height:calc\(100% \/ 12\)/);
 });
+
+test('all six stop orders hide the pending line until the reveal and black out the entire reel window',()=>{
+  const player=source('slot-data.js');
+  const code=player.slice(player.indexOf('function fitClassic('),player.indexOf("addEventListener('message',function accept"));
+  const fit=vm.runInNewContext(code+';fitClassic');
+  const stub=fit(`(m,ctx)=>{
+    const w=300,h=70,car=false,rw=94,gutter=3,gap=4;
+    cabinet(ctx,w,h,car,rw,gutter,gap);
+    for(let j=0;j<3;j++){
+      const x=j*100,p=0;
+      ctx.save();
+      for(let k=Math.floor(p)-1;k<=1;k++)if(k===0)show(j);
+      ctx.restore()
+    }
+  }`);
+  let visible=[],fills=[],stack=0;
+  const draw=vm.runInNewContext(stub,{cabinet(){},show:j=>visible.push(j)});
+  const ctx={save(){stack++},restore(){stack--},fillRect(...args){fills.push(args)},createLinearGradient(){return {addColorStop(){}}}};
+  for(const order of ['012','021','102','120','201','210']){
+    const stopped=[...order].map(Number),last=stopped[2];
+    const render=(phase,result)=>{visible=[];fills=[];draw({count:3,stopped,phase,result},ctx);assert.equal(stack,0)};
+    render('brake',false);assert.deepEqual(visible,[0,1,2].filter(n=>n!==last));
+    render('blackout',false);assert.deepEqual(visible,[]);assert.deepEqual(fills,[[0,0,300,70]]);
+    render('result',true);assert.deepEqual(visible,[0,1,2]);
+  }
+});

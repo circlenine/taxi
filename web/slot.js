@@ -252,11 +252,18 @@
          else if(!s.badFit)s.badFit=s.last;
          const code=typeof m.billing==='string'&&/^[dskajp][1-6]$/.test(m.billing)?m.billing:'';
          const lead=code&&({d:'ダイスケ',s:'シュン',k:'カイト',a:'アナル',j:'ジンキチ',p:'ポンコツ'})[code[0]];
-         const showing=lead?'040　全員モード　'+code[1]+'/6　主役 '+lead:'040　夜明けの晩餐';
+         const team=typeof m.billing==='string'&&/^t[0-3][1-6]$/.test(m.billing)?m.billing:'';
+         const title=team&&['はぐれた兄弟','花嫁の忘れ物','最後の一杯','消えた相棒'][team[1]];
+         const showing=team?'全員モード　'+title+'　'+team[2]+'/6':lead?'040　個人編リレー　'+code[1]+'/6　主役 '+lead:'040　夜明けの晩餐';
          const next=m.readyFaces===6&&m.fits?showing:s.badFit&&s.last-s.badFit>=2000?'画面の一部が枠からはみ出しています。':m.fits?'':s.check;
          if(next!==s.check){s.check=next;announce()}
        }
        if(!s.ready){
+         if(m.classic){
+           let value=null;
+           try{value=w.localStorage.getItem(key+'/bg.story21.sound27')}catch{}
+           s.device.send({kind:'soundSync',value:value==='0'||value==='1'?value:null})
+         }
          s.ready=true;clearTimeout(s.timer);
          stage.querySelector('canvas')?.setAttribute('aria-hidden','true');
          bar.hidden=true;nav.hidden=false;frame.inert=false;

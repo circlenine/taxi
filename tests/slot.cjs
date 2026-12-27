@@ -732,9 +732,13 @@ test('only stable layout and decoded art report readiness, and scroll reuses ver
  await draw(4,true);assert.doesNotMatch(h.phases.at(-1)[1],/040　夜明けの晩餐/);
  await draw(6,true);assert.match(h.phases.at(-1)[1],/040　夜明けの晩餐/);
  const bill=billing=>h.ports[0].receive({kind:'draw',room:0,classic:true,readyFaces:6,fits:true,billing});
- await bill('p6');assert.match(h.phases.at(-1)[1],/全員モード　6\/6　主役 ポンコツ/);
- await bill('k1');assert.match(h.phases.at(-1)[1],/全員モード　1\/6　主役 カイト/);
+ await bill('t01');assert.equal(h.phases.at(-1)[1],'全員モード　はぐれた兄弟　1/6');
+ await bill('t36');assert.equal(h.phases.at(-1)[1],'全員モード　消えた相棒　6/6');
+ await bill('t37');assert.match(h.phases.at(-1)[1],/040　夜明けの晩餐/);
+ await bill('p6');assert.match(h.phases.at(-1)[1],/個人編リレー　6\/6　主役 ポンコツ/);
+ await bill('k1');assert.match(h.phases.at(-1)[1],/個人編リレー　1\/6　主役 カイト/);
  await bill('x2');assert.match(h.phases.at(-1)[1],/040　夜明けの晩餐/);
+ assert.equal(h.ports[0].sent.filter(m=>m.kind==='soundSync').length,1);
  await draw(6,false,1);await draw(6,false);await draw(6,true);
  assert(!h.phases.some(([,label])=>label?.includes('はみ出し')));
  h.control.offscreen();assert(!h.find('iframe'));

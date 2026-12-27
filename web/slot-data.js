@@ -160,7 +160,7 @@
  }
  // This function runs entirely inside the sandbox. All file references resolve
  // to frame-owned Blob URLs which the browser releases on frame removal.
- function player(art,guide,foil,layout,regulars,fitKaito,ponAccess){
+ function player(art,guide,foil,layout,regulars,fitKaito,ponAccess,ensemble,sound){
    'use strict';
    // fitStage already measures the drums on resize. Match their bitmap to
    // that rectangle even when only the reel strip, not the LCD, has resized.
@@ -172,9 +172,21 @@
          'reels.canvas.width=reelW;reels.canvas.height=reelH;')
    }
    // The verified 040 build supplies the original 376 × 218 artwork, strip
-   // positions and brakes. Adjust only their projection and the payline lamps.
+   // positions and brakes. The third brake precedes the result event.
+   // Never draw the locked symbol in that gap or during the blackout.
    function fitClassic(source){
      return source
+       .replace('cabinet(ctx,w,h,car,rw,gutter,gap);',
+         "if(m?.phase==='blackout'){ctx.save();ctx.fillStyle='#03020a';ctx.fillRect(0,0,w,h);ctx.restore();return}\n"+
+         ' cabinet(ctx,w,h,car,rw,gutter,gap);')
+       .replace('for(let k=Math.floor(p)-1;',`if(m?.count===3&&!m.result&&m.stopped?.[2]===j){
+   const shade=ctx.createLinearGradient(0,0,0,h);
+   shade.addColorStop(0,'#13101c');shade.addColorStop(.48,'#60505a');shade.addColorStop(1,'#13101c');
+   ctx.fillStyle=shade;ctx.fillRect(x,0,rw,h);
+   ctx.fillStyle='#ffe1ac';ctx.fillRect(x+rw*.12,h*.494,rw*.76,h*.012);
+   ctx.restore();continue
+ }
+ for(let k=Math.floor(p)-1;`)
        .replace('const step=h*.336;', 'const {width,height,step,edge}=window.TNReelLayout(rw,h,376/218);')
        .replace(/if\(Math\.abs\(rel\)>1\.95\)continue;[\s\S]*?(?=const sprite=icon\()/,
          'const center=h*.50+rel*step,scale=1-.036*rel*rel;\n'+
@@ -254,16 +266,19 @@
          files.set(path,blob.slice(offset,offset+size,types[path.split('.').pop()]||'application/octet-stream'));offset+=size
        }
        if(classic&&regulars&&fitKaito&&ponAccess){
+         const team=window.TNTeam57=ensemble?.();
          const six=window.TNSix=regulars();
          // The pinned package is immutable. Only adapt the small display and
          // cast modules before any blob URLs have been made for this frame.
          const names=['leads','program32','game','dispatch32','sheets','photography',
            'lead-art','audio','gold37','movie33','night23','venue27','screen23',
            'avatar33','cast39','kaito-driver','combat23','closet33','studio35',
-           'speakers35','drive33','garage33'].map(n=>n+'.js').concat('game.html');
+           'speakers35','drive33','garage33','osaka','timeline','prologue32'].map(n=>n+'.js').concat('game.html');
          await Promise.all(names.map(async name=>{
            const original=files.get(name),source=await original.text();
-           const fixed=six.prepare(ponAccess(fitKaito(source,name),name),name);
+           let fixed=six.prepare(ponAccess(fitKaito(source,name),name),name);
+           if(team)fixed=team.prepare(fixed,name);
+           if(sound)fixed=sound(fixed,name);
            if(fixed!==source)files.set(name,new Blob([fixed],{type:original.type}))
          }))
        }
@@ -283,7 +298,9 @@
          'html,body{max-width:100%;overflow-x:hidden}'+
          'body.mini main,body.mini #rooms33,body.mini #game{width:100%;max-width:100%;min-width:0}'+
          'body.mini #machine{grid-template-columns:minmax(46px,14%) minmax(0,1fr) minmax(46px,14%)}'+
-         (classic?'':'body.mini #visual{grid-template-rows:minmax(0,63fr) minmax(0,37fr)}')+
+         (classic?'body.mini:not(.inRoom33):not(.expanded) #game:not([hidden]){display:block!important}'+
+          'body.mini:not(.inRoom33):not(.expanded) #game .deck{display:none!important}'+
+          'body.mini:not(.inRoom33):not(.expanded) #visual{height:calc(100dvh - 46px);grid-template-rows:minmax(0,68fr) minmax(0,32fr)}':'body.mini #visual{grid-template-rows:minmax(0,63fr) minmax(0,37fr)}')+
          'body.mini #miniMode,body.mini #miniLever{margin:0 3px;font-size:12px}'+
          'body.mini #crew33{grid-auto-columns:minmax(0,1fr);gap:2px}'+
          'body.mini #crew33 button{font-size:clamp(9px,2.7vw,12px);min-width:0}'+
@@ -324,6 +341,7 @@
          else save?.click()
        }
        if(m.kind==='view'&&started&&[0,1,2,3,4].includes(m.room))byId('modes33').children[m.room]?.click();
+       if(m.kind==='soundSync'&&classic&&started)window.TNPlayback57?.(m.value);
        if(m.kind==='ping')report();
        if(m.kind==='zoom'&&started){
          document.body.classList.toggle('mini',!m.full);
@@ -337,7 +355,7 @@
  }
  const rules="default-src 'none'; img-src blob: data:; media-src blob:; font-src blob:; script-src 'unsafe-inline' blob:; worker-src blob:; style-src 'unsafe-inline'; connect-src blob:; form-action 'none'; base-uri 'none'; frame-src 'none'";
  const skin=w.TNReelArt&&w.TNCastGuide&&w.TNReelLayout?[w.TNReelArt.toString(),w.TNCastGuide.toString(),JSON.stringify(w.TNReelFoil||''),w.TNReelLayout.toString(),
-   ...[w.TNRegulars,w.TNFitKaito,w.TNPonAccess].map(fn=>fn?fn.toString():'null')].join(','):'';
+   ...[w.TNRegulars,w.TNFitKaito,w.TNPonAccess,w.TNEnsemble,w.TNSlotAudio].map(fn=>fn?fn.toString():'null')].join(','):'';
  const frameSource='<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="'+rules+'"><script>('+player.toString()+')('+skin+')<\/script>';
  const allowed=k=>typeof k==='string'&&/^(tn\.ng\.private\.v[69]|bg\.kaito\.head\.v1|bg\.story21\.[\w.-]{1,110})$/.test(k);
  // Keep a consistent in-memory snapshot after a storage failure. Never merge
