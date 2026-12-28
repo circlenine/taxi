@@ -344,7 +344,7 @@ test('verification opens with all six without spending, then a failed install au
   for(const [state,message] of [['loading',''],['loading','26%'],['idle','']]){
     game.message(state,message);advance(650);
     assert.equal(view('chapter').textContent,'全員モード');
-    assert(!view('line span').textContent.includes('本番に間に合う'));
+    assert(!view('line span').textContent.includes('おじいさん、泣いとる'));
     assert.equal(view('resume').hidden,true);
     assert.equal(view('count strong').textContent,'680');
     assert.equal(e.saved.length,0);
@@ -373,9 +373,9 @@ test('verification opens with all six without spending, then a failed install au
 
 test('all three openings advance on their own, offer two leads and keep a parked award intact',()=>{
   for(const [firstChapter,answers] of [
-    [12,['青い手袋','たこ焼き']],
-    [24,['楽屋口','受付に']],
-    [0,['観覧車','帆船']]
+    [12,['出身','無線を切っても']],
+    [24,['窓の曇り','赤い傘']],
+    [0,['橋を照らした','海を見ろ']]
   ]){
     for(const pick of [0,1,null]){
       const e=episode({firstChapter,auto:false,pt:680,bonus:9,bonusWin:360},undefined,'0',{},true);

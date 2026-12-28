@@ -77,7 +77,7 @@ test('first complete cast updates all 36 strip symbols and 6 previews once, with
   film.destroy();
 });
 
-test('all 36 chapters retain moving exposures and paint the current speaker from the reel sheet with reduced motion',async()=>{
+test('all 36 chapters retain moving exposures without painting static reel portraits with reduced motion',async()=>{
   const {w,root,images,screen,classes}=fixture();
   w.matchMedia=()=>({matches:true});
   const film=w.TNFilm.mount(root);
@@ -95,15 +95,14 @@ test('all 36 chapters retain moving exposures and paint the current speaker from
       const crew=layer.filter(([im])=>sheetId(im));
       const expected=[4,0,2,5,3,1][n%6];
       assert.equal(screen.dataset.cast,'kdsjpa'[expected]);
-      assert(crew.length>=2,'speaker and listener required at '+n);
-      assert.equal(sheetId(crew.at(-2)[0]),'kdsjpa'[expected]);
+      assert.equal(crew.length,0);
       frames.add([im.url,x,y].join());
     }
     assert(frames.size>=7,'scene '+n);
   }
   const before=screen.draws.length;
   film.frame(0,'','lineup',.04,0);
-  assert.equal(screen.draws.slice(before).map(([im])=>sheetId(im)).join(''),roster);
+  assert(!screen.draws.slice(before).some(([im])=>sheetId(im)));
   assert(!images.has('film/crew.webp'));
   assert(!images.has('film/cast.webp'));
   assert.equal(screen.dataset.source,'frames');

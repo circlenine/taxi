@@ -72,11 +72,33 @@ test('malformed progress resets safely, stale callbacks cannot advance a later t
 test('dispatch gives context once after a restart and the next exchange continues without an interruption',()=>{
   const open=device(JSON.stringify({cursor:4,prior:0}));
   const m=open(),first=m.next(draw);
-  assert(first.team57.intro.includes('扉'));
+  assert.equal(first.team57.intro,'同じ顔の二人が、同じ声で返事をした。');
   assert(team.scene(root,first).units[0].dub[0].at>=2);
   m.finish(first);
   assert.equal(m.next(draw).team57.intro,'');
   assert(open().next(draw).team57.intro);
+});
+test('both routes have readable timed dialogue, independent endings and no spoilers on reload',()=>{
+  const nights=['影のない客','二人のカイト','七番の扉','夜明けの運賃'];
+  const endings=nights.map(()=>new Set());
+  for(const branch of [0,1]){
+    const open=device();
+    for(let n=0;n<24;n++){
+      const m=open(),p=m.next(draw),q=p.team57,s=team.scene(root,{...p,branch});
+      assert.equal(s.name,nights[Math.floor(n/6)]);
+      assert(q.intro.length>0&&q.intro.length<=20,q.intro);
+      for(const {dub:[line],total} of s.units){
+        const words=line.caption;
+        assert(words.length>=11&&words.length<=20,words);
+        assert.equal(words.trim(),words);
+        assert(line.d>=Math.max(1.63,.54+words.length*.092),words);
+        assert(total>=line.at+line.d+.27,words);
+      }
+      if(q.at===5)endings[q.index].add(s.units.map(u=>u.dub[0].caption).join(''));
+      m.finish({...p,branch});
+    }
+  }
+  for(const pair of endings)assert.equal(pair.size,2);
 });
 test('a cold boot ignores both the solo preference and the old introduction flag',()=>{
   const src=team.prepare(`
@@ -135,4 +157,14 @@ test('the mouth shares resting registration, expressive poses and unknown origin
  assert.deepEqual(calls,[[1,1],[true,false],[1,1],[false,true],[1,513],[513,1]]);
  const other='function cut(c,art,id,index,headOnly){return index}';
  assert.equal(team.prepare(other,'cast39.js'),other);
+});
+
+test('opening the new story ignores the chapter number from the previous plot',()=>{
+ const save=new Map([['rotation32.crew57','{"cursor":19,"prior":1}']]);
+ const memory=(key,value)=>value===undefined?save.get(key):save.set(key,value);
+ const first=team.create(root,memory),p=first.next(draw);
+ assert.equal(p.team57.intro,'影のない客');
+ first.finish(p);
+ assert.equal(JSON.parse(save.get('rotation32.crew57')).cursor,19);
+ assert.equal(team.create(root,memory).next(draw).team57.at,1)
 });

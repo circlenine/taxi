@@ -152,18 +152,22 @@
    };
    // Keep art tied to this mount. Never retain a portrait on the global
    // game singleton or use one account's preview for a different account.
-   let gallery=null,castWait=null;
+   let gallery=null,castWait=null,older=null,movieReady=null;
+   const currentCast=()=>gallery&&(!data.filmSize||gallery.movie66);
    const canPreview=typeof options.useCast==='function'&&!!data.sheets;
    function acceptCast(checked,token,save=false){
-     if(!checked||gallery||token!==serial||!valid())return;
+     if(!checked||currentCast()||token!==serial||!valid())return;
+     if(data.filmSize&&!checked.cast.movie66&&paired()&&navigator.onLine!==false){
+       older=checked.cast;return
+     }
      gallery=checked.cast;
      options.useCast(gallery);
      if(save)data.localCast(key,checked.copy).catch(()=>{})
    }
    function requestCast(token){
-     if(!canPreview||gallery||!paired()||navigator.onLine===false||!valid()||document.hidden||!onscreen)return;
+     if(!canPreview||currentCast()||!paired()||navigator.onLine===false||!valid()||document.hidden||!onscreen)return;
      // On an older installation ask the signed provider only for the
-     // six sheets. An unavailable connection must not block offline play.
+     // signed movie and its wardrobe tracks. An unavailable connection must not block offline play.
      return new Promise(resolve=>{
        const child=el('iframe','tn-inline-source');
        child.hidden=true;child.title='本編のキャラクター';
@@ -180,15 +184,15 @@
          if(!valid()||serial!==token||blocked())return finish();
          if(e.data.kind==='ready'&&!sent&&e.data.edition===edition){
            sent=true;
-           child.contentWindow.postMessage({tag,kind:'cast65',edition,only:true},expected)
-         }else if(sent&&e.data.kind==='cast65'){
+           child.contentWindow.postMessage({tag,kind:'film66',edition,only:true},expected)
+         }else if(sent&&e.data.kind==='film66'){
            try{
              const got=await data.sheets(e.data.blob);
              if(castWait===finish)acceptCast(got,token,true)
            }catch{}finally{finish()}
          }
        }
-       const timer=setTimeout(finish,8000);
+       const timer=setTimeout(finish,46000);
        castWait=finish;child.onerror=finish;
        w.addEventListener('message',receive);child.src=installer;
        setup.append(child)
@@ -230,6 +234,7 @@
    }
    function release(cancel=true){
      if(cancel&&(connected||waiting))post('cancel');
+     movieReady?.finish();movieReady=null;
      clearTimeout(deadline);loader?.remove();loader=null;
      connected=waiting=false;popup=null;meter.hidden=true
    }
@@ -274,7 +279,7 @@
    function launch(blob){
      if(!valid()||blocked()||document.hidden){stop();return}
      const frame=el('iframe','tn-slot-frame');
-     frame.title='大阪腐種　停車中のスロット';frame.referrerPolicy='no-referrer';frame.inert=true;
+     frame.title='TA卍I NOTE　停車中のスロット';frame.referrerPolicy='no-referrer';frame.inert=true;
      const s=session={frame,blob,current:previous!==blob,last:Date.now(),ready:false,badFit:0};
      pending=false;setup.hidden=true;controls();status('ゲームを起動しています…');
      if(!auto&&!options.phase)shell.scrollIntoView({block:'nearest'});
@@ -323,7 +328,7 @@
        if(!!m.intro!==!!s.intro){
          s.intro=!!m.intro;
          for(const b of nav.children)if(b.dataset.room!=='car')b.disabled=s.intro;
-         if(s.intro){s.check='040　序章';announce()}
+         if(s.intro){s.check='TA卍I NOTE　序章';announce()}
        }
        if(m.intro||m.room!==0||shell.classList.contains('tn-slot-wide'))s.badFit=0;
        else if(m.classic||m.billing){
@@ -332,8 +337,8 @@
          const code=typeof m.billing==='string'&&/^[dskajp][1-6]$/.test(m.billing)?m.billing:'';
          const lead=code&&({d:'ダイスケ',s:'シュン',k:'カイト',a:'アナル',j:'ジンキチ',p:'ポンコツ'})[code[0]];
          const team=typeof m.billing==='string'&&/^t[0-3][1-6]$/.test(m.billing)?m.billing:'';
-         const title=team&&['はぐれた兄弟','花嫁の忘れ物','最後の一杯','消えた相棒'][team[1]];
-         const showing=team?'全員モード　'+title+'　'+team[2]+'/6':lead?'040　個人編リレー　'+code[1]+'/6　主役 '+lead:'040　夜明けの晩餐';
+         const title=team&&['影のない客','二人のカイト','七番の扉','夜明けの運賃'][team[1]];
+         const showing=team?'全員モード　'+title+'　'+team[2]+'/6':lead?'040　個人編リレー　'+code[1]+'/6　主役 '+lead:'TA卍I NOTE　スロット';
          const next=m.readyFaces===6&&m.fits?showing:s.badFit&&s.last-s.badFit>=2000?'画面の一部が枠からはみ出しています。':m.fits?'':s.check;
          if(next!==s.check){s.check=next;announce()}
        }
@@ -396,9 +401,15 @@
      // Use the signed origin and the specific child window only.
      if(!waiting||pending||!popup||!valid()||blocked()||setup.hidden)return;
      waiting=false;connected=true;watchTransfer();
-     if(canPreview&&!gallery)post('cast65',{edition});
+     if(canPreview&&!currentCast()){
+       let done;
+       const ready=new Promise(resolve=>{done=resolve});
+       const timeout=setTimeout(done,46000);
+       movieReady={ready,finish(){clearTimeout(timeout);done()}};
+       post('film66',{edition})
+     }
      post('hello',{edition,release:'040',reuse:!!previous&&previous.size===data.reusableSize});
-     status('大阪腐種を読み込んでいます…')
+     status('TA卍I NOTEを読み込んでいます…')
    }
    function watchTransfer(){
      clearTimeout(deadline);
@@ -441,7 +452,7 @@
      if(!valid()||blocked())return stop();
      if(!document.hidden&&onscreen)return launch(blob);
      deferred=blob;setup.hidden=false;pending=true;
-     status('読み込みが終わりました。TA卍INOTEに戻ると自動で始まります。');
+     status('読み込みが終わりました。TA卍I NOTEに戻ると自動で始まります。');
      controls()
    }
    async function start(){
@@ -454,7 +465,7 @@
      // with a current save stay in TAXINOTE, even when playing offline.
      // The verified preview belongs to this account's mount. It can finish
      // even if a missing game ends the installer and leaves the opening live.
-     const cached=canPreview&&!gallery
+     const cached=canPreview&&!currentCast()
        ?data.localCast(key).then(got=>acceptCast(got,serial)).catch(()=>{}):null;
      let marked=false;
      try{marked=w.localStorage.getItem(marker)===edition}catch{}
@@ -484,16 +495,17 @@
          if(token!==serial)return;
          if(!valid()||blocked())return stop();
          const original=await intro;
-         if(cached&&!gallery&&token===serial){
+         if(cached&&!currentCast()&&token===serial){
            let timer;
            await Promise.race([cached,new Promise(ok=>{timer=setTimeout(ok,1200)})]);
            clearTimeout(timer)
          }
          if(!valid()||token!==serial)return;
-         if(canPreview&&!gallery){
+         if(canPreview&&!currentCast()){
            await restore(key,()=>valid()&&token===serial);
            if(!valid()||token!==serial)return;
            await requestCast(token);
+           if(valid()&&token===serial&&!gallery&&older){gallery=older;options.useCast(gallery)}
            if(!valid()||token!==serial)return;
            if(blocked())return stop()
          }
@@ -541,6 +553,10 @@
          if(!valid()||blocked()||token!==serial)return;
          blob=committed
        }
+       // A delta may finish before the film on a cold device. Wait for
+       // the matching verified media before committing this screen.
+       if(movieReady&&!currentCast())await movieReady.ready;
+       if(!valid()||blocked()||token!==serial)return;
        volatileGame=temporary?{key,blob:temporary}:null;
        if(!temporary)try{w.localStorage.setItem(marker,edition)}catch{}
        previous=null;
@@ -566,12 +582,15 @@
        }
        waiting=true;handshake();return
      }
-     if(!connected||pending)return;
-     if(kind==='cast65'&&canPreview&&!gallery){
-       const token=serial;
-       data.sheets(blob).then(checked=>acceptCast(checked,token,true)).catch(()=>{});
+     if(!connected)return;
+     if(kind==='film66'&&canPreview){
+       const job=movieReady,from=popup;
+       data.sheets(blob).then(checked=>{
+         if(valid()&&popup===from&&movieReady===job&&!blocked())acceptCast(checked,serial,true)
+       }).catch(()=>{}).finally(()=>job?.finish());
        return
      }
+     if(pending)return;
      if(kind==='progress'&&Number.isInteger(value)&&value>=0&&value<=100){
        if(meter.hidden||meter.value!==value){
          watchTransfer();meter.hidden=false;meter.value=value;
@@ -663,7 +682,7 @@
      if(session)stop()
    },destroy(){
      w.removeEventListener('pageshow',restored);
-     disposed=true;gallery=null;wind?.destroy();temporary=null;gate.disconnect();stop();w.removeEventListener('message',onMessage);
+     disposed=true;gallery=older=null;wind?.destroy();temporary=null;gate.disconnect();stop();w.removeEventListener('message',onMessage);
      document.removeEventListener('visibilitychange',hidden);document.removeEventListener('keydown',escape);
      open.remove();nav.remove();note.remove();setup.remove()
    }}

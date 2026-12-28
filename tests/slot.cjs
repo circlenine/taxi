@@ -767,15 +767,15 @@ test('only stable layout and decoded art report readiness, and scroll reuses ver
  await h.control.autostart();
  h.find('iframe').emit('load');await h.ports[0].receive({kind:'init'});
  const draw=(readyFaces,fits,room=0)=>h.ports[0].receive({kind:'draw',room,classic:true,readyFaces,fits});
- await draw(4,true);assert.doesNotMatch(h.phases.at(-1)[1],/040　夜明けの晩餐/);
- await draw(6,true);assert.match(h.phases.at(-1)[1],/040　夜明けの晩餐/);
+ await draw(4,true);assert.doesNotMatch(h.phases.at(-1)[1],/TA卍I NOTE　スロット/);
+ await draw(6,true);assert.match(h.phases.at(-1)[1],/TA卍I NOTE　スロット/);
  const bill=billing=>h.ports[0].receive({kind:'draw',room:0,classic:true,readyFaces:6,fits:true,billing});
- await bill('t01');assert.equal(h.phases.at(-1)[1],'全員モード　はぐれた兄弟　1/6');
- await bill('t36');assert.equal(h.phases.at(-1)[1],'全員モード　消えた相棒　6/6');
- await bill('t37');assert.match(h.phases.at(-1)[1],/040　夜明けの晩餐/);
+ await bill('t01');assert.equal(h.phases.at(-1)[1],'全員モード　影のない客　1/6');
+ await bill('t36');assert.equal(h.phases.at(-1)[1],'全員モード　夜明けの運賃　6/6');
+ await bill('t37');assert.match(h.phases.at(-1)[1],/TA卍I NOTE　スロット/);
  await bill('p6');assert.match(h.phases.at(-1)[1],/個人編リレー　6\/6　主役 ポンコツ/);
  await bill('k1');assert.match(h.phases.at(-1)[1],/個人編リレー　1\/6　主役 カイト/);
- await bill('x2');assert.match(h.phases.at(-1)[1],/040　夜明けの晩餐/);
+ await bill('x2');assert.match(h.phases.at(-1)[1],/TA卍I NOTE　スロット/);
  assert.equal(h.ports[0].sent.filter(m=>m.kind==='soundSync').length,1);
  await draw(6,false,1);await draw(6,false);await draw(6,true);
  assert(!h.phases.some(([,label])=>label?.includes('はみ出し')));
@@ -818,7 +818,7 @@ test('040 intro can appear before cabinet initialization and keeps navigation in
  await draw(true);assert.equal(h.phases.at(-1)[0],'active');assert.match(h.phases.at(-1)[1],/序章/);
  const nav=h.find('.tn-slot-nav');
  assert.equal(nav.children[2].disabled,true);
- await draw(false);assert.equal(nav.children[2].disabled,false);assert.match(h.phases.at(-1)[1],/040　夜明けの晩餐/);
+ await draw(false);assert.equal(nav.children[2].disabled,false);assert.match(h.phases.at(-1)[1],/TA卍I NOTE　スロット/);
  h.control.destroy()
 });
 test('a login navigation can interrupt validation without losing or trusting the candidate',async()=>{
@@ -867,7 +867,7 @@ test('a paired verified save has a short launch deadline and keeps its sound pre
    const report={kind:'draw',room:0,classic:false,billing:'t01',readyFaces:6,fits:true};
    await port.receive(report);await port.receive(report);
    assert.deepEqual(port.sent.filter(m=>m.kind==='soundSync'),[{kind:'soundSync',value:'1'}]);
-   assert.equal(h.phases.at(-1)[1],'全員モード　はぐれた兄弟　1/6');
+   assert.equal(h.phases.at(-1)[1],'全員モード　影のない客　1/6');
    if(!i){h.control.offscreen();await h.control.autostart()}
  }
  assert.equal(h.popups.length,1);

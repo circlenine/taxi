@@ -46,7 +46,7 @@
  const localBuilds=()=>[{size:legacySize,parts:legacyParts},...olderBuilds];
  const verifyLegacy=blob=>{const pin=localBuilds().find(b=>b.size===blob?.size);return pin?check(blob,pin.size,pin.parts):Promise.reject(Error("未確認のゲームデータです。"))};
  async function check(blob,size,parts,progress=()=>{}){
-   if(!(blob instanceof Blob)||blob.size!==size)throw Error('大阪腐種 040 のデータを最後まで読み込めませんでした。');
+   if(!(blob instanceof Blob)||blob.size!==size)throw Error('TA卍I NOTE 040 のデータを最後まで読み込めませんでした。');
    for(let i=0;i<parts.length;i++){
      const bytes=await blob.slice(i*piece,(i+1)*piece).arrayBuffer();
      if(hex(await crypto.subtle.digest('SHA-256',bytes))!==parts[i])throw Error('ゲームデータを確認できませんでした。もう一度お試しください。');
@@ -104,12 +104,13 @@
        }
        const saved=new Blob(chunks);
        // The caller verifies both size and digest before starting a stored game.
-       return (key.endsWith('/sheets45')&&saved.size===gallerySize)||chunks.length===parts.length||localBuilds().some(b=>b.parts.length===chunks.length)?saved:null
+       return (key.endsWith('/film66')&&saved.size===filmSize)||(key.endsWith('/sheets45')&&saved.size===gallerySize)||chunks.length===parts.length||localBuilds().some(b=>b.parts.length===chunks.length)?saved:null
      }
      if(mode==='write'){
        const uid=crypto.randomUUID();
        try{
-         for(let i=0;i<parts.length;i++){
+         const total=key.endsWith('/film66')||key.endsWith('/sheets45')?1:parts.length;
+         for(let i=0;i<total;i++){
            const chunk=await blob.slice(i*piece,(i+1)*piece).arrayBuffer();
            await run([key,uid,i],'put',chunk)
          }
@@ -165,10 +166,28 @@
    ['d',42110238,510046],['s45',44482502,470680],['k45',43342906,486684],
    ['a45',41001470,537838],['j',42976306,366600],['p',43829590,652912]
  ];
+ const filmSize=14977748;
+ const filmTag='32b05e2e9f4f4469f0d7dc851458543a2a3308da3911b40eb55982ab56a48ace';
+ async function dispatch(blob){
+   const bytes=await blob.arrayBuffer();
+   if(hex(await crypto.subtle.digest('SHA-256',bytes))!==filmTag)return null;
+   const copy=new Blob([bytes]),plates={},movie66={plates},cast={movie66};
+   let start=4+new DataView(bytes).getUint32(0,true);
+   for(const [id,n] of JSON.parse(await copy.slice(4,start).text())){
+     const part=id==='film'?new Blob([new Uint8Array(bytes,start,n)],{type:'video/mp4'}):
+       copy.slice(start,start+n,'image/webp');
+     if(id==='film')movie66.clip=part;
+     else if(id.startsWith('shot-'))plates[id.slice(5)]=part;
+     else cast[id[0]]={name:'cast39/'+id+'.webp',blob:part};
+     start+=n
+   }
+   return start===copy.size?{cast,copy}:null
+ }
  const gallerySize=3024760;
  const galleryTag='c9b897f68c11636291237469c4ab010e8f2b387f01f17bbb704bfccb92e94506';
  async function sheets(blob){
    if(!(blob instanceof Blob))return null;
+   if(blob.size===filmSize)return dispatch(blob);
    if(blob.size===105269713)blob=new Blob(sheetSpec.map(([,p,n])=>blob.slice(p,p+n)));
    if(blob.size!==gallerySize)return null;
    // Detach from a file handle before checking. Replacing an OPFS file
@@ -185,13 +204,13 @@
    return {cast,copy}
  }
  async function localCast(key,blob){
-   const cache=key+'/sheets45';
+   const cache=key+(blob&&blob.size!==filmSize?'/sheets45':'/film66');
    if(blob){await indexed(cache,'write',blob);return}
-   return sheets(await indexed(cache,'read'))
+   return (await sheets(await indexed(cache,'read')))||sheets(await indexed(key+'/sheets45','read'))
  }
  // This function runs entirely inside the sandbox. All file references resolve
  // to frame-owned Blob URLs which the browser releases on frame removal.
- function player(art,guide,foil,layout,regulars,fitKaito,ponAccess,ensemble,sound,legacy59,controls,flight,jackpot){
+ function player(art,guide,foil,layout,regulars,fitKaito,ponAccess,ensemble,sound,legacy59,controls,flight,jackpot,wardrobe,cinema){
    'use strict';
    // fitStage already measures the drums on resize. Match their bitmap to
    // that rectangle even when only the reel strip, not the LCD, has resized.
@@ -325,6 +344,8 @@
      async function boot({blob,values,canRetry,portraits45}){
        reconnect=canRetry===true;
        if(foil)window.TNReelFoil=foil;
+       window.TNWear=wardrobe?.(window);
+       window.TNCut66=cinema?.(window,portraits45?.movie66,window.TNWear,()=>send({kind:'night66'}));
        const head=await blob.slice(0,8).arrayBuffer();
        classic=String.fromCharCode(...new Uint8Array(head,0,4))==='TN40';
        const end=8+new DataView(head).getUint32(4,true);
@@ -337,6 +358,7 @@
          // Keep the save, wardrobe and cut lists. Rebind accessories, the
          // driver collar and every URL alias before any image is decoded.
          for(const [id,{name,blob:sheet}] of Object.entries(portraits45)){
+           if(id==='movie66')continue;
            files.set(name,sheet);
            for(const suffix of ['','40','45','46']){
              const alias='cast39/'+id+suffix+'.webp';
@@ -360,6 +382,8 @@
            let fixed=six.prepare(ponAccess(fitKaito(source,name),name),name);
            if(team)fixed=team.prepare(fixed,name);
            if(sound)fixed=sound(fixed,name);
+           fixed=window.TNWear?.patch(fixed,name)??fixed;
+           fixed=window.TNCut66?.patch(fixed,name)??fixed;
            if(fixed!==source)files.set(name,new Blob([fixed],{type:original.type}))
          }))
        }
@@ -376,6 +400,7 @@
          const names=['game.js','screen23.js','timeline.js','osaka.js','speakers35.js',
            'audio.js','prologue32.js','game.html','actors37.js','avatar33.js','cast39.js','combat23.js',
            'curb34.js','gold37.js','kaito-driver.js','mirror36.js','photography.js','sheets.js','venue27.js'];
+         if(!five)names.push('garage33.js','studio35.js','movie33.js');
          if(five)names.push('leads.js','program32.js','lead-art.js','night23.js','closet33.js','studio35.js','drive33.js','garage33.js');
          await Promise.all(names.map(async name=>{
            const original=files.get(name);
@@ -388,6 +413,8 @@
              fixed=legacy59(fixed,name)
            }
            if(sound)fixed=sound(fixed,name);
+           fixed=window.TNWear?.patch(fixed,name)??fixed;
+           fixed=window.TNCut66?.patch(fixed,name)??fixed;
            if(fixed!==source)files.set(name,new Blob([fixed],{type:original.type}))
          }))
        }
@@ -475,6 +502,13 @@
          'body.mini #game.tnc #miniLever:not(:has(svg)):is([aria-label="リール停止"],[aria-label="演出中"],[aria-label="選択中"]):before{content:attr(aria-label);font-size:12px}'+
          'body.mini #game.tnc #miniLever[aria-label="リール停止"]{font-size:12px}'+
          '</style>';
+       // Apply the same title to saved packages, including their dialogs
+       // and old opening, before any of the script object URLs are minted.
+       if(window.TNCut66)await Promise.all([...files].map(async([name,file])=>{
+         if(!/\.(js|html)$/.test(name))return;
+         const src=await file.text(),fixed=window.TNCut66.title(src,name);
+         if(fixed!==src)files.set(name,new Blob([fixed],{type:file.type}))
+       }));
        const html=(await files.get('game.html').text()).replace(/@@([^@]+)@@/g,(_,path)=>asset(path)).replace('</head>',compactStyle+'</head>');
        const state=new Map(values);
        // The restored introduction and story have a separate playback cursor.
@@ -520,6 +554,7 @@
          else save?.click()
        }
        if(m.kind==='view'&&started&&[0,1,2,3,4].includes(m.room))byId('modes33').children[m.room]?.click();
+       if(m.kind==='night66')window.TNCut66?.supply(m.clip);
        if(m.kind==='nitro61')window.Nitro61?.supply(m.clip);
        if(m.kind==='soundSync'&&started){
          window.GameDevice44.paused=m.paused===true;
@@ -539,7 +574,7 @@
  }
  const rules="default-src 'none'; img-src blob: data:; media-src blob:; font-src blob:; script-src 'unsafe-inline' blob:; worker-src blob:; style-src 'unsafe-inline'; connect-src blob:; form-action 'none'; base-uri 'none'; frame-src 'none'";
  const skin=w.TNReelArt&&w.TNCastGuide&&w.TNReelLayout?[w.TNReelArt.toString(),w.TNCastGuide.toString(),JSON.stringify(w.TNReelFoil||''),w.TNReelLayout.toString(),
-   ...[w.TNRegulars,w.TNFitKaito,w.TNPonAccess,w.TNEnsemble,w.TNSlotAudio,w.TNLegacy59,w.TNControls,w.TNFlight61,w.TNJackpot61].map(fn=>fn?fn.toString():'null')].join(','):'';
+   ...[w.TNRegulars,w.TNFitKaito,w.TNPonAccess,w.TNEnsemble,w.TNSlotAudio,w.TNLegacy59,w.TNControls,w.TNFlight61,w.TNJackpot61,w.TNWardrobe66,w.TNCinema66].map(fn=>fn?fn.toString():'null')].join(','):'';
  const frameSource='<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="'+rules+'"><script>('+player.toString()+')('+skin+')<\/script>';
  const allowed=k=>typeof k==='string'&&/^(tn\.ng\.private\.v[69]|bg\.kaito\.head\.v1|bg\.story21\.[\w.-]{1,110})$/.test(k);
  // Keep a consistent in-memory snapshot after a storage failure. Never merge
@@ -601,6 +636,21 @@
        flying=null;clearTimeout(timer);send({kind:'nitro61',clip:verified})
      }
    }
+   let road=null;
+   async function driveFilm(){
+     if(road||closed)return;
+     const controller=road=new AbortController(),timer=setTimeout(()=>controller.abort(),24000);
+     let clip=null;
+     try{
+       const r=await fetch('film/nightshift66.mp4',{signal:controller.signal,credentials:'omit',redirect:'error'});
+       if(!r.ok||Number(r.headers.get('content-length'))>3247105)return;
+       const data=await r.blob();
+       if(data.size===3247105&&hex(await crypto.subtle.digest('SHA-256',await data.arrayBuffer()))===
+         '226b74bf82c5c55d62f9ef4442c8d2a84e3822977a09770d8b2869a4512e4a14')clip=data
+     }catch{}finally{
+       road=null;clearTimeout(timer);if(!closed)send({kind:'night66',clip})
+     }
+   }
    const prefix=key+'/';
    port.onmessage=async({data:m})=>{
      if(closed||!m)return;
@@ -618,7 +668,9 @@
        }catch{sessionOnly()}
        send({kind:'boot',blob,values:[...progress],canRetry,...(portraits45?{portraits45}:{})})
      }
+     if(begun&&m.kind==='night66')driveFilm();
      if(begun&&m.kind==='nitro61')nitro();
+     if(begun&&m.kind==='wardrobe66')w.TNWardrobe66?.(w).cache(key,m.assets);
      if(begun&&m.kind==='save'&&allowed(m.key)){
        if(m.value===null)progress.delete(m.key);
        else if(typeof m.value==='string'&&m.value.length<=1500000)progress.set(m.key,m.value);
@@ -650,7 +702,7 @@
      if(!closed)frame.contentWindow.postMessage('game-device-44','*',[channel.port2])
    },{once:true});
    frame.srcdoc=frameSource;
-   return {send,close(){closed=true;flying?.abort();port.close();for(const id of watchers.keys())clear(id)}}
+   return {send,close(){closed=true;road?.abort();flying?.abort();port.close();for(const id of watchers.keys())clear(id)}}
  }
- w.TNSlotData=Object.freeze({version,reusableSize,deltaSize,reconstruct,storage,verify,verifyLegacy,sheets,localCast,start,compact:!!(skin&&w.TNControls)});
+ w.TNSlotData=Object.freeze({version,reusableSize,deltaSize,reconstruct,storage,verify,verifyLegacy,filmSize,sheets,localCast,start,compact:!!(skin&&w.TNControls)});
 })(window);

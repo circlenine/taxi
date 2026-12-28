@@ -379,3 +379,12 @@ body[data-hand=l] #tnRace .tnrx.tn-slot-host .tnrx-toolbar,
 #tnRace .np.np-preview :is(.np-fork,.np-flash){visibility:hidden}
 #tnRace .np.np-preview .np-scene{filter:none}
 #tnRace .np.np-preview .rolling>div{animation-play-state:paused}
+
+/* Leave the unabridged brand and both labels on a single baseline. */
+#tnRace .np.np-unified:not(.np-lineup):not(.np-standby) .np-copy h2{
+  font:900 clamp(11px,3.65cqw,18px)/1.18 Georgia,"Yu Mincho",serif;
+  white-space:nowrap;letter-spacing:0;flex-shrink:0
+}
+#tnRace .np.np-unified:not(.np-standby) .np-copy :is(.np-where,.np-chapter){
+  font-size:clamp(8px,2.63cqw,13px)
+}

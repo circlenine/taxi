@@ -3,6 +3,32 @@ const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
 const source=fs.readFileSync(path.join(__dirname,'../web/prologue.js'),'utf8');
 const cast=['ダイスケ','シュン','カイト','アナル','ジンキチ','ポンコツ'];
 
+test('the three dispatches have two complete caption routes in the same six-driver rotation',()=>{
+  const window={};
+  vm.runInNewContext(source.replace(' const prizes=', ' w.routes=leads;const prizes='),{window});
+  const {scenes}=window.TNPrologue;
+  assert.equal(scenes.length,36);
+  assert.equal(window.routes.length,3);
+  for(const [i,{options,alternate}] of window.routes.entries()){
+    assert.equal(new Set(options).size,2);
+    assert.equal(alternate.length,8);
+    for(let turn=0;turn<12;turn++){
+      const [place,who,line]=scenes[12*i+turn];
+      assert.equal(who,['ポンコツ','カイト','シュン','アナル','ジンキチ','ダイスケ'][turn%6]);
+      const takes=[[place,line]];
+      if(turn>=4){
+        const other=alternate[turn-4];
+        assert.notEqual(other[1],line);
+        takes.push(other);
+      }
+      for(const [location,words] of takes){
+        assert(location.trim()&&location.length<=6,location);
+        assert.match(words,/^「[^「」]{11,18}」$/u);
+      }
+    }
+  }
+});
+
 // Read the live caption and the film call, including when returning mid-line.
 function session(initial){
   let saved=initial,episode,tick,frame;

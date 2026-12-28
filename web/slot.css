@@ -53,7 +53,7 @@ body[data-hand=l] #tnRace .tn-slot-host .tn-play-slot{order:-1}
   display:grid;place-items:center;background:radial-gradient(ellipse at center,#491329,#100812 72%);
 }
 #tnRace .tn-loading:not(.tn-slot-active) .tnrx-stage::before{
-  content:"大阪腐種";font:900 clamp(28px,9vw,48px) "Yu Mincho",serif;
+  content:"TA卍I NOTE";font:900 clamp(28px,9vw,48px) "Yu Mincho",serif;
   letter-spacing:.12em;color:#fff2d9;text-shadow:0 2px 16px #e31b56
 }
 #tnRace .tn-slot-host:not(.tn-slot-active){height:auto;display:block}

@@ -4,61 +4,73 @@
  // One team, three dispatches. Each regular speaks twice in each case.
  // Picking a lead changes the evidence and the reply, never the payout.
  const scenes=[
-   ['北新地','ポンコツ','「赤い傘のお客さん、忘れ物だ！」'],
-   ['淀屋橋','カイト','「何を忘れはったんや？」'],
-   ['公会堂前','シュン','「封筒や。『初舞台の娘へ』って」'],
-   ['公会堂前','アナル','「開演まであと５分。どこを捜す？」'],
-   ['楽屋口','ジンキチ','「楽屋口で赤い傘を見つけたぞ！」'],
-   ['楽屋口','ダイスケ','「傘だけかいな。持ち主は？」'],
-   ['公会堂前','ポンコツ','「お母さんだ！　僕の車を捜してる！」'],
-   ['楽屋口','カイト','「封筒、手渡せたか？」'],
-   ['楽屋口','シュン','「渡せたよ。楽器ケースの鍵やった！」'],
-   ['客席前','アナル','「娘さん、バイオリン持って出てきたよ」'],
-   ['公会堂前','ジンキチ','「みんな、窓を開けてみい」'],
-   ['中之島','ダイスケ','「聞こえたで。これが初舞台の一曲目か」'],
-   ['道頓堀','ポンコツ','「この写真と同じ場所に行きたいって」'],
-   ['道頓堀','カイト','「古い写真やな。撮ったんは誰？」'],
-   ['道頓堀','シュン','「お客さんのお父さん。２０年前やって」'],
-   ['道頓堀','アナル','「花火の下、何か写っとらん？」'],
-   ['大阪港','ジンキチ','「海沿いに観覧車があるぞ！」'],
-   ['天保山','ダイスケ','「天保山や。こっちに来てくれ！」'],
-   ['天保山','ポンコツ','「着いた！　角度がちょっと違うな」'],
-   ['遊歩道','カイト','「街灯と観覧車が重なる所まで行こか」'],
-   ['遊歩道','シュン','「ぴったりや！　花火、もう上がるよ」'],
-   ['遊歩道','アナル','「待って。写真の花火、白やよ」'],
-   ['遊歩道','ジンキチ','「白が来たぞ。今じゃ！」'],
-   ['帰り道','ダイスケ','「撮れたな。お父さんに見せたってや」'],
-   ['戎橋','ポンコツ','「青い手袋の迷子だ。今、交番にいるよ」'],
-   ['戎橋','カイト','「お母さんとはぐれた場所、聞けるか？」'],
-   ['日本橋','シュン','「日本橋に子どもを捜してる人がおる！」'],
-   ['道頓堀','アナル','「親子かどうか、何で確かめる？」'],
-   ['日本橋','ジンキチ','「お母さんの手に青い手袋が片方」'],
-   ['戎橋','ダイスケ','「ポンコツ、その子の手袋は？」'],
-   ['交番前','ポンコツ','「右手だけだ。左のを落としたって」'],
-   ['交番前','カイト','「ほな、そっちのは左手用か？」'],
-   ['日本橋','シュン','「左手用や！　交番に連絡したよ」'],
-   ['日本橋','アナル','「お母さんを乗せたよ。今から向かうね」'],
-   ['交番前','ジンキチ','「あの子、お母さんに飛びついたぞ！」'],
-   ['戎橋','ダイスケ','「両手ぬくなったな。手ぇつないで帰りや」']
+   ['北新地','ポンコツ','「お客さんが降りたのに、まだ誰かいる」'],
+   ['北新地','カイト','「まだドア閉めたらあかん。子供か？」'],
+   ['北新地','シュン','「座席に人の影だけ残ってる！」'],
+   ['北新地','アナル','「持ち主はどこ？　何か手がかりは？」'],
+   ['車内','ジンキチ','「窓の曇りに、影が字を書いとるぞ」'],
+   ['車内','ダイスケ','「淀屋橋や。そこで待ってるんか？」'],
+   ['淀屋橋','ポンコツ','「いた！　さっき降りたおじいさんだ」'],
+   ['淀屋橋','カイト','「あの人、街灯の下でも影がないで」'],
+   ['淀屋橋','シュン','「ドアを開けたら、影が走ってった！」'],
+   ['淀屋橋','アナル','「足元に戻ったよ。おじいさん、泣いとる」'],
+   ['淀屋橋','ジンキチ','「おい、また後ろの窓が曇っとるぞ」'],
+   ['車内','ダイスケ','「今度は『おおきに』か。律儀な影やな」'],
+   ['大阪港','ポンコツ','「無線に僕の声！　何も言ってないよ！」'],
+   ['大阪港','カイト','「今、二時ちょうどや。受信記録は？」'],
+   ['大阪港','シュン','「受信記録は二時五分。五分先や！」'],
+   ['大阪港','アナル','「『橋に近づくな』って。どうする？」'],
+   ['橋の手前','ジンキチ','「橋を照らしたぞ。あの赤いの、何じゃ？」'],
+   ['橋の手前','ダイスケ','「人の影や。持ち主はどこ行った？」'],
+   ['橋の手前','ポンコツ','「赤い影が車に向かって走ってくる！」'],
+   ['橋の手前','カイト','「ライトの前だけ避けとる。全車、点灯！」'],
+   ['橋の手前','シュン','「橋から落ちた！　海の中まで赤いよ」'],
+   ['橋の手前','アナル','「今、二時五分。あの無線の時刻やよ」'],
+   ['車内','ジンキチ','「ポンコツ、五分前のわしらに言うてやれ」'],
+   ['車内','ダイスケ','「『近づくな』……さっきと同じ声や」'],
+   ['旧車庫','ポンコツ','「点呼を取ったら、七人いたんだけど」'],
+   ['旧車庫','カイト','「今夜は六人やぞ。誰が二回答えた？」'],
+   ['無線室','シュン','「二回ともポンコツの声やったよ」'],
+   ['無線室','アナル','「声だけやと分からん。どう見分ける？」'],
+   ['無線室','ジンキチ','「出身はどこじゃ？　二人とも答えてみい」'],
+   ['無線室','ダイスケ','「一人は長野、もう一人は大阪やて」'],
+   ['旧車庫','ポンコツ','「僕は長野だよ。関西弁、練習中やで！」'],
+   ['旧車庫','カイト','「そっちが本物やな。大阪の方は誰や？」'],
+   ['七番の扉','シュン','「七番の扉の奥から、女の子の声がする」'],
+   ['七番の扉','アナル','「『鍵を開けて。影を返すから』って」'],
+   ['七番の扉','ジンキチ','「開けたぞ。おかしいのう。誰もおらん」'],
+   ['七番の扉','ダイスケ','「床、見てみい。俺らの影が七つある」']
  ];
  const leads=[
-   {options:['楽屋口へ','受付で聞く'],alternate:[
-     ['受付','「受付に伝えた。呼び出してくれるぞ」'],
-     ['公会堂前','「赤い傘の人が、こっちに走ってくる！」']
+   {options:['窓を見る','影をよく見る'],alternate:[
+     ['車内','「影の指が、赤い傘を指しとるぞ」'],
+     ['北新地','「あの傘の子やな。橋の方へ歩いてくで」'],
+     ['淀屋橋','「あの子の隣に、さっきのおじいさんが！」'],
+     ['淀屋橋','「あの子が手を振ってる。車、止めてや」'],
+     ['淀屋橋','「傘の先を、座席の影に当てたよ」'],
+     ['淀屋橋','「傘を伝って、足元に戻った！」'],
+     ['淀屋橋','「ところで、あの子の影が見えんのう」'],
+     ['淀屋橋','「ほんまや。傘の影しかあらへんで」']
    ]},
-   {options:['観覧車を見る','船を拡大'],alternate:[
-     ['大阪港','「この帆船、サンタマリア号じゃ！」'],
-     ['天保山','「乗り場は天保山や。岸壁に来て！」']
+   {options:['橋を照らす','無線を聞く'],alternate:[
+     ['大阪港','「無線の続きが入った。『海を見ろ』じゃ」'],
+     ['岸壁','「海が赤い。こっちに向かってくるで！」'],
+     ['岸壁','「水の上を、人の影が走ってくる！」'],
+     ['岸壁','「ライトを海に向けて。上がらせるな！」'],
+     ['岸壁','「潜ったよ。光が苦手なんかな」'],
+     ['岸壁','「二時五分やよ。無線を送った時刻や」'],
+     ['車内','「今度はこっちが、五分前に伝える番じゃ」'],
+     ['車内','「『橋に近づくな。海を見ろ』や。頼むで」']
    ]},
-   {options:['手袋を確認','合言葉を聞く'],alternate:[
-     ['日本橋','「迷ったら『たこ焼き』と言うそうじゃ」'],
-     ['戎橋','「その子に『たこ焼き』て言うてみて」'],
-     ['交番前','「『八つ入り！』って返してくれたよ」'],
-     ['交番前','「お母さん、その返事で合うてる？」'],
-     ['日本橋','「正解や！　交番に連絡したよ」'],
-     ['日本橋','「お母さんを乗せたよ。すぐに着くよ」'],
-     ['交番前','「会えたぞ！　二人とも泣いとる」'],
-     ['戎橋','「今度は一緒に食べよな。八つ入りで」']
+   {options:['出身を聞く','声をたどる'],alternate:[
+     ['無線室','「無線を切っても声が聞こえるぞ」'],
+     ['旧車庫','「一人は目の前や。もう一人は壁の向こう」'],
+     ['旧車庫','「僕の声で『助けて』って言ってる！」'],
+     ['七番の扉','「七番の扉や。鍵、誰か持ってるか？」'],
+     ['七番の扉','「鍵が下の隙間から出てきたよ！」'],
+     ['七番の扉','「開けたよ。なんや、赤い傘が一本だけ？」'],
+     ['七番の扉','「ポンコツ、その傘、持ち上げてみい」'],
+     ['七番の扉','「おい、傘の影だけ床に残ってるで」']
    ]}
  ];
  const prizes=[100,40,20,10,30,15];
@@ -73,13 +85,13 @@
  }
  function mount(host,{key,blocked,retry,unified=false,cancel}){
    const game=document.createElement('section');
-   game.className='np';game.setAttribute('aria-label','大阪腐種　序章　赤い傘の忘れ物');
+   game.className='np';game.setAttribute('aria-label','TA卍I NOTE　序章　後ろの忘れ物');
    const reelBadge=n=>'<canvas width="464" height="192" aria-hidden="true" data-reel="'+order[n]+'"></canvas>';
    const legend=names.map((name,i)=>'<div>'+reelBadge(i)+'<span>'+name+'</span><strong>'+prizes[i]+' pt</strong></div>').join('');
-   game.innerHTML='<div class="np-scene"><canvas class="np-film" width="960" height="416" aria-hidden="true"></canvas><div class="np-copy"><h2>大阪<span>腐</span>種</h2><div class="np-chapter">序章　赤い傘の忘れ物</div><div class="np-where"></div></div><div class="np-line"><b></b><span></span></div><div class="np-flash" hidden></div></div>'+
+   game.innerHTML='<div class="np-scene"><canvas class="np-film" width="960" height="416" aria-hidden="true"></canvas><div class="np-copy"><h2>TA<span>卍</span>I NOTE</h2><div class="np-chapter">序章　後ろの忘れ物</div><div class="np-where"></div></div><div class="np-line"><b></b><span></span></div><div class="np-flash" hidden></div></div>'+
    '<div class="np-deck"><div class="np-count"><small>序章 pt</small><strong>0</strong></div><div class="np-reels" role="img" aria-label="リール"></div><div class="np-count"><small>WIN</small><strong>0</strong></div></div>'+
    '<div class="np-controls"><button type="button" class="np-mode">自動</button><button type="button" hidden class="np-resume">前回の30連を再開</button><button type="button" class="np-sound">音量 OFF</button><button type="button" class="np-action">停止</button><button class="np-how" type="button" aria-expanded="false">遊び方・配当表</button></div>'+
-   '<div class="np-guide" hidden><b>序章の配当表</b><div class="np-rates">'+legend+'</div><b>全員モード</b><p>六人の運転手が無線で協力する、三つの短い物語です。２回転ごとに無線の相手が替わります。二つの手がかりが出たら、調べたい方をタップ。選ばなくても５秒で物語は進みます。選択で会話が変わり、抽選確率は変わりません。</p><b>遊び方</b><p>中央に同じ図柄が３つ並ぶと当たり。７が揃うと30連に突入。NEXT！は次の回転で再びリーチになります。手動では「回す」の後、左・中・右の順で止めてください。リーチ中に右を押すと、演出の後で止まります。</p><p>自動再生では、画面を開いて最初の12回転、本編の読み込み中、前回の30連が残っている間は、新しい30連に入りません。途中で閉じた30連は「前回の30連を再開」で続きから遊べます。表示されるのは残りの回転数と、その30連で獲得した合計です。</p><p>序章のポイントはこの端末のゲーム専用です。乗車記録や本編のポイントには影響しません。</p><b>大阪腐種 040 本編</b><p>本人連携が済むと、TA卍INOTEのこの枠で本編が始まります。初回は約99 MBを自動で読み込みます。本編を開けない場合も、全員モードの序章が自動で始まります。着せ替えとドライブは本編で使えます。</p></div>'+
+   '<div class="np-guide" hidden><b>序章の配当表</b><div class="np-rates">'+legend+'</div><b>全員モード</b><p>六人の運転手が無線で協力する、三つの短い物語です。２回転ごとに無線の相手が替わります。二つの手がかりが出たら、調べたい方をタップ。選ばなくても５秒で物語は進みます。選択で会話が変わり、抽選確率は変わりません。</p><b>遊び方</b><p>中央に同じ図柄が３つ並ぶと当たり。７が揃うと30連に突入。NEXT！は次の回転で再びリーチになります。手動では「回す」の後、左・中・右の順で止めてください。リーチ中に右を押すと、演出の後で止まります。</p><p>自動再生では、画面を開いて最初の12回転、本編の読み込み中、前回の30連が残っている間は、新しい30連に入りません。途中で閉じた30連は「前回の30連を再開」で続きから遊べます。表示されるのは残りの回転数と、その30連で獲得した合計です。</p><p>序章のポイントはこの端末のゲーム専用です。乗車記録や本編のポイントには影響しません。</p><b>TA卍I NOTE 040 本編</b><p>本人連携が済むと、TA卍I NOTEのこの枠で本編が始まります。初回は約99 MBを自動で読み込みます。本編を開けない場合も、全員モードの序章が自動で始まります。着せ替えとドライブは本編で使えます。</p></div>'+
    '<div class="np-info" hidden><span role="status"></span><button hidden type="button">本編を開く</button></div>';
    // The compact toolbar reuses the original actions and sound switch.
    // During verification only the group opening runs. Never spend a turn
@@ -375,13 +387,13 @@
    }
    function renderLine(){
      if(openingCast){
-       game.setAttribute('aria-label','大阪腐種　全員モード');
+       game.setAttribute('aria-label','TA卍I NOTE　全員モード');
        q('.np-line b').textContent='全員出動';
        q('.np-line span').textContent='六人の運転手が、夜の大阪を駆ける。';
        return
      }
      if(standby||ordinary){
-       game.setAttribute('aria-label','大阪腐種　全員モード');
+       game.setAttribute('aria-label','TA卍I NOTE　全員モード');
        q('.np-chapter').textContent='全員モード';
        q('.np-where').textContent='';
        q('.np-line b').textContent='';
@@ -390,10 +402,10 @@
      }
      const [where,who,words]=scenes[chapter];
      const [place,line]=(route===1&&leads[Math.floor(chapter/12)].alternate[chapter%12-4])||[where,words];
-     const title=chapter<12?'赤い傘の忘れ物':chapter<24?'父の見た花火':'青い手袋';
+     const title=chapter<12?'後ろの忘れ物':chapter<24?'五分後の無線':'七人目の声';
      game.classList.toggle('harbour',chapter>=12&&chapter<24);
      game.classList.toggle('rainy',chapter<3);
-     game.setAttribute('aria-label','大阪腐種　序章　全員モード　'+title);
+     game.setAttribute('aria-label','TA卍I NOTE　序章　全員モード　'+title);
      q('.np-chapter').textContent='全員モード　'+title;
      q('.np-where').textContent=place;
      q('.np-line b').textContent=who;q('.np-line span').textContent=line;
@@ -428,7 +440,7 @@
        source.buffer=sample;gain.gain.value=scale*.54;
        source.connect(gain).connect(bus);source.start(0,offset);return source
      },age,audio&&activeAudio&&bus&&!stall&&ac?.state==='running')
-   });
+   },key);
    function paint(dt=0){
      if(!film)return;
      const phase=bonus?'bonus':game.classList.contains('finale')?'finale':game.classList.contains('hot')?'hot':game.classList.contains('reach')?'reach':'';
@@ -844,7 +856,7 @@
      },
      show(on){
        if(on===visible||dead)return;
-       if(on){song=null;stopSong();opening=openingSpins;readAudio()}
+       if(on){film?.resumeWear?.();song=null;stopSong();opening=openingSpins;readAudio()}
        else {panel?.dismiss(false);if(preview)experience(false);parkAward()}
        visible=on;if(on)autoStart();sync()
      },
