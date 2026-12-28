@@ -30,6 +30,7 @@ async function check(engine,url,width){
    p.on('pageerror',e=>errors.push(e.message));
    await p.goto(url);
    await p.evaluate(()=>{
+     localStorage.setItem('test/prologue-1',JSON.stringify({pt:835}));
      window.demo=TNPrologue.mount(document.getElementById('tnRace'),{unified:true,key:'test',blocked:()=>false});
      demo.show(true);demo.message('idle','本編未連携');
      window.heights=new Set();
@@ -44,6 +45,28 @@ async function check(engine,url,width){
    const more=p.locator('.tnc-more'),button=p.locator('.np-action');
    assert.equal(await p.locator('.tnc-bar button:visible').count(),3);
    assert.equal(await p.locator('video').count(),0);
+   assert.equal(await p.locator('.np-reels > canvas:visible').count(),1);
+   const measures=await p.evaluate(()=>{
+     const [pt,win]=document.querySelectorAll('.np-count');
+     // Mirror the installed player's meter markup without importing a
+     // portrait sheet or requiring a signed-in player for this test.
+     const frame=document.createElement('section');
+     frame.id='game';frame.className='tnc';
+     frame.style.cssText='position:fixed;visibility:hidden;inset:0 auto auto 0';
+     frame.innerHTML='<div id="machine"><div id="counter"><small id="counterTitle" data-chars="5">STORY</small><b id="games" data-chars="3">4/6</b></div></div>';
+     document.body.append(frame);
+     const story=frame.querySelector('#counter'),box=pt.getBoundingClientRect();
+     story.style.cssText='display:grid;height:'+box.height+'px;width:'+box.width+'px';
+     const read=panel=>Array.from(panel.children,el=>{
+       const s=getComputedStyle(el),r=el.getBoundingClientRect(),base=panel.getBoundingClientRect();
+       return [s.fontFamily,s.fontSize,s.fontWeight,s.fontStyle,s.letterSpacing,r.y-base.y,r.height,r.width<=base.width]
+     });
+     const main=read(story);frame.remove();
+     return [read(pt),read(win),main]
+   });
+   assert.deepEqual(measures[0],measures[1]);
+   assert.deepEqual(measures[0],measures[2]);
+   assert(measures.every(pair=>pair.every(line=>line.at(-1))));
    assert.equal(await button.innerText(),'一時停止');
    await button.tap();
    const parked=await p.evaluate(()=>localStorage.getItem('test/prologue-1'));

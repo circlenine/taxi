@@ -39,7 +39,7 @@
       episode.message(state,text);paint()
     }
     if(settings.slot){
-      cabinet=window.TNCarSlot?.attach(shell,{...settings.slot,phase,isPaused:()=>episode.isPaused?.(),setPaused:on=>episode.setPaused?.(on),music:(clip,level)=>episode.music(clip,level)},()=>{},blocked)
+      cabinet=window.TNCarSlot?.attach(shell,{...settings.slot,phase,useCast:episode.useCast,isPaused:()=>episode.isPaused?.(),setPaused:on=>episode.setPaused?.(on),music:(clip,level)=>episode.music(clip,level)},()=>{},blocked)
     }
     const unsubscribe=log?.subscribe(change=>{
       if(log.moving||change==='external'){

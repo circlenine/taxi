@@ -192,6 +192,34 @@ window.TNEnsemble=function ensemble(){
    if(talk)c.drawImage(...parts.lip);
    if(blink)for(const eye of parts.eyes)c.drawImage(...eye)
  }
+ // Registration in the 512-unit reference sheets. Apply every measurement
+ // together, before the accessory and talking overlays are attached.
+ function fit45(src){
+   return src.replace(/function fileFor\(id\)\{[^\n]+/,"function fileFor(id){return 'cast39/'+('sak'.includes(id)?id+'45':id)+'.webp'}")
+     .replace(/const regs=\{[\s\S]*?\n\};/,`const regs={
+ p:[255,220,239],d:[259,218,243],k:[254,216,246],
+ a:[263,204,259],s:[256,215,232],j:[275,184,234]
+};`)
+     .replace(/(const neckline=\{\s*k:\{)[\s\S]*?(?=\n \},)/,`$1
+  normal:[512,288,357,288,338,324,305,360,278,373,248,371,206,344,171,306,152,278,0,278],
+  4:[512,293,355,293,333,347,303,377,277,385,247,380,209,353,168,310,148,280,0,280]`)
+     .replace(/\n s:\{\s*normal:[\s\S]*?(?=\n \},\s*j:\{)/,`
+ s:{
+  normal:[512,294,355,294,335,331,306,362,278,370,251,364,212,330,180,293,150,282,0,282],
+  4:[512,309,362,309,338,347,310,381,282,385,251,376,198,325,170,280,0,280]
+ },
+ a:{
+  normal:[512,268,389,268,356,306,322,347,295,369,264,380,233,375,208,364,172,335,148,302,0,302],
+  4:[512,273,383,273,333,346,287,383,252,394,215,382,171,346,146,310,0,310]`)
+     .replace(/\n d:\[\[275,220,[^\n]+|\n d:\[\[237,220,[^\n]+/,'\n d:[[275,220,-.04],[275,220,-.04],[275,228,0],[225,224,-.09],[281,219,-.03],[352,154,-.09]],')
+     .replace(/\n k:\[\[[^\n]+\n s:\[\[[^\n]+\n a:\[\[[^\n]+/,`
+ k:[[292,221,.13],[292,221,.13],[292,221,.13],[292,221,.13],[293,218,.13],[293,221,.13]],
+ s:[[290,217,.10],[290,217,.10],[290,218,.10],[290,217,.10],[290,225,.10],[290,217,.10]],
+ a:[[235,201,-.13],[235,201,-.13],[235,201,-.13],[235,200,-.13],[235,200,-.13],[235,201,-.13]],`)
+     .replace(/const gaze=[^;]+;/,"const gaze=id==='a'||(id==='d'&&[3,4].includes(index))?-1:1;")
+     .replace(/(function registration\(id,index,headOnly\)\{[^\n]*\n[^\n]*\n)[^\n]+/,'$1 return [251,215,247,-.049]')
+     .replace(/(function cover\(c,x,y,size,t,gold,headOnly,drawMosaic\)\{[^\n]*\n[^\n]*\n)[^\n]+/,'$1 const [mx,my]=gold?[278,313]:[275,325];')
+ }
  function castScript(src){
    if(!src.includes('function cut(c,art,id,index,headOnly){')||
       !src.includes('try{entry.art=matte(im)}catch{}'))return src;
@@ -853,5 +881,5 @@ function options32(){`)
      .replace("data-act=\"all\" aria-pressed=\"'+!mainHero+'","data-act=\"all\" aria-pressed=\"'+!!mix32?.team+'")
      .replace("主役切替　｜　6人の物語","全員モード・個人編の選択")
  }
- return {cases,create,scene,warm,play,option,prepare,register,readyParts:art=>details.has(art),faceParts,speech};
+ return {cases,create,scene,warm,play,option,prepare,fit45,register,readyParts:art=>details.has(art),faceParts,speech};
 };

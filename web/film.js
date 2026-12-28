@@ -26,20 +26,65 @@ function mount(root,foley){
  function bitmap(key){
    if(!cache.has(key)){
      const im=new Image();cache.set(key,im);
-     im.onload=()=>{if(alive){if(key==='crew')art.TNReels.legend(root);paint()}};
+     im.onload=()=>{if(alive){paint()}};
      im.src='film/'+key+'.webp'
    }
    const im=cache.get(key);
    return im.naturalWidth>0&&im.naturalHeight>0?im:null
  }
- const art={TNReelFoil:w.TNReelFoil,onReelArtReady(){if(alive)art.TNReels.legend(root)},Cast39:{
-   available:()=>!root.classList.contains('np-pending')&&!!bitmap('crew'),warm:()=>{if(!root.classList.contains('np-pending'))bitmap('crew')},
-   draw(ctx,id,x,y){
-     const im=bitmap('crew'),s=im.naturalWidth/3,n=cast.indexOf(id);
-     ctx.drawImage(im,n%3*s,Math.floor(n/3)*s,s,s,x-63,y-61,126,126)
-   }
- }};
+ // A verified local package supplies the same six 1536 × 1024 sheets as
+ // the main player. Keep a street shot until the whole cast has decoded.
+ const parts=w.TNEnsemble?.();
+ const roster='dskajp';
+ const reg={d:[259,218,243],s:[256,215,232],k:[254,216,246],
+   a:[263,204,259],j:[275,184,234],p:[255,220,239]};
+ let portraits=null,loadId=0;
+ function draw(ctx,id,x,y,size,time,opts={}){
+   if(!portraits)return;
+   const image=portraits[id],turn=opts.turn||0;
+   const [cx,cy,width]=reg[id];
+   const shout=id==='p'&&opts.mood==='rage';
+   const flip=turn*(id==='a'?-1:1)<-.22;
+   const scale=size/width;
+   ctx.save();ctx.translate(x,y);ctx.scale(flip?-scale:scale,scale);
+   ctx.translate(-cx,-cy);
+   ctx.drawImage(image,shout?513:1,1,510,510,1,1,510,510);
+   if(!shout)parts?.faceParts(ctx,image,opts.talk,opts.blink);
+   ctx.restore()
+ }
+ const art={TNReelFoil:w.TNReelFoil,onReelArtReady(){if(alive)art.TNReels.legend(root)},
+   Cast39:{available:()=>!!portraits,warm(){},draw}};
  w.TNReelArt(art);art.TNReels.legend(root);
+ async function useCast(sheets){
+   if(!alive||!sheets)return;
+   const request=++loadId;
+   const result=Object.create(null);
+   try{
+     await Promise.all([...roster].map(async id=>{
+       const entry=sheets[id],im=new Image();
+       const url=URL.createObjectURL(entry.blob);
+       try{
+         im.decoding='async';
+         await new Promise((ok,fail)=>{im.onload=ok;im.onerror=fail;im.src=url});
+         if(im.naturalWidth!==1536||im.naturalHeight!==1024)throw Error('portrait');
+         if(!alive||request!==loadId)return;
+         const sheet=document.createElement('canvas');
+         sheet.width=id==='p'?1024:512;sheet.height=512;
+         const g=sheet.getContext('2d');
+         // Only the neutral exposure and the bell's shout go to the drum.
+         g.drawImage(im,0,0,512,512,0,0,512,512);
+         if(id==='p')g.drawImage(im,512,512,512,512,512,0,512,512);
+         parts?.register(sheet,im,entry.name);
+         result[id]=sheet
+       }finally{im.onload=im.onerror=null;URL.revokeObjectURL(url)}
+     }))
+   }catch{return}
+   if(!alive||request!==loadId)return;
+   portraits=result;
+   art.Cast39={...art.Cast39};
+   root.classList.toggle('np-cast-ready',true);
+   art.TNReels.legend(root);paint()
+ }
  // Attach muted players in the visible viewport. A failed, stale, or seeking
  // player never holds the last frame: use the same cut from the old atlases.
  function movie(file){
@@ -98,188 +143,44 @@ function mount(root,foley){
  const marks=art.TNReels.marks;
  const notice=root.querySelector('.np-flash');
  let talk=-1,receiver=-1,choice=false,cutAway=false;
- // Hold the lip on punctuation. Use different exposures for closed,
- // narrow, broad and rounded vowels instead of a continuous loop.
- let timing=[];
- function cue(){
-   const spoken=root.querySelector('.np-line span')?.textContent||w.TNPrologue?.scenes[at]?.[2]||'';
-   const line=Array.from(spoken.replace(/[「」　]/g,''));
-   const frames=[];
-   for(const [i,k] of line.entries()){
-     if(/[、。…！？]/.test(k)){frames.push(0,0);continue}
-     if(/[んっンッ]/.test(k)){frames.push(0);continue}
-     const shape=/[いうしきてみりつぴにひ]/.test(k)?1:
-       /[おをよそものとほごょ]/.test(k)?3:/[あわかやたまがはらゃ]/.test(k)?2:
-       [2,1,3,2,1][(i+at)%5];
-     if(i%3===1)frames.push(1);
-     frames.push(shape);
-     if(i%3===2)frames.push(0)
-   }
-   if(frames.length<=27)return frames;
-   return Array.from({length:27},(_,i)=>frames[Math.floor(i*frames.length/27)])
- }
- // The expressions are inked on the 384-unit model sheets. Work from
- // the same full cel as the drum. Never cut out or stretch the jaw.
- const mouths=[
-   [208,225,-.173,63],[189,189,-.355,103],[207,245,-.142,55],
-   [208,212,-.213,88],[208,192,-.173,98],[213,199,-.134,107]
- ];
- const eyes=[
-   [[153,155,26,-.22],[240,135,23,-.21]],
-   [[125,145,26,-.26],[215,115,23,-.27]],
-   [[146,169,21,-.12],[235,156,22,-.18]],
-   [[139,143,24,-.16],[232,126,24,-.09]],
-   [[152,121,22,-.14],[237,103,22,-.07]],
-   [[158,131,20,-.25],[250,118,19,.03]]
- ];
- const emphasis=[.22,.36,.06,.19,.29,.32,.12,.24,.30,.23,.25,.18];
- function ink(d,tone){
-   c.fillStyle=tone;c.fill(new Path2D(d))
- }
  function ramp(x,y,xx,yy,...colors){
    const g=c.createLinearGradient(x,y,xx,yy);
    colors.forEach((v,i)=>g.addColorStop(i/(colors.length-1),v));return g
  }
- function blink(n){
-   for(const [x,y,w,r] of eyes[n]){
-     c.save();c.translate(x,y);c.rotate(r);c.scale(w/24,w/24);
-     const skin=n===3?'#452e2c':n===0||n===2?'#bb7654':'#d99165';
-     ink(n===4?'M-25 4 Q-23 -17 0 -16 Q23 -19 26 3 Q3 13 -25 4Z':
-       'M-25 3 Q-9 -12 23 -7 L24 2 Q9 14 -25 3Z',
-       ramp(0,-12,0,9,n===3?'#231823':'#7a3929',skin,n===3?'#5d4445':'#eeac7c'));
-     ink('M-26 2 Q-1 7 20 1 L27 -2 Q15 12 -26 2Z','#23121c');
-     ink('M-18 8 Q2 12 15 6 Q8 14 -18 8Z','#49222273');
-     c.restore()
-   }
- }
- function calmEyes(){
-   // Pon listens with his lids down. His wide eyes return on the clue.
-   c.save();c.translate(152,121);c.rotate(-.19);
-   for(const eye of [0,1]){
-     if(eye)c.translate(87,-1);
-     const shadow=ramp(0,-22,0,12,'#6d3524','#c47c58','#e59a69','#f9c9a0');
-     ink('M-27 3 Q-23 -19 -7 -18 Q11 -20 26 3 L17 5 L-22 9Z',shadow);
-     ink('M-24 4 Q-11 -7 17 -4 L24 4 Q0 2 -24 7Z','#472018');
-     ink('M-18 4 Q-2 -4 15 -2 L21 3 Q7 1 -18 6Z','#f8e5dd');
-     ink('M-5 -1 Q-6 5 4 4 Q12 4 12 -3Z','#130f22');
-     ink('M1 -1 L5 -1 L4 1 L1 1Z','#fffbec');
-     ink('M-21 8 Q3 8 18 5 Q3 11 -21 8Z','#a65431');
-     ink('M-21 3 Q-16 -7 -1 -8 Q-17 -10 -21 3Z','#96401e')
-   }
-   c.restore()
- }
- function paper(n){
-   const pon=n===4;
+ let line='';
+ function actor(n,x,y,size,live){
+   const id=cast[n],age=t-.14;
+   const blinkAt=live?1.58:.44+(n%3)*.19;
+   const blink=!calm&&age>=blinkAt&&age<blinkAt+.113;
+   const talk=live&&!choice&&parts?.speech(line,age/2.18)>.41;
    c.save();
-   // Gradually meet the painted planes of the cheek and chin. Keep the
-   // original pencil creases and lower edge of the nose.
-   c.scale(1,pon?.748:.43);
-   const wash=c.createRadialGradient(0,pon?5:0,pon?54:46,0,pon?5:0,pon?73:65);
-   const skin=n===1?'#d68d63':pon?'#e89d6f':'#e6a072';
-   wash.addColorStop(0,skin);wash.addColorStop(.32,skin);wash.addColorStop(1,skin+'00');
-   c.fillStyle=wash;c.fillRect(-78,-72,156,152);c.restore();
-   c.save();c.scale(1,pon?.76:.47);
-   const cheek=(x,shade)=>{
-     const tone=c.createRadialGradient(x,4,0,x,4,47);
-     tone.addColorStop(0,shade+'8f');tone.addColorStop(.6,shade+'55');tone.addColorStop(1,shade+'00');
-     c.fillStyle=tone;c.fillRect(x-47,-43,94,94)
-   };
-   cheek(-35,'#a45731');cheek(22,'#ffc78e');c.restore();
-   if(pon){
-     ink('M-48 -14 Q-53 -11 -51 0 Q-52 -9 -48 -14 M44 -14 Q54 -11 54 -7 Q56 -13 44 -14','#8e452661');
-     ink('M-56 -18 L-45 -25 L-52 -18 M44 -22 L51 -18 L46 -22','#9f412a45')
-   }
- }
- function expression(n,live,castShot){
-   if(typeof Path2D==='undefined')return;
-   const age=t%4.82,beat=t-emphasis[at%12];
-   const pause=(live?1.55:.33)+.09*((at+2*n)%5);
-   const [x,y,r,w]=mouths[n],finish=at%12>=10;
-   if(!calm&&age>=pause&&age<pause+.095)blink(n);
-   else if(n===4&&!castShot&&!finish&&(!live||at===24||at===30))calmEyes();
-   if(castShot)return;
-   // Time holds on the active line, including alternate branch wording.
-   const key=live&&!choice&&beat>=0?(timing[Math.floor(beat*12)]||0):0;
-   if(finish&&(n===1||n>=4)&&(!key||key===2))return;
-   if(!key&&n!==1&&n<4)return;
-   c.save();c.translate(x,y);c.rotate(r);
-   if(n===1||n>=4)paper(n);
-   if(n===4){
-     // The chin is tipped up. The light catches the lower lip first,
-     // then turns away into the crease above his chin.
-     c.translate(0,3);
-     ink('M-50 -7 Q-43 19 -16 34 Q-26 32 -33 27 L-32 31 Q-50 15 -50 -7Z',
-         ramp(-39,-8,-18,35,'#77382312','#8f4c3170','#81391f00'));
-     ink('M-39 3 Q-36 -1 -26 0 Q-34 1 -37 8 L-36 6Z M32 -1 Q40 -4 42 1 L38 -1 L30 3Z','#69291e95');
-     const chin=key===2?16:key===1?6:key===3?9:0;
-     c.save();c.translate(1,chin);
-     ink('M-28 12 Q-20 6 -13 9 Q2 13 25 8 L17 12 L21 12 Q7 20 -13 17Z',
-        ramp(-4,6,-4,18,'#542219c7','#8e40249a','#af563112'));
-     ink('M-25 13 Q-10 12 -4 14 L-1 14 L-10 16 L-16 14 L-14 16Z','#58221045');
-     ink('M-16 7 Q1 1 20 5 Q9 9 4 10 Q-1 9 -16 7Z',
-         ramp(-13,4,16,8,'#d6815688','#ffe0aebd','#fff8d700'));
-     ink('M-3 5 L8 4 L4 6 L-1 6 M11 4 L15 4 L12 5Z','#fff2d49c');
-     c.restore();
-     if(!key){
-       ink('M-39 4 Q-27 -1 -10 -5 L-5 -4 L0 -3 Q8 -8 21 -3 L36 0 Q16 -1 4 2 Q-16 -2 -39 4Z',
-         ramp(-27,-6,25,3,'#9e4f32b0','#71331fb8','#c55f3880'));
-       ink('M-40 3 L-35 3 Q-14 -3 -3 -1 L2 0 Q13 -4 34 -1 L39 -2 L37 1 Q33 3 31 1 Q13 -1 4 2 Q-8 1 -20 2 L-35 6 L-39 5Z','#3a1716');
-       c.restore();return
-     }
-   }
-   const width=key===3?.8:(n===0||n===2?1:.9);
-   c.scale(w*width/80,w*width/80);
-   const brown='#33151a',height=[0,5,12,8][key];
-   if(n!==4){
-     c.save();c.translate(1,height);
-     ink('M-19 11 Q-6 8 18 8 Q9 10 5 13 L9 11 L-12 14 Q-12 12 -19 11Z',ramp(-15,8,16,16,'#71311eb2','#af573818'));
-     ink('M-10 7 Q0 5 14 6 Q-4 9 -10 7Z','#ffdeafa9');
-     c.restore()
-   }
-   if(!key){
-     ink('M-33 3 Q-10 -5 -2 -4 L4 -3 Q14 -5 30 3 Q2 -1 -33 4Z','#a25636aa');
-     ink('M-35 2 Q-17 -1 -6 0 L2 0 Q16 -1 29 2 L34 1 Q32 5 25 3 Q11 1 0 2 Q-21 1 -35 4Z',brown)
-   }else{
-     const cavity=ramp(-32,0,28,0,'#210e17','#5a191f','#281015');
-     ink(key===1?'M-39 2 L-29 0 Q5 -7 39 0 L32 2 Q0 12 -39 2Z':
-        key===2?'M-37 2 Q-11 -8 37 0 L31 3 Q6 17 -7 15 Q-17 16 -35 3Z':
-        'M-33 2 Q0 -5 33 1 Q18 3 16 6 Q-1 14 -18 6 L-20 5Z',cavity);
-     ink(key===1?'M-27 1 Q-4 -4 27 0 Q5 4 -27 1Z':key===2?'M-24 0 Q0 -4 27 0 L22 3 Q-10 1 -21 5Z':
-        'M-13 0 Q0 -2 14 0 L11 2 Q-5 1 -13 2Z',
-        ramp(-26,0,31,2,'#9c6a53','#fff3df','#d4bfb3'));
-     if(key===2)ink('M-17 10 Q-4 7 14 9 Q-4 17 -17 10Z','#bc5f60')
-   }
-   c.restore()
- }
- // One street plate. Reverse the framing on the answering line.
- function actor(n,im,x,y,size,live,group){
-   const s=im.naturalWidth/3;
-   c.save();c.translate(x-size/2,y);c.scale(size/384,size/384);
-   c.drawImage(im,n%3*s,Math.floor(n/3)*s,s,s,0,0,384,384);
-   expression(n,live,group);
+   const breath=calm?0:1.5*Math.sin(t*1.67+n);
+   draw(c,id,x,y+size*.425+breath,size*.49,t,{talk,blink,turn:x>480?-.46:.46});
    c.restore()
  }
  function radio(){
    const group=phase==='lineup';
-   const im=bitmap('crew');
-   if(!im||!marks||(!group&&talk<0))return;
+   if(!portraits||!marks||(!group&&talk<0))return;
    c.save();
    if(group){
-     for(const [i,n] of team.entries()){
-       const x=i*160;
-       c.save();c.beginPath();c.moveTo(x+13,0);c.lineTo(x+173,0);
-       c.lineTo(x+147,H);c.lineTo(x-13,H);c.closePath();c.clip();
-       const head=65+[1,3,-9,-2,5,-5][i];
-       actor(n,im,x+80+[0,-9,-4,-4,-8,-4][i],head,274,false,true);
-       c.fillStyle=ramp(0,head,0,head+38,'#080814ec','#08081400');c.fillRect(0,0,W,head+38);
-       c.fillStyle=ramp(0,241,0,337,'#03061500','#030615ee');c.fillRect(0,241,W,H-241);
+     for(const [i,id] of [...roster].entries()){
+       const x=i*160,n=cast.indexOf(id);
+       c.save();c.beginPath();c.moveTo(x+15,0);c.lineTo(x+175,0);
+       c.lineTo(x+145,H);c.lineTo(x-15,H);c.closePath();c.clip();
+       const f=calm?1:Math.min(1,Math.max(0,(t-i*.066)/.54)),arrive=f*f*(3-2*f);
+       c.fillStyle=ramp(0,0,0,H,marks[n].mid+'35','#0809141a','#080914cc');
+       c.fillRect(x-16,0,192,H);
+       draw(c,id,x+80,H*(.411+.063*(1-arrive)+(i<2?.064:0)),H*.305*(.88+.12*arrive),t,
+         {turn:(520-200*i)*.001,blink:!calm&&t>1+i*.34&&t<1.11+i*.34});
        c.restore();
        if(i){
-         c.beginPath();c.moveTo(x+13,0);c.lineTo(x-13,H);
-         c.strokeStyle='#0c0819';c.lineWidth=4;c.stroke();
-         c.strokeStyle='#e3b977ab';c.lineWidth=1;c.stroke()
+         c.beginPath();c.moveTo(x+15,0);c.lineTo(x-15,H);
+         c.strokeStyle='#110d21';c.lineWidth=7;c.stroke();
+         c.strokeStyle='#ebd4b0';c.lineWidth=2;c.stroke()
        }
      }
+     c.fillStyle=ramp(0,H*.56,0,H*.93,'#04071300','#040712ea','#060610');
+     c.fillRect(0,H*.56,W,H*.44)
    }else{
      const rush=phase==='hot'||phase==='reach';
      // A win badge or choice uses the right third. Hold the new angle
@@ -293,9 +194,9 @@ function mount(root,foley){
      const shadow=side===1?0:W;
      c.fillStyle=ramp(shadow,0,W-shadow,0,'#05081bc4','#07122850','#0b11201c','#050b2272','#03051bce');
      c.fillRect(0,0,W,H);
-     actor(talk,im,lead,focus?28:44,focus?426:389,true,false);
+     actor(talk,lead,focus?28:44,focus?426:389,true,false);
      if(!solo&&receiver>=0){
-       actor(receiver,im,rim,75,296,false,false);
+       actor(receiver,rim,75,296,false,false);
        c.fillStyle=ramp(rim-175*side,0,rim,0,'#0a0e2000','#09152b8f');
        c.fillRect(0,0,W,H);
        c.fillStyle=ramp(0,51,0,129,'#06071700','#06071792','#06071700');
@@ -319,7 +220,9 @@ function mount(root,foley){
    c.restore()
  }
  function paint(){
-   if(!alive||at<0)return;
+   if(!alive)return;
+   art.TNReels.opening?.(root,now);
+   if(at<0)return;
    const prize=phase==='bonus'||phase==='finale',jack=phase==='bonus'&&b<10.8;
    const list=prize?rush:at===24&&talk<0?approach:edits[at];
    const elapsed=prize?Math.max(0,b-10.8):t,step=Math.floor(elapsed);
@@ -374,6 +277,7 @@ function mount(root,foley){
  function wake(){if(active){active.attempt=-1;start(active)}}
  root.addEventListener?.('pointerdown',wake,{passive:true});
  return {
+   useCast,
    preview(on){preview=on;b=0;if(!on)flight?.stop()},
    elapsed:()=>b,
    refresh(){art.TNReels.legend(root);paint()},
@@ -383,9 +287,9 @@ function mount(root,foley){
      const change=at!==chapter||phase!==status||talk!==n||choice!==incoming;
      if((status==='lineup'&&phase!=='lineup')||talk!==n)t=0;
      talk=n;receiver=n<0?-1:team[(team.indexOf(n)+1)%team.length];choice=incoming;
-     if(screen.dataset&&change)screen.dataset.cast=status==='bonus'||status==='finale'?'':status==='lineup'?'pksajd':cast[n]||'';
+     if(screen.dataset&&change)screen.dataset.cast=status==='bonus'||status==='finale'?'':status==='lineup'?roster:cast[n]||'';
      if(at!==chapter){at=chapter;t=0;cutAway=false}
-     if(change)timing=cue();
+     if(change)line=root.querySelector('.np-line span')?.textContent||w.TNPrologue?.scenes[chapter]?.[2]||'';
      if(phase!==status&&status==='bonus')b=remaining===30?0:1.6+(30-remaining)*1.84;
      phase=status;
      if(!playing&&w.requestAnimationFrame)return;
@@ -400,7 +304,7 @@ function mount(root,foley){
      if(w.requestAnimationFrame)raf=w.requestAnimationFrame(animate)
    },
    destroy(){
-     alive=playing=false;flight?.destroy();if(raf)w.cancelAnimationFrame(raf);
+     alive=playing=false;loadId++;portraits=null;art.TNReels.closeOpening?.();flight?.destroy();if(raf)w.cancelAnimationFrame(raf);
      root.removeEventListener?.('pointerdown',wake);
      for(const p of [bonus])if(p){pause(p);p.v.removeAttribute('src');p.v.load();p.v.remove()}
      for(const im of cache.values())im.onload=null;

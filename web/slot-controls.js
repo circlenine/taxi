@@ -28,7 +28,33 @@ window.TNControls=function controls({root,play,sound,items,menuChange,installed=
    return svg
  }
  const style=make('style','tnc-style');
+ // Both players call this function, including the one in the sandbox.
+ // Keep PT, STORY and WIN on the same two baselines. Longer amounts
+ // shrink inside the value line, never moving the title or the drums.
+ const meter=':is(#tnRace .np.np-unified.tnc .np-count,#game.tnc #machine :is(#counter,#winMeter))';
  style.textContent=`
+ ${meter}{
+   grid-template-columns:minmax(0,1fr);justify-items:center;align-content:center;
+   container-type:inline-size;box-sizing:border-box;min-width:0;gap:0;overflow:hidden;
+   background:linear-gradient(135deg,#16121a,#030409 80%);
+   border:0;border-block:1px solid;border-block-color:#080409 #685267;
+   line-height:1;text-align:center;-webkit-text-size-adjust:100%;text-size-adjust:100%
+ }
+ ${meter} small{
+   font:700 clamp(9px,19cqw,14px)/1.15 system-ui,sans-serif;white-space:nowrap;
+   letter-spacing:.1em;text-indent:.1em;color:#dcbd99;text-shadow:none
+ }
+ ${meter} small:is([data-chars="6"],[data-chars="7"]){font-size:min(14cqw,10px);letter-spacing:0;text-indent:0}
+ ${meter} :is(strong,b){
+   font:italic 800 min(46cqw,32px)/min(46.92cqw,32.64px) ui-monospace,"Courier New",monospace;
+   font-variant-numeric:tabular-nums;white-space:nowrap;letter-spacing:-.018em;
+   margin:2px 0 0;color:#ff5061;text-shadow:0 0 7px #ff18477a
+ }
+ ${meter} :is(strong,b)[data-chars="4"]{font-size:min(35cqw,29px)}
+ ${meter} :is(strong,b)[data-chars="5"]{font-size:min(29cqw,28px)}
+ ${meter} :is(strong,b)[data-chars="6"]{font-size:min(23cqw,26px)}
+ ${meter} :is(strong,b)[data-chars="7"]{font-size:min(20cqw,24px)}
+ ${meter}:is(#winMeter,.np-count:last-child) :is(strong,b){color:#ffd26d;text-shadow:0 0 8px #ff911e89}
  :is(#tnRace .np,#game).tnc .tnc-bar{
    display:grid;grid-template-columns:minmax(0,1.34fr) minmax(0,1.12fr) minmax(0,.9fr);
    align-items:center;gap:7px;background:linear-gradient(180deg,#201923,#100e16);

@@ -11,8 +11,11 @@ window.TNReelArt=function reelArt(root){
 const TAU=Math.PI*2,ink='#100d1b',gold=['#fff4b0','#ffb627','#8d3b01','#ffe367','#fff9d2','#e38807','#723202'],steel=['#eeeefa','#aebed7','#4e5d7a','#f7feff','#8090ad','#333d58','#c4d6ec'];
 let sprites=[],casePlate=null,glass=null,cacheKey='',pendingDrums=null,pendingGuide=null;
 const foilImage=typeof Image!=='undefined'&&root.TNReelFoil?new Image():null;
+let foilReady=false;
 if(foilImage){
- foilImage.onload=refresh;
+ // WebKit can expose the intrinsic size before dispatching load. Switch
+ // every preview and drum in the same paint once the pixels are ready.
+ foilImage.onload=()=>{foilReady=!!(foilImage.naturalWidth&&foilImage.naturalHeight);refresh()};
  foilImage.src=root.TNReelFoil
 }
 // A sheet can finish decoding after the player has paused. Repaint only the
@@ -221,7 +224,7 @@ function plate(c,n,portrait,renderFoil){
 }
 function icon(ctx,mode,n){
  const cached=sprites[n],cast=root.Cast39,id=marks[n].id;
- const portrait=!!cast?.available(id),foil=!!(foilImage?.naturalWidth&&foilImage.naturalHeight);
+ const portrait=!!cast?.available(id),foil=foilReady;
  if(cached&&cached.cast===cast&&cached.portrait===portrait&&cached.foil===foil)return cached;
  if(!portrait)cast?.warm(id);
  const w=badgeW,h=badgeH,normal=surface(ctx,w,h),c=normal.getContext('2d');
@@ -245,7 +248,8 @@ function legend(container){
  if(retries.has(container)){
   clearTimeout(retries.get(container));retries.delete(container)
  }
- const cells=Array.from(container.querySelectorAll('canvas[data-reel]'));
+ if(root.onReelArtReady&&container.querySelector)opening(container);
+ const cells=Array.from(container.querySelectorAll(stage?'.np-guide canvas[data-reel]':'canvas[data-reel]'));
  let remaining=48;
  function update(){
   let waiting=false;
@@ -373,7 +377,7 @@ function draw(ctx,w,h,t,mode,offsets,spinning,win,m){
  const center=h*.50+rel*step,scale=1-.036*rel*rel;
  const wd=width*scale,ht=height*scale;
  if(Math.abs(center-h*.5)>(h*.936+ht)*.5)continue;
- const sprite=icon(ctx,mode,root.NG.symbolAt(j,k));
+ const sprite=icon(ctx,mode,stage?stage.order[(k%6+6)%6]:root.NG.symbolAt(j,k));
  if(!pendingDrums&&loading(sprite)){
    pendingDrums=[ctx,w,h,t,mode,offsets.slice(),spinning?.slice(),win,m&&{...m,stopped:m.stopped?.slice()}]
  }
@@ -393,7 +397,51 @@ function draw(ctx,w,h,t,mode,offsets,spinning,win,m){
  }
  ctx.restore()
 }
-root.TNReels={draw,legend,marks,icon,refresh};
+// The short film and the installed cabinet share the same lens, metal,
+// glass, centre line and sprite dimensions. Read the prologue's existing
+// stops and symbol order; never roll a second outcome or run another clock.
+let stage=null;
+function opening(host,time){
+ if(!stage){
+   const reels=host.querySelector('.np-reels');
+   if(!reels?.children||reels.children.length!==3||!host.classList.contains('np-unified'))return;
+   const cols=Array.from(reels.children);
+   const order=Array.from(cols[0].querySelectorAll('canvas[data-reel]'),n=>+n.dataset.reel).slice(0,6);
+   if(order.length!==6||order.some(n=>!marks[n]))return;
+   const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');
+   if(!ctx)return;
+   canvas.setAttribute('aria-hidden','true');
+   const fit=()=>{
+     const {width,height}=reels.getBoundingClientRect();
+     if(!width||!height)return;
+     const w=Math.round(width*2.5),h=Math.round(height*2.5);
+     if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
+     opening(host)
+   };
+   const size=typeof ResizeObserver!=='undefined'?new ResizeObserver(fit):null;
+   const change=new MutationObserver(()=>opening(host));
+   stage={cols,canvas,ctx,order,size,change,t:0};
+   reels.classList.add('np-drums');reels.append(canvas);
+   size?.observe(reels);
+   change.observe(reels,{subtree:true,attributes:true,attributeFilter:['data-stop','class']});
+   change.observe(host,{attributes:true,attributeFilter:['class']});
+   fit();return
+ }
+ const {cols,canvas,ctx}=stage;
+ const still=host.classList.contains('np-preview')||host.classList.contains('frozen');
+ const won=host.classList.contains('won');
+ const spinning=cols.map(cell=>cell.classList.contains('rolling'));
+ if(time!=null){
+   if(still||(!won&&!spinning.some(Boolean)))return;
+   stage.t=time
+ }
+ const offsets=cols.map((cell,j)=>spinning[j]?j-stage.t*(14+j*1.7):+cell.dataset.stop);
+ draw(ctx,canvas.width,canvas.height,stage.t,'night',offsets,spinning,won?1:0)
+}
+function closeOpening(){
+ stage?.size?.disconnect();stage?.change.disconnect();stage=null
+}
+root.TNReels={draw,legend,marks,icon,refresh,opening,closeOpening};
 };
 
 // TN40 and TN45 only supplied symbol names. Use their own payout rules.

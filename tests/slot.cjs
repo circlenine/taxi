@@ -918,3 +918,33 @@ test('compact menu can only request the defined rooms in a visible running game'
  assert.equal(h.phases.at(-1)[0],'idle');
  h.control.destroy()
 });
+
+test('the same verified six portraits can come from the opening cache or the original local game',async()=>{
+  // Use a tiny, deliberately out-of-order substitute. No private art in CI.
+  const names=['d','s45','k45','a45','j','p'];
+  const spec=names.map((name,i)=>[name,6-i,1]);
+  const hash=createHash('sha256').update('dskajp').digest('hex');
+  const fixture=source('slot-data.js')
+    .replace(/const sheetSpec=\[[^;]+;/,'const sheetSpec='+JSON.stringify(spec)+';')
+    .replace(/const galleryTag='[^']+';/,"const galleryTag='"+hash+"';")
+    .replace('const gallerySize=3024760;','const gallerySize=6;')
+    .replace('blob.size===105269713','blob.size===8');
+  const w={};
+  vm.runInNewContext(fixture,{window:w,Blob,crypto:webcrypto});
+  const {sheets}=w.TNSlotData;
+  for(const data of ['dskajp','-pjaksd-']){
+    const {copy,cast}=await sheets(new Blob([data]));
+    assert.equal(await copy.text(),'dskajp');
+    assert.equal(Object.keys(cast).join(''),'dskajp');
+    for(const name of names){
+      const entry=cast[name[0]];
+      assert.equal(entry.name,'cast39/'+name+'.webp');
+      assert.equal(entry.blob.type,'image/webp');
+      assert.equal(await entry.blob.text(),name[0])
+    }
+  }
+  for(const bad of ['','dskaj','dskapj','-pjakxd-']){
+    assert.equal(await sheets(new Blob([bad])),null)
+  }
+  assert.equal(await sheets({size:6}),null)
+});

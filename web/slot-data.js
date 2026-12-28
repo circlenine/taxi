@@ -104,7 +104,7 @@
        }
        const saved=new Blob(chunks);
        // The caller verifies both size and digest before starting a stored game.
-       return chunks.length===parts.length||localBuilds().some(b=>b.parts.length===chunks.length)?saved:null
+       return (key.endsWith('/sheets45')&&saved.size===gallerySize)||chunks.length===parts.length||localBuilds().some(b=>b.parts.length===chunks.length)?saved:null
      }
      if(mode==='write'){
        const uid=crypto.randomUUID();
@@ -157,6 +157,37 @@
    // independent IndexedDB API before falling back to tab-only playback.
    if(opfsError && typeof indexedDB==='undefined')throw opfsError;
    return indexed(key,mode,blob)
+ }
+ // Only these six exposures, in this order, may override another edition.
+ // The 045 offsets also allow a verified, local-first intro without opening
+ // or executing a script from an unverified package.
+ const sheetSpec=[
+   ['d',42110238,510046],['s45',44482502,470680],['k45',43342906,486684],
+   ['a45',41001470,537838],['j',42976306,366600],['p',43829590,652912]
+ ];
+ const gallerySize=3024760;
+ const galleryTag='c9b897f68c11636291237469c4ab010e8f2b387f01f17bbb704bfccb92e94506';
+ async function sheets(blob){
+   if(!(blob instanceof Blob))return null;
+   if(blob.size===105269713)blob=new Blob(sheetSpec.map(([,p,n])=>blob.slice(p,p+n)));
+   if(blob.size!==gallerySize)return null;
+   // Detach from a file handle before checking. Replacing an OPFS file
+   // must not invalidate previously checked portrait slices.
+   const bytes=await blob.arrayBuffer();
+   if(hex(await crypto.subtle.digest('SHA-256',bytes))!==galleryTag)return null;
+   let start=0;
+   const copy=new Blob([bytes]);
+   const cast={};
+   for(const [id,,size] of sheetSpec){
+     cast[id[0]]={name:'cast39/'+id+'.webp',blob:copy.slice(start,start+size,'image/webp')};
+     start+=size
+   }
+   return {cast,copy}
+ }
+ async function localCast(key,blob){
+   const cache=key+'/sheets45';
+   if(blob){await indexed(cache,'write',blob);return}
+   return sheets(await indexed(cache,'read'))
  }
  // This function runs entirely inside the sandbox. All file references resolve
  // to frame-owned Blob URLs which the browser releases on frame removal.
@@ -276,11 +307,22 @@
          cancelAnimationFrame(next);
          if(!byId('prologue32')?.open&&(!byId('lcd')?.getAttribute('aria-label')||byId('reels')?.getAttribute('aria-label')==='回転するリール'||!byId('modes33')?.children.length||!byId('miniLever')?.offsetWidth)){next=requestAnimationFrame(ready);return}
          if(byId('save').textContent){send({kind:'error'});return}
+         if(window.Cast39?.available&&window.GameDevice44?.redraw){
+           // The timeline waits for soundSync. Its very first draw may
+           // predate the images, so re-render both canvases at the same
+           // clock position before allowing the parent to reveal them.
+           const missing=[...cast].filter(id=>!window.Cast39.available(id));
+           if(missing.length){
+             for(const id of missing)window.Cast39.warm(id);
+             next=requestAnimationFrame(ready);return
+           }
+           window.GameDevice44.redraw()
+         }
          started=true;checkReady=null;report()
        };
        next=requestAnimationFrame(checkReady)
      }
-     async function boot({blob,values,canRetry}){
+     async function boot({blob,values,canRetry,portraits45}){
        reconnect=canRetry===true;
        if(foil)window.TNReelFoil=foil;
        const head=await blob.slice(0,8).arrayBuffer();
@@ -290,6 +332,19 @@
        const types={webp:'image/webp',mp3:'audio/mpeg',woff:'font/woff',js:'text/javascript',html:'text/html'};
        for(const [path,size] of JSON.parse(await blob.slice(8,end).text())){
          files.set(path,blob.slice(offset,offset+size,types[path.split('.').pop()]||'application/octet-stream'));offset+=size
+       }
+       if(portraits45&&files.has('cast39.js')){
+         // Keep the save, wardrobe and cut lists. Rebind accessories, the
+         // driver collar and every URL alias before any image is decoded.
+         for(const [id,{name,blob:sheet}] of Object.entries(portraits45)){
+           files.set(name,sheet);
+           for(const suffix of ['','40','45','46']){
+             const alias='cast39/'+id+suffix+'.webp';
+             if(files.has(alias))files.set(alias,sheet)
+           }
+         }
+         const script=await files.get('cast39.js').text();
+         files.set('cast39.js',new Blob([ensemble().fit45(script)],{type:types.js}))
        }
        if(classic&&regulars&&fitKaito&&ponAccess){
          const team=window.TNTeam57=ensemble?.();
@@ -352,6 +407,7 @@
          const code=await files.get('game.js').text();
          const simple=code.replace('function foreground(){return ',
            'function foreground(){return !window.GameDevice44.waiting&&!window.GameDevice44.menuOpen&&')
+           .replace('function refresh(m){','window.GameDevice44.redraw=()=>draw(clock.read());\nfunction refresh(m){')
            // Only carry an explicit playback state across a fresh frame.
            // The built-in pagehide cleanup clears run before its own pause.
            .replace('function refresh(m){',`function refresh(m){
@@ -489,7 +545,7 @@
  // Keep a consistent in-memory snapshot after a storage failure. Never merge
  // a partial save with a different profile or with a newly reopened page.
  let volatile=null;
- function start(frame,blob,key,onEvent,canRetry=false){
+ function start(frame,blob,key,onEvent,canRetry=false,portraits45=null){
    if(volatile?.key!==key)volatile=null;
    const progress=volatile?.progress||new Map();
    function sessionOnly(){
@@ -560,7 +616,7 @@
            }
          }
        }catch{sessionOnly()}
-       send({kind:'boot',blob,values:[...progress],canRetry})
+       send({kind:'boot',blob,values:[...progress],canRetry,...(portraits45?{portraits45}:{})})
      }
      if(begun&&m.kind==='nitro61')nitro();
      if(begun&&m.kind==='save'&&allowed(m.key)){
@@ -596,5 +652,5 @@
    frame.srcdoc=frameSource;
    return {send,close(){closed=true;flying?.abort();port.close();for(const id of watchers.keys())clear(id)}}
  }
- w.TNSlotData=Object.freeze({version,reusableSize,deltaSize,reconstruct,storage,verify,verifyLegacy,start,compact:!!(skin&&w.TNControls)});
+ w.TNSlotData=Object.freeze({version,reusableSize,deltaSize,reconstruct,storage,verify,verifyLegacy,sheets,localCast,start,compact:!!(skin&&w.TNControls)});
 })(window);

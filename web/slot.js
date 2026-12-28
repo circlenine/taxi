@@ -150,6 +150,50 @@
      const node=document.createElement(tag);node.className=name;node.textContent=text;
      if(tag==='button')node.type='button';return node
    };
+   // Keep art tied to this mount. Never retain a portrait on the global
+   // game singleton or use one account's preview for a different account.
+   let gallery=null,castWait=null;
+   const canPreview=typeof options.useCast==='function'&&!!data.sheets;
+   function acceptCast(checked,token,save=false){
+     if(!checked||gallery||token!==serial||!valid())return;
+     gallery=checked.cast;
+     options.useCast(gallery);
+     if(save)data.localCast(key,checked.copy).catch(()=>{})
+   }
+   function requestCast(token){
+     if(!canPreview||gallery||!paired()||navigator.onLine===false||!valid()||document.hidden||!onscreen)return;
+     // On an older installation ask the signed provider only for the
+     // six sheets. An unavailable connection must not block offline play.
+     return new Promise(resolve=>{
+       const child=el('iframe','tn-inline-source');
+       child.hidden=true;child.title='本編のキャラクター';
+       child.referrerPolicy='no-referrer';child.setAttribute('sandbox','allow-scripts allow-same-origin');
+       const expected=source;
+       let sent=false;
+       function finish(){
+         if(castWait!==finish)return;
+         castWait=null;clearTimeout(timer);w.removeEventListener('message',receive);
+         child.remove();resolve()
+       }
+       async function receive(e){
+         if(e.source!==child.contentWindow||e.origin!==expected||e.data?.tag!==tag)return;
+         if(!valid()||serial!==token||blocked())return finish();
+         if(e.data.kind==='ready'&&!sent&&e.data.edition===edition){
+           sent=true;
+           child.contentWindow.postMessage({tag,kind:'cast65',edition,only:true},expected)
+         }else if(sent&&e.data.kind==='cast65'){
+           try{
+             const got=await data.sheets(e.data.blob);
+             if(castWait===finish)acceptCast(got,token,true)
+           }catch{}finally{finish()}
+         }
+       }
+       const timer=setTimeout(finish,8000);
+       castWait=finish;child.onerror=finish;
+       w.addEventListener('message',receive);child.src=installer;
+       setup.append(child)
+     })
+   }
    const open=el('button','tn-play-slot','スロット');
    open.setAttribute('aria-label','スロット（停車中のみ）');
    open.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true" stroke="currentColor" stroke-width="1.7" fill="none"><rect x="1" y="4" width="22" height="16" rx="3"/><path d="M3.5 9h4l-2 7m4.5-7h4l-2 7m4.5-7h4l-2 7"/></svg>スロット';
@@ -208,7 +252,7 @@
      if(suspended&&valid()&&!closed&&session?.ready){
        resumeBlob={blob:session.blob,current:session.current}
      }else if(!suspended||closed||disposed)resumeBlob=null;
-     auto=false;const s=session;session=null;serial++;release();pending=false;deferred=previous=null;
+     auto=false;const s=session;session=null;serial++;castWait?.();release();pending=false;deferred=previous=null;
      if(s){
        options.music?.(null,0);
        clearTimeout(s.timer);clearInterval(s.pulse);s.device?.close();s.frame.remove();
@@ -325,7 +369,7 @@
      function begin(){
        if(session!==s)return;
        s.timer=setTimeout(()=>fail('startup'),15000);
-       s.device=data.start(frame,blob,key,receive,!s.current&&paired());stage.append(frame);
+       s.device=data.start(frame,blob,key,receive,!s.current&&paired(),gallery);stage.append(frame);
        s.pulse=setInterval(()=>{
          if(session!==s)return;
          if(!valid()||blocked()||!frame.isConnected||document.hidden)return stop();
@@ -352,6 +396,7 @@
      // Use the signed origin and the specific child window only.
      if(!waiting||pending||!popup||!valid()||blocked()||setup.hidden)return;
      waiting=false;connected=true;watchTransfer();
+     if(canPreview&&!gallery)post('cast65',{edition});
      post('hello',{edition,release:'040',reuse:!!previous&&previous.size===data.reusableSize});
      status('大阪腐種を読み込んでいます…')
    }
@@ -407,6 +452,10 @@
      stopCar();const token=++serial;pending=true;controls();status('ゲームを確認しています…');
      // Only mount an authenticated source if the local edition is missing. Users
      // with a current save stay in TAXINOTE, even when playing offline.
+     // The verified preview belongs to this account's mount. It can finish
+     // even if a missing game ends the installer and leaves the opening live.
+     const cached=canPreview&&!gallery
+       ?data.localCast(key).then(got=>acceptCast(got,serial)).catch(()=>{}):null;
      let marked=false;
      try{marked=w.localStorage.getItem(marker)===edition}catch{}
      try{
@@ -418,6 +467,11 @@
        const blob=temporary||await data.storage(pack,'read');
        if(token!==serial)return;
        if(blob){
+         // This slice has its own digest. Show the matching opening while
+         // the rest of the game is verified, without waiting for 100 MB.
+         const intro=canPreview?data.sheets(blob).then(got=>{
+           acceptCast(got,token,true);return !!got
+         }).catch(()=>false):null;
          try{await data.verify(blob)}
          catch(error){
            // Recovery is restricted to this account's existing verified file.
@@ -429,6 +483,23 @@
          }
          if(token!==serial)return;
          if(!valid()||blocked())return stop();
+         const original=await intro;
+         if(cached&&!gallery&&token===serial){
+           let timer;
+           await Promise.race([cached,new Promise(ok=>{timer=setTimeout(ok,1200)})]);
+           clearTimeout(timer)
+         }
+         if(!valid()||token!==serial)return;
+         if(canPreview&&!gallery){
+           await restore(key,()=>valid()&&token===serial);
+           if(!valid()||token!==serial)return;
+           await requestCast(token);
+           if(!valid()||token!==serial)return;
+           if(blocked())return stop()
+         }
+         // A verified 045 installation is already the requested edition.
+         // Never let a background 040 upgrade swap its faces or reset it.
+         if(original&&!retrying)return playWhenVisible(blob);
          if(!previous){
            if(!temporary)try{w.localStorage.setItem(marker,edition)}catch{}
            if(popup)release();
@@ -496,6 +567,11 @@
        waiting=true;handshake();return
      }
      if(!connected||pending)return;
+     if(kind==='cast65'&&canPreview&&!gallery){
+       const token=serial;
+       data.sheets(blob).then(checked=>acceptCast(checked,token,true)).catch(()=>{});
+       return
+     }
      if(kind==='progress'&&Number.isInteger(value)&&value>=0&&value<=100){
        if(meter.hidden||meter.value!==value){
          watchTransfer();meter.hidden=false;meter.value=value;
@@ -587,7 +663,7 @@
      if(session)stop()
    },destroy(){
      w.removeEventListener('pageshow',restored);
-     disposed=true;wind?.destroy();temporary=null;gate.disconnect();stop();w.removeEventListener('message',onMessage);
+     disposed=true;gallery=null;wind?.destroy();temporary=null;gate.disconnect();stop();w.removeEventListener('message',onMessage);
      document.removeEventListener('visibilitychange',hidden);document.removeEventListener('keydown',escape);
      open.remove();nav.remove();note.remove();setup.remove()
    }}

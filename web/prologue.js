@@ -126,7 +126,7 @@
    const fork=document.createElement('div');
    const roster=document.createElement('div');
    roster.className='np-roster';
-   for(const [,name] of scenes.slice(24,30)){
+   for(const name of ['ダイスケ','シュン','カイト','アナル','ジンキチ','ポンコツ']){
      const driver=document.createElement('b');
      driver.textContent=name;roster.append(driver)
    }
@@ -374,6 +374,12 @@
      fork.hidden=true;game.classList.remove('np-choosing')
    }
    function renderLine(){
+     if(openingCast){
+       game.setAttribute('aria-label','大阪腐種　全員モード');
+       q('.np-line b').textContent='全員出動';
+       q('.np-line span').textContent='六人の運転手が、夜の大阪を駆ける。';
+       return
+     }
      if(standby||ordinary){
        game.setAttribute('aria-label','大阪腐種　全員モード');
        q('.np-chapter').textContent='全員モード';
@@ -404,8 +410,16 @@
    });
    function settle(i,id){
      const {cell,strip}=columns[i];
+     cell.setAttribute('data-stop',String(id));
      strip.style.transform='translateY('+((id===0?6:id)*(-100/12))+'%)';
      cell.classList.remove('rolling');
+   }
+   function showPoints(){
+     const amount=pt.toLocaleString('ja-JP');
+     score.textContent=amount;
+     score.setAttribute('data-chars',String(amount.length));
+     score.style.fontSize=amount.length>7?140/amount.length+'cqw':'';
+     score.classList.toggle('compact',pt>=10000)
    }
    [3,0,4].forEach((v,i)=>settle(i,v));
    const film=w.TNFilm?.mount(game,(flight,age)=>{
@@ -528,8 +542,7 @@
      const result=round;round=null;queued=false;
      reels.setAttribute('aria-label',result.faces.map(j=>names[j]).join('、'));
      pt+=result.win;
-     score.textContent=pt.toLocaleString('ja-JP');
-     score.classList.toggle('compact',pt>=10000);
+     showPoints();
      win.textContent=result.win;
      game.classList.remove('reach','hot');
      if(vibration&&result.win)nav?.vibrate?.(45);
@@ -813,7 +826,7 @@
      if(info.hidden===!!label)info.hidden=!label;
      autoStart();if(local)controls()
    }
-   score.textContent=pt.toLocaleString('ja-JP');score.classList.toggle('compact',pt>=10000);renderLine();controls();
+   showPoints();renderLine();controls();
    const requestAudio=event=>{if(event?.target!==sound&&!sound.contains?.(event?.target))unlock(true)};
    const gestures=['pointerdown','pointerup','touchend','keydown'];
    for(const name of gestures)document.addEventListener(name,requestAudio,{passive:true});
@@ -824,7 +837,7 @@
    };
    nav?.audioSession?.addEventListener?.('statechange',sessionChange);
    return {
-     root:game,message,music,isSoundOn:()=>audio,isPaused:()=>hold,
+     root:game,message,music,useCast:sheets=>film?.useCast?.(sheets),isSoundOn:()=>audio,isPaused:()=>hold,
      setPaused(on){
        if(hold===on||dead)return;
        hold=paused=on;sync()
