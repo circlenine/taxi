@@ -1,9 +1,18 @@
-// Runs in the verified classic player. The sixth driver's drawing, captions,
+// Runs in verified players. The sixth driver's drawing, captions,
 // recordings, inventory and saved colours all come from the installed game.
 window.TNPonAccess=function ponAccess(source,name){
  switch(name){
  case 'closet33.js':
-   return source.replace("id!=='p'&&heroOK(id)","heroOK(id)");
+   // TN45 predates the sixth wardrobe. Use the same default palette and
+   // speaker ID as 040 without changing any owned items or saved looks.
+   return source.replace("id!=='p'&&heroOK(id)","heroOK(id)")
+     .replace(/(const heroes=\{)(?![^}]*\bp:)/,"$1p:['#26334A','#FCDE99','#212037','#191C33','#FFBE52'],")
+     .replace("'a','j','w','f','i'","'a','j','p','w','f','i'");
+ case 'game.js':
+   if(!source.includes("[...Leads.cast.map(h=>h.id),'p']"))return source;
+   return source.replace("[...Leads.cast.map(h=>h.id),'p']","Leads.cast.map(h=>h.id)")
+     .replace("本編21話の後、5人の物語を順番に再生","6人で一つの依頼を解決")
+     .replace("if(h)chip.style.setProperty","chip.classList.toggle('pon56',h?.id==='p');if(h)chip.style.setProperty");
  case 'cast39.js':
    // One eye centre and angle per exposure, in the original 512px cells.
    return source.replace('const eyes={','const eyes={p:[[270,227,-.08],[270,227,-.08],[270,256,-.07],[280,242,-.18],[297,201,-.13],[311,179,-.1]],');

@@ -10,20 +10,20 @@ window.TNEnsemble=function ensemble(){
    ['商店街','asd','s2 c0 d0','赤い帽子の子なら、店の裏に入ったよ。','店の裏、階段と路地に分かれてる。','階段か路地か。どっちを捜そか？'],
    ['店の裏口','kja','71 b1 e1','俺は交番に連絡する。捜索頼むで！','気になる方から調べてくれ。','ここ、下から音がせえへん？',
      ['どちらを調べる？','地下の階段','裏の路地','k1 k0','階段の下に赤い帽子が落ちとる！','路地の奥の通気口から声がするぞ。','扉の向こうから声がするで！','この通気口、地下につながっとる。']],
-   ['地下の入口','sdp','h1 d0 P5','小さな音が二回、聞こえる。','店長さんが地下の鍵を落としたって！','鍵なら、俺が拾ったじゃんやで！',
+   ['地下の入口','sdp','h1 d0 D0','小さな音が二回、聞こえる。','店長さんが地下の鍵を落としたって！','鍵なら、俺が拾ったじゃんやで！',
      ['続き','帽子のそばの扉、二回鳴ったよ。','通気口の隣の扉、二回鳴ったよ。']],
    ['扉の前','jas','s1 e2 h1','二回たたくのが兄弟の合図じゃと。','こっちからも返したろ。','トントン……ほら、返事が来た！'],
-   ['兄弟の再会','dpk','h2 P5 72','頼む。あと、ひとひねり。','お兄ちゃん、弟くんは無事だよ！','扉が開いた。二人とも乗り。']
+   ['兄弟の再会','dpk','h2 92 72','頼む。あと、ひとひねり。','赤い帽子、ちゃんと返せたよ！','ほな、二人そろって出発や。']
   ]],
   ['花嫁の忘れ物',[
-   ['中之島','sdk','c1 D0 70','後部座席に花嫁さんの指輪が！','どこの式場や？　届けに行こ！','橋の向こうに教会が二つあるで。'],
-   ['川沿い','pja','k0 b0 a2','どっちだろ。何か聞いてない？','花婿が「ばあちゃんが鐘を鳴らす」って。','ほな、鐘が目印やな！'],
+   ['中之島','sdk','c1 91 70','後部座席に花嫁さんの指輪が！','どこの式場や？　届けに行こ！','橋の向こうに教会が二つあるで。'],
+   ['川沿い','pja','k0 b0 e2','どっちだろ。何か聞いてない？','花婿が「ばあちゃんが鐘を鳴らす」って。','ほな、鐘が目印やな！'],
    ['橋のたもと','dkp','d0 91 x0','橋まで来たで。どうやって確かめる？','右の教会には鐘があるで。','花嫁さん、ここにいるよ！',
      ['場所を確かめるには？','鐘を探す','式場に聞く','k0 91','川沿いに鐘楼が見えたで。','電話で確認したで。川沿いの方や！','鐘の下で、花嫁さんが手を振ってる！','着いたよ。入口で待ってるって。']],
-   ['教会前','jas','s1 x2 c1','入口で待っとく。箱は今どこじゃ？','シュンの車や。橋で渋滞に巻き込まれた。','ここからは走った方が早い！',
+   ['教会前','jas','s1 x0 c0','入口で待っとく。箱は今どこじゃ？','シュンの車や。橋で渋滞に巻き込まれた。','ここからは走った方が早い！',
      ['続き','鐘の下に着いたぞ。指輪は今どこじゃ？','入口で待っとるぞ。指輪は今どこじゃ？']],
-   ['橋の上','kpj','61 91 b1','こっちに駐車場あるで。停めて走れ！','花嫁さんに、もうすぐ着くって伝えたよ。','シュン、こっちじゃ！　花嫁さんが待っとる。'],
-   ['指輪の交換','asd','a1 c0 61','式には間に合ったけど、指輪は？','誓いの指輪も、間に合った。','鐘、聞こえたか？　おばあちゃんや！']
+   ['橋の上','kpj','61 91 b0','こっちに駐車場あるで。停めて走れ！','花嫁さんに、もうすぐ着くって伝えたよ。','シュン、こっちじゃ！　花嫁さんが待っとる。'],
+   ['指輪の交換','asd','a1 c1 62','式には間に合ったけど、指輪は？','鐘の下で、指輪を渡せたよ！','鐘、聞こえたか？　おばあちゃんや！']
   ]],
   ['最後の一杯',[
    ['閉店前の食堂','ajp','a0 b0 91','ここのラーメン、今夜で食べ納めや。','店主が引退するんじゃと。','夜勤明けに、六人でよく来たよね。'],
@@ -33,22 +33,30 @@ window.TNEnsemble=function ensemble(){
    ['車庫の休憩室','sda','c0 d0 e0','車庫の休憩室なら六人で座れるよ。','最後の送迎、終わったで！','俺が先に着いた。箸、並べとくわ。',
      ['続き','配達先は車庫にしよう。机もあるよ。','車庫で食べよう。丼を洗って返せるよ。']],
    ['車庫の前','pks','x0 71 c1','ラーメンが届いたよ。あれ、七人分？','一つ多いで。誰の分や？','いつもは厨房にいる、あの人の分。'],
-   ['七つ目の席','daj','60 a1 b0','お待たせ。大将も連れてきたで！','おっちゃん、替え玉は人数分な！','こら。今日は大将もお客さんじゃ。']
+   ['七つ目の席','daj','60 a0 b0','出前の車に、大将も乗せてきたで！','おっちゃん、替え玉は人数分な！','こら。今日は大将もお客さんじゃ。']
   ]],
   ['消えた相棒',[
    ['夜明け前','jds','b0 d0 c0','相棒の無線が急に切れたんじゃ。','カイトか？　最後はどのへんや？','駅の近くで、タイヤがパンクしたって。'],
    ['駅の周辺','apk','s2 91 71','駅の出口、北と南のどっちや？','カイト、聞こえたら返事して！','……聞こえるか？　きた……踏切の……'],
    ['途切れた無線','dsa','91 c1 61','また切れた！　どこの踏切やろ？','もう一度聞いてみるね。','場所が分かったら教えてな。',
      ['手がかりを探す','無線を聞き直す','目撃者に聞く','91 k0','「北」って言ってる。北口の踏切だ！','駅員さんが北口の踏切で見たって！','踏切なら場所は分かる。行ってくるわ。','北側やな。近くの車も呼んどくわ。']],
-   ['北の踏切','pkj','x0 70 b1','カイト！　こっちのライト見える？','ライトを二回光らせるで。見えるか？','見えた。踏切の先で光ったぞ！',
+   ['北の踏切','pkj','x0 70 s1','カイト！　こっちのライト見える？','ライトを二回光らせるで。見えるか？','見えた。踏切の先で光ったぞ！',
      ['続き','携帯がつながった！　カイト、合図して！','駅員さんの言う場所だ。カイト、合図を！']],
    ['踏切の先','sap','c1 e1 91','車は見えた。みんな無事？','空車やし、カイトもけがしとらんよ！','よかった。交換はロードサービスに頼んだよ。'],
-   ['帰り道','kjd','72 s1 60','タイヤも直った。帰りは俺が先導するで。','ここからは頼む、相棒。','ほな、六台そろって帰ろか！']
+   ['帰り道','kjd','72 s1 62','タイヤも直った。帰りは俺が先導するで。','無線で「北」って聞き取れてよかった。','ほな、六台そろって帰ろか！']
   ]]
  ];
  const ids='dskajp',storeKey='rotation32.crew57';
  const cards={p:'P5',k:'70',j:'b0',a:'a1',s:'c0',d:'d0'};
  const stage=['osaka','river','cafe','bank'];
+ // The answer on the third spin comes back at the end of the case,
+ // even if the viewer left the game between the two scenes.
+ const alternateEndings=[
+   [1,'通気口からの声、届いてたよ！'],
+   [1,'電話のとおり、入口で指輪を渡せた！'],
+   [0,'大将が丼を回収しに来てくれたで！'],
+   [1,'あの駅員さんに、礼を言わんとな。']
+ ];
  // A saved chapter can start in the middle of an exchange. Give the
  // viewer a short lead-in once, without revealing its outcome.
  const recall=[
@@ -76,15 +84,22 @@ window.TNEnsemble=function ensemble(){
      const take=who==='p'&&root.Speakers35?.ponTakes().find(t=>t.caption===text);
      const sound=take?[take.key,take.d]:root.Lines22?.[who]?.[text]||root.Voices23?.[who+'|'+text];
      const d=Math.max(1.63,.54+text.length*.092,sound?.[1]||0);
-     const lead=intro&&n===0?(at===0?1.2:2.3):.10;
+     const lead=intro&&n===0?(at===0?2.15:2.3):.10;
      const total=lead+d+.28+(n===2&&heat?1.55:0);
      if(sound)lines.add(sound[0]);
-     return {total,seg:[{id,secs:total,start:0}],dub:[{
+     // Hold the title before the first exposure. Do not spend the opening
+     // gestures (or the end of the line) underneath the six-person lineup.
+     const start=intro&&n===0?lead:0;
+     return {total,seg:[{id,secs:total-start,start}],dub:[{
         who,speaker:root.Osaka.cast[who],caption:text,key:sound?.[0]||null,silent:!sound,d,at:lead,color:root.Osaka.colors[who]
      }]}
    }
    function version(i){
      const words=[continuity?fork[1+prior]:a,pick?fork[4+i]:b,pick?fork[6+i]:c];
+     if(at===5&&prior){
+       const [turn,line]=alternateEndings[index];
+       words[turn]=line
+     }
      const shots=reel.split(' ');if(pick)shots[1]=fork[3].split(' ')[i];
      const units=words.map((s,n)=>cut(s,actors[n],shots[n],n));
      return {ep,num:(at+1)+'/6',name:title,location:place,thumb:cards[actors[0]],units,race:false,choice}
@@ -110,92 +125,159 @@ window.TNEnsemble=function ensemble(){
    function finish(p){
      if(!active||active!==p?.team57)return;
      if(p.choice)choose(p,p.branch);
-     prior=chosen??0;cursor=(cursor+1)%(cases.length*6);active=null;resuming=false;
+     prior=active.at===5?0:chosen??prior;
+     cursor=(cursor+1)%(cases.length*6);active=null;resuming=false;
      record(storeKey,JSON.stringify({cursor,prior}))
    }
    return {next,choose,finish,team:true};
  }
- // Use the original actor animation and driver sheets at their native aspect.
- // The same reel clock selects the line, performance, choice and reaction.
+ // Last exposure to use before the reverse angle. Cut back to the speaker
+ // before a cab leaves the frame or the camera drops to the gearshift.
+ const performance={
+   70:['k',7],71:['k',7],72:['k',7],
+   a0:['a',7],a1:['a',3],e0:['a',7],e1:['a',3],e2:['a',7],s2:['a',3],
+   b0:['j',7],b1:['j',6],s1:['j',2],c0:['s',7],c1:['s',7],h1:['s',6],d0:['d',3]
+ };
+ // Reuse the installed sound mix and its reel clock. These inserts have
+ // different cues from the standalone action reels they were cut from.
+ const cues={
+   h1:[[.18,'knock',.38],[.32,'knock',.43,1.08]],
+   s2:[[.14,'wind',.24],[.43,'rev',.32]],
+   62:[[.11,'rev',.27],[.48,'swell',.34]],
+   91:[[.24,'cloth',.22],[.58,'switch',.33]]
+ };
+ const ease=x=>{const n=Math.max(0,Math.min(1,x));return n*n*(3-2*n)};
  function warm(root,p){
-   if(p.team57){
-     for(const who of ids)root.Cast39.warm(who);
-     root.Gold37.warm('p')
-   }
+   if(!p.team57)return;
+   for(const who of ids)root.Cast39.warm(who);
+   root.Gold37.warm('p')
+ }
+ // Both choices keep their actual city/prop previews. Put the two drivers
+ // joining the call on the buttons, above the existing HTML option labels.
+ function option(root,c,m,i){
+   const {plan:p,t,decision:d}=m,w=c.canvas.width,h=c.canvas.height;
+   const id=p.team57.actors[i+1],page=p.team57.versions[i].units[1].seg[0].id;
+   const pose=7*ease(d.age/Math.min(3.4,d.limit));
+   const a=root.Gold37.art;
+   if(!root.CelBank.portrait(c,page,pose,w,h))a.rect(c,0,0,w,h,'#131729');
+   a.rect(c,0,0,w,h,a.shade(c,0,0,0,h,'#130c1b19','#03051f94'));
+   a.actor(c,id,w*(i?.62:.38),h*.424,h*.414,t,d.picked===i?'smile':'calm',false,0,i?-.38:.38)
  }
  function play(root,c,m,h){
-   const p=m.plan,q=p.team57,t=m.t;
-   const a=root.Gold37.art;
-   const shot=root.Osaka.shot(m);
+   const p=m.plan,q=p.team57,t=m.t,a=root.Gold37.art;
    const k=m.decision?0:Math.min(2,m.landed),unit=scene(root,p).units[k];
    const cue=unit.dub[0],who=cue.who,place=stage[q.index];
    const age=m.result?unit.total:m.decision?0:k?m.landAge:m.spinTime;
-   const say=age>=cue.at&&age<cue.at+cue.d+.16&&!m.decision&&!m.result;
-   const all=q.intro&&k===0&&age<cue.at&&!m.decision;
-   const hot=q.heat&&!m.result&&k===2&&age>=cue.d+cue.at+.12;
+   const elapsed=age-cue.at;
+   const say=elapsed>=0&&elapsed<cue.d+.16&&!m.decision&&!m.result;
+   const all=q.intro&&k===0&&elapsed<0&&!m.decision;
+   const hot=q.heat&&!m.result&&k===2&&elapsed>=cue.d+.12;
+   const shot=root.Osaka.shot(m);
    const pic=shot?.page?root.CelBank.picture(m,shot):null;
-   const speaking=say&&age<cue.at+cue.d;
-   const cast=[...ids];
-   const accent=hot?'#ffca62':'#ef4063';
-   const mood=q.at===5?'smile':(q.index===0||q.index===3)&&q.at===0?'sad':'calm';
+   const speaking=say&&elapsed<cue.d;
+   const ending=q.at===5;
+   const motion=!m.low&&!m.calm?1:m.low?0:.65;
+   const accent=cue.color||'#ffce82';
+   const beat=ease((elapsed+.1)/.48),progress=ease(elapsed/cue.d);
+   // Use the registered open and closed mouth cels. Pause at the same
+   // punctuation as the caption, even for lines with no recorded take.
+   const word=cue.caption[Math.floor(elapsed/cue.d*cue.caption.length)];
+   const talk=speaking&&word&&!/[！？…。、　]/.test(word);
+   const amplitude=talk?.54+.4*Math.sin(elapsed*26)+.16*Math.sin(elapsed*39):0;
    c.save();c.scale(c.canvas.width/1200,c.canvas.height/h);
    c.beginPath();c.rect(0,0,1200,h);c.clip();
-   function panel(id,left,right,dim,emote,ratio){
-     const x=(left+right)*.5;
-     c.save();c.beginPath();c.moveTo(left+34,0);c.lineTo(right+34,0);
-     c.lineTo(right-34,h);c.lineTo(left-34,h);c.closePath();c.clip();
+
+   function seam(x,lean,tint){
+     c.beginPath();c.moveTo(x+lean,0);c.lineTo(x-lean,h);
+     c.lineWidth=11;c.strokeStyle='#110d21';c.stroke();
+     c.lineWidth=3;c.strokeStyle=tint;c.stroke()
+   }
+   function player(id,x,y,size,active=false,turn=(600-x)*.001){
+     const bow=active?.28*Math.sin(Math.PI*beat)*motion:0;
+     const smile=ending&&(!active||progress>.85);
+     a.actor(c,id,x,y,size,t,smile?'smile':'calm',active&&talk,0,turn,
+       {amplitude:active?amplitude:0,bow,look:root.Movie33?.find(id)})
+   }
+   function lineup(){
+     // One moving background across all six cuts. Keep the title and names
+     // below the faces and the left two actors clear of the live number HUD.
      a.back(c,place,t,h,m.low);
-     a.actor(c,id,x,h*.46,Math.min((right-left)*.64,h*ratio),t,emote,id===who&&speaking,0,(600-x)*.00074);
-     if(dim){c.fillStyle='#090d29'+dim;c.fillRect(0,0,1200,h)}
-     c.restore();
-     if(left>0){
-       c.beginPath();c.moveTo(left+34,0);c.lineTo(left-34,h);
-       c.strokeStyle='#160913';c.lineWidth=11;c.stroke();c.strokeStyle=hot?'#ffad37':'#f5d3b0';c.lineWidth=3;c.stroke()
+     const lean=19;
+     for(let i=0;i<6;i++){
+       const id=ids[i],x=100+200*i;
+       const u=hot?elapsed-cue.d-.12:age;
+       const arrive=ease((u-.066*i)/.54);
+       const size=Math.min(162,h*.305)*(1-.12*(1-arrive)*motion);
+       c.save();c.beginPath();
+       c.moveTo(x-100+lean,0);c.lineTo(x+100+lean,0);
+       c.lineTo(x+100-lean,h);c.lineTo(x-100-lean,h);c.closePath();c.clip();
+       const tint=root.Osaka.colors[id]||'#ffe3ac';
+       a.rect(c,x-122,0,244,h,a.shade(c,0,0,0,h,tint+'49',tint+'09','#080914cf'));
+       player(id,x,h*(.411+.063*(1-arrive)*motion+(i<2?.064:0)),size);
+       c.restore();
+       if(i)seam(200*i,lean,hot?'#ffca68':'#ebd4b0')
+     }
+     const y=h-Math.min(105,h*.292);
+     a.rect(c,0,y-55,1200,h-y+55,a.shade(c,0,y-55,0,h,'#04071300','#040712ef','#060610'));
+     a.label(c,h,hot?(elapsed<cue.d+1.02?'リーチ':'最後の一つ！'):q.intro,
+       hot||!q.at?'全員出動':'前回まで',hot?'#ffda7a':'#fffaf0');
+     for(let i=0;i<6;i++){
+       a.txt(c,root.Osaka.cast[ids[i]],100+200*i,y,Math.min(42,h*.105),'#fff5e0',178,6,a.sans)
      }
    }
-   if(all||hot){
+   function location(right){
+     const span=Math.max(194,q.place.length*39+43);
+     a.rect(c,right-span,12,span,57,'#080a18df');
+     a.rect(c,right-span,12,6,57,accent);
+     a.txt(c,q.place,right-span/2,40,37,'#fff2da',span-19,2,a.sans)
+   }
+   function reply(){
+     // The actual handoff order determines who looks across the cut. In a
+     // slow decode this is also a complete shot while the film loads.
      a.back(c,place,t,h,m.low);
-     for(let i=0;i<6;i++)panel(cast[i],i*200-(i?0:40),(i+1)*200+(i===5?40:0),'','calm',.345);
-     a.label(c,h,hot?(age<cue.d+1.02?'リーチ':'最後の一つ！'):q.intro,hot||!q.at?'全員出動':'前回まで',hot?'#ffda7a':'#fffaf0');
+     const center=600+motion*24*(1-progress);
+     const s=Math.min(285,h*(.397+.041*progress*motion));
+     for(const [i,side] of [[(k+2)%3,-1],[(k+1)%3,1]]){
+       const x=600+side*(429+motion*(1-beat)*28);
+       player(q.actors[i],x,h*.495,Math.min(206,h*.325));
+     }
+     a.rect(c,0,0,1200,h,a.shade(c,0,0,1200,0,'#10133278','#10133228','#10133278'));
+     for(const side of [-1,1])seam(600+side*260,34,accent);
+     player(who,center,h*.425,s,true,k%2?-.33:.33)
+   }
+   const page=unit.seg[0].id;
+   const action=shot?.page===page&&!m.result&&!m.decision&&!all&&!hot&&!shot.repeat;
+   if(all||hot){
+     lineup()
+   }else if(m.decision){
+     a.back(c,place,t,h,m.low)
    }else{
-     const shotId=unit.seg[0].id;
-     const city=['60','61','x0','x2','k0','k1','91','D0','S0','h2'];
-     const wide=city.includes(shotId);
-     const route=shotId==='70'||shotId==='71'||shotId==='72';
-     const native=shot&&pic?.image&&!m.decision&&!m.result&&shot.page===shotId;
-     if(shotId==='P5'&&!m.decision&&!m.result){
-       root.TNSix.portrait(root,c,1200,h,t,[3,8,1,9][q.index],speaking,mood)
-     }else if(native&&(wide||route||k===0||q.at===5)){
-       root.Photography.render(c,m,shot,pic,h);
-       if(wide){
-         const v=Math.min(1,Math.max(0,(age-cue.at+.12)*4.1));
-         const edge=1220-491*(1-(1-v)**3);
-         if(edge<1190)panel(who,edge,1250,'',mood,.37)
-       }
-     }else if(k===1||m.decision){
+     const match=performance[page];
+     const native=action&&pic?.image;
+     const insert=native&&!match;
+     if(insert){
+       // The moving hand, lock, brothers or street remain on the left.
+       // Start on the driver, never slide them in after the line has begun.
+       const brothers=page==='92',edge=(brothers?785:673)-motion*43*progress;
+       c.save();c.translate(brothers?-242:-204,0);
+       root.Photography.render(c,m,shot,pic,h);c.restore();
+       c.save();c.beginPath();c.moveTo(edge+39,0);c.lineTo(1200,0);
+       c.lineTo(1200,h);c.lineTo(edge-39,h);c.closePath();c.clip();
        a.back(c,place,t,h,m.low);
-       panel(q.actors[0],-40,540,'45','calm',.355);
-       panel(who,540,1240,'',mood,.39)
-     }else{
-       a.back(c,place,t,h,m.low);
-       const middle=q.actors.indexOf(who);
-       const order=[q.actors[(middle+2)%3],who,q.actors[(middle+1)%3]];
-       const edges=[-40,331,866,1240];
-       for(let i=0;i<3;i++)panel(order[i],edges[i],edges[i+1],i===1?'':'4d',i===1?mood:'calm',i===1?.395:.328)
-     }
-     if(!m.decision){
-       if(k<2||!root.Night23.reach(m)){
-         const span=Math.max(213,q.place.length*36+57);
-         c.fillStyle='#080a18dc';c.fillRect(1181-span,16,span,61);
-         c.fillStyle=accent;c.fillRect(1181-span,16,6,61);
-         a.txt(c,q.place,1181-span/2,46,35,'#fff2da',span-18,2);
-       }
-       if(!m.result&&age>=cue.at-.045)a.label(c,h,cue.caption,cue.speaker);
-     }
+       player(who,(edge+1200)/2+motion*22*(1-beat),h*.427,
+         Math.min(281,h*(.399+.042*motion*progress)),true);
+       c.restore();seam(edge,39,accent)
+     }else if(native&&match?.[0]===who&&shot.frame<=match[1]&&
+       (shot.frame<4||h>=390&&!(k===1&&['b0','c0','c1'].includes(page)))){
+       root.Photography.render(c,m,shot,pic,h)
+     }else reply();
+     if(k<2||!root.Night23.reach(m))location(insert?633:1184);
+     if(!m.result&&elapsed>=-.045)a.label(c,h,cue.caption,cue.speaker)
    }
    c.restore();
-   return {score23:hot?'tension':'drive',key:hot?'teamReach':'teamRadio',id:'team'+q.index+'-'+q.at+'-'+k,
-     osaka:true,dialogue:say?{...cue,elapsed:Math.max(0,age-cue.at)}:null}
+   return {score23:hot?'tension':'drive',key:hot?'teamReach':action?page:'teamRadio',id:'team'+q.index+'-'+q.at+'-'+k,
+     duration:shot?.duration,progress:shot?.progress,fx34:action?cues[page]:undefined,
+     osaka:true,dialogue:say?{...cue,elapsed}:null}
  }
  function prepare(source,name){
    if(name==='osaka.js')return source.replace('function scene(p,m){','function scene(p,m){if(p.team57)return root.TNTeam57.scene(root,p);');
@@ -204,11 +286,32 @@ window.TNEnsemble=function ensemble(){
      .replace('shot={...shot,score23:(p.ep','if(!p.team57)shot={...shot,score23:(p.ep')
      .replace('if(age>=0){finish25(c,m,h,age);mode=null}',"if(age>=0&&(!p.team57||p.chase!=null||m.amount>0||p.role==='replay')){finish25(c,m,h,age);mode=null}");
    if(name==='timeline.js')return source
+     .replace('picked:null,limit:2.55','picked:null,limit:plan.team57?4.8:2.55')
      .replace("if(!force&&plan.slot23&&won>=200&&phase!=='blackout')",
        "if(!force&&plan.slot23&&won>=200&&phase!=='blackout'&&(!plan.team57||plan.role==='seven'||plan.devil38||plan.special))")
      .replace('const rest=plan.live25&&big()',`const rest=plan.team57&&!big()?(plan.chase!=null?2.35:plan.role==='miss'?.29:.84):plan.live25&&big()`);
    if(name!=='game.js')return source;
    return source
+     // Let viewers join the radio conversation in autoplay. Use the same
+     // parking check as a manual choice, and revalidate after the dialog.
+     // Closing it or doing nothing leaves the clock's automatic pick intact.
+     .replace(/function pick\(i\)\{\n if\(!manual\|\|!alive\(\)([^\n]*)\n/,`function pick(i){
+ const here=clock.read();
+ if(!manual&&(!here.plan.team57||!here.decision||here.decision.picked!=null))return;
+ if(!alive()$1
+ if(!manual&&!safe())return requestControl(()=>{
+   if(safe()&&clock.read().plan===here.plan)pick(i)
+ });
+`)
+     .replace('b.disabled=!manual||d.picked!=null;', 'b.disabled=(!manual&&!p.team57)||d.picked!=null;')
+     .replace('if(manual&&clock.read().decision&&','if((manual||clock.read().plan.team57)&&clock.read().decision&&')
+     .replace('if(!manual)$(\'timeLine\').style.transform=',`if(p.team57&&!manual&&d.picked==null){
+   const hint='選ぶ・あと'+Math.max(1,Math.ceil(d.limit-d.age))+'秒';
+   if($('pickMode').textContent!==hint)$('pickMode').textContent=hint
+ }
+ if(!manual)$('timeLine').style.transform=`)
+     .replace('if(!CelBank.portrait(c,b.dataset.key,',`if(p.team57){TNTeam57.option(window,c,m,b===choiceButtons[0]?0:1);continue}
+  if(!CelBank.portrait(c,b.dataset.key,`)
      // The result handler announces the final payline. The mechanical stop
      // precedes a possible blackout, so it must not announce the line too.
      .replace(/if\(kind==='detent'&&value===3\)\{const m=clock\.read\(\);\$\('reels'\)\.setAttribute\('aria-label',[^\n]+/, '')
@@ -259,9 +362,9 @@ function options32(){`)
      .replace('自動も手動も同じ確率で抽選します。','全員モードの自動再生では、冒頭の2回転は大当たりを除きます。')
      .replace('「音声 再開」と出たら','「音を出す」と出たら')
      .replace('大当たりの間だけ unravel に切り替わります。YouTubeが再生できないときは内蔵曲が流れます。','大当たりでは内蔵曲が流れます。')
-     .replace(/本編は全21話。[^<]+(?=<\/p>)/,'最初は全員モードです。6人が無線で協力する全4話で、各話の3場面目は二択です。「本編」から全員編のやり直し、個人編、個人編リレー、旧本編（全21話）を選べます。')
+     .replace(/本編は全21話。[^<]+(?=<\/p>)/,'最初は全員モードです。6人が無線で協力する全4話で、各話の3場面目は二択です。自動再生中も、車外または停車中に選択できます。約5秒で自動的に決まります。「本編」から全員編のやり直し、個人編、個人編リレー、旧本編（全21話）を選べます。')
      .replace("data-act=\"all\" aria-pressed=\"'+!mainHero+'","data-act=\"all\" aria-pressed=\"'+!!mix32?.team+'")
      .replace("主役切替　｜　6人の物語","全員モード・個人編の選択")
  }
- return {cases,create,scene,warm,play,prepare};
+ return {cases,create,scene,warm,play,option,prepare};
 };

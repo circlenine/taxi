@@ -3,19 +3,29 @@
 // This adapter runs only inside the private, verified player.
 window.TNLegacy59=function legacy59(source,name){
  const team=window.TNTeam57;
+ // TN44 builds its prompt table before the first dispatch. The additional
+ // driver's own location supplies the hint absent from its five-lead list.
+ if(name==='program32.js')return source.replace('prompts[h.id][part/2]','prompts[h.id]?.[part/2]||first.location');
  if(name==='osaka.js'||name==='screen23.js'||name==='timeline.js')return team.prepare(source,name);
  if(name!=='game.js')return source;
- // Older builds have a different entry point. Don't add 45's continuation
- // calls or a partial team player to a build without the corresponding APIs.
- if(!source.includes('mix32=ensemble&&!mainHero?Program32.create(record):null;')||
-    !source.includes('const saved45=Continuation45.read(record);'))return source;
- return team.prepare(source,name)
+ if(!source.includes('mix32=ensemble&&!mainHero?Program32.create(record):null;'))return source;
+ const continuation=source.includes('const saved45=Continuation45.read(record);');
+ if(!continuation){
+   if(!source.includes('let liveRush41=null,autoRush41=null;'))return source;
+   source=source.replace("dialog('本編の再生',shortcut38()", "dialog('本編の再生',button('lead','個人編　｜　主役を選ぶ','soft')+shortcut38()")
+     .replace("a=>a==='rush41'?", "a=>a==='lead'?modePicker():a==='rush41'?")
+     .replace('主役別の物語、本編の名場面、大阪の配車を組み合わせます。','6人で一つの依頼を解決します。')
+ }
+ const adapted=team.prepare(source,name)
    .replace('mix32=ensemble&&!mainHero?Program32.create(record):null;',
       'mix32=ensemble&&!mainHero?TNTeam57.create(window,record):null;')
    .replace('if(p.stand34)Curb34.warm(p);',`if(p.stand34)Curb34.warm(p);
  TNTeam57.warm(window,p);
  body.dataset.cast56=p.team57?'t'+p.team57.index+(p.team57.at+1):'';`)
-   .replace('opening57:true','opening57:true,real41:true,rank33:rank33()')
+   .replace('opening57:true','opening57:true,real41:true,rank33:rank33()');
+ // TN44 has no continuation API. Leave its in-memory award state alone.
+ if(!continuation)return adapted;
+ return adapted
    .replace('cue45.begin(p);','if(p.team57)cue45.end();else cue45.begin(p);')
    .replace('const info45=Cue45.info(plan),tail45=result?', 'const info45=plan.team57?null:Cue45.info(plan),tail45=result&&!plan.team57?')
    .replace('const radio=tail45?', `const radio=plan.team57?

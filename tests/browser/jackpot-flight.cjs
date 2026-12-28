@@ -44,6 +44,9 @@ async function check(engine,url,width){
    const more=p.locator('.tnc-more'),button=p.locator('.np-action');
    assert.equal(await p.locator('.tnc-bar button:visible').count(),3);
    assert.equal(await p.locator('video').count(),0);
+   assert.equal(await button.innerText(),'一時停止');
+   await button.tap();
+   const parked=await p.evaluate(()=>localStorage.getItem('test/prologue-1'));
    await p.locator('.np-sound').tap();
    await more.tap();await p.locator('[data-fn=film]').tap();
    assert.equal(await button.innerText(),'体験を終了');
@@ -56,11 +59,11 @@ async function check(engine,url,width){
    assert(pause.every(([,off])=>off));await p.waitForTimeout(350);assert.deepEqual(await stopped(),pause);
    await p.locator('.tnc-dismiss').tap();
    await waitPos(8);
-   await p.waitForFunction(()=>document.querySelector('.np-action').innerText==='序章を開始',null,{timeout:8500});
-   assert.equal(await p.evaluate(()=>localStorage.getItem('test/prologue-1')),null);
+   await p.waitForFunction(()=>document.querySelector('.np-action').innerText==='再開',null,{timeout:8500});
+   assert.equal(JSON.parse(await p.evaluate(()=>localStorage.getItem('test/prologue-1')))?.pt??0,JSON.parse(parked)?.pt??0);
    assert.equal(await p.evaluate(()=>heights.size),1);
    await more.tap();await p.locator('[data-fn=film]').tap();await button.tap();
-   assert.equal(await button.innerText(),'序章を開始');
+   assert.equal(await button.innerText(),'再開');
    await p.evaluate(()=>{cancelAnimationFrame(frameCheck);demo.destroy()});
    assert.equal(await p.locator('video').count(),0);
    assert.deepEqual(errors,[]);

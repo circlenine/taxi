@@ -12,12 +12,18 @@ window.TNSlotAudio=function slotAudio(source,name){
        "const waiting=wantsSound&&(muted||(!paused&&!audio.heard59()));")
      .replace("const state=waiting?'音声 再開'", "const state=paused&&wantsSound?'音声 休止':waiting?'音を 出す'")
      .replace("pressed(b,!waiting&&!muted);","pressed(b,!paused&&!waiting&&!muted);")
+     .replace("b.setAttribute('aria-label',waiting?", "b.setAttribute('aria-label',paused&&wantsSound?'再開時の音声をオフにする':waiting?")
+     .replace('paused=!paused;if(paused)feedback.cancel();',
+       'paused=!paused;if(!paused&&muted&&wantsSound)listen27();if(paused)feedback.cancel();')
      .replace("if(!muted&&(paused||audio.running()))", "if(!muted&&(paused||audio.heard59())&&!request59)")
      .replace("$('sound').onclick=()=>{",`let asked59=false;
  $('sound').addEventListener('pointerdown',()=>{asked59=$('sound').dataset.resume==='yes'});
  $('sound').addEventListener('pointercancel',()=>{asked59=false});
  $('sound').onclick=()=>{
- const request59=asked59;asked59=false;`)
+ const request59=asked59;asked59=false;
+ if(paused&&!manual&&!garage?.page){
+   wantsSound=!wantsSound;record('sound27',wantsSound?'1':'0');quiet();return
+ }`)
      .replace("function frame(ts){",`function frame(ts){
  if(window.GameDevice44?.backing){
    if(wantsSound&&paused)syncSound();
@@ -27,9 +33,10 @@ window.TNSlotAudio=function slotAudio(source,name){
      .replace("waiting?'音声を再開する'", "waiting?'タップして音声を再開'")
      .replaceAll("listen27(true,true)", "listen27(true,!wantsSound)")
      .replace("function unlock27(e){",`let receivedSound57=false;
-window.TNPlayback57=value=>{
+window.TNPlayback57=(value,hold=false)=>{
  if(receivedSound57||journal.has('sound27'))return;
  receivedSound57=true;
+ if(hold&&!manual&&run){paused=true;lastTime=0;refresh(clock.read())}
  const desired=value==='1'||value==='0'?value:savedSound57;
  wantsSound=desired==='1';
  syncSound();

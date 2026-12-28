@@ -9,11 +9,18 @@ window.TNReelLayout=function reelLayout(rw,h,aspect){
 window.TNReelArt=function reelArt(root){
 'use strict';
 const TAU=Math.PI*2,ink='#100d1b',gold=['#fff4b0','#ffb627','#8d3b01','#ffe367','#fff9d2','#e38807','#723202'],steel=['#eeeefa','#aebed7','#4e5d7a','#f7feff','#8090ad','#333d58','#c4d6ec'];
-let sprites=[],casePlate=null,glass=null,cacheKey='';
+let sprites=[],casePlate=null,glass=null,cacheKey='',pendingDrums=null,pendingGuide=null;
 const foilImage=typeof Image!=='undefined'&&root.TNReelFoil?new Image():null;
 if(foilImage){
- foilImage.onload=()=>root.onReelArtReady?.();
+ foilImage.onload=refresh;
  foilImage.src=root.TNReelFoil
+}
+// A sheet can finish decoding after the player has paused. Repaint only the
+// most recent incomplete view, without advancing the clock or settling a spin.
+function refresh(){
+ if(root.onReelArtReady)return root.onReelArtReady();
+ if(pendingDrums)draw(...pendingDrums);
+ if(pendingGuide?.isConnected)legend(pendingGuide)
 }
 function surface(ctx,w,h){
  let c;
@@ -160,70 +167,77 @@ const marks=Object.freeze([
  ['p','ポンコツ','ベル', '#5f2609','#fb9300','#ffe7a4'],
  ['a','アナル','水晶',  '#052466','#1577ef','#87e5ff']
 ].map(([id,name,symbol,lo,mid,hi])=>Object.freeze({id,name,symbol,lo,mid,hi})));
-const faceWidth=[66,65,68,64,64,70];
-const badgeRim=[-114,-28,-98,-45,104,-45,114,-36,114,27,97,45,-103,45,-114,34];
+// Use a taller aperture for the hair and jaw. Cast39's registration is
+// relative to the eyes, so cap, curls and fringe need different headroom.
+const badgeW=464,badgeH=256;
+const faces=[[-54,1,72],[-53,-2,70],[-54,-2,72],[-54,-7,70],[-53,-3,71],[-54,-5,73]];
+const badgeRim=[-114,-44,-98,-61,104,-61,114,-52,114,43,97,61,-103,61,-114,50];
 function plate(c,n,portrait,renderFoil){
  const {id,lo,mid,hi}=marks[n];
- const foil=ramp(c,[lo,hi,'#fffef0',mid,hi,lo],-98,29,101,-43);
+ const foil=ramp(c,[lo,hi,'#fffef0',mid,hi,lo],-98,45,101,-59);
  c.save();
  poly(c,badgeRim,ink,ink,4);
- poly(c,badgeRim,grad(c,[hi,mid,lo,'#08081c',lo,mid],-46,52));
+ poly(c,badgeRim,grad(c,[hi,mid,lo,'#08081c',lo,mid],-62,68));
  c.clip();
  // A dark theatrical field and a diagonally lit chevron separate the face and role.
- rect(c,-115,-45,146,90,ramp(c,[mid,lo,ink],-115,-16,14,8));
- oval(c,-54,0,76,71,spot(c,[hi,mid,lo+'00'],-54,-16,67));
+ rect(c,-115,-61,230,122,ramp(c,[mid,lo,ink,ink+'00'],-115,-16,70,8));
+ rect(c,-115,-61,140,122,spot(c,[hi,mid,lo+'00'],-54,-16,78));
  for(let k=0;k<7;k++){
-  const y=k*16-52;
+  const y=k*20-60;
   poly(c,[27,0,115,y-3,115,y+3],'#ffffff28');
   stroke(c,[33,0,115,y+7],'#ffffff25',1)
  }
- poly(c,[1,-43,101,-43,91,-32,7,-22],ramp(c,[hi+'08',hi+'8f'],23,-22,99,-41));
- poly(c,[2,41,95,41,115,21,115,12,86,28],ramp(c,[mid,hi+'60'],44,41,108,37));
+ poly(c,[1,-59,101,-59,91,-48,7,-38],ramp(c,[hi+'08',hi+'8f'],23,-38,99,-57));
+ poly(c,[2,57,95,57,115,37,115,28,86,44],ramp(c,[mid,hi+'60'],44,57,108,53));
  // This is the same registered cel used in the LCD close-ups. Draw it
  // once at full resolution, not on every machine tick.
  if(portrait){
-  c.save();c.shadowColor=hi;c.shadowBlur=6;
-  root.Cast39.draw(c,id,-57,0,faceWidth[n],0,{fixed:true,mood:n===4?'rage':'calm',turn:.38});
+  c.save();
+  poly(c,[-115,-62,17,-62,-8,62,-115,62]);c.clip();
+  c.shadowColor=hi;c.shadowBlur=6;
+  c.imageSmoothingQuality='high';
+  root.Cast39.draw(c,id,...faces[n],0,{fixed:true,mood:n===4?'rage':'calm',turn:.38});
   c.restore();
-  poly(c,[2,-45,13,-45,-13,45,-25,45],ramp(c,[hi,mid,lo,hi],1,-45,-17,45));
-  stroke(c,[0,-45,-26,45],'#fff9df',1.8);
-  stroke(c,[16,-45,-10,45],ink,2)
+  poly(c,[14,-61,20,-61,-5,61,-11,61],ramp(c,[hi,mid,lo,hi],14,-61,-11,61));
+  stroke(c,[14,-61,-11,61],'#fff9df',1.8);
+  stroke(c,[21,-61,-4,61],ink,2)
  }
  const iconScale=[.70,.605,.69,.65,.79,.71][n];
  c.save();
- c.translate(portrait?53:0,0);
+ c.translate(portrait?59:0,0);
  if(renderFoil){
   const sw=foilImage.naturalWidth/3,sh=foilImage.naturalHeight/2;
   c.globalCompositeOperation='screen';
-  c.drawImage(foilImage,n%3*sw,Math.floor(n/3)*sh,sw,sh,-44,-44,88,88);
+  c.drawImage(foilImage,n%3*sw,Math.floor(n/3)*sh,sw,sh,-51,-51,102,102);
  }else{
   c.scale(iconScale,iconScale*1.05);
   [seven,eye,flower,mask,bell,gem][n](c,false);
  }
  c.restore();c.restore();
  poly(c,badgeRim,null,foil,2.8);
- stroke(c,[-106,-26,-94,-38,-80,-38],hi,2);
- stroke(c,[106,24,92,38,78,38],hi,2);
- star(c,87,-42,6)
+ stroke(c,[-106,-42,-94,-54,-80,-54],hi,2);
+ stroke(c,[106,40,92,54,78,54],hi,2);
+ star(c,87,-58,6)
 }
 function icon(ctx,mode,n){
  const cached=sprites[n],cast=root.Cast39,id=marks[n].id;
  const portrait=!!cast?.available(id),foil=!!(foilImage?.naturalWidth&&foilImage.naturalHeight);
- if(cached&&cached.portrait===portrait&&cached.foil===foil)return cached;
+ if(cached&&cached.cast===cast&&cached.portrait===portrait&&cached.foil===foil)return cached;
  if(!portrait)cast?.warm(id);
- const w=464,h=192,normal=surface(ctx,w,h),c=normal.getContext('2d');
+ const w=badgeW,h=badgeH,normal=surface(ctx,w,h),c=normal.getContext('2d');
  c.lineJoin='round';c.lineCap='round';c.translate(w/2,h/2);c.scale(2,2);
  plate(c,n,portrait,foil);
  raster(normal);
  const fast=surface(ctx,w,h),g=fast.getContext('2d');
  g.globalCompositeOperation='lighter';
- g.globalAlpha=.8/13;
- for(let j=-6;j<=6;j++)g.drawImage(normal,0,j*7);
- g.globalAlpha=.2;
+ g.globalAlpha=.49/7;
+ for(let j=-3;j<=3;j++)g.drawImage(normal,0,j*6);
+ g.globalAlpha=.51;
  g.drawImage(normal,0,0);
  raster(fast);
- return sprites[n]=Object.assign([normal,fast],{portrait,foil})
+ return sprites[n]=Object.assign([normal,fast],{cast,portrait,foil})
 }
+const loading=sprite=>!sprite.portrait||!!(foilImage&&!sprite.foil);
 // Strip and paytable share each exact stopped raster. Public assets signal
 // readiness on load. Only the local edition needs a bounded retry loop.
 const drawn=new WeakMap(),retries=new WeakMap();
@@ -234,20 +248,25 @@ function legend(container){
  const cells=Array.from(container.querySelectorAll('canvas[data-reel]'));
  let remaining=48;
  function update(){
-  let loading=false;
+  let waiting=false;
   for(const node of cells){
    if(!node.isConnected)continue;
    const c=node.getContext('2d'),n=Number(node.dataset.reel);
    if(!c||!marks[n])continue;
    const sprite=icon(c,'night',n);
    if(drawn.get(node)!==sprite[0]){
+    // Old editions supplied 464 × 192 preview canvases. Match the new
+    // intrinsic size before the browser fits them into the cabinet.
+    if(node.width!==badgeW)node.width=badgeW;
+    if(node.height!==badgeH)node.height=badgeH;
     c.clearRect(0,0,node.width,node.height);
     c.drawImage(sprite[0],0,0,node.width,node.height);
     drawn.set(node,sprite[0])
    }
-   if(!sprite.portrait||(foilImage&&!sprite.foil))loading=true
+   if(loading(sprite))waiting=true
   }
-  if(loading&&!root.onReelArtReady&&remaining-- > 0)retries.set(container,setTimeout(update,160));
+  pendingGuide=waiting&&!root.onReelArtReady?container:null;
+  if(pendingGuide&&remaining-- > 0)retries.set(container,setTimeout(update,160));
   else retries.delete(container)
  }
  update()
@@ -327,16 +346,22 @@ function witness(c,h,gutter,gap,rw,m,edge){
  c.restore()
 }
 function draw(ctx,w,h,t,mode,offsets,spinning,win,m){
+ pendingDrums=null;
  if(w<4||h<4)return;
+ if(m?.phase==='blackout'){
+  ctx.save();rect(ctx,0,0,w,h,'#03020a');ctx.restore();return
+ }
  const car=false,gap=h*.044,gutter=h*.078,rw=(w-gutter*2-gap*2)/3;
  if(rw<2)return;
  cabinet(ctx,w,h,car,rw,gutter,gap);
  ctx.save();ctx.drawImage(casePlate,0,0,w,h);ctx.imageSmoothingEnabled=true;
- const {width,height,step,edge}=window.TNReelLayout(rw,h,464/192);
+ const {width,height,step,edge}=window.TNReelLayout(rw,h,badgeW/badgeH);
  for(let j=0;j<3;j++){
  const p=Number.isFinite(offsets[j])?offsets[j]:0,x=gutter+j*(rw+gap),run=spinning&&spinning[j]?1:0;
  ctx.save();ctx.beginPath();ctx.rect(x,h*.032,rw,h*.936);ctx.clip();
- if(m?.count===3&&!m.result&&!m.stopped.includes(j)){
+ // TN40 passes the last stop through before the verdict. Rush editions
+ // instead remove it from their visible list. Cover the same drum in both.
+ if(m?.count===3&&!m.result&&(m.stopped[2]===j||!m.stopped.includes(j))){
    const sweep=ctx.createLinearGradient(0,0,0,h);
    ['#090a19','#41415b','#a46877','#faf6ed','#9ba0b6','#41405c','#090a19'].forEach((v,k)=>sweep.addColorStop(k/6,v));
    ctx.fillStyle=sweep;ctx.fillRect(x,0,rw,h);ctx.fillStyle='#fff6';
@@ -348,8 +373,11 @@ function draw(ctx,w,h,t,mode,offsets,spinning,win,m){
  const center=h*.50+rel*step,scale=1-.036*rel*rel;
  const wd=width*scale,ht=height*scale;
  if(Math.abs(center-h*.5)>(h*.936+ht)*.5)continue;
- const sprite=icon(ctx,mode,root.NG.symbolAt(j,k))[run];
- ctx.drawImage(sprite,x+(rw-wd)/2,center-ht*.50,wd,ht)
+ const sprite=icon(ctx,mode,root.NG.symbolAt(j,k));
+ if(!pendingDrums&&loading(sprite)){
+   pendingDrums=[ctx,w,h,t,mode,offsets.slice(),spinning?.slice(),win,m&&{...m,stopped:m.stopped?.slice()}]
+ }
+ ctx.drawImage(sprite[run],x+(rw-wd)/2,center-ht*.50,wd,ht)
  }
  ctx.restore()
  }
@@ -365,19 +393,21 @@ function draw(ctx,w,h,t,mode,offsets,spinning,win,m){
  }
  ctx.restore()
 }
-root.TNReels={draw,legend,marks,icon};
+root.TNReels={draw,legend,marks,icon,refresh};
 };
 
-// Version 046 is immutable and verified before launch. Keep its art and
-// sound on the device, bringing only the reel UI and paytable up to date.
+// TN40 and TN45 only supplied symbol names. Use their own payout rules.
 window.TNCastGuide=function castGuide(source){
+  // Send the blackout through draw() too. This cancels any pending repaint
+  // if an older local edition receives a late decode during the reveal.
+  source=source.replace(/if\(m\.phase==='blackout'\)\{reels\.fillStyle=[^\n]+\n else (?=TNReels\.draw\()/,'');
   if(!source.includes("const names=[['赤7','紅眼','彼岸花','仮面','ベル','水晶']];"))return source;
   const legend="function reelGuide(){\n // Use wallet rules for the awarded points. The two decorative symbols\n // are included for recognition, not advertised as winning combinations.\n return '<p>中央の横一列に同じ図柄が3つ揃うと、赤7と紅眼は大当たり、ベルは20 pt、水晶はリプレイです。</p>'+\n [0,1,4,5,2,3].map(n=>{\n   const {name,symbol,hi}=TNReels.marks[n],ids=[n,n,n],base=NG.reward(ids),strong=NG.reward(ids,true);\n   const value=strong>base?pt(base)+'<br>強 '+pt(strong):base?pt(base):n===5?'リプレイ':'配当なし';\n   return '<div class=\"entry\" style=\"gap:5px;padding:6px 0;line-height:1.35\">'+\n     '<canvas width=\"464\" height=\"192\" aria-hidden=\"true\" data-reel=\"'+n+'\" style=\"display:block;width:32%;max-width:116px;height:auto;flex:none\"></canvas>'+\n     '<span style=\"flex:1;font-size:clamp(12px,3.6vw,15px);color:'+hi+'\"><b>'+name+'</b><br>'+symbol+'</span>'+\n     '<b style=\"font-size:clamp(11px,3.4vw,14px);font-variant-numeric:tabular-nums;text-align:right;color:'+(base?'#ffdf90':'#e1dee7')+'\">'+value+'</b></div>'\n }).join('')\n}\n";
   return source
     .replace("const names=[['赤7','紅眼','彼岸花','仮面','ベル','水晶']];","const reelName=id=>TNReels.marks[id].name+'の'+TNReels.marks[id].symbol;")
     .replace("value.line.map(id=>names[0][id])","value.line.map(reelName)")
     .replace("dialog('演出一覧',shortcut38()","dialog('演出一覧',button('reelGuide','キャラ図柄・配当表','soft')+shortcut38()")
-    .replace(" if(a==='rush41')"," if(a==='reelGuide')return paytable(()=>showList(old));\n if(a==='rush41')")
+    .replace(" if(a==='devil38')return demo38();"," if(a==='reelGuide')return paytable(()=>showList(old));\n$&")
     .replace("function paytable(){",()=>legend+"function paytable(back){")
     .replace("dialog('中央の横一列で判定',line(","dialog('中央の横一列で判定',reelGuide()+line(")
     .replace("+line('赤7揃い','500 / 2,000 pt')+line('紅眼揃い','200 / 300 pt')+line('ベル揃い','20 pt')+line('水晶揃い','リプレイ・0 pt')+line('その他','0 pt')","")

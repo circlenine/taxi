@@ -64,7 +64,7 @@ for(const reload of [false,true]){
       game.spin();
       if(reload)game.open();
     }
-    assert.equal(speakers.length,48);
+    assert.equal(speakers.length,72);
     for(let i=0;i<=speakers.length-6;i++){
       assert.deepEqual(speakers.slice(i,i+6).sort(),cast.slice().sort());
     }

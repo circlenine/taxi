@@ -24,7 +24,7 @@ function fixture(){
   const w={TNReelFoil:'foil',TNFilmFX:{draw(){}}};
   const ctx=vm.createContext({window:w,Image,document:{createElement:()=>canvas()},
     setTimeout(fn){timers.set(fn,fn);return fn},clearTimeout(fn){timers.delete(fn)}});
-  for(const f of ['film-reels.js','film.js'])vm.runInContext(source(f),ctx);
+  for(const f of ['film-reels.js','film.js','prologue.js'])vm.runInContext(source(f),ctx);
   return {w,root,images,classes,cells,screen,timers};
 }
 
@@ -57,7 +57,7 @@ test('first decode updates all 36 strip symbols and 6 previews once, without pol
   film.destroy();
 });
 
-test('all 36 chapters show moving exposures without a fixed portrait, including reduced motion',()=>{
+test('all 36 chapters retain moving exposures and paint the current speaker from the reel sheet with reduced motion',()=>{
   const {w,root,images,screen}=fixture();
   w.matchMedia=()=>({matches:true});
   const film=w.TNFilm.mount(root);
@@ -66,8 +66,16 @@ test('all 36 chapters show moving exposures without a fixed portrait, including 
   for(let n=0;n<36;n++){
     const frames=new Set();
     for(let i=0;i<25;i++){
-      film.frame(n,'ポンコツ','',.04,0);load();
-      const [im,x,y]=screen.draws.at(-1);
+      const mark=w.TNPrologue.scenes[n][1];
+      const before=screen.draws.length;
+      film.frame(n,mark,'',.04,0);load();
+      const layer=screen.draws.slice(before);
+      const [im,x,y]=layer.findLast(([im])=>im.url!=='film/crew.webp');
+      const crew=layer.filter(([im])=>im.url==='film/crew.webp');
+      const expected=[4,0,2,5,3,1][n%6];
+      assert.equal(screen.dataset.cast,'kdsjpa'[expected]);
+      assert(crew.length>=2,'speaker and listener required at '+n);
+      assert.deepEqual(crew.at(-2).slice(1,5),[expected%3*512,Math.floor(expected/3)*512,512,512]);
       frames.add([im.url,x,y].join());
     }
     assert(frames.size>=7,'scene '+n);

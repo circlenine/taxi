@@ -337,22 +337,28 @@ test('a blocked iOS stream can start on the first tap and loses ON even if no in
   e.game.destroy()
 });
 
-test('the records cabinet waits through slow and failed installs without spending a turn or replaying a scene',()=>{
+test('verification opens with all six without spending, then a failed install autoplays without resuming an award',()=>{
   const saved={auto:true,six:true,at:9,half:true,pt:680,bonus:14,bonusWin:410};
   const e=episode(saved,undefined,'0',{},true);
   const {game,view,advance}=e;
-  for(const [state,message] of [['loading',''],['loading','26%'],['idle',''],['failed','オフライン']]){
+  for(const [state,message] of [['loading',''],['loading','26%'],['idle','']]){
     game.message(state,message);advance(650);
     assert.equal(view('chapter').textContent,'全員モード');
     assert(!view('line span').textContent.includes('本番に間に合う'));
     assert.equal(view('resume').hidden,true);
     assert.equal(view('count strong').textContent,'680');
     assert.equal(e.saved.length,0);
-    assert.equal(e.phase(),'');
-    assert.equal(view('action').disabled,state!=='failed');
+    assert.equal(e.phase(),'lineup');
+    assert(view('action').disabled);
   }
-  assert.equal(view('action').textContent,'開始');
-  e.press();
+  game.message('failed','本編を起動できませんでした');
+  assert.equal(view('action')['aria-label'],'一時停止');
+  advance(76);
+  assert.equal(e.saved.length,1);
+  assert.equal(e.saved[0].bonus,0);
+  assert.equal(e.saved[0].pending[0].n,14);
+  assert.equal(e.saved[0].pt,680);
+  assert.equal(e.phase(),'');
   assert.equal(view('line b').textContent,'ポンコツ');
   assert.equal(view('resume').hidden,true);
   view('how').onclick();
@@ -363,4 +369,41 @@ test('the records cabinet waits through slow and failed installs without spendin
   assert.equal(e.saved.at(-1).bonusWin,410);
   assert.equal(view('guide').hidden,true);
   game.destroy()
+});
+
+test('all three openings advance on their own, offer two leads and keep a parked award intact',()=>{
+  for(const [firstChapter,answers] of [
+    [12,['青い手袋','たこ焼き']],
+    [24,['楽屋口','受付に']],
+    [0,['観覧車','帆船']]
+  ]){
+    for(const pick of [0,1,null]){
+      const e=episode({firstChapter,auto:false,pt:680,bonus:9,bonusWin:360},undefined,'0',{},true);
+      const {game,advance,view}=e;
+      // A load failure can arrive while a dialog has the game suspended.
+      game.show(false);
+      game.message(pick===0?'idle':'failed',pick===0?'本編未連携':'本編を起動できませんでした');
+      advance(500);assert.equal(e.saved.length,0);
+      game.show(true);assert.equal(view('action')['aria-label'],'一時停止');
+      const fork=view('scene').children.find(c=>c.className==='np-fork');
+      for(let i=0;i<560&&fork.hidden;i++)advance(1);
+      assert.equal(fork.hidden,false);
+      assert.equal(e.saved.length,8);
+      assert.equal(e.saved.at(-1).pending[0].total,360);
+      const choices=fork.children.slice(0,2);
+      assert.notEqual(choices[0].textContent,choices[1].textContent);
+      e.press();advance(150);choices[1].onclick();
+      assert.equal(fork.hidden,false);
+      e.press();
+      if(pick===null){advance(118);assert(!fork.hidden);advance(3)}
+      else choices[pick].onclick();
+      assert(fork.hidden);
+      assert.equal(view('line b').textContent,'ジンキチ');
+      assert(view('line span').textContent.includes(answers[pick??1]));
+      assert.equal(e.saved.at(-1).pt,680);
+      assert.equal(e.saved.at(-1).bonus,0);
+      assert.equal(e.saved.at(-1).pending[0].n,9);
+      game.destroy()
+    }
+  }
 });

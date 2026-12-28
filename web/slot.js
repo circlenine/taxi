@@ -250,6 +250,10 @@
        if(session!==s)return;
        if(!valid()||blocked()||document.hidden){stop();return}
        if(m.kind==='error')return fail();
+       if(m.kind==='pause'){
+         if(s.ready&&typeof m.paused==='boolean')options.setPaused?.(m.paused);
+         return
+       }
        if(m.kind==='cabinet'){
          if(!s.ready||s.intro||shell.dataset.room!=='0'||!onscreen)return;
          if(m.action==='close')return stop('',true);
@@ -293,7 +297,9 @@
          {
            let value=null;
            try{value=w.localStorage.getItem(key+'/bg.story21.sound27')}catch{}
-           s.device.send({kind:'soundSync',value:value==='0'||value==='1'?value:null})
+           const sync={kind:'soundSync',value:value==='0'||value==='1'?value:null};
+           if(options.isPaused?.())sync.paused=true;
+           s.device.send(sync)
          }
          s.ready=true;clearTimeout(s.timer);
          stage.querySelector('canvas')?.setAttribute('aria-hidden','true');

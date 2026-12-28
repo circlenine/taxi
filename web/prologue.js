@@ -1,45 +1,65 @@
 // A small self-contained episode. Its local score is separate from rides and the private game.
 ((w)=>{
  'use strict';
- // The six drivers take turns over the radio. Passenger and narrator lines
- // leave that order intact, including at the wrap from the harbour to the bridge.
+ // One team, three dispatches. Each regular speaks twice in each case.
+ // Picking a lead changes the evidence and the reply, never the payout.
  const scenes=[
-   ['北新地　早朝','赤い傘の客','「中之島の中央公会堂まで」'],
-   ['淀屋橋　車内','赤い傘の客','「今日、娘が初舞台なんです」'],
-   ['中之島　降車後','ポンコツ','「赤い傘の人、封筒を忘れてる！」'],
-   ['中之島　無線','カイト','「封筒に何か書いてへん？」'],
-   ['公会堂　車内','封筒の表','「初舞台を迎える娘へ」'],
-   ['公会堂　正面','シュン','「赤い傘の人、裏へ回らはったよ」'],
-   ['楽屋口　無線','アナル','「ここにおるよ。呼び止めとくね」'],
-   ['公会堂　無線','ジンキチ','「ポンコツ、封筒を楽屋口まで頼む！」'],
-   ['楽屋口　手渡し','赤い傘の客','「ありがとう！　楽器ケースの鍵なの」'],
-   ['公会堂　楽屋','娘','「開いた！　これで本番に間に合う！」'],
-   ['公会堂　表通り','ダイスケ','「みんな、窓開けてみ。聞こえるか？」'],
-   ['中之島　朝','終幕','六台の車に、バイオリンの音が届いた。'],
-   ['道頓堀　夕方','乗客','「父が撮った写真です。ここに行けますか？」'],
-   ['道頓堀　無線','ポンコツ','「海沿いに観覧車があるの、どこだっけ？」'],
-   ['道頓堀　車内','乗客','「同じ場所で花火を撮りたくて」'],
-   ['道頓堀　無線','カイト','「海のそば？　それなら大阪港やな」'],
-   ['大阪港　無線','シュン','「天保山の大観覧車に違いないわ」'],
-   ['天保山　無線','アナル','「海側の遊歩道から花火が見えるよ」'],
-   ['天保山　遊歩道','乗客','「あの街灯、写真と同じだ！」'],
-   ['天保山　無線','ジンキチ','「始まったぞ！　最初は赤じゃ」'],
-   ['天保山　遊歩道','乗客','「父が撮ったのは白い花火なんです」'],
-   ['天保山　無線','ダイスケ','「白いやつ、上がったで。今や！」'],
-   ['天保山　遊歩道','乗客','「撮れた！　父と同じ景色！」'],
-   ['天保山　帰り道','乗客','「帰ったら、二枚並べて父に見せます」'],
-   ['戎橋　深夜','ポンコツ','「青い手袋の子が迷子だ。今、一緒にいる」'],
-   ['戎橋　無線','カイト','「交番に連絡するわ。戎橋で待っててや」'],
-   ['日本橋　無線','シュン','「こっちに子どもを捜してる人がおる！」'],
-   ['道頓堀　無線','アナル','「その人、何か手に持っとらん？」'],
-   ['日本橋　無線','ジンキチ','「青い手袋じゃ。片方しかないぞ」'],
-   ['難波　無線','ダイスケ','「ポンコツ、その子の手袋は両手にある？」'],
-   ['戎橋　北詰','ポンコツ','「右手だけだ。左のを落としたって」'],
-   ['戎橋　無線','カイト','「ほな、そっちのは左手用か？」'],
-   ['日本橋　無線','シュン','「左手用や！　今から戎橋に向かうって」'],
-   ['日本橋　無線','アナル','「じゃあ、うちが戎橋まで乗せてくよ」'],
-   ['戎橋　北詰','ジンキチ','「お母さんじゃ！　あの子、笑うとる」'],
-   ['道頓堀　再会','ダイスケ','「両手ぬくなったな。手ぇつないで帰りや」']
+   ['北新地','ポンコツ','「赤い傘のお客さん、忘れ物だ！」'],
+   ['淀屋橋','カイト','「何を忘れはったんや？」'],
+   ['公会堂前','シュン','「封筒や。『初舞台の娘へ』って」'],
+   ['公会堂前','アナル','「開演まであと５分。どこを捜す？」'],
+   ['楽屋口','ジンキチ','「楽屋口で赤い傘を見つけたぞ！」'],
+   ['楽屋口','ダイスケ','「傘だけかいな。持ち主は？」'],
+   ['公会堂前','ポンコツ','「お母さんだ！　僕の車を捜してる！」'],
+   ['楽屋口','カイト','「封筒、手渡せたか？」'],
+   ['楽屋口','シュン','「渡せたよ。楽器ケースの鍵やった！」'],
+   ['客席前','アナル','「娘さん、バイオリン持って出てきたよ」'],
+   ['公会堂前','ジンキチ','「みんな、窓を開けてみい」'],
+   ['中之島','ダイスケ','「聞こえたで。これが初舞台の一曲目か」'],
+   ['道頓堀','ポンコツ','「この写真と同じ場所に行きたいって」'],
+   ['道頓堀','カイト','「古い写真やな。撮ったんは誰？」'],
+   ['道頓堀','シュン','「お客さんのお父さん。２０年前やって」'],
+   ['道頓堀','アナル','「花火の下、何か写っとらん？」'],
+   ['大阪港','ジンキチ','「海沿いに観覧車があるぞ！」'],
+   ['天保山','ダイスケ','「天保山や。こっちに来てくれ！」'],
+   ['天保山','ポンコツ','「着いた！　角度がちょっと違うな」'],
+   ['遊歩道','カイト','「街灯と観覧車が重なる所まで行こか」'],
+   ['遊歩道','シュン','「ぴったりや！　花火、もう上がるよ」'],
+   ['遊歩道','アナル','「待って。写真の花火、白やよ」'],
+   ['遊歩道','ジンキチ','「白が来たぞ。今じゃ！」'],
+   ['帰り道','ダイスケ','「撮れたな。お父さんに見せたってや」'],
+   ['戎橋','ポンコツ','「青い手袋の迷子だ。今、交番にいるよ」'],
+   ['戎橋','カイト','「お母さんとはぐれた場所、聞けるか？」'],
+   ['日本橋','シュン','「日本橋に子どもを捜してる人がおる！」'],
+   ['道頓堀','アナル','「親子かどうか、何で確かめる？」'],
+   ['日本橋','ジンキチ','「お母さんの手に青い手袋が片方」'],
+   ['戎橋','ダイスケ','「ポンコツ、その子の手袋は？」'],
+   ['交番前','ポンコツ','「右手だけだ。左のを落としたって」'],
+   ['交番前','カイト','「ほな、そっちのは左手用か？」'],
+   ['日本橋','シュン','「左手用や！　交番に連絡したよ」'],
+   ['日本橋','アナル','「お母さんを乗せたよ。今から向かうね」'],
+   ['交番前','ジンキチ','「あの子、お母さんに飛びついたぞ！」'],
+   ['戎橋','ダイスケ','「両手ぬくなったな。手ぇつないで帰りや」']
+ ];
+ const leads=[
+   {options:['楽屋口へ','受付で聞く'],alternate:[
+     ['受付','「受付に伝えた。呼び出してくれるぞ」'],
+     ['公会堂前','「赤い傘の人が、こっちに走ってくる！」']
+   ]},
+   {options:['観覧車を見る','船を拡大'],alternate:[
+     ['大阪港','「この帆船、サンタマリア号じゃ！」'],
+     ['天保山','「乗り場は天保山や。岸壁に来て！」']
+   ]},
+   {options:['手袋を確認','合言葉を聞く'],alternate:[
+     ['日本橋','「迷ったら『たこ焼き』と言うそうじゃ」'],
+     ['戎橋','「その子に『たこ焼き』て言うてみて」'],
+     ['交番前','「『八つ入り！』って返してくれたよ」'],
+     ['交番前','「お母さん、その返事で合うてる？」'],
+     ['日本橋','「正解や！　交番に連絡したよ」'],
+     ['日本橋','「お母さんを乗せたよ。すぐに着くよ」'],
+     ['交番前','「会えたぞ！　二人とも泣いとる」'],
+     ['戎橋','「今度は一緒に食べよな。八つ入りで」']
+   ]}
  ];
  const prizes=[100,40,20,10,30,15];
  const order=[0,1,5,4,2,3];
@@ -59,10 +79,11 @@
    game.innerHTML='<div class="np-scene"><canvas class="np-film" width="960" height="416" aria-hidden="true"></canvas><div class="np-copy"><h2>大阪<span>腐</span>種</h2><div class="np-chapter">序章　赤い傘の忘れ物</div><div class="np-where"></div></div><div class="np-line"><b></b><span></span></div><div class="np-flash" hidden></div></div>'+
    '<div class="np-deck"><div class="np-count"><small>序章 pt</small><strong>0</strong></div><div class="np-reels" role="img" aria-label="リール"></div><div class="np-count"><small>WIN</small><strong>0</strong></div></div>'+
    '<div class="np-controls"><button type="button" class="np-mode">自動</button><button type="button" hidden class="np-resume">前回の30連を再開</button><button type="button" class="np-sound">音量 OFF</button><button type="button" class="np-action">停止</button><button class="np-how" type="button" aria-expanded="false">遊び方・配当表</button></div>'+
-   '<div class="np-guide" hidden><b>序章の配当表</b><div class="np-rates">'+legend+'</div><b>全員モード</b><p>六人の運転手が無線で協力する、三つの短い物語です。通常の回転を２回進めると、次のセリフに移ります。</p><b>遊び方</b><p>中央に同じ図柄が３つ並ぶと当たり。７が揃うと30連に突入。NEXT！は次の回転で再びリーチになります。手動では「回す」の後、左・中・右の順で止めてください。リーチ中に右を押すと、演出の後で止まります。</p><p>自動再生では、画面を開いて最初の12回転、本編の読み込み中、前回の30連が残っている間は、新しい30連に入りません。途中で閉じた30連は「前回の30連を再開」で続きから遊べます。表示されるのは残りの回転数と、その30連で獲得した合計です。</p><p>序章のポイントはこの端末のゲーム専用です。乗車記録や本編のポイントには影響しません。</p><b>大阪腐種 040 本編</b><p>本人連携が済むと、TA卍INOTEのこの枠で本編が始まります。初回は約99 MBを自動で読み込みます。未連携のときは「開始」で序章を遊べます。着せ替えとドライブは本編で使えます。</p></div>'+
+   '<div class="np-guide" hidden><b>序章の配当表</b><div class="np-rates">'+legend+'</div><b>全員モード</b><p>六人の運転手が無線で協力する、三つの短い物語です。２回転ごとに無線の相手が替わります。二つの手がかりが出たら、調べたい方をタップ。選ばなくても５秒で物語は進みます。選択で会話が変わり、抽選確率は変わりません。</p><b>遊び方</b><p>中央に同じ図柄が３つ並ぶと当たり。７が揃うと30連に突入。NEXT！は次の回転で再びリーチになります。手動では「回す」の後、左・中・右の順で止めてください。リーチ中に右を押すと、演出の後で止まります。</p><p>自動再生では、画面を開いて最初の12回転、本編の読み込み中、前回の30連が残っている間は、新しい30連に入りません。途中で閉じた30連は「前回の30連を再開」で続きから遊べます。表示されるのは残りの回転数と、その30連で獲得した合計です。</p><p>序章のポイントはこの端末のゲーム専用です。乗車記録や本編のポイントには影響しません。</p><b>大阪腐種 040 本編</b><p>本人連携が済むと、TA卍INOTEのこの枠で本編が始まります。初回は約99 MBを自動で読み込みます。本編を開けない場合も、全員モードの序章が自動で始まります。着せ替えとドライブは本編で使えます。</p></div>'+
    '<div class="np-info" hidden><span role="status"></span><button hidden type="button">本編を開く</button></div>';
    // The compact toolbar reuses the original actions and sound switch.
-   // Only the local film runs here. Spins and story cues require a chosen game.
+   // During verification only the group opening runs. Never spend a turn
+   // while handing off or restore a bonus without an explicit request.
    let standby=unified,local=false,ordinary=false,vibration=false,installed=false,openMain=false;
    host.append(game);
    const q=s=>game.querySelector(s);
@@ -99,9 +120,26 @@
      if(Number.isInteger(n)&&n>=1&&n<=30)pending.push({n,total:Number.isSafeInteger(total)&&total>=100?total:100});
    }
    const openingSpins=12;
-   let requested=false,opening=openingSpins,loading=false;
-   let preview=false,previousInfo='';
+   let requested=false,opening=openingSpins,loading=unified;
+   let preview=false,previousInfo='',boot=true,hold=false,openingMs=0,openingCast=false;
+   let route=null,questionMs=0,questionDelay=false,notice='';
+   const fork=document.createElement('div');
+   const roster=document.createElement('div');
+   roster.className='np-roster';
+   for(const [,name] of scenes.slice(24,30)){
+     const driver=document.createElement('b');
+     driver.textContent=name;roster.append(driver)
+   }
+   q('.np-scene').append(roster);
+   fork.className='np-fork';fork.hidden=true;
+   const actions=[0,1].map(i=>{
+     const button=document.createElement('button');button.type='button';
+     button.onclick=()=>choose(i);fork.append(button);return button
+   });
+   const gauge=document.createElement('i');gauge.setAttribute('aria-hidden','true');
+   fork.append(gauge);q('.np-scene').append(fork);
    let half=false,auto=true,audio=false,pt=0,chapter=24,help=false,bonus=0,bonusWin=0;
+   let firstChapter=24;
    let suspense=0,queued=false,continuing=false,nextChance=false;
    try{
      const saved=JSON.parse(localStorage.getItem(storage));
@@ -110,9 +148,12 @@
        if(!unified&&saved.six&&scenes[saved.at]&&Number.isInteger(saved.at)){
          chapter=saved.at;half=saved.half===true
        }
+       // Fresh entries start at a case boundary. Rotate the three cases,
+       // even for short visits, without jumping into a reply out of context.
+       if(unified&&[0,12,24].includes(saved.firstChapter))firstChapter=(saved.firstChapter+12)%36;
        remember(saved.bonus,saved.bonusWin);
        if(Array.isArray(saved.pending))for(const p of saved.pending)remember(p?.n,p?.total);
-       auto=saved.auto!==false;audio=saved.audio===true;
+       auto=unified||saved.auto!==false;audio=saved.audio===true;
      }
    }catch{}
    function readAudio(){
@@ -123,7 +164,7 @@
      }catch{}
    }
    readAudio();
-   const save=()=>{try{localStorage.setItem(storage,JSON.stringify({pt,at:chapter,half,six:true,auto,audio,bonus,bonusWin,pending}))}catch{}};
+   const save=()=>{try{localStorage.setItem(storage,JSON.stringify({pt,at:chapter,half,six:true,auto,audio,bonus,bonusWin,pending,firstChapter}))}catch{}};
    let ac,bus,media,stream,previousType,activeAudio=false,beat=0,nextBeat=0,awardBeat=0;
    const nav=w.navigator,apple=/iPhone|iPad|iPod/i.test(nav?.userAgent||'')||
      (nav?.platform==='MacIntel'&&nav.maxTouchPoints>1);
@@ -310,6 +351,28 @@
        beat++;nextBeat=390
      }
    }
+   function lineup(on){
+     openingCast=on;
+     game.classList.toggle('np-lineup',on)
+   }
+   function prompt(){
+     questionDelay=false;questionMs=4800;
+     const options=leads[Math.floor(chapter/12)].options;
+     actions.forEach((button,n)=>{button.textContent=options[n]});
+     gauge.style.transform='scaleX(1)';
+     fork.hidden=false;
+     game.classList.add('np-choosing');banner('');note(740,.22);
+     controls();paint()
+   }
+   function choose(n){
+     if(!questionMs||blocked()||menuOpen||help||dead||!visible||preview||hold)return;
+     route=n;clearPrompt();chapter=(chapter+1)%scenes.length;
+     paused=!auto;delay=460;renderLine();note(n?830:988,.38);save();sync()
+   }
+   function clearPrompt(){
+     questionMs=0;questionDelay=false;
+     fork.hidden=true;game.classList.remove('np-choosing')
+   }
    function renderLine(){
      if(standby||ordinary){
        game.setAttribute('aria-label','大阪腐種　全員モード');
@@ -319,7 +382,8 @@
        q('.np-line span').textContent=standby?(loading?'':'六人の運転手が、夜の大阪を駆ける。'):'通常モード';
        return
      }
-     const [place,who,line]=scenes[chapter];
+     const [where,who,words]=scenes[chapter];
+     const [place,line]=(route===1&&leads[Math.floor(chapter/12)].alternate[chapter%12-4])||[where,words];
      const title=chapter<12?'赤い傘の忘れ物':chapter<24?'父の見た花火':'青い手袋';
      game.classList.toggle('harbour',chapter>=12&&chapter<24);
      game.classList.toggle('rainy',chapter<3);
@@ -355,7 +419,9 @@
      if(!film)return;
      const phase=bonus?'bonus':game.classList.contains('finale')?'finale':game.classList.contains('hot')?'hot':game.classList.contains('reach')?'reach':'';
      if(preview)return film.frame(24,'','bonus',dt,30);
+     if(unified&&openingCast&&!bonus)return film.frame(24,'','lineup',dt,0);
      if(standby)return film.frame(24,'','',dt,0);
+     if(ordinary&&!bonus&&phase!=='finale')return film.frame(chapter,'',phase,dt,0);
      film.frame(chapter,scenes[chapter][1],phase,dt,bonus)
    }
    let dead=false,visible=false,paused=!auto,clock=null,stops=0,round=null,elapsed=0,delay=460;
@@ -379,12 +445,12 @@
      resume.hidden=!pending.length||!!bonus||unified&&!help;
      resume.disabled=(!unified&&help)||requested;
      resume.textContent=requested?'停止後に再開':'前回の30連を再開';
-     const automatic=auto||bonus||requested;
-     const name=paused?(automatic?'再開':nextChance?'次の挑戦':'回す'):automatic?'一時停止':queued?'停止予約済み':['左を止める','中を止める','右を止める'][stops]||'回す';
+     const automatic=auto||bonus||requested||questionMs>0||questionDelay;
+     const name=(questionMs?hold:paused)?(automatic?'再開':nextChance?'次の挑戦':'回す'):automatic?'一時停止':queued?'停止予約済み':['左を止める','中を止める','右を止める'][stops]||'回す';
      if(unified){
        normal.setAttribute('aria-pressed',String(ordinary));
        story.setAttribute('aria-pressed',String(!ordinary));
-       mode.disabled=help||standby;action.disabled=help||standby&&loading;
+       mode.disabled=help||standby||!!questionMs;action.disabled=help||standby&&loading;
        normal.disabled=story.disabled=feel.disabled=help||standby;
        focus.disabled=standby||help;slot.disabled=standby&&loading;
        leave.disabled=standby&&!loading&&!help;
@@ -397,7 +463,9 @@
          return
        }
        if(panel&&local){
-         const caption=guide.hidden?(ordinary?'通常モード':'序章')+'　'+(paused&&auto?'一時停止中':auto?'自動':'手動'):'遊び方';
+         const state=hold?'一時停止中':questionMs?'手がかりを選択　／　５秒で自動選択':notice||(auto?'自動':'手動');
+         const caption=!guide.hidden?'遊び方':ordinary?'通常モード　'+(auto?'自動':'手動'):
+           (bonus?'大当たり':('序章　'+(chapter%12+1)+'/12'))+'　｜　'+state;
          if(q('.np-info span').textContent!==caption)q('.np-info span').textContent=caption;
          info.hidden=false
        }
@@ -491,7 +559,17 @@
          delay=result.reach?(result.win?850:nextChance?920:2080):240;
          if(!auto&&!requested)paused=true;
        }
-       if(!half&&!ordinary){chapter=(chapter+1)%scenes.length;renderLine()}
+       if(!half&&!ordinary){
+         if(unified&&chapter%12===3&&!result.jackpot&&!requested){
+           questionDelay=true;
+           // Wait for the settled win/miss badge before asking the question.
+           if(!auto){paused=false;delay=Math.min(delay,800)}
+         }else{
+           chapter=(chapter+1)%scenes.length;
+           if(chapter%12===0)route=null;
+           renderLine()
+         }
+       }
      }
      save();if(paused)sync();else controls()
    }
@@ -507,7 +585,20 @@
      if(audio&&ac?.state==='running'&&nextBeat<=0)scoreBeat();
      monitor();
      nextBeat-=40;
-     if(standby||paused||menuOpen)return;
+     if(standby||preview||menuOpen||hold)return;
+     if(openingCast){
+       openingMs+=40;
+       if(openingMs<1680)return;
+       lineup(false);renderLine();paint()
+     }
+     if(questionMs){
+       questionMs=Math.max(1,questionMs-40);
+       gauge.style.transform='scaleX('+questionMs/4800+')';
+       if(questionMs===1)choose(Math.random()<.5?0:1);
+       return
+     }
+     if(paused)return;
+     if(questionDelay){delay-=40;if(delay<=0)prompt();return}
      if(!round){delay-=40;if(delay<=0){if(requested)beginResume();else roll()}return}
      if(round.reach&&stops===2){
        suspense+=40;
@@ -523,11 +614,11 @@
      if(elapsed>=target[stops])land()
    }
    function sync(){
-     const running=visible&&!help&&!menuOpen&&!dead&&!blocked()&&(standby||!paused||!auto&&!bonus&&!requested);
+     const running=visible&&!help&&!menuOpen&&!dead&&!blocked()&&(standby||preview||!hold&&(!paused||!auto&&!bonus&&!requested));
      game.classList.toggle('frozen',!running);
      film?.run(running);if(!dead)paint();
      const backing=!visible&&song&&audio&&!document.hidden&&!blocked()&&!dead;
-     const ticking=backing||running&&(standby||!paused||audio);
+     const ticking=backing||running&&(preview||standby||!paused||audio);
      if(ticking&&clock===null)clock=setInterval(tick,40);
      if(!ticking&&clock!==null){clearInterval(clock);clock=null}
      activeAudio=!!backing||running&&audio;
@@ -548,23 +639,30 @@
      }
      sync()
    }
-   function startLocal(){
+   function autoStart(){
+     if(unified&&boot&&standby&&!loading&&visible&&!blocked()&&!help&&!menuOpen)startLocal(true)
+   }
+   function startLocal(automatic=false){
      if(!standby||loading||!visible||blocked())return;
      if(openMain)return retry();
      // Detach a failed transfer before committing to local play. A late
      // installer response must never replace an in-progress round.
-     if(again.hidden===false)cancel?.();
+     if(!automatic&&again.hidden===false)cancel?.();
+     boot=false;clearPrompt();route=null;
+     openingMs=0;lineup(automatic===true);
      standby=false;local=true;ordinary=false;
      game.classList.remove('np-standby');
      if(help)showHelp(false);
-     chapter=24;half=false;paused=!auto;delay=1450;opening=openingSpins;
+     chapter=firstChapter;half=false;paused=hold||!auto;delay=automatic?260:1450;opening=openingSpins;
      renderLine();sync()
    }
    if(unified){
      how.textContent='演出一覧';
      normal.onclick=story.onclick=e=>{
        if(standby||help||blocked())return;
-       ordinary=e.currentTarget===normal;renderLine();controls()
+       ordinary=e.currentTarget===normal;
+       if(ordinary){lineup(false);clearPrompt()}
+       renderLine();controls();paint()
      };
      feel.onclick=()=>{
        vibration=!vibration;feel.setAttribute('aria-pressed',String(vibration));
@@ -579,7 +677,7 @@
        if(!visible||blocked())return;
        if(help)return showHelp(false);
        if(standby&&!loading)return;
-       parkAward();local=false;standby=true;game.classList.add('np-standby');
+       boot=false;hold=false;lineup(false);clearPrompt();parkAward();local=false;standby=true;game.classList.add('np-standby');
        game.classList.remove('np-focus','lost','won','hot','reach','rainbow','finale');
        focus.setAttribute('aria-pressed','false');focus.setAttribute('aria-label','映像を拡大');
        banner('');round=null;nextChance=false;stops=0;
@@ -601,14 +699,13 @@
        startLocal()
      }
      if(help)showHelp(false);
-     unlock();
+     clearPrompt();lineup(false);hold=false;unlock();
      if(!round)beginResume();
      else{requested=true;paused=false;sync()}
    };
-   // An explicit preview is available even without a linked game. It
-   // never spins the reels, writes a result, or consumes a saved bonus.
+   // Preview freezes a live round and never consumes a saved bonus.
    function experience(on){
-     if(on===preview||on&&(!standby||loading||!visible||blocked()))return;
+     if(on===preview||on&&(bonus||loading||!visible||blocked()))return;
      preview=on;
      if(on){
        previousInfo=q('.np-info span').textContent;
@@ -616,6 +713,7 @@
      }
      q('.np-info span').textContent=on?'大当たり体験　／　ポイント加算なし':previousInfo;
      game.classList.toggle('bonus',on);
+     game.classList.toggle('np-preview',on);
      film.preview(on);sync()
    }
    action.onclick=()=>{
@@ -623,7 +721,8 @@
      if(preview)return experience(false);
      if(standby)return startLocal();
      unlock();
-     if(auto||bonus||requested)paused=!paused;
+     if(auto||bonus||requested||questionMs||questionDelay){paused=!paused;hold=paused}
+     else if(hold){paused=hold=false}
      else if(!round){paused=false;roll()}
      else if(stops===2&&round.reach&&suspense<1120)queued=true;
      else land();
@@ -631,7 +730,8 @@
    };
    mode.onclick=()=>{
      if(!visible||blocked())return;
-     unlock();auto=!auto;
+     if(questionMs||questionDelay)return;
+     unlock();auto=!auto;hold=false;lineup(false);
      if(!bonus&&!requested)paused=!auto&&!round;
      save();sync()
    };
@@ -650,17 +750,21 @@
    };
    again.onclick=()=>{
      if(!visible||blocked())return;
-     if(unified&&local)leave.onclick();
+     if(unified&&local){
+       const keepPause=hold;
+       leave.onclick();
+       hold=keepPause
+     }
      retry()
    };
    if(unified&&w.TNControls){
      q('.np-count small').textContent='PT';
      const choices=()=>{
        const list=[];
-       if(standby&&!loading&&film?.preview)list.push(['film',preview?'体験を終了':'大当たり体験',()=>experience(!preview)]);
+       if(!loading&&!bonus&&film?.preview&&!game.classList.contains('finale'))list.push(['film',preview?'体験を終了':'大当たり体験',()=>experience(!preview)]);
        if(preview)return list;
        if(!standby){
-         list.push(['mode',auto?'手動に切替':'自動に切替',()=>mode.click()],
+         if(!questionMs&&!questionDelay)list.push(['mode',auto?'手動に切替':'自動に切替',()=>mode.click()],
           ['normal',ordinary?'物語に戻る':'通常モード',()=>ordinary?story.click():normal.click()],
           ['vibration','振動 '+(vibration?'ON':'OFF'),()=>feel.click(),vibration],
           ['size',game.classList.contains('np-focus')?'元に戻す':'映像を拡大',()=>focus.click()])
@@ -678,15 +782,18 @@
    function message(state,text){
      if(preview)experience(false);
      if(unified&&state==='active'){
+       boot=true;lineup(false);clearPrompt();
        installed=true;
        if(help)showHelp(false);
        return
      }
      openMain=installed&&state==='idle'&&text==='本編を閉じました。';
      if(state==='failed')installed=false;
+     if(unified&&state==='idle'&&text==='本編を閉じました。'){boot=false;lineup(false);hold=false}
+     notice=state==='failed'?'本編は「その他」から再接続':'';
      loading=state==='loading'||unified&&state==='idle'&&!text;
      if(unified){
-       if(loading){standby=true;local=false;game.classList.add('np-standby')}
+       if(loading){boot=true;standby=true;local=false;lineup(true);game.classList.add('np-standby')}
        if(state==='failed'&&help)showHelp(false);
        if(state!=='loading')panel?.dismiss(false);
        renderLine();controls()
@@ -703,7 +810,8 @@
      if(q('.np-info span').textContent!==label)q('.np-info span').textContent=label;
      if(canRetry)again.textContent=problem?'再接続':'本編を開く';
      if(again.hidden===!!canRetry)again.hidden=!canRetry;
-     if(info.hidden===!!label)info.hidden=!label
+     if(info.hidden===!!label)info.hidden=!label;
+     autoStart();if(local)controls()
    }
    score.textContent=pt.toLocaleString('ja-JP');score.classList.toggle('compact',pt>=10000);renderLine();controls();
    const requestAudio=event=>{if(event?.target!==sound&&!sound.contains?.(event?.target))unlock(true)};
@@ -716,12 +824,16 @@
    };
    nav?.audioSession?.addEventListener?.('statechange',sessionChange);
    return {
-     root:game,message,music,isSoundOn:()=>audio,
+     root:game,message,music,isSoundOn:()=>audio,isPaused:()=>hold,
+     setPaused(on){
+       if(hold===on||dead)return;
+       hold=paused=on;sync()
+     },
      show(on){
        if(on===visible||dead)return;
        if(on){song=null;stopSong();opening=openingSpins;readAudio()}
        else {panel?.dismiss(false);if(preview)experience(false);parkAward()}
-       visible=on;sync()
+       visible=on;if(on)autoStart();sync()
      },
      destroy(){
        dead=true;film?.destroy();

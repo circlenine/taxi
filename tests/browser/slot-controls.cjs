@@ -57,8 +57,13 @@ async function check(browser){
    await p.locator('.tnc-dismiss').tap();
    assert.deepEqual(await p.locator('#tnRace').boundingBox(),box)
  }
+ await p.waitForFunction(()=>localStorage.getItem('test/prologue-1')!==null);
+ assert.equal(await p.locator('.np-action').innerText(),'一時停止');
+ await p.locator('.np-action').tap();
+ assert.equal(await p.locator('.np-action').innerText(),'再開');
  await more.tap();await p.locator('[data-fn=retry]').tap();
  assert.equal(await p.evaluate(()=>retries),1);
+ await p.evaluate(()=>{game.message('loading','');game.message('failed','オフライン')});
  await p.locator('.np-action').tap();await checkEdges(bar);
  assert.equal(await p.locator('.np-action').innerText(),'一時停止');
  await p.locator('.np-action').tap();

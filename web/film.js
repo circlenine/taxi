@@ -3,7 +3,7 @@
 ((w)=>{
 'use strict';
 const cast='kdsjpa';
-const cuts=['x0','x1','x2','61','91','k0','60','vk0','D0','62','82'];
+const cuts=['x0','x1','x2','61','91','k0','60','vk0','D0','62'];
 // Index into the 040 reel. Cuts play forward. There is no reverse playback.
 const edits=[
  [6,3,4,5],[3,4,6,5],[5,3,6,4],[8,4,6,3],[4,8,3,5],[8,6,3,4],
@@ -13,7 +13,7 @@ const edits=[
  [0,1,2,3,4,5,6],[4,3,6,5],[5,4,6,3],[3,4,5,6],[4,5,6,3],[6,3,4,5],
  [4,3,6,5],[5,4,6,3],[3,4,5,6],[6,3,4,5],[5,4,6,3],[6,5,3,4]
 ];
-const rush=[0,1,2,3,4,5,6,7,3,0,1,2,9,6,3,10,4,0,1,2,6,5,3,9];
+const rush=[0,1,2,3,4,5,6,7,3,0,1,2,9,6,3,8,4,0,1,2,6,5,3,9];
 function mount(root,foley){
  const flight=w.TNFlight61&&w.TNJackpot61?.(w.TNFlight61());
  const screen=root.querySelector('.np-film'),c=screen.getContext('2d');
@@ -35,7 +35,7 @@ function mount(root,foley){
    available:()=>!root.classList.contains('np-pending')&&!!bitmap('crew'),warm:()=>{if(!root.classList.contains('np-pending'))bitmap('crew')},
    draw(ctx,id,x,y){
      const im=bitmap('crew'),s=im.naturalWidth/3,n=cast.indexOf(id);
-     ctx.drawImage(im,n%3*s,Math.floor(n/3)*s,s,s,x-52,y-46,103,103)
+     ctx.drawImage(im,n%3*s,Math.floor(n/3)*s,s,s,x-63,y-61,126,126)
    }
  }};
  w.TNReelArt(art);art.TNReels.legend(root);
@@ -91,6 +91,66 @@ function mount(root,foley){
    cover(im,n%cols*sw,Math.floor(n/cols)*sh,sw,sh);
    return true
  }
+ // The film and the drum use the very same cells. Keep the original moving
+ // city, car and radio exposures underneath the two ends of each exchange.
+ const team=[4,0,2,5,3,1];
+ const marks=art.TNReels.marks;
+ let talk=-1,receiver=-1,choice=false;
+ function channel(n,im,left,width,y,size,angle,lead,beat){
+   const {lo,mid,hi}=marks[n],s=im.naturalWidth/3;
+   c.save();
+   c.beginPath();c.moveTo(left,0);c.lineTo(left+width,0);
+   c.lineTo(left+width-angle,H);c.lineTo(left-angle,H);c.closePath();c.clip();
+   const shade=c.createLinearGradient(left,0,left+width,H);
+   shade.addColorStop(0,mid+'c0');shade.addColorStop(.45,lo+'8a');shade.addColorStop(1,'#090613e8');
+   c.fillStyle=shade;c.fillRect(0,0,W,H);
+   const x=left+width/2-size/2-angle*.48;
+   c.drawImage(im,n%3*s,Math.floor(n/3)*s,s,s,x,y,size,size);
+   const tint=c.createLinearGradient(0,0,0,H);
+   tint.addColorStop(0,'#05030adc');tint.addColorStop(.23,'#05030a00');
+   tint.addColorStop(.63,'#08061100');tint.addColorStop(1,'#05030afc');
+   c.fillStyle=tint;c.fillRect(0,0,W,H);
+   if(!lead){c.fillStyle=lo+'4a';c.fillRect(0,0,W,H)}
+   if(!calm&&beat<.52){
+     c.globalCompositeOperation='screen';c.globalAlpha=.38*(1-Math.max(0,beat)/.52);
+     c.fillStyle=hi;c.fillRect(left-100+beat*2.4*width,0,40,H)
+   }
+   c.restore();
+   const edge=lead?left+width:left;
+   c.save();c.beginPath();c.moveTo(edge,0);c.lineTo(edge-angle,H);
+   c.lineWidth=9;c.strokeStyle='#17091f';c.stroke();
+   c.strokeStyle=mid;c.lineWidth=5;c.stroke();c.strokeStyle=hi;c.lineWidth=2;c.stroke();c.restore()
+ }
+ function radio(){
+   const group=phase==='lineup';
+   const im=bitmap('crew');
+   if(!im||!marks||(!group&&talk<0))return;
+   const age=calm?2:t;
+   const slide=(dt)=>calm?0:Math.pow(1-Math.min(1,Math.max(0,dt)*3.5),3);
+   c.save();
+   if(group){
+     team.forEach((n,i)=>{
+       const dt=age-i*.054,r=slide(dt);
+       channel(n,im,i*160+14,160,71+r*25,249+Math.min(22,age*6),28,true,dt);
+     })
+   }else{
+     const rush=phase==='hot'||phase==='reach';
+     const p=slide(age),rise=calm?0:Math.min(1,age/2);
+     channel(talk,im,-15-p*26,410,49-rise*6,355+rise*16,70,true,age);
+     if(!choice&&!rush&&receiver>=0){
+       channel(receiver,im,708+slide(age-.10)*64,349,66-rise*6,323+rise*8,64,false,age-.10)
+     }
+     // A short radio pulse marks the speaker. The captions remain readable
+     // over either end of the exchange even with audio disabled.
+     c.fillStyle=marks[talk].hi;
+     for(let i=0;i<9;i++){
+       const wave=calm?1:Math.abs(Math.sin(i*4.63+age*10));
+       const h=5+(5-Math.abs(i-4))*wave*5;
+       c.fillRect(392+i*7,290-h/2,4,h)
+     }
+   }
+   c.restore()
+ }
  function paint(){
    if(!alive||at<0)return;
    const prize=phase==='bonus'||phase==='finale',jack=phase==='bonus'&&b<10.8;
@@ -122,9 +182,14 @@ function mount(root,foley){
        if(cache.get(key)?.naturalWidth>0&&atlas(false,id,local)){layer='frames';break}
      }
    }
-   if(!layer)return;
+   if(!layer){
+     c.fillStyle='#0f0c1b';c.fillRect(0,0,W,H);
+     if(!prize)radio();
+     return
+   }
    if(screen.dataset&&mode!==layer){mode=screen.dataset.source=layer}
    if(!calm&&!jack&&w.TNFilmFX?.exposure)w.TNFilmFX.exposure(c,W,H,now,at,phase,index);
+   if(!prize)radio();
  }
  function step(dt){
    now+=dt;t+=dt;
@@ -146,7 +211,12 @@ function mount(root,foley){
    elapsed:()=>b,
    refresh(){art.TNReels.legend(root);paint()},
    frame(chapter,who,status,dt,remaining){
-     const change=at!==chapter||phase!==status;
+     const n=marks.findIndex(m=>m.name===who);
+     const incoming=root.classList.contains('np-choosing');
+     const change=at!==chapter||phase!==status||talk!==n||choice!==incoming;
+     if((status==='lineup'&&phase!=='lineup')||talk!==n)t=0;
+     talk=n;receiver=n<0?-1:team[(team.indexOf(n)+1)%team.length];choice=incoming;
+     if(screen.dataset&&change)screen.dataset.cast=status==='bonus'||status==='finale'?'':status==='lineup'?'pksajd':cast[n]||'';
      if(at!==chapter){at=chapter;t=0}
      if(phase!==status&&status==='bonus')b=remaining===30?0:1.6+(30-remaining)*1.84;
      phase=status;

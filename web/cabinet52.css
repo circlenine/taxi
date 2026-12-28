@@ -320,3 +320,47 @@ body[data-hand=l] #tnRace .tnrx.tn-slot-host .tnrx-toolbar,
 #tnRace .tnrx.tn-compact:not([data-room="0"]) .tn-slot-nav button:not([data-room="0"]):not([data-room="4"]),
 #tnRace .tnrx.tn-compact:not([data-room="1"]):not([data-room="0"]) .tn-slot-nav button[data-room="4"]{display:none}
 #tnRace .tnrx.tn-compact[data-room="1"] .tn-slot-nav button[data-room="4"]{background:#5b3624;border-color:#b88963;color:#ffe1ac;font-size:13px}
+
+/* The six are introduced within the LCD. Caption and decision overlays
+   cannot reflow the drums or displace the next section of the record. */
+#tnRace .np .np-roster{display:none}
+#tnRace .np.np-lineup:not(.bonus) .np-roster{
+  display:grid;grid-template-columns:repeat(6,1fr);position:absolute;
+  inset:auto 0 0;padding:6% 0 2%;text-align:center;
+  font:800 clamp(10px,3.1cqw,15px)/1.15 system-ui,sans-serif;letter-spacing:0;
+  text-shadow:0 1px 3px #000;background:linear-gradient(transparent,#060410ed 78%)
+}
+#tnRace .np.np-lineup .np-line{visibility:hidden}
+#tnRace .np.np-lineup .np-copy,#tnRace .np.np-unified.np-standby.np-lineup .np-copy{
+  display:flex;inset:0 0 auto;justify-content:center;padding:1% 0 6%;gap:3%;
+  background:linear-gradient(#070711ec,#070711aa 56%,transparent)
+}
+#tnRace .np.np-lineup .np-copy .np-where{display:none}
+#tnRace .np.np-lineup .np-copy h2,#tnRace .np.np-unified.np-standby.np-lineup .np-copy h2{font-size:clamp(14px,5cqw,22px);letter-spacing:.04em}
+#tnRace .np.np-unified:not(.np-lineup):not(.np-standby) .np-copy{
+  padding:1% 2% 3%;gap:1.7%;white-space:nowrap;letter-spacing:0;
+  background:linear-gradient(#060413e6,#08051287 56%,transparent)
+}
+#tnRace .np.np-unified:not(.np-standby) .np-copy :is(.np-where,.np-chapter){font-size:clamp(9px,2.94cqw,13px);letter-spacing:0}
+#tnRace .np.np-unified:not(.np-standby) .np-line{
+  font-size:clamp(10px,3.45cqw,16px);padding:6% 2% 1.9%;gap:1.1%;
+  align-items:center;letter-spacing:0;background:linear-gradient(transparent,#070510dc 52%,#06040c)
+}
+#tnRace .np.np-unified:not(.np-standby) .np-line b{font:800 clamp(10px,3.05cqw,14px)/1.18 system-ui,sans-serif;color:#ffe8ac}
+#tnRace .np.np-unified:not(.np-standby) .np-line span{font-weight:800;text-wrap:balance}
+#tnRace .np.tnc .np-flash:not(.rush){right:3%;max-width:42%;top:33%;font-size:clamp(18px,6.7cqw,32px)}
+#tnRace .np .np-fork{
+  display:grid;position:absolute;inset:23% 2.5% auto 39%;grid-template-columns:1fr 1fr;
+  gap:5px;z-index:2;letter-spacing:0
+}
+#tnRace .np .np-fork button{
+  box-sizing:border-box;min-width:0;height:max(44px,33cqh);min-height:44px;letter-spacing:0;
+  padding:0 1px;font:800 clamp(11px,3.36cqw,15px)/1.15 system-ui,sans-serif;
+  border:1px solid #ffd484;color:#ffedc6;border-radius:8px;white-space:nowrap;
+  background:linear-gradient(160deg,#763535fd,#2c111e);box-shadow:0 3px 9px #070514be,inset 0 1px #fff3
+}
+#tnRace .np .np-fork button:nth-child(2){background:linear-gradient(160deg,#204769,#151326)}
+#tnRace .np .np-fork i{grid-column:1/-1;height:3px;background:#ffde90;transform-origin:left}
+#tnRace .np.np-preview :is(.np-fork,.np-flash){visibility:hidden}
+#tnRace .np.np-preview .np-scene{filter:none}
+#tnRace .np.np-preview .rolling>div{animation-play-state:paused}

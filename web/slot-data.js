@@ -313,16 +313,23 @@
          // their own code in memory. Never write a patched file to storage.
          window.TNSix=regulars?.();
          window.TNTeam57=ensemble?.();
+         // TN44/45 have the ensemble and the P artwork but only five lead
+         // records. Add his missing route before the first dispatch. Keep
+         // the native game, save format and continuation handling intact.
+         const leads=await files.get('leads.js')?.text();
+         const five=!!(leads&&leads.includes("['j','jinkichi'")&&!leads.includes("['p','ponkotsu'"));
          const names=['game.js','screen23.js','timeline.js','osaka.js','speakers35.js',
            'audio.js','prologue32.js','game.html','actors37.js','avatar33.js','cast39.js','combat23.js',
            'curb34.js','gold37.js','kaito-driver.js','mirror36.js','photography.js','sheets.js','venue27.js'];
+         if(five)names.push('leads.js','program32.js','lead-art.js','night23.js','closet33.js','studio35.js','drive33.js','garage33.js');
          await Promise.all(names.map(async name=>{
            const original=files.get(name);
            if(!original)return;
-           const source=await original.text();
+           const source=name==='leads.js'?leads:await original.text();
            let fixed=fitKaito?fitKaito(source,name):source;
            if(legacy59&&window.TNTeam57&&window.TNSix){
-             if(name==='speakers35.js'&&ponAccess)fixed=ponAccess(source,name);
+             if(ponAccess&&(five||name==='speakers35.js'))fixed=ponAccess(fixed,name);
+             if(five&&name!=='game.js'&&name!=='program32.js')fixed=window.TNSix.prepare(fixed,name);
              fixed=legacy59(fixed,name)
            }
            if(sound)fixed=sound(fixed,name);
@@ -344,25 +351,40 @@
        if(controls&&files.has('game.js')){
          const code=await files.get('game.js').text();
          const simple=code.replace('function foreground(){return ',
-           'function foreground(){return !window.GameDevice44.menuOpen&&')
+           'function foreground(){return !window.GameDevice44.waiting&&!window.GameDevice44.menuOpen&&')
+           // Only carry an explicit playback state across a fresh frame.
+           // The built-in pagehide cleanup clears run before its own pause.
+           .replace('function refresh(m){',`function refresh(m){
+ const device=window.GameDevice44;
+ if(run&&!device.waiting&&!document.hidden&&paused!==device.paused){
+   device.paused=paused;device.send({kind:'pause',paused})
+ }`)
            .replace("waiting?'play':muted?'mute':'vol'","waiting?'vol':muted?'mute':'vol'")
            .replace("+'<span>'+state+'</span>'","+'<span>'+state.replace('音を 出す','音を出す').replace('音声 休止','音声休止')+'</span>'");
          files.set('game.js',new Blob([simple],{type:types.js}))
        }
-       // Adapt in-memory display scripts only, after the package has passed
-       // verification. Stored editions and the original symbols stay intact.
+       // Use the LCD's local Cast39 cels on the drums and in the guide.
+       // TN40 and TN45 need guide markup. TN46/47 already have it.
+       // Keep the original strip for a build without the portrait API.
        if(layout&&files.has('reels.js')&&files.has('game.js')){
          window.TNReelLayout=layout;
          const source=await files.get('game.js').text();
-         const updated=classic?source:guide(source);
+         const updated=guide(source);
          const original=await files.get('reels.js').text();
          const native=!classic&&source.includes('TNReels.marks')&&original.includes('ht=wd*(192/464)');
-         if(classic||native||updated!==source){
-           const render=classic?fitClassic(original):native?
+         const portraits=files.has('cast39.js')&&updated.includes('TNReels.marks');
+         if(classic||native||portraits){
+           if(portraits){
+             const sheet=files.get('cast39.js');
+             const notify=(await sheet.text()).replace('try{entry.art=matte(im)}catch{}',
+               '$&\n   root.TNReels?.refresh?.()');
+             files.set('cast39.js',new Blob([notify],{type:types.js}))
+           }
+           const render=portraits?'('+art.toString()+')(window);':native?
              fitClassic(original).replace('TNReelLayout(rw,h,376/218)','TNReelLayout(rw,h,464/192)'):
-             '('+art.toString()+')(window);';
+             fitClassic(original);
            files.set('reels.js',new Blob([render],{type:types.js}));
-           files.set('game.js',new Blob([sizeDrums(updated)],{type:types.js}))
+           files.set('game.js',new Blob([sizeDrums(portraits?updated:source)],{type:types.js}))
          }
        }
        const compactStyle='<style id="tn-cabinet-fixed">\n'+
@@ -421,7 +443,8 @@
          lastSong=target;
          send({kind:'backing',clip:target?clip:null,level:target?Math.min(.6,level):0})
        }
-       window.GameDevice44={storage,geo,backing,device:{geolocation:geo,permissions},asset,connect,send,face:id=>asset(window.Cast39.fileFor(id))};
+       window.GameDevice44={storage,geo,backing,device:{geolocation:geo,permissions},asset,connect,send,
+         waiting:true,paused:false,face:id=>asset(window.Cast39.fileFor(id))};
        const src=Object.getOwnPropertyDescriptor(HTMLImageElement.prototype,'src');
        Object.defineProperty(HTMLImageElement.prototype,'src',{...src,set(url){src.set.call(this,asset(url))}});
        const get=window.fetch.bind(window);
@@ -442,7 +465,11 @@
        }
        if(m.kind==='view'&&started&&[0,1,2,3,4].includes(m.room))byId('modes33').children[m.room]?.click();
        if(m.kind==='nitro61')window.Nitro61?.supply(m.clip);
-       if(m.kind==='soundSync'&&started)window.TNPlayback57?.(m.value);
+       if(m.kind==='soundSync'&&started){
+         window.GameDevice44.paused=m.paused===true;
+         window.TNPlayback57?.(m.value,m.paused===true);
+         window.GameDevice44.waiting=false
+       }
        if(m.kind==='ping'){if(started)report();else checkReady?.()}
        if(m.kind==='zoom'&&started){
          document.body.classList.toggle('mini',!m.full);
@@ -558,7 +585,7 @@
          Number.isFinite(m.level)&&m.level>0&&m.level<=.6;
        onEvent({kind:'backing',clip:valid?m.clip:null,level:valid?m.level:0})
      }
-     if(['draw','expand','error','fitting','cabinet'].includes(m.kind))onEvent(m)
+     if(['draw','expand','error','fitting','cabinet','pause'].includes(m.kind))onEvent(m)
    };
    frame.setAttribute('sandbox','allow-scripts allow-downloads');
    frame.setAttribute('allow','autoplay');
