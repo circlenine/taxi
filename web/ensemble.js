@@ -48,7 +48,6 @@ window.TNEnsemble=function ensemble(){
  ];
  const ids='dskajp',storeKey='rotation32.crew57';
  const cards={p:'P5',k:'70',j:'b0',a:'a1',s:'c0',d:'d0'};
- const stage=['osaka','river','cafe','bank'];
  // The answer on the third spin comes back at the end of the case,
  // even if the viewer left the game between the two scenes.
  const alternateEndings=[
@@ -135,7 +134,7 @@ window.TNEnsemble=function ensemble(){
  // the group story keep their props, but stage the dialogue with the same
  // registered faces and outfits that appear on the opening cut.
  const angles={
-   a0:'noodles',a1:'pair',b0:'pair',b1:'close',c0:'close',c1:'pair',
+   a1:'pair',b0:'pair',b1:'close',c0:'close',c1:'pair',
    d0:'group',e0:'pair',e1:'close',e2:'pair',h1:'door',s1:'pair',s2:'car'
  };
  // Reuse the installed sound mix and its reel clock. These inserts have
@@ -147,10 +146,379 @@ window.TNEnsemble=function ensemble(){
    91:[[.24,'cloth',.22],[.58,'switch',.33]]
  };
  const ease=x=>{const n=Math.max(0,Math.min(1,x));return n*n*(3-2*n)};
+ // Speech and lowered lids were painted as separate full exposures. Keep
+ // the hair, eyes, collar and silhouette on the resting registration.
+ // Coordinates are in the 512-unit portrait, before mirroring or headgear.
+ const marks64={
+   k40:[[302,333,32,21,0.19],[292,217,34,16,0.34,2,11],[359,240,17,10,0.3,-3,6]],
+   k45:[[277,317,39,22,0.08],[255,215,32,15,0.26,-1,2],[335,228,24,13,0.14,-1,2]],
+   d:[[275,328,46,30,0],[224,222,36,16,0.05,0,10],[315,217,36,16,-0.11,-1,10]],
+   d46:[[244,331,47,30,0],[198,223,33,15,0.05,1,3],[286,217,35,15,-0.13,3,3]],
+   a:[[221,299,47,27,-0.08],[167,201,26,14,0.17,4,30],[253,194,38,17,-0.14,4,32]],
+   a45:[[245,298,48,26,-0.14],[190,209,35,14,-0.14,0,3],[280,194,35,13,-0.15,0,3]],
+   j:[[320,279,35,24,0.15]],
+   j46:[[328,280,37,25,0.15]],
+   p:[[281,330,46,29,-0.1],[317,222,33,13,-0.21,3,34]],
+   s:[[271,325,45,27,0],[227,218,34,17,0.12,20,37],[316,218,34,17,-0.1,18,37]],
+   s45:[[282,311,47,27,0.07],[249,213,34,15,0.15,1,3],[332,224,32,14,0.13,2,2]],
+ };
+ const details=new WeakMap();
+ function register(art,im,path){
+   const marks=marks64[path.split('/').pop().split('.')[0]];
+   if(!marks||!art.getContext||details.has(art))return;
+   // Only the mouth and the visible eyes are sampled. Keep the full
+   // downcast pose available for bows. All work is done once on decode.
+   function patch([x,y,rx,ry,theta,dx=0,dy=0],cell){
+     const r=Math.ceil(Math.max(rx,ry))+2,d=2*r;
+     const tile=document.createElement('canvas');
+     tile.width=tile.height=d;
+     const g=tile.getContext('2d');
+     g.drawImage(im,cell*512+x+dx-r,y+dy-r,d,d,0,0,d,d);
+     g.globalCompositeOperation='destination-in';
+     g.translate(r,r);g.rotate(theta);g.scale(rx,ry);
+     const feather=g.createRadialGradient(0,0,0,0,0,1);
+     feather.addColorStop(0,'#000');
+     feather.addColorStop(cell===1?.86:.75,'#000');
+     feather.addColorStop(1,'#0000');
+     g.fillStyle=feather;g.fillRect(-4,-4,8,8);
+     return [tile,x-r,y-r]
+   }
+   const [mouth,...lids]=marks;
+   details.set(art,{lip:patch(mouth,1),eyes:lids.map(eye=>patch(eye,2))})
+ }
+ function faceParts(c,art,talk,blink){
+   const parts=details.get(art);
+   if(!parts)return;
+   if(talk)c.drawImage(...parts.lip);
+   if(blink)for(const eye of parts.eyes)c.drawImage(...eye)
+ }
+ function castScript(src){
+   if(!src.includes('function cut(c,art,id,index,headOnly){')||
+      !src.includes('try{entry.art=matte(im)}catch{}'))return src;
+   return src
+     .replace('try{entry.art=matte(im)}catch{}',"$&\n   root.TNTeam57.register(entry.art,im,fileFor(id));")
+     .replace('if(!talk&&(t+phase[id])%4.43<.15)return 2;', '')
+     .replace('function cut(c,art,id,index,headOnly){','function cut(c,art,id,index,headOnly,blink){')
+     .replace('const sx=index%3*unit,sy=floor(index/3)*unit;',
+        'const mouth=index===1&&root.TNTeam57.readyParts(art);const sx=mouth?0:index%3*unit,sy=floor(index/3)*unit;')
+     .replace('c.drawImage(art,sx+1,sy+1,510,510,1,1,510,510);',
+        '$&\n if(mouth||blink&&index===0)root.TNTeam57.faceParts(c,art,mouth,blink);')
+     .replace('cut(c,art,id,index,opt.headOnly);',
+        'cut(c,art,id,index,opt.headOnly,!opt.fixed&&!opt.talk&&(opt.blink??((t+phase[id])%4.43<.115)));')
+     .replace('8*bow+1.05*sin(2.34*t+phase[id])','8*bow+.54*sin(1.53*t+phase[id])')
+     .replace('.014*sin(1.8*t+phase[id])+.052*turn+.046*bow','.028*turn+.039*bow')
+ }
+ // A silent caption still has phrasing. Budget time for punctuation,
+ // close the mouth for a stop or nasal, carry the preceding long vowel.
+ // Keep the actual dialogue clock and the recording duration untouched.
+ const phrasing=new Map();
+ function speech(line,fraction){
+   if(fraction<0||fraction>=1)return 0;
+   let seq=phrasing.get(line);
+   if(!seq){
+     let end=0,last=0,beat=0;
+     const events=[];
+     for(const ch of line){
+       if(/[「」『』]/.test(ch))continue;
+       const stop=/[、。…！？　]/.test(ch),short=/[っッんン]/.test(ch);
+       const weight=stop?(ch==='…'?2.2:1.42):short?.77:/[ぁぃぅぇぉゃゅょャュョ]/.test(ch)?.36:/[一-龯]/.test(ch)?1.46:1;
+       const carry=/[ーぁぃぅぇぉゃゅょャュョ]/.test(ch);
+       const level=stop||short?0:carry?last:[.82,.29,.93,.66,.24][beat++%5];
+       if(stop||short)beat=0;
+       end+=weight;
+       events.push({end,level});last=level
+     }
+     seq={events,end};phrasing.set(line,seq)
+   }
+   return seq.events.find(e=>e.end>fraction*seq.end)?.level||0
+ }
+
+ // Keep the axis for both sides of a conversation. Move the camera to a
+ // different mark only when a character changes location.
+ const rooms=[
+   ['osaka','shops','lane','stairs','stairs','osaka'],
+   ['bank','bank','bank','bank','bank','bank'],
+   ['cafe','osaka','cafe','counter','lane','counter'],
+   ['osaka','shops','shops','crossing','crossing','bank']
+ ];
+ const extraPlates={stairs:'cast39/stairs.webp',lane:'stand34/street.webp',shops:'stand34/queueRoad.webp'};
+ const plates=Object.create(null);
+ function prepareRoom(root,r){
+   if(r==='crossing')r='shops';
+   if(!root.Image||!extraPlates[r]||plates[r])return;
+   const img=plates[r]=new root.Image();
+   img.decoding='async';img.src=extraPlates[r]
+ }
+ // Scale the background once per angle, keeping the foreground at native
+ // resolution. Short focus is optical separation, not a filter on faces.
+ let ground,groundKey,portrait;
+ function canvas(width,height){
+   const elem=document.createElement('canvas');
+   elem.width=width;elem.height=height;
+   return elem
+ }
+ function room(c,a,id,h,t,angle,near,quiet){
+   const stair=id==='stairs',inside=id==='counter',food=inside||id==='cafe';
+   const bank=id==='bank',crossing=id==='crossing';
+   const plate=crossing?'shops':inside?'cafe':bank?'river':id;
+   const im=plates[plate]||a.plate?.(plate);
+   if(!im?.naturalWidth)return a.back(c,food?'cafe':bank?'bank':'osaka',t,h,quiet);
+   const key=[id,h,angle,near].join('/');
+   if(groundKey!==key){
+     const res=near?372:760;
+     ground=canvas(res,Math.ceil(res*h/1200));
+     const ctx=ground.getContext('2d');
+     const sw=im.naturalWidth,sh=bank?im.naturalHeight/2-4:im.naturalHeight;
+     const zoom=inside?2.42:near?1.39:1.055;
+     const ratio=Math.max(ground.width/sw,ground.height/sh)*zoom;
+     const w=ground.width/ratio,v=ground.height/ratio;
+     const left=(sw-w)*(.5+angle*(inside?.066:.26));
+     const high=(sh-v)*(inside?.38:food?.31:stair?.64:.52);
+     ctx.imageSmoothingQuality='high';
+     ctx.drawImage(im,left,high+(bank?im.naturalHeight/2+2:0),w,v,0,0,ground.width,ground.height);
+     groundKey=key
+   }
+   c.save();c.imageSmoothingEnabled=true;
+   c.drawImage(ground,0,0,1200,h);
+   const side=angle<0?1200:0;
+   a.rect(c,0,0,1200,h,a.shade(c,side,h*.29,1200-side,h*.67,
+     food?'#170c17a0':'#010d1ca8',food?'#38221b0e':'#0a1f322b','#05091e64'));
+   if(!inside){
+     // Thin rain in the distance. Short bright drops hang in the pool
+     // under each lamp, while the rest of the street stays in shadow.
+     const span=stair?1000:1280;
+     const limit=quiet?21:60;
+     c.beginPath();
+     for(let i=0;i<limit;i++){
+       const y=((t*(.83+.143*(i%6))+i*.81)%1)*h;
+       const x=(i*337%span)-.064*y;
+       if(food&&x>206&&x<940)continue;
+       c.moveTo(x,y);c.lineTo(x-1.5,y+9+(i%4)*5)
+     }
+     c.lineWidth=1.36;c.strokeStyle=stair?'#bde9ff42':'#e3f6ff57';c.stroke()
+   }
+   if(crossing){
+     // The crossing is an actual light source on the far pavement.
+     const lamp=.5+.5*Math.sin(t*6.67);
+     a.glow(c,266,h*.66,h*.72,'#e3402932');
+     c.globalAlpha=.18+.63*lamp;
+     a.glow(c,266,h*.34,h*.6,'#ff622748')
+   }
+   c.restore()
+ }
+ // Light just the silhouette in its own transparent buffer. A listener
+ // stays farther from the key light, without darkening the lead's eyes.
+ function lightActor(c,a,params,roomName,active,dir){
+   const [id,x,y,size,t,mood,talk,gold,turn,extra]=params;
+   const side=Math.max(128,Math.min(640,Math.ceil(size*2.88*c.canvas.width/1200)));
+   if(!portrait)portrait=canvas(640,640);
+   const ctx=portrait.getContext('2d'),s=side/2.88;
+   ctx.clearRect(0,0,side,side);ctx.save();
+   ctx.beginPath();ctx.rect(0,0,side,side);ctx.clip();
+   ctx.imageSmoothingQuality='high';
+   a.actor(ctx,id,side/2,side/2,s,t,mood,talk,gold,turn,extra);
+   const cafe=roomName==='counter'||roomName==='cafe';
+   const red=roomName==='crossing'||roomName==='lane';
+   const shadow=dir<0?side*.80:side*.20;
+   const hue=red?'#bd3429':cafe?'#ffb452':'#88beeb';
+   ctx.globalCompositeOperation='source-atop';
+   const g=ctx.createLinearGradient(shadow,side*.60,side-shadow,side*.34);
+   g.addColorStop(0,cafe?'#2619218a':'#0410269c');
+   g.addColorStop(.44,cafe?'#55231918':'#0a1f371c');
+   g.addColorStop(.66,hue+'04');
+   g.addColorStop(1,hue+(red?'58':'39'));
+   ctx.fillStyle=g;ctx.fillRect(0,0,side,side);
+   if(!active){ctx.fillStyle=cafe?'#1d0c1631':'#06152b3d';ctx.fillRect(0,0,side,side)}
+   ctx.restore();
+   c.drawImage(portrait,0,0,side,side,x-1.44*size,y-1.44*size,2.88*size,2.88*size)
+ }
+
+ // Give the inserts a continuous foreground plane. The horizon is behind
+ // the object, with the contact shadow just under the front edge.
+ function foreground(c,a,kind,dir,h,y,scale,t){
+   const seat=kind==='ring',wood=kind==='bowl';
+   const top=y+(seat?-62:wood?35:6)*scale,base=y+(wood?117:90)*scale;
+   c.save();
+   if(dir<0){c.translate(1200,0);c.scale(-1,1)}
+   const color=(...tones)=>a.shade(c,0,top,0,h,...tones);
+   const edge=(x0,y0,x1,y1,color,width=1)=>{
+     c.beginPath();c.moveTo(x0,y0);c.lineTo(x1,y1);c.strokeStyle=color;c.lineWidth=width;c.stroke()
+   };
+   c.beginPath();c.moveTo(0,top+24);c.lineTo(642,top-18);c.lineTo(874,h);c.lineTo(0,h);c.clip();
+   const plane=seat?color('#12131e','#34364b','#0a1121','#060913'):
+     wood?color('#482822','#a7582c','#71351b','#130e1a'):
+     color('#262137','#383346','#171a29','#050715');
+   a.rect(c,0,top-18,900,h,plane);
+   edge(0,top+29,647,top-13,seat?'#454766':wood?'#feb865':'#605267',5);
+   if(seat){
+     for(let i=0;i<6;i++){
+       const x=90+i*107;
+       const dx=(x-486)*.55;
+       edge(x,top,dx+x,h,'#080c188c',8);edge(x+6,top,x+dx+6,h,'#9291ad47',2)
+     }
+     edge(0,base+62,875,base+5,'#000414',10);
+     edge(0,base+65,875,base+8,'#777995',1.8)
+   }else{
+     for(let i=0;i<100;i++){
+       const x=(73*i+22)%695,py=top+(h-top)*(i*29%101)/101;
+       const l=9+(i*43)%(wood?118:64);
+       edge(x,py,x+l,py-l*.066,i%3?'#100d162e':wood?'#ffc77b46':'#bbc3fe48',1+i%4)
+     }
+     if(wood){
+       edge(0,base+48,865,base-9,'#350f0aab',6);
+       edge(0,base+52,865,base-5,'#ffbc6e85',2)
+     }else{
+       edge(472,top-10,612,h,'#090d1eb3',6);
+       for(let i=0;i<4;i++){
+         const u=(t*.76+i*.25)%1;
+         c.beginPath();c.ellipse(104+i*167,base-24+i%2*42,4+48*u,1+7*u,-.065,0,Math.PI*2);
+         c.globalAlpha=.44*(1-u);c.strokeStyle='#deeaff';c.lineWidth=2;c.stroke()
+       }
+       c.globalAlpha=1
+     }
+   }
+   c.translate(361,base);c.scale(scale,scale);c.rotate(-.067);
+   a.dot(c,8,0,218,'#05061854',37);
+   a.dot(c,0,2,wood?98:167,'#070515c4',wood?16:23);
+   c.restore()
+ }
+
+ // Objects in the radio story. The same little piece of business returns
+ // at the answer to the call. All dimensions are in the prop's local plane.
+ function business(c,a,kind,time,progress,motion){
+   const ink='#100e1a',ivory='#ffedc7';
+   const paint=(d,color,outline,width=2)=>{
+     const p=new Path2D(d);
+     if(color){c.fillStyle=color;c.fill(p)}
+     if(outline){c.strokeStyle=outline;c.lineWidth=width;c.stroke(p)}
+   };
+   const dot=(x,y,rx,ry,tone)=>a.dot(c,x,y,rx,tone,ry);
+   const grad=(x,y,X,Y,...tones)=>a.shade(c,x,y,X,Y,...tones);
+   const horizon=(...tones)=>grad(-160,0,155,0,...tones);
+   const shine=(x,y,l)=>{
+     if(l<=0)return;
+     a.glow(c,x,y,48*l,'#ffdf9c99');c.save();c.translate(x,y);c.rotate(.34);
+     c.scale(l,l);paint('M-25 0 L-3 -2 L0 -34 L2 -3 L28 0 L3 2 L0 32 L-2 2 Z','#fff9dc');c.restore()
+   };
+   c.save();c.lineCap='round';c.lineJoin='round';
+   const {sin,cos,PI}=Math;
+   const glint=Math.pow(Math.max(0,sin(progress*PI)),6);
+   if(kind==='ring'){
+     // Burgundy velvet, a cool window reflected in the band, two prongs
+     // in front of the stone. The highlight follows the box opening.
+     c.rotate(-.067);
+     const lid=ease((progress+.065)/.47)*motion;
+     const back=-95-34*lid;
+     paint('M-142 34 L-162 '+back+' Q-163 '+(back-23)+' -121 '+(back-29)+
+       ' Q-17 '+(back-41)+' 123 '+(back-29)+' Q158 '+(back-26)+' 158 '+(back-5)+' L148 43Z',
+       grad(0,-163,0,40,'#aa4b50','#511632','#210c1e','#0d0b1c'),ink,6);
+     paint('M-125 31 L-139 '+(back+6)+' Q-85 '+(back-19)+' 125 '+(back-6)+' L139 26Z',
+       grad(-21,back,31,54,'#dd926e','#623748','#260d24','#160720'),'#efaf7994',2);
+     paint('M-171 31 L-146 0 Q-14 -11 148 -1 L179 31 L166 92 Q145 109 -153 94 Z',
+       horizon('#271127','#7d2336','#8e3444','#5a1229','#240b1a'),ink,5);
+     paint('M-169 39 Q-60 58 175 47 M-158 85 Q-10 103 160 88',null,'#dc9055',2.7);
+     paint('M-169 33 L-142 -3 Q-36 16 146 -2 L174 36 Q48 54 -169 33Z',
+       grad(0,0,0,48,'#835362','#381521','#260e1d'),'#fec9a0',2);
+     dot(0,21,99,12,'#120914bc');
+     const silver=grad(-65,-54,63,13,'#82532d','#fff7de','#b27531','#ffcb70','#fffbe4','#663521','#e6a26e');
+     c.save();c.translate(2,0);c.rotate(.135);
+     const arc=new Path2D();arc.ellipse(0,-22,59,53,0,0,2*PI);
+     c.strokeStyle=ink;c.lineWidth=20;c.stroke(arc);
+     c.strokeStyle=silver;c.lineWidth=15;c.stroke(arc);
+     paint('M-64 -31 Q-60 -78 -8 -80 M31 28 Q53 16 55 -7',null,ivory,2.8);
+     paint('M-38 -93 L-21 -109 L20 -109 L38 -92 L0 -59Z',
+       grad(0,-109,0,-59,'#fefeff','#8d9cbc','#bad6f6','#f9d598'),ink,3);
+     paint('M-37 -93 L-13 -95 L0 -60 L10 -94 L37 -92 L5 -88 L-17 -108 L-20 -95 Z','#fffffa');
+     paint('M-31 -83 L-16 -70 L13 -70 L33 -84 L19 -59 L-21 -59 Z',silver,'#7e4128',2);
+     shine(16,-107,glint);c.restore()
+   }else if(kind==='cap'){
+     // A damp knitted cap dropped against the stair rail.
+     const red=horizon('#371327','#8e2031','#d54039','#ab1c2c','#460f21');
+     c.rotate(-.074);
+     paint('M-157 67 Q-127 -30 -136 -52 Q-108 -120 -23 -113 Q78 -121 99 -65 Q122 -18 143 30 L119 70Z',red,ink,5);
+     for(let i=-4;i<=4;i++){
+       const x=i*27;
+       paint('M'+x+' 17 Q'+(x*.98)+' -53 '+(-29+x*.51)+' -102',null,'#510c218c',3.3)
+     }
+     paint('M-118 -65 Q-55 -115 8 -107 Q-66 -92 -118 -52 M26 -77 Q45 -52 108 -25 Q51 -33 26 -77','#ff9b703d');
+     paint('M-158 25 Q-105 -7 -8 -5 Q91 -16 148 8 L159 66 Q131 95 -16 98 Q-114 102 -164 77Z',red,ink,5);
+     for(let i=0;i<30;i++){
+       const x=-150+i*10,y=18-.086*x+.00077*x*x;
+       paint('M'+x+' '+(y-12)+' l-4 57 m5 -53 l-3 51',null,i%2?'#510f2199':'#ffb68144',3);
+     }
+     paint('M-154 27 Q-77 -7 55 -6 Q128 -5 145 11 M-159 76 Q-71 113 119 84',null,'#ffba935c',3);
+     paint('M29 12 L92 9 L94 65 L28 69Z',grad(42,6,97,65,'#c7a78e','#fff3c9','#d1967a'),ink,2);
+     paint('M43 50 L53 29 L62 40 L70 26 L83 47 L76 53 L49 54Z','#842b36');
+     for(let i=0;i<7;i++)dot(-125+i*40,13+cos(i*2)*9,2,2.4,'#fff8d878');
+     const drop=(time*.57)%1;
+     dot(-128,89+drop*drop*54,3,4+5*drop,'#c0e6ffab')
+   }else if(kind==='bowl'){
+     const ceramic=horizon('#663537','#e0ad81','#fff1cb','#e2bb97','#583440');
+     paint('M-192 -21 Q-170 67 -78 102 L-73 116 Q-22 136 75 116 L80 102 Q166 75 192 -21Z',ceramic,ink,4);
+     paint('M-183 -7 Q-12 83 184 -7 L174 13 Q18 93 -172 15Z','#902a25');
+     paint('M-166 23 Q0 98 165 23 M-76 102 Q6 120 80 102',null,'#7f342f',3);
+     dot(0,-21,194,63,ink);dot(0,-22,191,61,ceramic);
+     dot(0,-19,180,52,'#702e1f');dot(-2,-16,177,47,'#cb6926');
+     for(let i=0;i<13;i++){
+       const j=i*6-59;
+       paint('M-119 '+j+' q20 12 44 0 t45 0 t45 0 t45 0 t46 0',null,i%3?'#f3af49':'#febf66',3.4)
+     }
+     for(const n of [-1,0,1]){
+       c.save();c.translate(90+n*25,-51+n*8);c.rotate(.28+n*.16);
+       paint('M-26 16 L-34 -67 L20 -72 L22 22Z',grad(0,-77,0,18,'#10191a','#354a36','#0c171e'),ink,2);
+       for(let i=0;i<9;i++)paint('M'+(4*i-24)+' -60 l4 70',null,'#8a975d4a',2);
+       c.restore()
+     }
+     for(let i=0;i<2;i++){
+       const x=-105+42*i,y=-32+22*i;
+       dot(x,y,54,26,'#773327');dot(x,y-3,51,24,'#edba89');
+       dot(x-3,y-4,43,20,'#ac5a40');dot(x-2,y-2,29,13,'#ecab78');dot(x-2,y-3,21,8,'#aa5034');
+     }
+     dot(90,-13,49,28,'#89351c');dot(90,-17,46,28,'#fff1c5');
+     dot(89,-16,24,17,'#eb771c');dot(84,-21,12,8,'#ffb122');dot(82,-23,6,3,ivory);
+     for(let i=0;i<32;i++){
+       const x=14+sin(i*9)*35+cos(i)*17,y=-29+cos(i*3)*16;
+       dot(x,y,8,5,i%2?'#38662e':'#7a9231');dot(x,y-1,4,3,'#c2c85d')
+     }
+     paint('M-188 -10 Q-17 94 188 -13',null,'#fff9e2c2',3);
+     for(let i=0;i<5;i++){
+       const x=i*36-84,v=(time*.47+i*.317)%1;
+       c.save();c.globalAlpha=.31*sin(v*PI);c.translate(x,-51-v*98);
+       paint('M0 0 q-14 -17 0 -30 t7 -30 q38 -6 0 27 t0 33','#ffecd2');c.restore()
+     }
+   }else{
+     // Crossing lamps alternate. The semaphore post and the lamps share
+     // a vanishing line; illumination is confined to the active lens.
+     const brass=grad(-27,0,24,0,'#32222b','#cc7e30','#e9bc55','#49232a');
+     c.rotate(.085);
+     paint('M-22 -185 H20 V420 H-22Z',brass,ink,4);
+     for(let i=-3;i<8;i++)paint('M-21 '+(i*52)+' l40 19 v27 l-40 -19Z',ink);
+     for(const sign of [-1,1]){
+       c.save();c.translate(0,-83);c.rotate(sign*.43);
+       paint('M-156 -19 H156 V19 H-156Z',brass,ink,4);
+       for(let i=-2;i<=2;i++)paint('M'+i*62+' -17 h29 v34 h-29Z','#141523');
+       c.restore()
+     }
+     paint('M-84 11 L92 12 L91 43 H-84Z','#263047',ink,4);
+     for(const sign of [-1,1]){
+       const x=sign*76,y=34,lit=sign*sin(time*6.67)>0;
+       dot(x,y,65,67,'#080c19');dot(x,y-4,60,58,'#333A4B');dot(x,y,56,54,ink);
+       dot(x,y,48,47,lit?'#c72723':'#3b141e');dot(x,y,40,40,lit?'#ff5031':'#671d25');
+       paint('M'+(x-59)+' 17 q53 -47 118 -8 q-19 -57 -88 -36Z','#141c2b','#596885',2);
+       if(lit){
+         a.glow(c,x,y,98,'#ff4121c9');dot(x,y+1,28,28,'#ff9155');
+         for(let i=-2;i<=2;i++)for(let j=-2;j<=2;j++)if(i*i+j*j<7)dot(x+i*12,y+j*12,4,4,'#ffecad')
+       }
+     }
+   }
+   c.restore()
+ }
+
  function warm(root,p){
    if(!p.team57)return;
    for(const who of ids)root.Cast39.warm(who);
-   root.Gold37.warm('p')
+   root.Gold37.warm('p');
+   prepareRoom(root,rooms[p.team57.index][p.team57.at])
  }
  // Both choices keep their actual city/prop previews. Put the two drivers
  // joining the call on the buttons, above the existing HTML option labels.
@@ -168,13 +536,19 @@ window.TNEnsemble=function ensemble(){
  function play(root,c,m,h){
    const p=m.plan,q=p.team57,t=m.t,a=root.Gold37.art;
    const k=m.decision?0:Math.min(2,m.landed),unit=scene(root,p).units[k];
-   const cue=unit.dub[0],who=cue.who,place=stage[q.index];
+   const cue=unit.dub[0],who=cue.who;
    const age=m.result?unit.total:m.decision?0:k?m.landAge:m.spinTime;
    const elapsed=age-cue.at;
    const say=elapsed>=0&&elapsed<cue.d+.16&&!m.decision&&!m.result;
    const all=q.intro&&k===0&&elapsed<0&&!m.decision;
    const hot=q.heat&&!m.result&&k===2&&elapsed>=cue.d+.12;
-   const shot=root.Osaka.shot(m);
+   const current=root.Osaka.shot(m);
+   // A short payout is a hold on the last exposure, not a fourth angle
+   // flashing a three-person lineup for a fraction of a second.
+   const end=m.result&&k===2;
+   const page=unit.seg[0].id;
+   const shot=end?{...current,key:page,page,id:'held'+page,osaka:true,frame:7,progress:1,
+     block:k,part:k,sceneAge:unit.total,duration:unit.total,repeat:0,dialogue:null,thought:null}:current;
    const pic=shot?.page?root.CelBank.picture(m,shot):null;
    const speaking=say&&elapsed<cue.d;
    const ending=q.at===5;
@@ -183,9 +557,8 @@ window.TNEnsemble=function ensemble(){
    const beat=ease((elapsed+.1)/.48),progress=ease(elapsed/cue.d);
    // Use the registered open and closed mouth cels. Pause at the same
    // punctuation as the caption, even for lines with no recorded take.
-   const word=cue.caption[Math.floor(elapsed/cue.d*cue.caption.length)];
-   const talk=speaking&&word&&!/[！？…。、　]/.test(word);
-   const amplitude=talk?.54+.4*Math.sin(elapsed*26)+.16*Math.sin(elapsed*39):0;
+   const amplitude=speaking?speech(cue.caption,elapsed/cue.d):0;
+   const talk=amplitude>.41;
    c.save();c.scale(c.canvas.width/1200,c.canvas.height/h);
    c.beginPath();c.rect(0,0,1200,h);c.clip();
 
@@ -194,16 +567,33 @@ window.TNEnsemble=function ensemble(){
      c.lineWidth=11;c.strokeStyle='#110d21';c.stroke();
      c.lineWidth=3;c.strokeStyle=tint;c.stroke()
    }
+   const setting=rooms[q.index][q.at];
+   const side=(q.at+q.index+k)%2?1:-1;
+   const staging=(view=side,near=false)=>room(c,a,setting,h,t,view,near,m.low);
    function player(id,x,y,size,active=false,turn=(600-x)*.001){
-     const bow=active?.28*Math.sin(Math.PI*beat)*motion:0;
-     const smile=ending&&(!active||progress>.85);
-     a.actor(c,id,x,y,size,t,smile?'smile':'calm',active&&talk,0,turn,
-       {amplitude:active?amplitude:0,bow,look:root.Movie33?.find(id)})
+     // Blink under a pause or when a listener takes in the new information.
+     // Keep a reaction within its shot; don't flip from one hairstyle to
+     // another for the last syllable of the speaker's line.
+     const cut=q.index*18+q.at*3+k;
+     const check=ids.indexOf(id);
+     const response=(active?.07:.19)+.049*((cut+check)%4);
+     const nod=ease((elapsed-response)/.18)-ease((elapsed-response-.18)/.31);
+     const resting=!active&&ending&&!all&&!hot&&k!==0;
+     const focus=cue.caption.search(/[、…！？。]/);
+     const cueTime=active?cue.d*focus/cue.caption.length:response+.112;
+     const shut=!all&&!hot&&!resting&&elapsed>=cueTime&&elapsed<cueTime+.116&&
+         (active?focus>0&&focus<cue.caption.length-1:(cut+check)%3!==1);
+     const bow=(active?.165:.36)*motion*nod;
+     const opt={blink:shut,bow,amplitude:active?amplitude:0,look:root.Movie33?.find(id)};
+     const smile=resting?'smile':'calm';
+     const pose=[id,x,y,size,t,smile,active&&talk,0,turn,opt];
+     if(all||hot)a.actor(c,...pose);
+     else lightActor(c,a,pose,setting,active,x>600?-1:1)
    }
    function lineup(){
      // One moving background across all six cuts. Keep the title and names
      // below the faces and the left two actors clear of the live number HUD.
-     a.back(c,place,t,h,m.low);
+     staging(0);
      const lean=19;
      for(let i=0;i<6;i++){
        const id=ids[i],x=100+200*i;
@@ -234,59 +624,53 @@ window.TNEnsemble=function ensemble(){
      a.txt(c,q.place,right-span/2,40,37,'#fff2da',span-19,2,a.sans)
    }
    function reply(){
-     // The actual handoff order determines who looks across the cut. In a
-     // slow decode this is also a complete shot while the film loads.
-     a.back(c,place,t,h,m.low);
-     const center=600+motion*24*(1-progress);
-     const s=Math.min(285,h*(.397+.041*progress*motion));
-     for(const [i,side] of [[(k+2)%3,-1],[(k+1)%3,1]]){
-       const x=600+side*(429+motion*(1-beat)*28);
-       player(q.actors[i],x,h*.495,Math.min(206,h*.325));
+     // At a handoff the caller and the next driver share one axis.
+     // A third, already present driver stays on the shadow side.
+     staging(0);
+     const shift=(q.at%2?1:-1)*53;
+     const center=600+shift;
+     for(const [i,sign] of [[(k+2)%3,-1],[(k+1)%3,1]]){
+       player(q.actors[i],600+sign*382+shift*.4,h*.492,Math.min(211,h*.348),false,-sign*.5)
      }
-     a.rect(c,0,0,1200,h,a.shade(c,0,0,1200,0,'#10133278','#10133228','#10133278'));
-     for(const side of [-1,1])seam(600+side*260,34,accent);
-     player(who,center,h*.425,s,true,k%2?-.33:.33)
+     player(who,center,h*.43,Math.min(290,h*.46),true,side*.35)
    }
    function exchange(single){
-     // Reverse the angle on the answer. The listener is the previous
-     // speaker, or the driver about to respond at the start of a turn.
-     const side=(q.index+q.at+k)%2?1:-1;
-     const other=q.actors[k?k-1:1];
-     const move=motion*(1-progress);
-     const focus=600+side*(single?26:159);
+     const other=q.actors[k?k-1:1],pause=cue.caption.indexOf('…')>=0;
+     const follow=cue.caption.includes('！')&&!pause;
+     const focus=600+side*(single?118:189);
+     // Hold the lens for quiet lines. Push once on a discovery. A reverse
+     // shot takes its screen direction from the last speaker, not a timer.
+     const pull=follow?.048*motion*ease((progress-.18)/.62):0;
      c.save();
-     const zoom=1+.062*motion*progress;
-     c.translate(focus,h*.48);c.scale(zoom,zoom);c.translate(-focus,-h*.48);
-     a.back(c,place,t,h,m.low);c.restore();
+     c.translate(focus,h*.45);c.scale(1+pull,1+pull);c.translate(-focus,-h*.45);
+     staging(side,single);
      if(!single){
-       const x=600-side*(274+move*26);
-       player(other,x,h*.492,Math.min(220,h*(.338+.022*move)),false,side*.54);
-       a.rect(c,0,0,1200,h,a.shade(c,x,0,focus,0,'#08072168','#0b092647','#12091c00'))
+       player(other,600-side*244,h*.484,Math.min(224,h*.348),false,side*.54)
      }
-     player(who,focus+side*move*33,h*.423,Math.min(single?302:278,
-       h*((single?.478:.447)-move*.047)),true,-side*.46)
+     player(who,focus,h*.426,Math.min(single?302:278,h*(single?.451:.434)),true,-side*.46);
+     c.restore()
    }
    function detail(kind){
      // Each insert has its own camera so the tiny 424 x 184 exposures
      // never need to fill the LCD. Crop on cel borders in the full sheet;
      // no low-resolution poster or face from a different drawing leaks in.
      if(!pic?.image||pic.rows!==2||pic.cols!==4)return exchange(true);
-     const door=kind==='door',food=kind==='noodles',car=kind==='car';
-     const frame=door?Math.min(2,shot.frame):food?Math.round(4*progress):
+     const door=kind==='door',car=kind==='car';
+     const frame=door?Math.min(2,shot.frame):
        car?5+Math.round(2*progress):4+Math.round(2*progress);
      const im=pic.image,w=im.width/4,v=im.height/2;
-     const [x,y,width,height]=door?[.675,.02,.32,.97]:food?[.292,.559,.32,.435]:
+     const [x,y,width,height]=door?[.675,.02,.32,.97]:
        [.005,.01,.99,.98];
-     const half=Math.min(305,h*(door?.30:food?.455:.60));
+     const half=Math.min(305,h*(door?.30:.60));
      const center=600-(door?76:0),lean=Math.min(37,half*.16);
      const from=center-half,to=center+half;
      const factor=Math.max((half+lean)*2/(w*width),h/(v*height))*(1+.082*motion*progress);
      const sw=w*width*factor,sh=v*height*factor;
-     a.back(c,place,t,h,m.low);
+     staging(0);
      c.save();c.beginPath();c.moveTo(from+lean,0);c.lineTo(to+lean,0);
      c.lineTo(to-lean,h);c.lineTo(from-lean,h);c.closePath();c.clip();
      c.drawImage(im,w*(frame%4+x),v*(Math.floor(frame/4)+y),w*width,v*height,
-       center-sw/2,(h-sh)*(food?.64:.48),sw,sh);
+       center-sw/2,(h-sh)*.48,sw,sh);
      if(door){
        const beat=shot.progress;
        for(const hit of [.18,.32]){
@@ -305,18 +689,32 @@ window.TNEnsemble=function ensemble(){
      player(who,to+(1200-to)*.49-motion*(progress-.5)*30,h*.443,
        Math.min(252,(1200-to)*.565,h*(.407+.032*motion*progress)),true,-.44)
    }
-   const page=unit.seg[0].id;
-   const action=shot?.page===page&&!m.result&&!m.decision&&!all&&!hot&&!shot.repeat;
+   const action=shot?.page===page&&!m.decision&&!all&&!hot&&!shot.repeat;
    if(all||hot){
      lineup()
    }else if(m.decision){
-     a.back(c,place,t,h,m.low)
+     staging(0)
    }else{
      const cabin=page==='70'||page==='71'||page==='72';
+     const prop=q.index===0&&q.at===2&&k===1&&p.branch!==1?'cap':
+       q.index===1&&((q.at===0&&k===0)||(ending&&k===1))?'ring':
+       q.index===2&&page==='a0'?'bowl':
+       q.index===3&&((q.at===2&&k===2)||(q.at===3&&k===2))?'crossing':'';
      const angle=page==='s1'&&ending?'shift':angles[page];
      const native=action&&pic?.image;
-     const insert=native&&!angle&&!cabin;
-     if(insert){
+     const insert=native&&!angle&&!cabin&&!prop;
+     if(prop){
+       const food=prop==='bowl',rail=prop==='crossing';
+       const dir=ending?-1:1;
+       const x=600-dir*239,y=h*(food?.485:.476);
+       staging(-dir,true);
+       const scale=Math.min(1.22,h/(rail?533:food?485:445));
+       if(!rail)foreground(c,a,prop,dir,h,y,scale,t*motion);
+       c.save();c.translate(x,y);
+       c.scale(scale,scale);
+       business(c,a,prop,t,progress,motion);c.restore();
+       player(who,600+dir*245,h*.428,Math.min(291,h*.446),true,-dir*.46)
+     }else if(insert){
        // The moving hand, lock, brothers or street remain on the left.
        // Start on the driver, never slide them in after the line has begun.
        const brothers=page==='92',edge=(brothers?785:673)-motion*43*progress;
@@ -324,7 +722,7 @@ window.TNEnsemble=function ensemble(){
        root.Photography.render(c,m,shot,pic,h);c.restore();
        c.save();c.beginPath();c.moveTo(edge+39,0);c.lineTo(1200,0);
        c.lineTo(1200,h);c.lineTo(edge-39,h);c.closePath();c.clip();
-       a.back(c,place,t,h,m.low);
+       staging(0);
        player(who,(edge+1200)/2+motion*22*(1-beat),h*.427,
          Math.min(281,h*(.399+.042*motion*progress)),true);
        c.restore();seam(edge,39,accent)
@@ -333,17 +731,30 @@ window.TNEnsemble=function ensemble(){
        // the hand at full turn above it, even in the shortest cabinet.
        const gate=h-Math.min(83,h*.19);
        a.rect(c,0,0,1200,h,'#04040a');
-       root.Photography.render(c,m,shot,pic,gate);
+       // The stranded car is stationary. Preserve the live driver's
+       // face and hold the steering wheel until the call is answered.
+       const parked=q.index===3&&!ending;
+       const drive=parked?{...shot,frame:0,progress:0}:shot;
+       const sheet=parked?{...pic,frame:0,pose:0}:pic;
+       root.Photography.render(c,m,{...drive,dialogue:talk?cue:null,thought:null},sheet,gate);
+       if(parked&&q.at===3){
+         const twice=Math.max(0,1-Math.abs(progress-.37)*14,1-Math.abs(progress-.68)*14);
+         if(twice>0){
+           c.save();c.globalAlpha=twice*(m.low?.36:.7);
+           for(const x of [164,1036])a.glow(c,x,gate*.92,gate*.74,'#ffefc38e');
+           c.restore()
+         }
+       }
        a.rect(c,0,gate-22,1200,23,a.shade(c,0,gate-22,0,gate,'#04040a00','#04040a'))
      }else if(action&&angle&&angle!=='group'){
        if(angle==='pair'||angle==='close')exchange(angle==='close');
        else detail(angle)
      }else reply();
      if(k<2||!root.Night23.reach(m)){
-       const center=action&&pic?.cols===4&&pic.rows===2&&['noodles','car','door','shift'].includes(angle);
+       const center=!prop&&action&&pic?.cols===4&&pic.rows===2&&['car','door','shift'].includes(angle);
        location(insert?633:center?768:1184)
      }
-     if(!m.result&&elapsed>=-.045)a.label(c,h,cue.caption,cue.speaker)
+     if((!m.result||!m.amount)&&elapsed>=-.045)a.label(c,h,cue.caption,cue.speaker)
    }
    c.restore();
    return {score23:hot?'tension':'drive',key:hot?'teamReach':action?page:'teamRadio',id:'team'+q.index+'-'+q.at+'-'+k,
@@ -351,6 +762,11 @@ window.TNEnsemble=function ensemble(){
      osaka:true,dialogue:say?{...cue,elapsed}:null}
  }
  function prepare(source,name){
+   if(name==='cast39.js')return castScript(source);
+   if(name==='gold37.js')return source
+     .replace('const art=Object.freeze({rect,path,','const art=Object.freeze({plate:key=>images[key],rect,path,')
+     .replace('const opt={mood,bow:extra.bow,headOnly:coat,','const opt={mood,blink:extra.blink,bow:extra.bow,headOnly:coat,');
+
    if(name==='osaka.js')return source.replace('function scene(p,m){','function scene(p,m){if(p.team57)return root.TNTeam57.scene(root,p);');
    if(name==='screen23.js')return source
      .replace('shot=root.YakoStage.render(c,w,H,m);','shot=p.team57?root.TNTeam57.play(root,c,m,h):root.YakoStage.render(c,w,H,m);')
@@ -437,5 +853,5 @@ function options32(){`)
      .replace("data-act=\"all\" aria-pressed=\"'+!mainHero+'","data-act=\"all\" aria-pressed=\"'+!!mix32?.team+'")
      .replace("主役切替　｜　6人の物語","全員モード・個人編の選択")
  }
- return {cases,create,scene,warm,play,option,prepare};
+ return {cases,create,scene,warm,play,option,prepare,register,readyParts:art=>details.has(art),faceParts,speech};
 };

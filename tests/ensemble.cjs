@@ -107,3 +107,32 @@ test('the autoplay introduction allows small wins but skips jackpot buckets, the
    assert.equal(result.role,games>=2?'seven':sample<.18?'bell':'miss');
  }
 });
+test('a held vowel continues its exposure, the nasal, a catch and pauses close it',()=>{
+ const line='あーん。';
+ assert(team.speech(line,.1)>.41);
+ assert.equal(team.speech(line,.32),team.speech(line,.1));
+ for(const t of [-.01,.57,.9,1,1.5])assert.equal(team.speech(line,t),0);
+ assert.equal(team.speech('トンッ',.95),0);
+ assert.equal(team.speech('え…',.5),0);
+ assert.equal(team.speech('',.5),0);
+});
+test('the mouth shares resting registration, expressive poses and unknown originals are preserved',()=>{
+ const src=team.prepare(`
+   const unit=512,floor=Math.floor;
+   function load(){try{entry.art=matte(im)}catch{}}
+   function cut(c,art,id,index,headOnly){
+     const sx=index%3*unit,sy=floor(index/3)*unit;
+     c.drawImage(art,sx+1,sy+1,510,510,1,1,510,510);
+   }
+   cut`,'cast39.js');
+ const calls=[],art={},c={drawImage:(_,x,y)=>calls.push([x,y])};
+ const api={readyParts:a=>a===art,faceParts:(_,a,mouth,blink)=>calls.push([mouth,blink])};
+ const cut=vm.runInNewContext(src,{root:{TNTeam57:api}});
+ cut(c,art,'k',1,false,false);
+ cut(c,art,'k',0,false,true);
+ cut(c,art,'k',3,false,false);
+ cut(c,{},'k',1,false,false);
+ assert.deepEqual(calls,[[1,1],[true,false],[1,1],[false,true],[1,513],[513,1]]);
+ const other='function cut(c,art,id,index,headOnly){return index}';
+ assert.equal(team.prepare(other,'cast39.js'),other);
+});

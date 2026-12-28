@@ -6,7 +6,7 @@ window.TNLegacy59=function legacy59(source,name){
  // TN44 builds its prompt table before the first dispatch. The additional
  // driver's own location supplies the hint absent from its five-lead list.
  if(name==='program32.js')return source.replace('prompts[h.id][part/2]','prompts[h.id]?.[part/2]||first.location');
- if(name==='osaka.js'||name==='screen23.js'||name==='timeline.js')return team.prepare(source,name);
+ if(name==='cast39.js'||name==='gold37.js'||name==='osaka.js'||name==='screen23.js'||name==='timeline.js')return team.prepare(source,name);
  if(name!=='game.js')return source;
  if(!source.includes('mix32=ensemble&&!mainHero?Program32.create(record):null;'))return source;
  const continuation=source.includes('const saved45=Continuation45.read(record);');
