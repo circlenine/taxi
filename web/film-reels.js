@@ -199,7 +199,7 @@ function plate(c,n,portrait,renderFoil){
   poly(c,[-115,-62,17,-62,-8,62,-115,62]);c.clip();
   c.shadowColor=hi;c.shadowBlur=6;
   c.imageSmoothingQuality='high';
-  if(!root.Cast39?.available(id))root.TNCut66.badge(c,id,...faces[n]);
+  if(root.TNCut66?.firstUnit?.()||!root.Cast39?.available(id))root.TNCut66.badge(c,id,...faces[n]);
   else if(!root.TNWear?.badge(c,id,...faces[n],n===4))root.Cast39.draw(c,id,...faces[n],0,{fixed:true,mood:n===4?'rage':'calm',turn:.38});
   c.restore();
   poly(c,[14,-61,20,-61,-5,61,-11,61],ramp(c,[hi,mid,lo,hi],14,-61,-11,61));
@@ -225,8 +225,8 @@ function plate(c,n,portrait,renderFoil){
 }
 function icon(ctx,mode,n){
  const cached=sprites[n],cast=root.Cast39,id=marks[n].id;
- const native=!!cast?.available(id),portrait=native||!!root.TNCut66?.available?.(),foil=foilReady,style=root.TNWear?.look(id);
- if(cached&&cached.style===style&&cached.cast===cast&&cached.native===native&&cached.portrait===portrait&&cached.foil===foil)return cached;
+ const unit=!!root.TNCut66?.firstUnit?.(),native=!!cast?.available(id),portrait=unit||native||!!root.TNCut66?.available?.(),foil=foilReady,style=root.TNWear?.look(id);
+ if(cached&&cached.unit===unit&&cached.style===style&&cached.cast===cast&&cached.native===native&&cached.portrait===portrait&&cached.foil===foil)return cached;
  if(!native)cast?.warm(id);
  const w=badgeW,h=badgeH,normal=surface(ctx,w,h),c=normal.getContext('2d');
  c.lineJoin='round';c.lineCap='round';c.translate(w/2,h/2);c.scale(2,2);
@@ -239,7 +239,7 @@ function icon(ctx,mode,n){
  g.globalAlpha=.51;
  g.drawImage(normal,0,0);
  raster(fast);
- return sprites[n]=Object.assign([normal,fast],{cast,native,portrait,foil,style})
+ return sprites[n]=Object.assign([normal,fast],{unit,cast,native,portrait,foil,style})
 }
 const loading=sprite=>!sprite.portrait||!!(foilImage&&!sprite.foil);
 // Strip and paytable share each exact stopped raster. Public assets signal

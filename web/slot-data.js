@@ -88,6 +88,8 @@
      tx.onabort=()=>{clearTimeout(timeout);reject(tx.error||Error('端末に保存できません。'))}
    });
    const count=Math.max(parts.length,...localBuilds().map(b=>b.parts.length));
+   const mediaSize=key.endsWith('/film70')?leadSize:key.endsWith('/film69')?actionSize:
+     key.endsWith('/film66')?filmSize:key.endsWith('/sheets45')?gallerySize:0;
    const drop=async uid=>{
      for(let i=0;i<count;i++)await run([key,uid,i],'delete')
    };
@@ -104,12 +106,13 @@
        }
        const saved=new Blob(chunks);
        // The caller verifies both size and digest before starting a stored game.
-       return (key.endsWith('/film69')&&saved.size===actionSize)||(key.endsWith('/film66')&&saved.size===filmSize)||(key.endsWith('/sheets45')&&saved.size===gallerySize)||chunks.length===parts.length||localBuilds().some(b=>b.parts.length===chunks.length)?saved:null
+       if(mediaSize)return saved.size===mediaSize?saved:null;
+       return chunks.length===parts.length||localBuilds().some(b=>b.parts.length===chunks.length)?saved:null
      }
      if(mode==='write'){
        const uid=crypto.randomUUID();
        try{
-         const total=key.endsWith('/film69')?Math.ceil(actionSize/piece):key.endsWith('/film66')||key.endsWith('/sheets45')?1:parts.length;
+         const total=mediaSize?Math.ceil(mediaSize/piece):parts.length;
          for(let i=0;i<total;i++){
            const chunk=await blob.slice(i*piece,(i+1)*piece).arrayBuffer();
            await run([key,uid,i],'put',chunk)
@@ -166,13 +169,16 @@
    ['d',42110238,510046],['s45',44482502,470680],['k45',43342906,486684],
    ['a45',41001470,537838],['j',42976306,366600],['p',43829590,652912]
  ];
+ const leadSize=20075887;
+ const leadTag='7358de0b4e7fad697e3540d2b2fda0c400242206b4f5b43a6070828af905e9f4';
  const actionSize=18267797;
  const actionTag='ff3ea87973bd22afe99b39c7f47c9c35396bcf0cb87f51d9aa02185f9700db7b';
  const filmSize=14977748;
  const filmTag='32b05e2e9f4f4469f0d7dc851458543a2a3308da3911b40eb55982ab56a48ace';
  async function dispatch(blob){
    const bytes=await blob.arrayBuffer();
-   if(hex(await crypto.subtle.digest('SHA-256',bytes))!==(blob.size===actionSize?actionTag:filmTag))return null;
+   const expected=blob.size===leadSize?leadTag:blob.size===actionSize?actionTag:filmTag;
+   if(hex(await crypto.subtle.digest('SHA-256',bytes))!==expected)return null;
    const copy=new Blob([bytes]),plates={},movie66={plates},cast={movie66};
    let start=4+new DataView(bytes).getUint32(0,true);
    for(const [id,n] of JSON.parse(await copy.slice(4,start).text())){
@@ -190,7 +196,7 @@
  const galleryTag='c9b897f68c11636291237469c4ab010e8f2b387f01f17bbb704bfccb92e94506';
  async function sheets(blob){
    if(!(blob instanceof Blob))return null;
-   if(blob.size===filmSize||blob.size===actionSize)return dispatch(blob);
+   if(blob.size===filmSize||blob.size===actionSize||blob.size===leadSize)return dispatch(blob);
    if(blob.size===105269713)blob=new Blob(sheetSpec.map(([,p,n])=>blob.slice(p,p+n)));
    if(blob.size!==gallerySize)return null;
    // Detach from a file handle before checking. Replacing an OPFS file
@@ -207,13 +213,25 @@
    return {cast,copy}
  }
  async function localCast(key,blob){
-   const cache=key+(!blob||blob.size===actionSize?'/film69':blob.size===filmSize?'/film66':'/sheets45');
-   if(blob){await indexed(cache,'write',blob);return}
-   return (await sheets(await indexed(cache,'read')))||(await sheets(await indexed(key+'/film66','read')))||sheets(await indexed(key+'/sheets45','read'))
+   if(blob){
+     const path=blob.size===leadSize?'/film70':blob.size===actionSize?'/film69':blob.size===filmSize?'/film66':'/sheets45';
+     await indexed(key+path,'write',blob);return
+   }
+   for(const path of ['/film70','/film69','/film66','/sheets45']){
+     const saved=await sheets(await indexed(key+path,'read'));
+     if(saved)return saved
+   }
+   return null
  }
  // The two cabinets consume the same action footage and fictional radio cast. Share the
  // requests across the switch into the sandbox without exposing its URL.
  const actionFiles={
+   'lead-d':['action70/d.webp',254274,'de9291aeabaa1056b43dbb93c76cd6ffd5a1fe2570734532ebadaf8b0eeeda39'],
+   'lead-s':['action70/s.webp',204304,'cc56598b614867458f6768b7b752adb5015069d89da8ed307fe6c93cb67b26cb'],
+   'lead-k':['action70/k.webp',206906,'6006dda27ca9ef295c408397cee9730f885de95b25cadcd7c5ad3d0dc773c029'],
+   'lead-a':['action70/a.webp',238292,'a240c9a87e567eefc6cd2c97e24cdddd674c70e173bba1b075e7dc9ac38839ed'],
+   'lead-j':['action70/j.webp',268368,'016c5e125533bada27870d46bdf09e99627590f3a17b5992087865354b17046d'],
+   'lead-p':['action70/p.webp',215412,'f14bd91623cd068f521969a83090e9a6619acef630e38131d8b6f4c2b15728e0'],
    'crew69':['action69/crew.mp4',1862427,'26c5ddf509eb4108cdc60b6f9251df756d77530ff07540c3a37136bee8400000'],
    'perform-d':['action69/d.webp',267100,'1bf1ea5ec8539f42d22affe0dae663e1b0cfe596012976630bd4f31670414a1e'],
    'perform-s':['action69/s.webp',250596,'4fa3292eaad3066f11ebc760a541cac9801c4680252696a6343fd8069f45621a'],
@@ -303,7 +321,7 @@
      removeEventListener('message',accept);
      const port=e.ports[0],send=message=>port.postMessage(message);
      const watches=new Map(),files=new Map(),links=new Map(),queries=new Map();
-     let seq=0,started=false,classic=false,readyFaces=0,reconnect=false,checkReady;
+     let seq=0,started=false,classic=false,readyFaces=0,reconnect=false,checkReady,movie;
      const cast='dskajp';
      // Check the actual decoded sheets on this device. Never transmit images,
      // location, or measurements. Keep loading bounded on low-memory phones.
@@ -395,7 +413,8 @@
        reconnect=canRetry===true;
        if(foil)window.TNReelFoil=foil;
        window.TNWear=wardrobe?.(window);
-       window.TNCut66=cinema?.(window,portraits45?.movie66,window.TNWear,()=>send({kind:'night66'}),name=>send({kind:'action67',name}));
+       movie=portraits45?.movie66;
+       window.TNCut66=cinema?.(window,movie,window.TNWear,()=>send({kind:'night66'}),name=>send({kind:'action67',name}));
        const head=await blob.slice(0,8).arrayBuffer();
        classic=String.fromCharCode(...new Uint8Array(head,0,4))==='TN40';
        const end=8+new DataView(head).getUint32(4,true);
@@ -605,6 +624,10 @@
        }
        if(m.kind==='view'&&started&&[0,1,2,3,4].includes(m.room))byId('modes33').children[m.room]?.click();
        if(m.kind==='action67')window.TNCut66?.receive(m.name,m.clip);
+       if(m.kind==='castUpdate'&&movie&&m.plates){
+         movie={...movie,crew69:m.crew69||movie.crew69,plates:{...movie.plates,...m.plates}};
+         window.TNCut66?.attach(movie)
+       }
        if(m.kind==='night66')window.TNCut66?.supply(m.clip);
        if(m.kind==='nitro61')window.Nitro61?.supply(m.clip);
        if(m.kind==='soundSync'&&started){
@@ -641,6 +664,16 @@
    const watchers=new Map();
    let begun=false,closed=false;
    const send=m=>{if(!closed)port.postMessage(m)};
+   // Only a verified revision can reach this private port. Keep the running
+   // spin, decoder resources, and wardrobe while adding the missing takes.
+   function useCast(next){
+     const old=portraits45?.movie66,fresh=next?.movie66;
+     if(closed||!old||!fresh)return;
+     portraits45=next;
+     if(!begun)return;
+     const plates=Object.fromEntries(Object.entries(fresh.plates).filter(([id])=>!old.plates[id]));
+     send({kind:'castUpdate',plates,crew69:old.crew69?null:fresh.crew69})
+   }
    function clear(id){
      if(watchers.has(id)){watchers.get(id)();watchers.delete(id)}
    }
@@ -757,7 +790,7 @@
      if(!closed)frame.contentWindow.postMessage('game-device-44','*',[channel.port2])
    },{once:true});
    frame.srcdoc=frameSource;
-   return {send,close(){closed=true;road?.abort();flying?.abort();port.close();for(const id of watchers.keys())clear(id)}}
+   return {send,useCast,close(){closed=true;road?.abort();flying?.abort();port.close();for(const id of watchers.keys())clear(id)}}
  }
  w.TNSlotData=Object.freeze({action67,version,reusableSize,deltaSize,reconstruct,storage,verify,verifyLegacy,filmSize,sheets,localCast,start,compact:!!(skin&&w.TNControls)});
 })(window);

@@ -420,8 +420,8 @@ test('verification opens with all six without spending, then a failed install au
 test('all three openings advance on their own, offer two leads and keep a parked award intact',()=>{
   for(const [at,answers] of [
     [27,['わしの仮面','ダイスケの方']],
-    [2,['あの回収車','仮面を着けろ']],
-    [19,['橋を照らした','無線で合図']]
+    [2,['兄ちゃんの傘','仮面を着けろ']],
+    [19,['仮面でおとり','無線で合図']]
   ]){
     for(const pick of [0,1,null]){
       const e=episode({story69:true,at,auto:false,pt:680,bonus:9,bonusWin:360},undefined,'0',{},true);

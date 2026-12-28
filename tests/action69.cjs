@@ -72,7 +72,7 @@ function projector(t,linked){
       set src(key){
         this.key=key;
         [this.naturalWidth,this.naturalHeight]=key==='dispatch'?[768,2304]:
-          key.startsWith('perform-')?[1600,880]:key.startsWith('plate-')?[1616,888]:[1200,656];
+          /^(perform|lead)-/.test(key)?[1600,880]:key.startsWith('plate-')?[1616,888]:[1200,656];
       }
       get src(){return this.key}
     },
@@ -113,10 +113,10 @@ function projector(t,linked){
     assert(col>=0&&col<4&&row>=0&&row<4);
     assert(sx>=col*400-.01&&sx+sw<=(col+1)*400+.01,'cropped across two columns');
     assert(sy>=row*220-.01&&sy+sh<=(row+1)*220+.01,'cropped across two rows');
-    assert.equal(4*row+col,Math.floor(q.age*8),key+' exposure at '+q.age);
+    assert.equal(4*row+col,Math.floor(q.age*16/Math.max(2,q.length||2)),key+' exposure at '+q.age);
     return 4*row+col
   }
-  return {player,sample}
+  return {player,sample,ctx,blob,drawing,plates}
 }
 
 function* serial(player,route){
@@ -164,3 +164,62 @@ for(const linked of [false,true])for(const route of [0,1]){
     assert.deepEqual([...moving].sort(),[...ids].sort());
   });
 }
+
+test('all six public action negatives are pinned and have sixteen complete exposures',async()=>{
+  const window={},hashes=new Set();
+  run('slot-data.js',{window,Blob,crypto:webcrypto,fetch:async url=>new Response(read(url)),AbortController,setTimeout,clearTimeout});
+  for(const id of ids){
+    const clip=await window.TNSlotData.action67('lead-'+id);
+    assert.equal(clip.type,'image/webp');
+    const image=Buffer.from(await clip.arrayBuffer());
+    assert.equal(image.readUInt32LE(4)+8,image.length);
+    assert.equal(image.readUInt16LE(26)&0x3fff,1600);
+    assert.equal(image.readUInt16LE(28)&0x3fff,880);
+    hashes.add(createHash('sha256').update(image).digest('hex'));
+  }
+  assert.equal(hashes.size,6);
+});
+
+for(const edition of ['public','private'])test(edition+' driver, reel and choreography agree through both branches',t=>{
+  const {player,ctx,blob,drawing,plates}=projector(t,false);
+  for(const id of ids)player.receive('lead-'+id,blob('lead-'+id));
+  assert.equal(player.castEdition,'public');
+  if(edition==='private'){
+    for(const id of ids)plates['lead-'+id]=blob('lead-private-'+id);
+    player.attach({clip:blob('new'),plates});
+    for(const id of ids)player.receive('lead-'+id,blob('lead-late-'+id));
+  }
+  const key=id=>(edition==='private'?'lead-private-':'lead-')+id;
+  for(const id of ids){
+    assert.equal(player.castEdition,edition);
+    drawing.length=0;
+    assert(player.badge(ctx,id,45,45,25));
+    assert.equal(drawing[0].key,key(id));
+    player.play(ctx,960,416,{ordinary:true,preview:true,t:2*ids.indexOf(id)+.51,age:.51});
+    assert.equal(player.scene,'lead-'+id);
+  }
+  for(const route of [0,1]){
+    const count=Object.fromEntries(ids.map(id=>[id,0])),roll=[],acts=Array.from({length:4},()=>new Set());
+    for(const q of serial(player,route)){
+      const positions=new Set();
+      for(const age of [.16,.85,1.62]){
+        drawing.length=0;
+        player.play(ctx,960,416,{...q,age,t:age});
+        if(!/^(lead|perform)-/.test(player.scene))continue;
+        assert.equal(player.scene.split('-')[1],q.actor);
+        const shot=drawing[0];
+        assert.equal(shot.key,player.scene.startsWith('lead-')?key(q.actor):player.scene);
+        const [x,y,w,h]=shot.args;
+        assert(Number.isFinite(x+y+w+h)&&w>0&&h>0);
+        positions.add(Math.floor((x+w/2)/400)+4*Math.floor((y+h/2)/220));
+      }
+      if(!positions.size){roll.push('-');continue}
+      assert.equal(positions.size,3,'actor must move during the line');
+      acts[q.caseIndex].add(q.actor);count[q.actor]++;roll.push(q.actor);
+    }
+    assert.equal(roll.length,72);
+    assert.deepEqual([...new Set(roll.slice(0,6))].sort(),ids.slice().sort());
+    assert.deepEqual(acts.map(a=>a.size),[6,6,6,6]);
+    assert.deepEqual(Object.values(count),[6,6,6,6,6,6]);
+  }
+});

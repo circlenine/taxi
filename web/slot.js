@@ -153,20 +153,22 @@
    // Keep art tied to this mount. Never retain a portrait on the global
    // game singleton or use one account's preview for a different account.
    let gallery=null,castWait=null,older=null,movieReady=null;
-   const currentCast=()=>gallery&&(!data.filmSize||gallery.movie66?.crew69);
+   const currentCast=()=>gallery&&(!data.filmSize||[...'dskajp'].every(id=>gallery.movie66?.plates?.['lead-'+id]));
    const canPreview=typeof options.useCast==='function'&&!!data.sheets;
    function acceptCast(checked,token,save=false){
      if(!checked||currentCast()||token!==serial||!valid())return;
      if(gallery?.movie66&&!checked.cast.movie66)return;
+     if(gallery?.movie66?.crew69&&!checked.cast.movie66?.crew69)return;
      if(data.filmSize&&!checked.cast.movie66&&paired()&&navigator.onLine!==false){
        older=checked.cast;return
      }
      gallery=checked.cast;
      options.useCast(gallery);
+     session?.device?.useCast?.(gallery);
      if(save)data.localCast(key,checked.copy).catch(()=>{})
    }
    function requestCast(token){
-     if(!canPreview||currentCast()||!paired()||navigator.onLine===false||!valid()||document.hidden||!onscreen)return;
+     if(!canPreview||currentCast()||castWait||!paired()||navigator.onLine===false||!valid()||document.hidden||!onscreen)return;
      // On an older installation ask the signed provider only for the
      // signed movie and its wardrobe tracks. An unavailable connection must not block offline play.
      return new Promise(resolve=>{
@@ -178,18 +180,21 @@
        function finish(){
          if(castWait!==finish)return;
          castWait=null;clearTimeout(timer);w.removeEventListener('message',receive);
-         child.remove();resolve()
+         child.remove();resolve();
+         if(token===serial&&valid()&&paired()&&!currentCast()&&gallery?.movie66&&session?.ready&&!session.volatile&&!temporary){
+           status('映像を更新できず、保存版を再生中です')
+         }
        }
        async function receive(e){
          if(e.source!==child.contentWindow||e.origin!==expected||e.data?.tag!==tag)return;
          if(!valid()||serial!==token||blocked())return finish();
          if(e.data.kind==='ready'&&!sent&&e.data.edition===edition){
            sent=true;
-           child.contentWindow.postMessage({tag,kind:'film66',edition,revision:69,only:true},expected)
+           child.contentWindow.postMessage({tag,kind:'film66',edition,revision:70,only:true},expected)
          }else if(sent&&e.data.kind==='film66'){
            try{
              const got=await data.sheets(e.data.blob);
-             if(castWait===finish)acceptCast(got,token,true)
+             if(castWait===finish&&paired()&&!blocked())acceptCast(got,token,true)
            }catch{}finally{finish()}
          }
        }
@@ -376,6 +381,9 @@
        if(session!==s)return;
        s.timer=setTimeout(()=>fail('startup'),15000);
        s.device=data.start(frame,blob,key,receive,!s.current&&paired(),gallery);stage.append(frame);
+       // A verified 066/069 movie plays immediately. The new takes arrive
+       // through this frame's private port, without restarting the game.
+       if(gallery?.movie66&&!currentCast())requestCast(serial);
        s.pulse=setInterval(()=>{
          if(session!==s)return;
          if(!valid()||blocked()||!frame.isConnected||document.hidden)return stop();
@@ -407,7 +415,7 @@
        const ready=new Promise(resolve=>{done=resolve});
        const timeout=setTimeout(done,46000);
        movieReady={ready,finish(){clearTimeout(timeout);done()}};
-       post('film66',{edition,revision:69})
+       post('film66',{edition,revision:70})
      }
      post('hello',{edition,release:'040',reuse:!!previous&&previous.size===data.reusableSize});
      status('TA卍I NOTEを読み込んでいます…')
@@ -505,7 +513,7 @@
          if(canPreview&&!currentCast()){
            await restore(key,()=>valid()&&token===serial);
            if(!valid()||token!==serial)return;
-           await requestCast(token);
+           if(!gallery?.movie66)await requestCast(token);
            if(valid()&&token===serial&&!gallery&&older){gallery=older;options.useCast(gallery)}
            if(!valid()||token!==serial)return;
            if(blocked())return stop()
@@ -688,5 +696,10 @@
      open.remove();nav.remove();note.remove();setup.remove()
    }}
  }
- w.TNCarSlot={attach,offered,guard}
+ w.TNCarSlot={attach,offered,guard};
+ w.TNCarSlot.awaiting=function(key){
+   if(!key)return false;
+   if(storedSource(key)||checking||installer&&(!pairedKey||pairedKey===key))return true;
+   try{return trial(w.localStorage.getItem(key+'/installed'))}catch{return false}
+ }
 })(window);

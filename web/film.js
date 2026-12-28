@@ -57,7 +57,7 @@ function mount(root,foley,key,impact){
  if(key&&w.TNWardrobe66)art.TNWear=w.TNWardrobe66(art).fromSave(key,()=>{
    if(alive){art.TNReels?.legend(root);paint()}
  });
- const moviePlayer=art.TNCut66=w.TNCinema66?.(w,null,art.TNWear);
+ const moviePlayer=art.TNCut66=w.TNCinema66?.(w,null,art.TNWear,null,null,w.TNCarSlot?.awaiting?.(key));
  w.TNReelArt(art);art.TNReels.legend(root);
  moviePlayer?.onReady?.(()=>{if(alive){art.TNReels.legend(root);paint()}});
  async function useCast(sheets){
@@ -158,7 +158,7 @@ function mount(root,foley,key,impact){
    const prize=phase==='bonus'||phase==='finale',silent=prize||talk<0;
    const period=preview?3.8:2,clock=prize?b:lineup?Math.max(0,t-2.35):now;
    const driver=silent?roster[Math.floor(clock/period)%6]:cast[talk];
-   if(!silent&&(moviePlayer.scene===driver||moviePlayer.scene==='perform-'+driver))return;
+   if(moviePlayer.scene==='perform-'+driver||moviePlayer.scene==='lead-'+driver||(!silent&&moviePlayer.scene===driver)||silent&&/^(lead|perform)-/.test(moviePlayer.scene))return;
    const side=phase==='hot'||phase==='reach'||root.classList.contains('lost')||root.classList.contains('won')&&!prize?'left':'right';
    const offset=lineup||prize?0:H*.11;
    c.save();c.translate(0,offset);
@@ -199,7 +199,7 @@ function mount(root,foley,key,impact){
    }
    if(!prize&&moviePlayer?.play(c,W,H,{
       impact,chapter:at,route,ordinary:talk<0,hot:reachAt!==null,hold:reachAt===null?0:t-reachAt,
-      actor:cast[talk]||'p',all:phase==='lineup',preview:true,caseIndex:Math.floor(at/12),
+      actor:cast[talk]||roster[Math.floor(now/2)%6],all:phase==='lineup',preview:true,caseIndex:Math.floor(at/12),
       turn:at%6,part:Math.floor(at/6)%2,age:t,t:now
    })){
      if(screen.dataset&&mode!=='film'){mode=screen.dataset.source='film'}

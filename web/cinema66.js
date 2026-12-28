@@ -1,6 +1,6 @@
 // TA卍I NOTE. This factory also runs inside the opaque-origin player.
 // Coordinates refer to the uncropped 188 × 105.75 layout drawings.
-window.TNCinema66=function cinema66(root,source,wear,requestRoad,requestAction){
+window.TNCinema66=function cinema66(root,source,wear,requestRoad,requestAction,expectLocal){
  'use strict';
  const tracks={"d":[[81,42,21,-0.03],[77,42,22,-0.03],[71.5,41.5,22,-0.07],[81,42,23,0.06],[95,37.5,25,-0.02],[96,29.5,25,-0.05],[94,21,24,-0.04],[97,23.5,24,0.02],[97,22,24,-0.06],[92,20.5,22,-0.09],[97.5,24,23,-0.02],[103,26,23,-0.03],[102,28.5,24,-0.07],[100,28.5,26,-0.12],[111,25.5,32,-0.08],[113,29,51,-0.11]],"s":[null,[65,75,29,0.1],[109,59.5,26,0.08],[112.5,41,27,0.18],[118,29.5,29,0.11],[119.5,24,28,0.11],[123,25.5,28,0.14],[108.5,30.5,29,0.05],[107.5,28.5,29,0.03],[93,21.5,34,0.05],[94.5,19,37,-0.04],[103,27.5,33,-0.12],[90,37.5,36,-0.1],[79,38,37,-0.1],[78,39,38,-0.06],[80.5,35,39,-0.04]],"k":[[98,43.5,40,0.02],[98,39,41,0.06],[98,34,41,0.05],[97,30.5,41,0.04],[97,30.5,41,0.04],[99,29,40,0.08],[109.5,32.5,38,0.1],[113,25.5,33,-0.05],[86,34,39,-0.07],[92,41.5,38,0.18],[103,40.5,38,0.04],[126,48,38,0.31],[110,40.5,38,0.1],[100,38.5,38,0.13],[95,32.5,39,0.06],[94.5,33,39,0.07]],"a":[[107,28.5,17,-0.02],[110,28.5,27,-0.07],[114,25,33,-0.02],[120,42,35,0.03],[127,43,41,0.05],[128,60.5,41,0.02],[122,72,41,0.03],[110,76,41,-0.01],[121,45,41,0.03],[119,33.5,38,0.01],[112,25,37,-0.02],[103,24.5,38,-0.13],[102,23.5,39,-0.15],[106,25.5,38,-0.11],[109,24,39,-0.11],[107,23,37,-0.12]],"j":[[107.5,25,19,0.1],[115,25.5,20,0.08],[118,24,21,0.12],[119,27,19,0.09],[115.5,19,17,0.18],[104.5,23.5,20,0.3],[104,21,25,0.28],[105,17.5,26,0.35],[105.5,20,24,0.31],[98,20.5,23,0.3],[101,23,24,0.31],[99,29,24,0.29],[96,25.5,26,0.19],[96,25,30,0.08],[90,26,37,0.18],[89,28.5,46,0.16]],"p":[[91,37,41,-0.04],[91,37.5,41,-0.03],[94,41,40,-0.06],[107,50,40,-0.06],[111,43.5,42,-0.08],[106,35,40,-0.09],[104,30.5,41,-0.05],[105,29,40,-0.08],[106,28,41,-0.07],[104,27,40,-0.07],[100,25,40,-0.02],[98,27,41,-0.03],[97,30,42,-0.07],[102.5,34,41,-0.09],[114,41,41,-0.1],[113.5,43,41,-0.1]],"d2":[[82.5,40,35,-0.18],[69,43.5,34,-0.3],[130,49,33,0.32],[130,45,26,0.4],[90,37.5,34,-0.12],[101.5,37,41,0.14],[101,37,43,0.03],[138,31,32,0.04],[98,20.5,16,0.07],[87.5,21.5,19,-0.08],[64.5,18.5,20,-0.33],[60.5,16,20,-0.28],[57.5,29,21,-0.32],[73,26,20,-0.26],[71.5,17.5,20,-0.23],[80,28.5,27,-0.27]],"s2":[[104,36.5,37,0.07],[109.5,39,36,0.02],[116.5,41.5,36,0.1],[116,39,36,0.13],[112,35.5,36,0.06],[104,32,36,-0.05],[96.5,35.5,36,-0.09],[97.5,41.5,37,-0.02],[98,20,13,0.25],[100.5,23.5,17,-0.04],[100.5,20.5,16,-0.12],[75,27.5,20,-0.18],[59.5,21.5,14,0.06],[51.5,16,14,-0.07],[87,23,17,-0.32],[82,21.5,19,-0.15]],"k2":[[110,42.5,37,0.02],[114,44.5,38,-0.03],[115,44,38,0.01],[115.5,41.5,37,0.03],[114.5,36,38,0.04],[114,35,38,0.01],[115,31.5,39,0.04],[112.5,28,39,0.03],[76,28,16,0.06],[75,27,15,-0.05],[71,25.5,18,-0.03],[69,26,20,0.01],[65,29,25,0.11],[64.5,28.5,25,0.06],[69,29,28,0.07],[67.5,29,28,0.06]],"a2":[[97,37.5,44,-0.24],[95.5,36.5,44,-0.28],[95.5,37.5,45,-0.32],[103,31.5,45,-0.27],[106,29.5,46,-0.28],[103,32,44,-0.26],[96,32,45,-0.27],[105.5,26.5,44,-0.12],[86,19,16,-0.09],[82.5,27.5,19,-0.03],[107.5,31,18,-0.02],[96.5,46,22,0.02],[98,25,21,-0.15],[89,37,30,-0.13],[81,35,29,-0.09],[70,52,30,-0.17]],"j2":[[83,34.5,32,0.08],[90,35,30,0.09],[102.5,34,31,0.15],[102,34.5,31,0.22],[98,34,32,0.09],[108,32,28,0.15],[113.5,31,27,0.12],[114,31,26,0.11],[104.5,22,22,0.08],[106,24.5,22,0.11],[106,22.5,22,0.02],[99,24.5,22,0.13],[98.5,23.5,21,0.14],null,null,null],"p2":[[102.5,33,40,-0.05],[117.5,32,38,-0.08],null,[119,27,36,-0.02],[102,29,39,-0.09],[95.5,46,37,-0.23],[87.5,47.5,37,-0.22],null,[105.5,29.5,13,-0.01],[73,30,16,-0.04],[87,26,21,-0.08],[76.5,30,19,-0.32],[75,23.5,21,-0.29],[77.5,24.5,22,-0.3],[76.5,27,22,-0.25],[86.5,28.5,26,-0.22]],"k2double":[null,null,null,null,null,null,null,null,null,[145,27.5,18,-0.09],[117,24.5,18,-0.08],[122,26.5,20,-0.08],[125,27,29,-0.17],[120.5,28.5,29,-0.24],[111.5,31,28,-0.1],null]};
  const shots=['d','s','k','a','j','p','d2','s2','k2','a2','j2','p2','red','gate','dawn'];
@@ -152,7 +152,9 @@ function render(c,raw){`)
    if(!pack?.plates?.[key]||!root.Image)return null;
    if(!images.has(key)){
      const im=new root.Image();
-     im.decoding='async';im.src=URL.createObjectURL(pack.plates[key]);images.set(key,im)
+     im.decoding='async';
+     if(key.startsWith('lead-'))im.onload=()=>{if(alive&&images.get(key)===im&&firstUnit())ready?.()};
+     im.src=URL.createObjectURL(pack.plates[key]);images.set(key,im)
    }
    const im=images.get(key);
    return im.naturalWidth>0&&im.naturalHeight>0?im:null
@@ -160,6 +162,13 @@ function render(c,raw){`)
  function attach(media){
    if(!alive||!media?.clip||pack===media)return;
    clear();pack=media;retries=0;
+   // A cast change is atomic. Drop any temporary street doubles, including
+   // ones that finished downloading while the user's own film was loading.
+   for(const id of team){
+     const key='lead-'+id;
+     if(faces.has(id)){URL.revokeObjectURL(faces.get(id).src);faces.delete(id)}
+     if(pack.plates?.[key])plate(key)
+   }
    // Never mix an arriving local performance with an in-flight public
    // negative. Only the owner's verified archive contains these frames.
    if(pack.crew69){
@@ -244,6 +253,7 @@ function render(c,raw){`)
    // The quick duck in the radio take crosses his eyes. Keep it in the
    // long shot and use the surrounding reply frames in the narrow strip.
    const beat=id==='p'?[0,1,3,4,5,4,3,1][Math.floor(8*t)%8]/8:t%1;
+   if(firstUnit()&&portrait(c,id,w,h,badge?0:t,badge))return true;
    if(!badge&&pack&&cut(c,w,h,id+'2',beat,true))return true;
    if(!available())return false;
    // Eight independently drawn exposures per driver. Register on the eye
@@ -260,12 +270,12 @@ function render(c,raw){`)
    return true
  }
  function badge(c,id,x,y,b){
-   if(!available())return false;
+   if(!firstUnit()&&!available())return false;
    c.save();const s=b*1.84;c.translate(x-s/2,y-s*.46);
    channel(c,id,s,s,0,true);c.restore();return true
  }
  function radio(c,w,h,id,t,side='right',label=false){
-   if(!id||!team.includes(id)||(!available()&&!plate(id+'2')))return false;
+   if(!id||!team.includes(id)||(!firstUnit()&&!available()&&!plate(id+'2')))return false;
    // The speaker stays in the outer quarter of the action picture. Keep
    // the timecode, payline and dialogue clear even on a 320px viewport.
    const left=side==='left',width=Math.round(Math.min(w*.285,h*.72)),edge=width*.115;
@@ -290,7 +300,7 @@ function render(c,raw){`)
    c.restore();return ok
  }
  function group(c,w,h,t){
-   if(![...team].every(id=>plate(id+'2'))&&!available())return false;
+   if(!firstUnit()&&![...team].every(id=>plate(id+'2'))&&!available())return false;
    c.save();c.fillStyle='#090711';c.fillRect(0,0,w,h);
    for(const [i,id] of [...'dskajp'].entries()){
      c.save();c.translate(i*w/6,h*.12);
@@ -316,6 +326,7 @@ function render(c,raw){`)
  // The new shots use local 400 x 220 camera registration. Null readings
  // protect the fox mask when it covers the performer's own eyes.
  const closeups={"d":[[171,83,94,-0.12,0.1],[174,94,91,-0.13,0.13],[174,97,91,-0.26,0.39],[140,93,87,-0.29,0.34],[142,85,85,-0.29,0.37],[146,82,82,-0.3,0.46],[147,78,78,-0.31,0.47],[202,66,77,-0.26,0.64],[211,66,75,-0.26,0.73],[212,59,74,-0.24,0.76],[211,58,75,-0.18,0.78],[212,71,75,-0.11,0.76],[210,74,78,-0.1,0.69],[195,78,83,-0.15,0.5],[180,68,89,-0.08,0.28],[174,56,89,-0.09,0.16]],"s":[[218,69,55,0.04,0.07],[237,74,83,0.08,0.21],[248,75,99,0.12,0.37],[258,68,99,0.16,0.55],[252,78,103,0.1,0.55],[256,77,103,0.13,0.56],[255,66,110,0.13,0.58],[226,66,121,0.13,0.58],[232,69,119,0.13,0.58],[227,67,115,0.13,0.56],[222,65,110,0.15,0.56],[218,65,111,0.15,0.54],[213,62,117,0.22,0.51],[196,57,120,0.22,0.48],[188,51,117,0.26,0.44],[188,58,119,0.29,0.37]],"k":[[230,78,83,0.14,0.46],[237,80,85,0.11,0.55],[208,95,80,0.03,0.48],[149,89,72,-0.03,0.56],[153,70,59,-0.15,0.62],[119,59,61,-0.42,0.72],[90,63,59,-0.72,0.72],[75,60,54,-0.96,0.81],[102,66,51,-0.99,0.82],[240,69,49,0.17,-0.37],[277,62,51,0.2,-0.42],[279,65,51,0.19,-0.42],[278,67,51,0.24,-0.35],[249,51,53,0.19,0.37],[229,81,69,0.15,0.42],[218,68,77,0.16,0.43]],"a":[[199,65,111,-0.26,0.21],[211,66,110,-0.16,0.36],[231,76,95,-0.13,0.41],[229,72,67,-0.03,0.36],[225,62,59,-0.04,0.36],[232,99,66,-0.19,0.54],[217,105,68,-0.26,0.45],[219,89,68,-0.09,0.37],[224,55,66,0.11,0.33],[213,51,56,0.1,0.36],[208,69,56,-0.07,0.31],[205,62,56,-0.15,0.37],[211,66,60,-0.17,0.36],[213,68,61,-0.08,0.33],[212,70,65,-0.14,0.31],[211,70,69,-0.12,0.23]],"j":[[227,65,88,0.18,0.57],[232,77,86,0.2,0.59],[230,79,85,0.16,0.62],[235,65,86,0.22,0.62],[232,56,85,0.27,0.61],[225,69,85,0.21,0.61],null,null,null,null,null,null,null,[231,78,84,-0.04,0.39],[249,49,89,0.24,0.56],[248,47,91,0.25,0.53]],"p":[[218,85,85,-0.13,0.11],[225,62,85,-0.19,0.28],[218,58,81,-0.23,0.38],[209,77,71,-0.2,0.49],[208,67,67,-0.2,0.44],[202,45,49,-0.24,0.38],[194,56,55,-0.24,0.25],[216,73,61,-0.31,0.3],[227,71,71,-0.28,0.19],[225,81,77,-0.22,0.15],[288,46,72,-0.03,-0.22],[298,115,67,0.47,-0.28],[251,70,71,-0.16,0.08],[240,71,70,-0.17,0.37],[193,67,84,-0.32,0.21],[194,43,85,-0.29,0.26]]};
+ const faces=new Map(),waitLocal=expectLocal?performance.now()+6500:0;
  const performances=[...team].map(id=>'perform-'+id);
  const keys=[...scenes,...fight,...performances];
  const media={},buffers={},tries={},stills=new Map();
@@ -323,6 +334,8 @@ function render(c,raw){`)
  const duration=id=>fight.includes(id)?3:2;
  function clearAction(){
    release(crew);crew=null;
+   for(const im of faces.values())URL.revokeObjectURL(im.src);
+   faces.clear();
    if(dispatch){dispatch.onload=null;URL.revokeObjectURL(dispatch.src);dispatch=null}
    for(const p of Object.values(media))release(p);
    for(const im of stills.values())URL.revokeObjectURL(im.src);
@@ -335,7 +348,14 @@ function render(c,raw){`)
  const requests=new Map();
  function receive(name,clip){
    if(!clip||!alive||buffers[name])return;
-   if(name==='dispatch'&&root.Image){
+   if(name.startsWith('lead-')&&root.Image){
+     const id=name.slice(5);
+     if(pack||!id||id.length!==1||!team.includes(id)||faces.has(id))return;
+     const im=new root.Image();
+     im.decoding='async';
+     im.onload=()=>{if(alive&&faces.get(id)===im&&firstUnit())ready?.()};
+     faces.set(id,im);im.src=URL.createObjectURL(clip)
+   }else if(name==='dispatch'&&root.Image){
      buffers[name]=clip;
      dispatch=new root.Image();dispatch.decoding='async';
      dispatch.onload=()=>{if(alive&&available())ready?.()};
@@ -359,7 +379,15 @@ function render(c,raw){`)
    const now=performance.now();
    if(!alive||now<retryTime)return;
    retryTime=now+30000;
-   if(!pack)request('dispatch');
+   if(!pack&&now<waitLocal){
+     retryTime=waitLocal;
+     for(const id of ['umbrella','cab','radio','encounter','bridge'])request(id);
+     return
+   }
+   if(!pack){
+     request('dispatch');
+     for(const id of 'pkjasd')if(!faces.has(id))request('lead-'+id)
+   }
    for(const id of 'pdkjsa')request('perform-'+id);
    request('crew69');
    // Fetch the first shots before the two movie files and only
@@ -446,7 +474,7 @@ function render(c,raw){`)
    }
    let id=contact?finish:attack;
    strip(finish);
-   if(!contact&&reply&&hero===b.id&&'dk'.includes(hero)&&perform(c,w,h,hero,age))return true;
+   if(!contact&&reply&&hero===b.id&&perform(c,w,h,hero,age))return true;
    if(!contact&&reply&&hero===b.id&&pack){
      strip(id);
      if(age<.68)return cut(c,w,h,hero,age);
@@ -458,29 +486,84 @@ function render(c,raw){`)
  }
  // Each encounter has a foreground action and a reaction. The fork
  // changes what is shown, not only the text underneath the film.
- // First register the performers, then the angle to cut back to. A choice
- // and the eventual payline never share an outcome or a random draw.
+ // Each letter belongs to the speaker of that line. Capital letters
+ // are the new close action, lower case the combat cut. A dash lets
+ // the environment or the other end of the radio answer the driver.
  const acts=[
-   'p---jdpk----',
-   '-------k----',
-   '-k--jdp-sa--'
- ];
- const beats=[
-   'p-- --- --- -dp --- ---',
-   '--k --- --- j-- k-- ---',
-   '--- -s- --- --- --- -a-',
-   '--- --- --- --- --- ---'
+   'PKSAJD pk--j-',
+   'PkSAjd pK---D',
+   'PksAjd -KsaJ-'
  ].map(row=>row.replaceAll(' ',''));
- // The preview's last fork selects a masked decoy or a direct attack.
+ const beats=[
+   'PKJ ASD k-- -dp --- ---',
+   'SDk PJA --- j-- k-- ---',
+   'AJP KsD j-- --- P-S -a-',
+   'Jd- APK DSa --- S-- ---'
+ ].map(row=>row.replaceAll(' ',''));
  function stunt(q){
    if(q.all||q.ordinary||q.choice||q.result||q.solo)return '';
-   const i=q.caseIndex||0,actor=q.actor;
+   const i=q.caseIndex||0;
    const j=q.preview?(q.chapter??(12*i+6*(q.part||0)+(q.turn||0)))%12:3*(q.turn||0)+(q.part||0);
-   if(q.preview&&i===0&&j===4&&q.route!==1)return '';
-   if(q.preview&&i===0&&j===5&&q.route===1)return '';
-   if(q.preview&&i===2&&j===4&&q.route===1)return '';
-   if(q.preview&&i===2&&j===5&&q.route!==1)return '';
-   return (q.preview?acts:beats)[i]?.[j]===actor?actor:''
+   let take=(q.preview?acts:beats)[i]?.[j];
+   if(q.preview&&q.route===1){
+     if(i===0&&j===4)take='j';
+     if(i===0&&j===5)take='d';
+     if(i===2&&j===4)take='J'
+   }
+
+   return take?.toLowerCase()===q.actor?take:''
+ }
+ function bank(id){return pack?plate('lead-'+id):faces.get(id)}
+ function firstUnit(){
+   // Switch the entire cast and every reel together on the first
+   // complete decode. Never use a different driver's substitute frame.
+   return [...team].every(id=>{const im=bank(id);return im?.naturalWidth===1600&&im.naturalHeight===880})
+ }
+ // Eye registration on the 400 x 220 animation negative, per exposure.
+ const leadEyes={"d":[[195,80,108,-0.14],[195,80,108,-0.1],[198,82,108,-0.12],[193,78,108,-0.13],[191,79,108,-0.13],[193,79,106,-0.1],[191,74,104,-0.12],[191,76,106,-0.13],[195,80,106,-0.1],[191,75,104,-0.08],[191,73,104,-0.06],[193,78,104,-0.07],[188,74,104,-0.08],[191,74,104,-0.1],[188,74,104,-0.1],[193,76,104,-0.08]],"s":[[224,89,101,0.26],[224,89,101,0.23],[224,89,101,0.23],[224,89,101,0.23],[224,91,104,0.22],[221,91,104,0.22],[221,93,104,0.22],[221,98,104,0.22],[219,101,104,0.22],[219,96,104,0.21],[221,85,104,0.22],[224,80,106,0.22],[224,79,101,0.22],[226,79,101,0.17],[233,74,101,0.06],[238,67,101,0.1]],"k":[[224,99,99,0.46],[221,104,99,0.46],[221,99,99,0.46],[221,101,99,0.45],[219,98,94,0.42],[216,81,94,0.44],[209,88,92,0.39],[191,76,92,0.42],[188,82,96,0.4],[179,73,92,0.44],[167,78,94,0.44],[169,82,94,0.45],[167,84,94,0.44],[172,88,94,0.42],[179,86,94,0.44],[174,88,94,0.43]],"a":[[162,80,104,-0.3],[193,75,108,-0.27],[205,71,108,-0.3],[198,82,115,-0.19],[195,79,106,-0.11],[193,81,106,-0.06],[195,86,106,0],[179,91,104,0.05],[176,85,106,0.12],[158,101,104,-0.19],[153,108,106,-0.26],[151,101,108,-0.3],[162,98,104,-0.18],[179,81,106,-0.11],[160,74,106,-0.18],[148,74,108,-0.2]],"j":[[195,78,111,0.15],[195,85,108,0.12],[184,80,108,0.09],[188,82,106,0.04],[181,81,101,0.07],[172,65,101,0.02],[167,58,101,0.05],[162,58,101,0.02],[139,64,104,0.04],[127,61,101,0.01],[167,104,101,-0.03],[238,118,101,0.12],[275,91,106,0.2],[261,72,106,0.1],[266,84,106,0.17],[249,91,108,0.15]],"p":[[214,73,104,-0.12],[200,82,106,-0.16],[198,80,104,-0.2],[181,73,104,-0.25],[158,58,106,-0.4],[165,58,104,-0.4],[169,98,104,-0.51],[146,74,104,-0.43],[169,75,104,-0.44],[167,89,104,-0.54],[169,85,101,-0.4],[151,61,101,-0.36],[162,67,106,-0.4],[158,58,108,-0.39],[160,60,111,-0.29],[162,62,108,-0.3]]};
+ const publicEyes={
+   d:[201,201,201,204,201,201,201,201,201,201,201,201,201,201,201,201],
+   s:[159,173,181,174,178,179,180,175,176,173,169,177,173,174,179,178],
+   k:[249,268,249,288,268,264,262,277,281,280,266,266,270,253,247,237],
+   a:[156,144,145,151,150,146,144,169,189,172,164,166,158,142,135,143],
+   j:[194,193,179,183,169,166,151,143,138,131,125,131,128,136,143,150],
+   p:[194,198,201,211,198,197,209,219,220,211,215,221,234,225,222,222]
+ };
+ function anchor(id,n){
+   if(!pack)return [publicEyes[id]?.[n]||200,id==='k'&&n>=8&&n<11?109:66,id==='d'?74:88];
+   const pair=leadEyes[id]?.[n];
+   return pair||[200,84,96]
+ }
+ function portrait(c,id,w,h,t,badge){
+   const im=bank(id);
+   if(!im?.naturalWidth)return false;
+   const step=Math.floor(Math.max(t,0)*8)%16;
+   const n=badge?0:step,[x,y,b,angle=0]=anchor(id,n);
+   const ratio=w/h;
+   const sh=Math.min(220,400/ratio,b*(badge?1.72:2.35)),sw=sh*ratio;
+   const left=Math.max(0,Math.min(400-sw,x-sw*.5));
+   const top=Math.max(0,Math.min(220-sh,y-sh*(badge?.46:.4)));
+   const z=w/sw;
+   c.drawImage(im,n%4*400+left,(n>>2)*220+top,sw,sh,0,0,w,h);
+   if(pack)wear?.tracked?.(c,id,(x-left)*z,(y-top)*z,b*z,t,{angle,headOnly:n>=2&&n<=13,power:0});
+   return true
+ }
+ function leadShot(c,w,h,id,u,impact){
+   const im=bank(id);
+   if(!im?.naturalWidth||u<0||u>=2)return false;
+   const n=Math.floor(u*8),[x,y,b,angle=0]=anchor(id,n);
+   const zoom=Math.max(w/400,h/220),cw=w/zoom,ch=h/zoom;
+   // At the impact favour the prop as well as the eyes. Keep one
+   // smooth camera move, independent of the blink/registration track.
+   const left=Math.max(0,(400-cw)*.5);
+   const hand=Math.min(1,u*2.8,Math.max(0,(2-u)*2.8));
+   const top=Math.max(0,(220-ch)*(.35+hand*({d:.41,s:.28,k:.08,a:.11,j:.09,p:.12}[id]||0)));
+   try{c.drawImage(im,n%4*400+left,(n>>2)*220+top,cw,ch,0,0,w,h)}catch{return false}
+   const guard=n>1&&n<14;
+   if(pack)wear?.tracked?.(c,id,(x-left)*zoom,(y-top)*zoom,b*zoom,u,{angle,headOnly:guard,power:guard?0:.48});
+   scene='lead-'+id;stopAction();pause(actors);pause(road);
+   (impact||root.TNImpact67)?.(scene,u);
+   return true
  }
  function perform(c,w,h,id,u,impact){
    const index=team.indexOf(id),key='perform-'+id;
@@ -555,12 +638,28 @@ function render(c,raw){`)
      return sequence(c,w,h,trailer,pack?u-2.35:u,impact)
    }
    if(q.choice)return false;
-   const leadActor=stunt(q);
-   if(leadActor&&u<2&&perform(c,w,h,leadActor,u,impact))return true;
-   pause(crew);
-   if(leadActor&&u>=2&&u<2.65&&!q.hot&&pack){
-     if(cut(c,w,h,leadActor+'2',(u-2)*.8)){scene=leadActor;return true}
+   // In free rotation the chapter counter need not advance. Use the
+   // running cinema clock, stopped by pause, to cycle the entire team.
+   if(q.ordinary&&!q.hot&&!q.result){
+     const lap=Math.floor(t/2),id=team[lap%6],age=t%2;
+     if(lap%12<6&&leadShot(c,w,h,id,age,impact))return true;
+     if(perform(c,w,h,id,age,impact))return true
    }
+   const take=stunt(q);
+   if(take){
+     const id=q.actor,span=Math.max(2,q.length||2);
+     // Pace every frame through the line, ending before the reach.
+     // Do not flash a second angle for the last few milliseconds.
+     const age=q.preview?u:u*2/span;
+     if(age<2){
+       if(take!==id&&leadShot(c,w,h,id,age,impact))return true;
+       if(perform(c,w,h,id,age,impact))return true
+     }
+     if(q.preview&&u>=2&&u<2.65&&!q.hot&&pack){
+       if(cut(c,w,h,id+'2',(u-2)*.8)){scene=id;return true}
+     }
+   }
+   pause(crew);
    if(!q.preview&&q.result&&pack)return false;
    const hint=extra[(i*3+turn+part)%extra.length];
    strip(hint);
@@ -570,7 +669,10 @@ function render(c,raw){`)
        :sequence(c,w,h,trailer,lead-1.7,impact)
    }
    if(q.solo){
-     if(turn&&u<2&&'dk'.includes(q.actor)&&perform(c,w,h,q.actor,u,impact))return true;
+     if(u<2){
+       if(!turn&&leadShot(c,w,h,q.actor,u,impact))return true;
+       if(turn&&perform(c,w,h,q.actor,u,impact))return true
+     }
      if(pack&&u<2)return false;
      const ix=Math.max(0,'dskajp'.indexOf(q.actor));
      const list=turn?[extra[ix],fight[ix%5],'grab','guard']:['radio','shadow',extra[ix],'breach'];
@@ -653,7 +755,7 @@ function render(c,raw){`)
      scene='cast';pause(actors);pause(road);stopAction();return true
    }
    if(direct(c,w,h,q)){
-     if(!choice&&!q.preview&&actor&&!all&&!q.result&&scene!==actor&&scene!=='perform-'+actor)radio(c,w,h,actor,u);
+     if(!choice&&!q.preview&&actor&&!all&&!q.result&&scene!==actor&&scene!=='perform-'+actor&&scene!=='lead-'+actor)radio(c,w,h,actor,u);
      return true
    }
    // An unavailable decoder must not take over the whole show. The
@@ -699,10 +801,16 @@ function render(c,raw){`)
  }
  let ready=null;
  attach(source);
- return {get art(){return !!pack||available()},available,badge,radio,onReady(fn){ready=fn},get scene(){return scene},get bridge(){return buffers.bridge},get crew69(){return buffers.crew69},
+ return {get art(){return !!pack||available()||firstUnit()},available,firstUnit,badge,
+   get castEdition(){return firstUnit()?(pack?'private':'public'):pack?'stored':''},
+   reviewLead(c,w,h,id,u){
+     // No game sounds, reel clock, or live scene changes in the gallery.
+     const prior=scene,ok=leadShot(c,w,h,id,u,()=>{});
+     scene=prior;return ok
+   },radio,onReady(fn){ready=fn},get scene(){return scene},get bridge(){return buffers.bridge},get crew69(){return buffers.crew69},
    span(i,turn,part){
      const id=story[i]?.[turn*3+part];
-     return id&&id!=='-'?duration(id)+.64:0
+     return beats[i]?.[turn*3+part]&&beats[i][turn*3+part]!=='-'?2:id&&id!=='-'?duration(id)+.64:0
    },
    play,battle,duel,supply,receive,attach,stop,destroy,patch,title,group}
 };

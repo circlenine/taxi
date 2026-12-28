@@ -156,17 +156,24 @@ window.TNControls=function controls({root,play,sound,items,menuChange,bridge,pro
  function review(crew=false){
    const clip=crew?projection?.TNCut66?.crew69:bridge?.();
    const span=crew?12:15,heading=crew?'六人共闘':'橋上決戦';
+   const debut=crew&&projection.TNCut66.firstUnit?.()&&projection.TNCut66.reviewLead;
+   const canvas=debut&&make('canvas','tnc-lead');
+   let first=!!canvas;
+   if(first){
+     canvas.width=800;canvas.height=440;
+     canvas.style.cssText='display:block;position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none';
+   }
    if(!clip||reel)return;
    const url=URL.createObjectURL(clip),box=make('div','tnc-review');
    const theater=make('div','tnc-theater'),wheel=make('div','tnc-wheel');
    const com=make('canvas','tnc-com'),drums=make('canvas','tnc-drums');
    com.width=254;com.height=430;drums.width=768;drums.height=192;
    const radio=com.getContext('2d'),drum=drums.getContext('2d');
-   const title=make('div','tnc-review-title',heading),act=make('span','',crew?'01 / 06　ダイスケ':'01 / 05　襲来');
+   const title=make('div','tnc-review-title',heading),act=make('span','',crew?(first?'出動　':'')+'01 / 06　ダイスケ':'01 / 05　襲来');
    title.append(act);
    const v=make('video','tnc-screen'),row=make('div','tnc-transport');
    const toggle=make('button','','再生'),mute=make('button','',''),back=make('button','','戻る');
-   const meter=make('progress','tnc-progress');meter.max=span;meter.value=0;
+   const meter=make('progress','tnc-progress');meter.max=first?span*2:span;meter.value=0;
    meter.setAttribute('aria-label',heading+'の再生位置');
    v.setAttribute('aria-label',crew?'六人共闘　六人のアクション集':'橋上決戦　赤い獣と光の鳥');
    if(crew)v.style.width='100%';
@@ -195,7 +202,10 @@ window.TNControls=function controls({root,play,sound,items,menuChange,bridge,pro
        last=t;
        const id='dskajp'[i];
        const projector=projection?.TNCut66;
-       if(crew)com.dataset.actor=id;
+       if(crew){
+         com.dataset.actor=id;
+         if(first)projector.reviewLead(canvas.getContext('2d'),800,440,id,t%2)
+       }
        else if(radio&&projector?.radio){
          const w=com.width,h=com.height;
          radio.clearRect(0,0,w,h);
@@ -207,7 +217,13 @@ window.TNControls=function controls({root,play,sound,items,menuChange,bridge,pro
      }
      if(!v.paused&&!v.ended)reel.frame=requestAnimationFrame(follow)
    }
-   v.onended=()=>{if(reel?.v===v&&v.ended)dismiss()};
+   v.onended=()=>{
+     if(reel?.v!==v||!v.ended||v.seeking||v.currentTime<span-.2)return;
+     if(!first){dismiss();return}
+     first=false;canvas.remove();last=-1;
+     v.currentTime=0;v.ontimeupdate();
+     if(!document.hidden)run()
+   };
    v.onplay=v.onpause=()=>{
      if(reel?.v!==v)return;
      if(reel.frame)cancelAnimationFrame(reel.frame);
@@ -221,16 +237,16 @@ window.TNControls=function controls({root,play,sound,items,menuChange,bridge,pro
      v.src=reel.url=URL.createObjectURL(new Blob([clip],{type:'video/mp4'}));run()
    };
    v.ontimeupdate=()=>{
-     meter.value=v.currentTime;
+     meter.value=v.currentTime+(debut&&!first?span:0);
      const i=Math.min(crew?5:4,Math.floor(v.currentTime/(crew?2:3)));
-     const text=crew?'0'+(i+1)+' / 06　'+['ダイスケ','シュン','カイト','アナル','ジンキチ','ポンコツ'][i]:'0'+(i+1)+' / 05　'+['襲来','飛翔','激突','反撃','決着'][i];
+     const text=crew?(debut?(first?'出動　':'反撃　'):'')+'0'+(i+1)+' / 06　'+['ダイスケ','シュン','カイト','アナル','ジンキチ','ポンコツ'][i]:'0'+(i+1)+' / 05　'+['襲来','飛翔','激突','反撃','決着'][i];
      if(act.textContent!==text)act.textContent=text
    };
    toggle.onclick=()=>{if(v.error)v.load();if(v.paused||v.ended)run();else v.pause()};
    mute.onclick=()=>{v.muted=!v.muted;labels()};
    back.onclick=()=>{stopReel();grid.querySelector(crew?'[data-fn=crew]':'[data-fn=bridge]')?.focus({preventScroll:true})};
    row.append(toggle,mute,back);
-   theater.append(v);if(!crew)theater.append(com);wheel.append(make('span','','体験'),drums,make('span','','＋0 pt'));
+   theater.append(v);if(first)theater.append(canvas);if(!crew)theater.append(com);wheel.append(make('span','','体験'),drums,make('span','','＋0 pt'));
    box.append(title,theater,meter,wheel,row);follow();
    head.style.display=grid.style.display='none';sheet.append(box);
    sheet.classList.add('tnc-showing');sheet.scrollTop=0;
@@ -247,6 +263,8 @@ window.TNControls=function controls({root,play,sound,items,menuChange,bridge,pro
  function show(){
    grid.replaceChildren();head.querySelectorAll('.tnc-option').forEach(item=>item.remove());
    const choices=items();
+   const edition=projection?.TNCut66?.castEdition;
+   if(head.firstChild?.nodeType===3)head.firstChild.nodeValue=({private:'本人限定版',public:'公開版',stored:'保存版'})[edition]||'スロットメニュー';
    const intent=sound.dataset.soundIntent;
    canHear=intent==null?sound.getAttribute('aria-pressed')==='true':intent==='1';
    if(bridge?.())choices.unshift(['bridge','橋上決戦',review]);
