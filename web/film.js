@@ -14,12 +14,13 @@ const edits=[
  [4,3,6,5],[5,4,6,3],[3,4,5,6],[6,3,4,5],[5,4,6,3],[6,5,3,4]
 ];
 const rush=[0,1,2,3,4,5,6,7,3,0,1,2,9,6,3,10,4,0,1,2,6,5,3,9];
-function mount(root){
+function mount(root,foley){
+ const flight=w.TNFlight61&&w.TNJackpot61?.(w.TNFlight61());
  const screen=root.querySelector('.np-film'),c=screen.getContext('2d');
  if(!c)return;
  const cache=new Map(),W=960,H=416;
  let alive=true,playing=false,t=0,b=0,at=-1,phase='',now=0,stamp=0,raf=0;
- let active=null,bonus=null,mode='',lastFrame=-1;
+ let active=null,bonus=null,mode='',lastFrame=-1,preview=false;
  const calm=w.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
  function bitmap(key){
    if(!cache.has(key)){
@@ -98,6 +99,18 @@ function mount(root){
    const index=list[step%list.length],local=elapsed-step;
    if(playing){
      select(jack);
+     if(flight){
+       const cue=preview?10.8:22;
+       if(phase==='bonus'&&b<cue)flight.warm();
+       if(phase==='bonus'&&b>=cue&&b<cue+12){
+         const ok=flight.paint(c,W,H,b-cue);
+         foley?.(flight,b-cue);
+         if(ok){
+           if(screen.dataset&&mode!=='nitro'){mode=screen.dataset.source='nitro'}
+           return
+         }
+       }else if(phase!=='bonus'||b>=cue+12)flight.stop()
+     }
      bitmap(jack?'vault':cuts[index]);
      if(jack)bitmap(cuts[0]);
      bitmap(cuts[list[(step+1)%list.length]]);
@@ -129,24 +142,27 @@ function mount(root){
  function wake(){if(active){active.attempt=-1;start(active)}}
  root.addEventListener?.('pointerdown',wake,{passive:true});
  return {
+   preview(on){preview=on;b=0;if(!on)flight?.stop()},
+   elapsed:()=>b,
    refresh(){art.TNReels.legend(root);paint()},
    frame(chapter,who,status,dt,remaining){
      const change=at!==chapter||phase!==status;
      if(at!==chapter){at=chapter;t=0}
      if(phase!==status&&status==='bonus')b=remaining===30?0:1.6+(30-remaining)*1.84;
      phase=status;
+     if(!playing&&w.requestAnimationFrame)return;
      if(!w.requestAnimationFrame){step(dt);paint()}
      else if(change||!dt)paint()
    },
    run(on){
      if(on===playing||!alive)return;
      playing=on;stamp=0;
-     if(!playing){if(raf)w.cancelAnimationFrame(raf);raf=0;pause(active);return}
+     if(!playing){if(raf)w.cancelAnimationFrame(raf);raf=0;pause(active);flight?.stop();return}
      paint();wake();
      if(w.requestAnimationFrame)raf=w.requestAnimationFrame(animate)
    },
    destroy(){
-     alive=playing=false;if(raf)w.cancelAnimationFrame(raf);
+     alive=playing=false;flight?.destroy();if(raf)w.cancelAnimationFrame(raf);
      root.removeEventListener?.('pointerdown',wake);
      for(const p of [bonus])if(p){pause(p);p.v.removeAttribute('src');p.v.load();p.v.remove()}
      for(const im of cache.values())im.onload=null;

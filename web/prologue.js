@@ -100,6 +100,7 @@
    }
    const openingSpins=12;
    let requested=false,opening=openingSpins,loading=false;
+   let preview=false,previousInfo='';
    let half=false,auto=true,audio=false,pt=0,chapter=24,help=false,bonus=0,bonusWin=0;
    let suspense=0,queued=false,continuing=false,nextChance=false;
    try{
@@ -290,9 +291,9 @@
    ];
    const hz=n=>440*2**((n-69)/12);
    function scoreBeat(){
-     if(bonus){
+     if(bonus||preview){
        const bar=Math.floor(awardBeat/8)%4,step=awardBeat%8;
-       const bass=[45,41,43,38][bar],lift=bonus<=10;
+       const bass=[45,41,43,38][bar],lift=preview?film.elapsed()>=10.8:bonus<=10;
        if(step%2===0)note(hz(bass+(step===4?12:0)),.38,.09,'triangle');
        if(!step||step===4){
          note(hz(bass+19),.7,.021);
@@ -343,10 +344,17 @@
      cell.classList.remove('rolling');
    }
    [3,0,4].forEach((v,i)=>settle(i,v));
-   const film=w.TNFilm?.mount(game);
+   const film=w.TNFilm?.mount(game,(flight,age)=>{
+     flight.sound(ac,(sample,scale,offset)=>{
+       const source=ac.createBufferSource(),gain=ac.createGain();
+       source.buffer=sample;gain.gain.value=scale*.54;
+       source.connect(gain).connect(bus);source.start(0,offset);return source
+     },age,audio&&activeAudio&&bus&&!stall&&ac?.state==='running')
+   });
    function paint(dt=0){
      if(!film)return;
      const phase=bonus?'bonus':game.classList.contains('finale')?'finale':game.classList.contains('hot')?'hot':game.classList.contains('reach')?'reach':'';
+     if(preview)return film.frame(24,'','bonus',dt,30);
      if(standby)return film.frame(24,'','',dt,0);
      film.frame(chapter,scenes[chapter][1],phase,dt,bonus)
    }
@@ -380,6 +388,9 @@
        normal.disabled=story.disabled=feel.disabled=help||standby;
        focus.disabled=standby||help;slot.disabled=standby&&loading;
        leave.disabled=standby&&!loading&&!help;
+       if(preview){
+         action.textContent='体験を終了';action.setAttribute('aria-label','体験を終了');return
+       }
        if(standby){
          action.textContent=loading?'準備中':panel&&!openMain?'序章を開始':'開始';
          action.setAttribute('aria-label',loading?'準備中':openMain?'本編を開始':'序章を開始');
@@ -491,6 +502,7 @@
        if(!source&&nextBeat<=0&&ac?.state==='running')scoreBeat();
        nextBeat-=40;monitor();return
      }
+     if(preview&&film.elapsed()>=22.8){experience(false);return}
      paint(.04);
      if(audio&&ac?.state==='running'&&nextBeat<=0)scoreBeat();
      monitor();
@@ -511,7 +523,7 @@
      if(elapsed>=target[stops])land()
    }
    function sync(){
-     const running=visible&&!help&&!dead&&!blocked()&&(standby||!paused||!auto&&!bonus&&!requested);
+     const running=visible&&!help&&!menuOpen&&!dead&&!blocked()&&(standby||!paused||!auto&&!bonus&&!requested);
      game.classList.toggle('frozen',!running);
      film?.run(running);if(!dead)paint();
      const backing=!visible&&song&&audio&&!document.hidden&&!blocked()&&!dead;
@@ -593,8 +605,22 @@
      if(!round)beginResume();
      else{requested=true;paused=false;sync()}
    };
+   // An explicit preview is available even without a linked game. It
+   // never spins the reels, writes a result, or consumes a saved bonus.
+   function experience(on){
+     if(on===preview||on&&(!standby||loading||!visible||blocked()))return;
+     preview=on;
+     if(on){
+       previousInfo=q('.np-info span').textContent;
+       awardBeat=nextBeat=0;unlock(true)
+     }
+     q('.np-info span').textContent=on?'大当たり体験　／　ポイント加算なし':previousInfo;
+     game.classList.toggle('bonus',on);
+     film.preview(on);sync()
+   }
    action.onclick=()=>{
      if(!visible||blocked())return;
+     if(preview)return experience(false);
      if(standby)return startLocal();
      unlock();
      if(auto||bonus||requested)paused=!paused;
@@ -631,6 +657,8 @@
      q('.np-count small').textContent='PT';
      const choices=()=>{
        const list=[];
+       if(standby&&!loading&&film?.preview)list.push(['film',preview?'体験を終了':'大当たり体験',()=>experience(!preview)]);
+       if(preview)return list;
        if(!standby){
          list.push(['mode',auto?'手動に切替':'自動に切替',()=>mode.click()],
           ['normal',ordinary?'物語に戻る':'通常モード',()=>ordinary?story.click():normal.click()],
@@ -642,12 +670,13 @@
        if(!standby||loading)list.push(['back',standby?'読込を中止':'タイトルへ',()=>leave.click()]);
        return list
      };
-     panel=w.TNControls({root:game,play:action,sound,items:choices,menuChange:on=>{menuOpen=on}});
+     panel=w.TNControls({root:game,play:action,sound,items:choices,menuChange:on=>{menuOpen=on;sync()}});
      done=document.createElement('button');done.type='button';done.className='np-done';
      done.textContent='閉じる';done.onclick=()=>showHelp(false);guide.prepend(done);
      guide.onkeydown=e=>{if(e.key==='Escape'){e.stopPropagation();showHelp(false)}}
    }
    function message(state,text){
+     if(preview)experience(false);
      if(unified&&state==='active'){
        installed=true;
        if(help)showHelp(false);
@@ -691,7 +720,7 @@
      show(on){
        if(on===visible||dead)return;
        if(on){song=null;stopSong();opening=openingSpins;readAudio()}
-       else {panel?.dismiss(false);parkAward()}
+       else {panel?.dismiss(false);if(preview)experience(false);parkAward()}
        visible=on;sync()
      },
      destroy(){

@@ -160,7 +160,7 @@
  }
  // This function runs entirely inside the sandbox. All file references resolve
  // to frame-owned Blob URLs which the browser releases on frame removal.
- function player(art,guide,foil,layout,regulars,fitKaito,ponAccess,ensemble,sound,legacy59,controls){
+ function player(art,guide,foil,layout,regulars,fitKaito,ponAccess,ensemble,sound,legacy59,controls,flight,jackpot){
    'use strict';
    // fitStage already measures the drums on resize. Match their bitmap to
    // that rectangle even when only the reel strip, not the LCD, has resized.
@@ -329,6 +329,18 @@
            if(fixed!==source)files.set(name,new Blob([fixed],{type:original.type}))
          }))
        }
+       // Add the cut only after validation. In the opaque frame, the only
+       // new media source is a Blob supplied by the record page.
+       if(flight&&jackpot){
+         const film=window.Nitro61=jackpot(flight(()=>send({kind:'nitro61'})),classic);
+         const targets=classic?['game','timeline','screen23','audio']:['game','rush41','screen23','audio'];
+         await Promise.all(targets.map(async id=>{
+           const name=id+'.js',file=files.get(name);
+           if(!file)return;
+           const source=await file.text(),updated=film.prepare(source,name);
+           if(source!==updated)files.set(name,new Blob([updated],{type:file.type}))
+         }))
+       }
        if(controls&&files.has('game.js')){
          const code=await files.get('game.js').text();
          const simple=code.replace('function foreground(){return ',
@@ -429,6 +441,7 @@
          else save?.click()
        }
        if(m.kind==='view'&&started&&[0,1,2,3,4].includes(m.room))byId('modes33').children[m.room]?.click();
+       if(m.kind==='nitro61')window.Nitro61?.supply(m.clip);
        if(m.kind==='soundSync'&&started)window.TNPlayback57?.(m.value);
        if(m.kind==='ping'){if(started)report();else checkReady?.()}
        if(m.kind==='zoom'&&started){
@@ -443,7 +456,7 @@
  }
  const rules="default-src 'none'; img-src blob: data:; media-src blob:; font-src blob:; script-src 'unsafe-inline' blob:; worker-src blob:; style-src 'unsafe-inline'; connect-src blob:; form-action 'none'; base-uri 'none'; frame-src 'none'";
  const skin=w.TNReelArt&&w.TNCastGuide&&w.TNReelLayout?[w.TNReelArt.toString(),w.TNCastGuide.toString(),JSON.stringify(w.TNReelFoil||''),w.TNReelLayout.toString(),
-   ...[w.TNRegulars,w.TNFitKaito,w.TNPonAccess,w.TNEnsemble,w.TNSlotAudio,w.TNLegacy59,w.TNControls].map(fn=>fn?fn.toString():'null')].join(','):'';
+   ...[w.TNRegulars,w.TNFitKaito,w.TNPonAccess,w.TNEnsemble,w.TNSlotAudio,w.TNLegacy59,w.TNControls,w.TNFlight61,w.TNJackpot61].map(fn=>fn?fn.toString():'null')].join(','):'';
  const frameSource='<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="'+rules+'"><script>('+player.toString()+')('+skin+')<\/script>';
  const allowed=k=>typeof k==='string'&&/^(tn\.ng\.private\.v[69]|bg\.kaito\.head\.v1|bg\.story21\.[\w.-]{1,110})$/.test(k);
  // Keep a consistent in-memory snapshot after a storage failure. Never merge
@@ -489,6 +502,22 @@
        watchers.set(id,()=>navigator.geolocation.clearWatch(token))
      }catch{error({code:1})}
    }
+   let flying=null;
+   async function nitro(){
+     if(flying||closed)return;
+     const controller=flying=new AbortController();
+     const timer=setTimeout(()=>controller.abort(),16000);
+     let verified=null;
+     try{
+       const r=await fetch('film/nitro61.mp4',{signal:controller.signal,credentials:'omit',redirect:'error'});
+       if(!r.ok||Number(r.headers.get('content-length'))>3000000)return;
+       const clip=await r.blob();
+       if(clip.size===2219765&&hex(await crypto.subtle.digest('SHA-256',await clip.arrayBuffer()))===
+         '9efea76350d91cd727931023377284bd6f09eecfc295a69f583fe243a37715a7')verified=clip
+     }catch{}finally{
+       flying=null;clearTimeout(timer);send({kind:'nitro61',clip:verified})
+     }
+   }
    const prefix=key+'/';
    port.onmessage=async({data:m})=>{
      if(closed||!m)return;
@@ -506,6 +535,7 @@
        }catch{sessionOnly()}
        send({kind:'boot',blob,values:[...progress],canRetry})
      }
+     if(begun&&m.kind==='nitro61')nitro();
      if(begun&&m.kind==='save'&&allowed(m.key)){
        if(m.value===null)progress.delete(m.key);
        else if(typeof m.value==='string'&&m.value.length<=1500000)progress.set(m.key,m.value);
@@ -537,7 +567,7 @@
      if(!closed)frame.contentWindow.postMessage('game-device-44','*',[channel.port2])
    },{once:true});
    frame.srcdoc=frameSource;
-   return {send,close(){closed=true;port.close();for(const id of watchers.keys())clear(id)}}
+   return {send,close(){closed=true;flying?.abort();port.close();for(const id of watchers.keys())clear(id)}}
  }
  w.TNSlotData=Object.freeze({version,reusableSize,deltaSize,reconstruct,storage,verify,verifyLegacy,start,compact:!!(skin&&w.TNControls)});
 })(window);
