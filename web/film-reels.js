@@ -199,7 +199,8 @@ function plate(c,n,portrait,renderFoil){
   poly(c,[-115,-62,17,-62,-8,62,-115,62]);c.clip();
   c.shadowColor=hi;c.shadowBlur=6;
   c.imageSmoothingQuality='high';
-  if(!root.TNWear?.badge(c,id,...faces[n],n===4))root.Cast39.draw(c,id,...faces[n],0,{fixed:true,mood:n===4?'rage':'calm',turn:.38});
+  if(!root.Cast39?.available(id))root.TNCut66.badge(c,id,...faces[n]);
+  else if(!root.TNWear?.badge(c,id,...faces[n],n===4))root.Cast39.draw(c,id,...faces[n],0,{fixed:true,mood:n===4?'rage':'calm',turn:.38});
   c.restore();
   poly(c,[14,-61,20,-61,-5,61,-11,61],ramp(c,[hi,mid,lo,hi],14,-61,-11,61));
   stroke(c,[14,-61,-11,61],'#fff9df',1.8);
@@ -224,9 +225,9 @@ function plate(c,n,portrait,renderFoil){
 }
 function icon(ctx,mode,n){
  const cached=sprites[n],cast=root.Cast39,id=marks[n].id;
- const portrait=!!cast?.available(id),foil=foilReady,style=root.TNWear?.look(id);
- if(cached&&cached.style===style&&cached.cast===cast&&cached.portrait===portrait&&cached.foil===foil)return cached;
- if(!portrait)cast?.warm(id);
+ const native=!!cast?.available(id),portrait=native||!!root.TNCut66?.available?.(),foil=foilReady,style=root.TNWear?.look(id);
+ if(cached&&cached.style===style&&cached.cast===cast&&cached.native===native&&cached.portrait===portrait&&cached.foil===foil)return cached;
+ if(!native)cast?.warm(id);
  const w=badgeW,h=badgeH,normal=surface(ctx,w,h),c=normal.getContext('2d');
  c.lineJoin='round';c.lineCap='round';c.translate(w/2,h/2);c.scale(2,2);
  plate(c,n,portrait,foil);
@@ -238,7 +239,7 @@ function icon(ctx,mode,n){
  g.globalAlpha=.51;
  g.drawImage(normal,0,0);
  raster(fast);
- return sprites[n]=Object.assign([normal,fast],{cast,portrait,foil,style})
+ return sprites[n]=Object.assign([normal,fast],{cast,native,portrait,foil,style})
 }
 const loading=sprite=>!sprite.portrait||!!(foilImage&&!sprite.foil);
 // Strip and paytable share each exact stopped raster. Public assets signal
@@ -349,8 +350,8 @@ function witness(c,h,gutter,gap,rw,m,edge){
  }
  c.restore()
 }
-function draw(ctx,w,h,t,mode,offsets,spinning,win,m){
- pendingDrums=null;
+function draw(ctx,w,h,t,mode,offsets,spinning,win,m,demo=false){
+ if(!demo)pendingDrums=null;
  if(w<4||h<4)return;
  if(m?.phase==='blackout'){
   ctx.save();rect(ctx,0,0,w,h,'#03020a');ctx.restore();return
@@ -377,8 +378,8 @@ function draw(ctx,w,h,t,mode,offsets,spinning,win,m){
  const center=h*.50+rel*step,scale=1-.036*rel*rel;
  const wd=width*scale,ht=height*scale;
  if(Math.abs(center-h*.5)>(h*.936+ht)*.5)continue;
- const sprite=icon(ctx,mode,stage?stage.order[(k%6+6)%6]:root.NG.symbolAt(j,k));
- if(!pendingDrums&&loading(sprite)){
+ const sprite=icon(ctx,mode,demo?(k%6+6)%6:stage?stage.order[(k%6+6)%6]:root.NG.symbolAt(j,k));
+ if(!demo&&!pendingDrums&&loading(sprite)){
    pendingDrums=[ctx,w,h,t,mode,offsets.slice(),spinning?.slice(),win,m&&{...m,stopped:m.stopped?.slice()}]
  }
  ctx.drawImage(sprite[run],x+(rw-wd)/2,center-ht*.50,wd,ht)
@@ -428,20 +429,28 @@ function opening(host,time){
    fit();return
  }
  const {cols,canvas,ctx}=stage;
- const still=host.classList.contains('np-preview')||host.classList.contains('frozen');
+ const still=host.classList.contains('frozen');
+ const demo=host.classList.contains('np-preview')||host.classList.contains('np-lineup')||host.classList.contains('np-lead-in');
  const won=host.classList.contains('won');
- const spinning=cols.map(cell=>cell.classList.contains('rolling'));
+ const spinning=cols.map(cell=>demo||cell.classList.contains('rolling'));
  if(time!=null){
    if(still||(!won&&!spinning.some(Boolean)))return;
    stage.t=time
  }
+ if(demo)return exhibition(ctx,canvas.width,canvas.height,stage.t);
  const offsets=cols.map((cell,j)=>spinning[j]?j-stage.t*(14+j*1.7):+cell.dataset.stop);
  draw(ctx,canvas.width,canvas.height,stage.t,'night',offsets,spinning,won?1:0)
 }
 function closeOpening(){
  stage?.size?.disconnect();stage?.change.disconnect();stage=null
 }
-root.TNReels={draw,legend,marks,icon,refresh,opening,closeOpening};
+// A purely visual spin while the actual machine has no wager or is
+// suspended in a preview. Keep the real three positions untouched.
+function exhibition(c,w,h,t){
+ const positions=[0,1,2].map(j=>j*2.17-t*(7.7+1.07*j));
+ draw(c,w,h,t,'night',positions,[true,true,true],0,null,true)
+}
+root.TNReels={exhibition,draw,legend,marks,icon,refresh,opening,closeOpening};
 };
 
 // TN40 and TN45 only supplied symbol names. Use their own payout rules.

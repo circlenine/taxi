@@ -222,13 +222,72 @@ function render(c,raw){`)
    c.restore();
    return true
  }
+ // The public radio reel contains only original fictional performances.
+ // Individual dashboard takes stay attached to the account's local player.
+ const team='dskajp',names=['ダイスケ','シュン','カイト','アナル','ジンキチ','ポンコツ'];
+ let dispatch=null;
+ function available(){return dispatch?.naturalWidth===768&&dispatch.naturalHeight===2304}
+ function channel(c,id,w,h,t,badge=false){
+   const ix=team.indexOf(id);
+   if(ix<0||!id)return false;
+   if(!badge&&pack&&cut(c,w,h,id+'2',t%1,true))return true;
+   if(!available())return false;
+   // Eight independently drawn exposures per driver. Register on the eye
+   // line and trim the seams where successive exposures meet.
+   const n=badge?0:Math.floor(t*6)%8;
+   const sx=192*(n%4),sy=192*(ix*2+(n>>2));
+   const sw=Math.min(184,184*w/h),sh=Math.min(184,184*h/w);
+   const offset=Math.min(192-sw-4,Math.max(4,96-sw/2+([3,2,0,1,0,1][ix])));
+   c.drawImage(dispatch,sx+offset,sy+(192-sh)*.46,sw,sh,0,0,w,h);
+   if(wear?.tracked){
+     const x=w/2+([0,0,-1,6,10,10,4,0][n])*h/184;
+     wear.tracked(c,id,x,.413*h,.47*h,t,{facing:[0,0,-.08,.58,.77,.73,.4,0][n]})
+   }
+   return true
+ }
+ function badge(c,id,x,y,b){
+   if(!available())return false;
+   c.save();const s=b*1.84;c.translate(x-s/2,y-s*.46);
+   channel(c,id,s,s,0,true);c.restore();return true
+ }
+ function radio(c,w,h,id,t,side='right',label=false){
+   if(!id||!team.includes(id)||(!available()&&!plate(id+'2')))return false;
+   // The speaker stays in the outer quarter of the action picture. Keep
+   // the timecode, payline and dialogue clear even on a 320px viewport.
+   const left=side==='left',width=Math.round(Math.min(w*.285,h*.72)),edge=width*.115;
+   const x=left?0:w-width,y=0;
+   c.save();c.translate(x,y);
+   c.beginPath();c.moveTo(left?0:edge,0);c.lineTo(width,0);
+   c.lineTo(left?width-edge:width,h);c.lineTo(0,h);c.closePath();c.clip();
+   const ok=channel(c,id,width,h,t);
+   if(ok){
+     const grad=c.createLinearGradient(0,0,0,h);
+     grad.addColorStop(0,'#03071475');grad.addColorStop(.25,'#03071400');grad.addColorStop(.64,'#04061400');grad.addColorStop(1,'#080616ed');
+     c.fillStyle=grad;c.fillRect(0,0,width,h);
+     c.strokeStyle='#110915';c.lineWidth=w*.009;c.stroke();
+     c.strokeStyle='#f4c683';c.lineWidth=w*.004;c.stroke();
+     if(label){
+       const font=Math.min(h*.113,width*.182);
+       c.font='800 '+font+'px system-ui,sans-serif';c.textAlign='center';c.textBaseline='middle';
+       c.fillStyle='#fff2d6';c.shadowBlur=font*.12;c.shadowColor='#09030a';
+       c.fillText(names[team.indexOf(id)],width*(left?.45:.55),h*.854,width*.81)
+     }
+   }
+   c.restore();return ok
+ }
  function group(c,w,h,t){
-   if(![...'dskajp'].every(id=>plate(id+'2')))return false;
+   if(![...team].every(id=>plate(id+'2'))&&!available())return false;
    c.save();
    for(const [i,id] of [...'dskajp'].entries()){
      c.save();c.translate(i*w/6,0);
      // The radio takes occupy the first second of each two-part clip.
-     cut(c,w/6+.4,h,id+'2',(t+i*.054)%1,true);
+     const height=pack?h:h*.855;
+     channel(c,id,w/6+.4,height,t+i*.054);
+     if(height<h){
+       const shade=c.createLinearGradient(0,h*.51,0,height);
+       shade.addColorStop(0,'#08061100');shade.addColorStop(1,'#080611');
+       c.fillStyle=shade;c.fillRect(0,h*.51,w/6+.5,h*.49)
+     }
      c.fillStyle='#090711cc';c.fillRect(0,0,Math.max(1,w/500),h);
      c.restore()
    }
@@ -254,6 +313,7 @@ function render(c,raw){`)
  let scene='',retryTime=0;
  const duration=id=>fight.includes(id)?3:2;
  function clearAction(){
+   if(dispatch){dispatch.onload=null;URL.revokeObjectURL(dispatch.src);dispatch=null}
    for(const p of Object.values(media))release(p);
    for(const im of stills.values())URL.revokeObjectURL(im.src);
    stills.clear()
@@ -265,7 +325,12 @@ function render(c,raw){`)
  const requests=new Map();
  function receive(name,clip){
    if(!clip||!alive||buffers[name])return;
-   if(name==='bridge'||name==='encounter')buffers[name]=clip;
+   if(name==='dispatch'&&root.Image){
+     buffers[name]=clip;
+     dispatch=new root.Image();dispatch.decoding='async';
+     dispatch.onload=()=>{if(alive&&available())ready?.()};
+     dispatch.src=URL.createObjectURL(clip)
+   }else if(name==='bridge'||name==='encounter')buffers[name]=clip;
    else if(keys.includes(name)){
      buffers[name]=clip;
      strip(name)
@@ -284,6 +349,7 @@ function render(c,raw){`)
    const now=performance.now();
    if(!alive||now<retryTime)return;
    retryTime=now+30000;
+   if(!pack)request('dispatch');
    // Fetch the first shots before the two movie files and only
    // prefetch the following exposures for the actual route chosen.
    for(const id of ['umbrella','double','cab','radio','breach','guard','encounter','bridge'])request(id)
@@ -417,7 +483,7 @@ function render(c,raw){`)
    if(q.all){
      // Keep the six real takes for the opening roll call. A long
      // background download should turn into a trailer, not six loops.
-     if(pack&&u<2.35)return false;
+     if((available()||pack)&&u%14.35<2.35)return false;
      return sequence(c,w,h,trailer,pack?u-2.35:u,impact)
    }
    if(q.choice)return false;
@@ -507,15 +573,24 @@ function render(c,raw){`)
    if(!choice){
      clearTimeout(hold);hold=setTimeout(stop,380)
    }
-   if(direct(c,w,h,q))return true;
+   if(all&&u%14.35<2.35&&group(c,w,h,u)){
+     scene='cast';pause(actors);pause(road);stopAction();return true
+   }
+   if(direct(c,w,h,q)){
+     if(!choice&&!q.preview&&actor&&!all&&!q.result)radio(c,w,h,actor,u);
+     return true
+   }
    // An unavailable decoder must not take over the whole show. The
    // host's local sequence runs while the signed media are coming in.
    scene='';
-   if(!pack)return false;
+   if(!pack){
+     if(choice)return channel(c,actor,w,h,u);
+     return false
+   }
    stopAction();
    if(!choice)scene=all?'cast':actor;
    if(all&&group(c,w,h,u)){pause(actors);pause(road);return true}
-   if(choice)return cut(c,w,h,actor+'2',u%1,true);
+   if(choice)return channel(c,actor,w,h,u);
    const drive=i===0?0:i===1?[1,2,3,4,5,6][turn%6]:i===2?1:turn<3?6:7;
    let key=actor||'red',at=u%2,driving=false;
    const pace=Math.min(1.22,Math.max(.84,(q.length||2)/2));
@@ -556,8 +631,9 @@ function render(c,raw){`)
    if(cut(c,w,h,actor+'2',u%1,true))return true;
    return travel(c,w,h,drive,u)
  }
+ let ready=null;
  attach(source);
- return {get art(){return !!pack},get scene(){return scene},get bridge(){return buffers.bridge},
+ return {get art(){return !!pack||available()},available,badge,radio,onReady(fn){ready=fn},get scene(){return scene},get bridge(){return buffers.bridge},
    span(i,turn,part){
      const id=story[i]?.[turn*3+part];
      return id&&id!=='-'?duration(id)+.64:0

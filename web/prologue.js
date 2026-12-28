@@ -527,6 +527,7 @@
      requested=false;
    }
    function roll(){
+     game.classList.remove('np-lead-in');
      const ordinaryOnly=auto&&(loading||opening>0||pending.length>0);
      if(!bonus&&opening>0)opening--;
      round=draw(Math.random,ordinaryOnly);stops=0;elapsed=0;suspense=0;queued=false;
@@ -615,7 +616,7 @@
      if(openingCast){
        openingMs+=40;
        if(openingMs<1680)return;
-       lineup(false);renderLine();paint()
+       lineup(false);game.classList.toggle('np-lead-in',auto);renderLine();paint()
      }
      if(questionMs){
        questionMs=Math.max(1,questionMs-40);
@@ -703,7 +704,7 @@
        if(!visible||blocked())return;
        if(help)return showHelp(false);
        if(standby&&!loading)return;
-       boot=false;hold=false;lineup(false);clearPrompt();parkAward();local=false;standby=true;game.classList.add('np-standby');
+       boot=false;hold=false;lineup(false);clearPrompt();parkAward();game.classList.remove('np-lead-in');local=false;standby=true;game.classList.add('np-standby');
        game.classList.remove('np-focus','lost','won','hot','reach','rainbow','finale');
        focus.setAttribute('aria-pressed','false');focus.setAttribute('aria-label','映像を拡大');
        banner('');round=null;nextChance=false;stops=0;
@@ -757,7 +758,7 @@
    mode.onclick=()=>{
      if(!visible||blocked())return;
      if(questionMs||questionDelay)return;
-     unlock();auto=!auto;hold=false;lineup(false);
+     unlock();auto=!auto;hold=false;lineup(false);game.classList.remove('np-lead-in');
      if(!bonus&&!requested)paused=!auto&&!round;
      save();sync()
    };
@@ -800,7 +801,7 @@
        if(!standby||loading)list.push(['back',standby?'読込を中止':'タイトルへ',()=>leave.click()]);
        return list
      };
-     panel=w.TNControls({root:game,play:action,sound,items:choices,bridge:film?.bridge,menuChange:on=>{menuOpen=on;sync()}});
+     panel=w.TNControls({root:game,play:action,sound,items:choices,bridge:film?.bridge,projection:film?.projection,menuChange:on=>{menuOpen=on;sync()}});
      done=document.createElement('button');done.type='button';done.className='np-done';
      done.textContent='閉じる';done.onclick=()=>showHelp(false);guide.prepend(done);
      guide.onkeydown=e=>{if(e.key==='Escape'){e.stopPropagation();showHelp(false)}}

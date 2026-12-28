@@ -59,6 +59,7 @@ function mount(root,foley,key,impact){
  });
  const moviePlayer=art.TNCut66=w.TNCinema66?.(w,null,art.TNWear);
  w.TNReelArt(art);art.TNReels.legend(root);
+ moviePlayer?.onReady?.(()=>{if(alive){art.TNReels.legend(root);paint()}});
  async function useCast(sheets){
    if(!alive||!sheets)return;
    const request=++loadId;
@@ -143,8 +144,28 @@ function mount(root,foley,key,impact){
    return true
  }
  const marks=art.TNReels.marks;
- let talk=-1,route=null,reachAt=null;
+ let talk=-1,route=null,reachAt=null,held=null;
  function paint(){
+   if(!alive)return;
+   picture();
+   if(!moviePlayer?.art||at<0)return;
+   const lineup=phase==='lineup',all=lineup&&moviePlayer.scene==='cast';
+   if(root.classList.contains('np-cast-ready')!==all)root.classList.toggle('np-cast-ready',all);
+   if(all)return;
+   // Cut to each driver on the radio while the stunt keeps playing.
+   // An award/intro has its own six-way rotation; spoken lines use
+   // their actual speaker, including after a branch or a voice change.
+   const prize=phase==='bonus'||phase==='finale',silent=prize||talk<0;
+   const period=preview?3.8:2,clock=prize?b:lineup?Math.max(0,t-2.35):now;
+   const driver=silent?roster[Math.floor(clock/period)%6]:cast[talk];
+   if(!silent&&moviePlayer.scene===driver)return;
+   const side=phase==='hot'||phase==='reach'||root.classList.contains('lost')||root.classList.contains('won')&&!prize?'left':'right';
+   const offset=lineup||prize?0:H*.11;
+   c.save();c.translate(0,offset);
+   moviePlayer.radio(c,W,H*(lineup?.77:prize?.98:.76),driver,silent?clock%period:t,side,silent);
+   c.restore()
+ }
+ function picture(){
    if(!alive)return;
    art.TNReels.opening?.(root,now);
    if(at<0)return;
@@ -216,9 +237,18 @@ function mount(root,foley,key,impact){
  function wake(){if(active){active.attempt=-1;start(active)}}
  root.addEventListener?.('pointerdown',wake,{passive:true});
  return {
-   bridge:()=>moviePlayer?.bridge,
+   projection:art,bridge:()=>moviePlayer?.bridge,
    useCast,resumeWear(){art.TNWear?.reload?.()},
-   preview(on){preview=on;b=0;if(!on)flight?.stop()},
+   preview(on){
+     if(preview===on)return;
+     if(on){held={at,phase,talk,t,route,reachAt,now};b=0}
+     else{
+       flight?.stop();
+       if(held)({at,phase,talk,t,route,reachAt,now}=held);
+       held=null;b=0;lastFrame=-1
+     }
+     preview=on
+   },
    elapsed:()=>b,
    refresh(){art.TNReels.legend(root);paint()},
    frame(chapter,who,status,dt,remaining,choice){
@@ -227,7 +257,7 @@ function mount(root,foley,key,impact){
      const change=at!==chapter||phase!==status||talk!==n;
      if((status==='lineup'&&phase!=='lineup')||talk!==n)t=0;
      talk=n;
-     if(screen.dataset&&change)screen.dataset.cast=status==='bonus'||status==='finale'?'':status==='lineup'?roster:cast[n]||'';
+     if(screen.dataset&&(change||!dt))screen.dataset.cast=status==='bonus'||status==='finale'?'':status==='lineup'?roster:cast[n]||'';
      if(at!==chapter){at=chapter;t=0}
      if(phase!==status&&status==='bonus')b=remaining===30?0:1.6+(30-remaining)*1.84;
      if(status!=='reach'&&status!=='hot')reachAt=null;

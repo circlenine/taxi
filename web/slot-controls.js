@@ -1,6 +1,6 @@
 // The same three real buttons are used during loading, local play and in the
 // verified player. Keep the original sound button in the user's gesture path.
-window.TNControls=function controls({root,play,sound,items,menuChange,bridge,installed=false}){
+window.TNControls=function controls({root,play,sound,items,menuChange,bridge,projection,installed=false}){
  const make=(tag,cls,title='')=>{
    const node=document.createElement(tag);
    node.className=cls;node.textContent=title;
@@ -105,12 +105,16 @@ window.TNControls=function controls({root,play,sound,items,menuChange,bridge,ins
  :is(#tnRace .np,#game).tnc .tnc-choices button[aria-pressed=true]{background:#67422869;border-color:#eabd76a3;color:#ffdc9d}
  :is(#tnRace .np,#game).tnc .tnc-choices button[data-fn=back] svg{color:#ffaabb}
  :is(#tnRace .np,#game).tnc .tnc-showing{padding:0;overflow:hidden;background:#070913}
- :is(#tnRace .np,#game).tnc .tnc-review{display:grid;width:100%;height:100%;grid-template-rows:35px minmax(0,1fr) 3px 58px}
- :is(#tnRace .np,#game).tnc .tnc-review-title{display:flex;justify-content:space-between;align-items:center;background:linear-gradient(110deg,#311421,#16111a);padding:0 13px;font:700 14px/1.1 system-ui,sans-serif;letter-spacing:.05em}
+ :is(#tnRace .np,#game).tnc .tnc-review{display:grid;width:100%;height:100%;grid-template-rows:minmax(0,1fr) 3px clamp(49px,17cqw,72px) 58px}
+ :is(#tnRace .np,#game).tnc .tnc-review-title{position:absolute;inset:0 0 auto;z-index:2;height:25px;display:flex;justify-content:space-between;align-items:center;background:linear-gradient(#080712ef,#0807124f);padding:0 12px;font:700 13px/1.1 system-ui,sans-serif;letter-spacing:.05em}
  .tnc-review-title span{color:#ffdb94;font:700 12px/1.2 system-ui,sans-serif;font-variant-numeric:tabular-nums}
  .tnc-head .tnc-option[data-fn=back]{color:#ffbabb}
  .tnc-head:has(>.tnc-option:nth-of-type(2)){font-size:0!important}
- :is(#tnRace .np,#game).tnc .tnc-review .tnc-screen{position:static;display:block;min-height:0;max-width:100%;width:100%;height:100%;object-fit:contain}
+ :is(#tnRace .np,#game).tnc .tnc-review .tnc-theater{position:relative;min-height:0;overflow:hidden;background:linear-gradient(180deg,#140b12,#060612);box-sizing:border-box}
+ :is(#tnRace .np,#game).tnc .tnc-review :is(.tnc-com,.tnc-drums){display:block;position:static;min-width:0;min-height:0;width:100%;height:100%}
+ :is(#tnRace .np,#game).tnc .tnc-review .tnc-wheel{display:grid;grid-template-columns:14% minmax(0,1fr) 14%;align-items:center;min-height:0;background:linear-gradient(150deg,#211820,#090813);color:#f5c683;font:800 clamp(10px,3.1cqw,14px)/1.2 system-ui;text-align:center}
+ :is(#tnRace .np,#game).tnc .tnc-review .tnc-screen{position:absolute;inset:0;display:block;min-height:0;max-width:100%;width:89%;height:100%;min-width:0;object-fit:cover}
+ :is(#tnRace .np,#game).tnc .tnc-review .tnc-com{position:absolute;inset:0 0 0 auto;width:26%}
  :is(#tnRace .np,#game).tnc .tnc-progress{appearance:none;width:100%;height:3px;border:0;accent-color:#ff325c;background:#38303a}
  .tnc-progress::-webkit-progress-bar{background:#38303a}
  .tnc-progress::-webkit-progress-value{background:linear-gradient(90deg,#bb1746,#ffd795)}
@@ -137,7 +141,9 @@ window.TNControls=function controls({root,play,sound,items,menuChange,bridge,ins
  let reel=null,canHear=false;
  function stopReel(){
    if(!reel)return;
-   const {url,v,box,watch}=reel;reel=null;
+   const {url,v,box,watch,frame}=reel;reel=null;
+   if(frame)cancelAnimationFrame(frame);
+   v.onpause=v.onended=v.onplay=v.onerror=v.ontimeupdate=null;
    watch?.disconnect();
    document.removeEventListener('visibilitychange',interrupt);
    v.pause();v.removeAttribute('src');v.load();URL.revokeObjectURL(url);
@@ -149,6 +155,10 @@ window.TNControls=function controls({root,play,sound,items,menuChange,bridge,ins
    const clip=bridge?.();
    if(!clip||reel)return;
    const url=URL.createObjectURL(clip),box=make('div','tnc-review');
+   const theater=make('div','tnc-theater'),wheel=make('div','tnc-wheel');
+   const com=make('canvas','tnc-com'),drums=make('canvas','tnc-drums');
+   com.width=254;com.height=430;drums.width=768;drums.height=192;
+   const radio=com.getContext('2d'),drum=drums.getContext('2d');
    const title=make('div','tnc-review-title','橋上決戦'),act=make('span','','01 / 05　襲来');
    title.append(act);
    const v=make('video','tnc-screen'),row=make('div','tnc-transport');
@@ -164,13 +174,47 @@ window.TNControls=function controls({root,play,sound,items,menuChange,bridge,ins
    reel={box,v,url,watch};
    watch?.observe(document.body,{childList:true,subtree:true});
    function labels(){
-     toggle.textContent=v.ended?'もう一度':v.paused?'再生':'一時停止';
+     toggle.textContent=v.paused?'再生':'一時停止';
      mute.textContent=v.muted?'音を出す':'音を消す'
    }
    function run(){
      v.play().catch(()=>{if(reel?.v===v){labels();toggle.textContent=v.error?'再試行':'再生'}})
    }
-   v.onplay=v.onpause=v.onended=labels;
+   // A review uses the film clock and separate surfaces, never a
+   // real stake. Do not advance or overwrite a pending manual stop.
+   let last=-1;
+   function follow(){
+     if(reel?.v!==v)return;
+     reel.frame=0;
+     const t=Math.max(0,Math.min(14.999,v.currentTime)),i=Math.floor(t/2.5);
+     if(t!==last||!com.dataset.actor){
+       last=t;
+       const id='dskajp'[i];
+       const projector=projection?.TNCut66;
+       if(radio&&projector?.radio){
+         const w=com.width,h=com.height;
+         radio.clearRect(0,0,w,h);
+         radio.save();radio.translate(w-900,0);
+         if(projector.radio(radio,900,h,id,t%2.5,'right',true))com.dataset.actor=id;
+         radio.restore()
+       }
+       if(drum)projection?.TNReels?.exhibition?.(drum,drums.width,drums.height,t)
+     }
+     if(!v.paused&&!v.ended)reel.frame=requestAnimationFrame(follow)
+   }
+   v.onended=()=>{if(reel?.v===v&&v.ended)dismiss()};
+   v.onplay=v.onpause=()=>{
+     if(reel?.v!==v)return;
+     if(reel.frame)cancelAnimationFrame(reel.frame);
+     labels();follow()
+   };
+   let retried=false;
+   v.onerror=()=>{
+     if(reel?.v!==v)return;
+     if(retried||document.hidden){toggle.textContent='再試行';return}
+     retried=true;URL.revokeObjectURL(reel.url);
+     v.src=reel.url=URL.createObjectURL(new Blob([clip],{type:'video/mp4'}));run()
+   };
    v.ontimeupdate=()=>{
      meter.value=v.currentTime;
      const i=Math.min(4,Math.floor(v.currentTime/3));
@@ -180,7 +224,9 @@ window.TNControls=function controls({root,play,sound,items,menuChange,bridge,ins
    toggle.onclick=()=>{if(v.error)v.load();if(v.paused||v.ended)run();else v.pause()};
    mute.onclick=()=>{v.muted=!v.muted;labels()};
    back.onclick=()=>{stopReel();grid.querySelector('[data-fn=bridge]')?.focus({preventScroll:true})};
-   row.append(toggle,mute,back);box.append(title,v,meter,row);
+   row.append(toggle,mute,back);
+   theater.append(v,com);wheel.append(make('span','','体験'),drums,make('span','','＋0 pt'));
+   box.append(title,theater,meter,wheel,row);follow();
    head.style.display=grid.style.display='none';sheet.append(box);
    sheet.classList.add('tnc-showing');sheet.scrollTop=0;
    document.addEventListener('visibilitychange',interrupt);

@@ -208,9 +208,10 @@
    if(blob){await indexed(cache,'write',blob);return}
    return (await sheets(await indexed(cache,'read')))||sheets(await indexed(key+'/sheets45','read'))
  }
- // The two cabinets consume the same, verified, face-free reels. Share the
+ // The two cabinets consume the same action footage and fictional radio cast. Share the
  // requests across the switch into the sandbox without exposing its URL.
  const actionFiles={
+   dispatch:['dispatch68.webp',397186,'45f105bef2a6da0eb612f026bdf209e7b9cdf3ab944b2052267c7752644c7878'],
    breach:['action67/breach.webp',137444,'0560385055463bf877cef63d01c0d5ca9c7be8002d1c8518b07708745dc65217'],
    grab:['action67/grab.webp',125862,'d7fc845721c173bef577be99015d9e4ecc0e7c12b841eff8820dff48abf86c45'],
    double:['action67/double.webp',111758,'33f9173b7666800abcae6fd8f0336ec5be7f3cf74f5294c7b8f584e6155fbc5c'],
@@ -339,7 +340,7 @@
          const pressed=id=>byId(id).getAttribute('aria-pressed')==='true';
          const parentAction=action=>()=>send({kind:'cabinet',action});
          controls({root:byId('game'),play:byId('miniLever'),sound:byId('sound'),installed:true,
-           bridge:()=>window.TNCut66?.bridge,
+           bridge:()=>window.TNCut66?.bridge,projection:window,
            menuChange:open=>{window.GameDevice44.menuOpen=open;byId('visual').inert=open},
            items:()=>[
              ['story','本編',click('regular'),pressed('regular')],

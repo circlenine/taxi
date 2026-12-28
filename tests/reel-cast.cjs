@@ -108,3 +108,28 @@ test('classic, symbol-only and native-guide packages all use the shared renderer
     assert.match(await files.get('cast39.js').text(),/TNReels\?\.refresh/);
   }
 });
+
+test('loading and both previews move each drum without drawing or overwriting any outcome',()=>{
+ const {window,ctx,screen,reels,calls,available,painted}=fixture();
+ const fictional=[];
+ window.TNCut66={available:()=>true,badge(c,id){fictional.push(id)}};
+ const columns=[new Set(),new Set(),new Set()];
+ for(let t=0;t<60;t++){
+   screen.images.length=0;
+   reels.exhibition(ctx,768,192,t/30);
+   for(const [image,x,y,w] of screen.images){
+     if(image.width!==464)continue;
+     const j=Math.floor((x+w/2)/256);
+     columns[j].add(y.toFixed(2))
+   }
+ }
+ assert(columns.every(points=>points.size>40));
+ assert.equal(calls.length,0);
+ assert.equal(new Set(fictional).size,6);
+ for(const id of 'dskajp')available.add(id);
+ for(let t=0;t<20;t++)reels.exhibition(ctx,768,192,t/30);
+ assert.equal(new Set(painted).size,6,'prefer the signed cast as soon as it has decoded');
+ assert.equal(calls.length,0);
+ reels.draw(ctx,768,192,0,'night',[0,0,0],[false,false,false],0,{phase:'result',result:true});
+ assert.deepEqual([...new Set(calls.map(a=>a[0]))],[0,1,2]);
+});

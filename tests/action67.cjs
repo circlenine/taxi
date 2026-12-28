@@ -54,7 +54,8 @@ async function projector(linked=false){
  const shots={},seen=new Set();
  for(const name of 'dskajp')for(const suffix of ['','2'])shots[name+suffix]=new Blob(['test']);
  const cast=linked?{clip:new Blob(['bad']),plates:shots}:null;
- const ctx={save(){},restore(){},translate(){},beginPath(){},rect(){},clip(){},fillRect(){},
+ const ctx={save(){},restore(){},translate(){},beginPath(){},rect(){},clip(){},fillRect(){},moveTo(){},lineTo(){},closePath(){},stroke(){},
+   createLinearGradient(){return {addColorStop(){}}},
    drawImage(src,...args){assert(args.every(Number.isFinite));seen.add([src.src,...args].join())}};
  const player=build(host,cast,null,()=>{},()=>{});
  for(const name of names)player.receive(name,new Blob([read('film/action67/'+name+'.webp')]));
@@ -130,4 +131,35 @@ test('inline picture seeks omit only the audio track, leaving the scored menu ma
  assert(box.includes('soun'));assert(!box.includes('vide'));
  assert(b.subarray(0,offset).includes('vide'));
  assert(b.indexOf('mdat')>end)
+});
+
+test('all six unpaired drivers are visible and moving in the opening, dialogue, and the matching badges',async t=>{
+ const frames=[],labels=[],requests=[];
+ const host={document:{body:{}},Image:class{naturalWidth=768;naturalHeight=2304}};
+ const ctx={save(){},restore(){},translate(){},beginPath(){},rect(){},clip(){},fillRect(){},
+   moveTo(){},lineTo(){},closePath(){},stroke(){},fillText(text){labels.push(text)},
+   createLinearGradient(){return {addColorStop(){}}},
+   drawImage(im,x,y){frames.push([Math.floor(y/384),Math.floor(y/192)*4+Math.floor(x/192)])}};
+ const window={};
+ run('cinema66.js',{window,Blob,URL,performance,setTimeout,clearTimeout});
+ const player=window.TNCinema66(host,null,null,null,name=>requests.push(name));
+ t.after(()=>player.destroy());
+ assert.equal(player.play(ctx,960,416,{all:true,age:0}),false);
+ assert.equal(requests[0],'dispatch');
+ const data=read('film/dispatch68.webp');
+ assert.equal(data.toString('ascii',8,12),'WEBP');
+ assert(read('slot-data.js').toString().includes(digest(data)));
+ player.receive('dispatch',new Blob([data]));
+ assert(player.play(ctx,960,416,{all:true,age:.2}));
+ assert.equal(player.scene,'cast');
+ assert.deepEqual(frames.map(f=>f[0]),[0,1,2,3,4,5]);
+ for(const [i,id] of [...'dskajp'].entries()){
+   frames.length=0;
+   for(let n=0;n<8;n++)assert(player.radio(ctx,960,416,id,(n+.1)/6,'right',n===0));
+   assert.equal(new Set(frames.map(f=>f[1])).size,8);
+   assert(player.badge(ctx,id,0,0,72));
+   assert.equal(frames.at(-1)[1],i*8);
+   assert(frames.every(f=>f[0]===i));
+ }
+ assert.deepEqual(labels,['ダイスケ','シュン','カイト','アナル','ジンキチ','ポンコツ']);
 });
