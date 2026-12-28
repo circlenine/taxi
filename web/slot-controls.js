@@ -1,6 +1,6 @@
 // The same three real buttons are used during loading, local play and in the
 // verified player. Keep the original sound button in the user's gesture path.
-window.TNControls=function controls({root,play,sound,items,menuChange,installed=false}){
+window.TNControls=function controls({root,play,sound,items,menuChange,bridge,installed=false}){
  const make=(tag,cls,title='')=>{
    const node=document.createElement(tag);
    node.className=cls;node.textContent=title;
@@ -9,6 +9,7 @@ window.TNControls=function controls({root,play,sound,items,menuChange,installed=
  };
  const icons={
    more:'M4 12h.1 M12 12h.1 M20 12h.1',close:'M6 6l12 12M6 18L18 6',
+   bridge:'M3 4l15 15m-4 0 5-5m2-10L6 19m0-5 5 5',
    story:'M12 6Q6 3 2 5v14q5-2 10 1 5-3 10-1V5q-4-2-10 1v14',
    film:'M3 5h18v14H3z M10 9l5 3-5 3z',
    mode:'M3 8h17l-4-4M21 16H4l4 4',
@@ -103,6 +104,20 @@ window.TNControls=function controls({root,play,sound,items,menuChange,installed=
  :is(#tnRace .np,#game).tnc .tnc-choices svg{color:#f7d396}
  :is(#tnRace .np,#game).tnc .tnc-choices button[aria-pressed=true]{background:#67422869;border-color:#eabd76a3;color:#ffdc9d}
  :is(#tnRace .np,#game).tnc .tnc-choices button[data-fn=back] svg{color:#ffaabb}
+ :is(#tnRace .np,#game).tnc .tnc-showing{padding:0;overflow:hidden;background:#070913}
+ :is(#tnRace .np,#game).tnc .tnc-review{display:grid;width:100%;height:100%;grid-template-rows:35px minmax(0,1fr) 3px 58px}
+ :is(#tnRace .np,#game).tnc .tnc-review-title{display:flex;justify-content:space-between;align-items:center;background:linear-gradient(110deg,#311421,#16111a);padding:0 13px;font:700 14px/1.1 system-ui,sans-serif;letter-spacing:.05em}
+ .tnc-review-title span{color:#ffdb94;font:700 12px/1.2 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+ .tnc-head .tnc-option[data-fn=back]{color:#ffbabb}
+ .tnc-head:has(>.tnc-option:nth-of-type(2)){font-size:0!important}
+ :is(#tnRace .np,#game).tnc .tnc-review .tnc-screen{position:static;display:block;min-height:0;max-width:100%;width:100%;height:100%;object-fit:contain}
+ :is(#tnRace .np,#game).tnc .tnc-progress{appearance:none;width:100%;height:3px;border:0;accent-color:#ff325c;background:#38303a}
+ .tnc-progress::-webkit-progress-bar{background:#38303a}
+ .tnc-progress::-webkit-progress-value{background:linear-gradient(90deg,#bb1746,#ffd795)}
+ :is(#tnRace .np,#game).tnc .tnc-transport{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:7px}
+ :is(#tnRace .np,#game).tnc .tnc-transport button:first-child{background:#b71340}
+ :is(#tnRace .np,#game).tnc .tnc-sheet .tnc-choices button[data-fn=bridge]{color:#ffde99;background:#ffb32b14;border-color:#cf944957}
+ :is(#tnRace .np,#game).tnc .tnc-choices:has(> :nth-child(10)) button{height:clamp(48px,14cqw,61px)}
  @container (max-width:274px){
    :is(#tnRace .np,#game).tnc .tnc-bar button:not(:first-child) svg{display:none}
  }
@@ -117,21 +132,78 @@ window.TNControls=function controls({root,play,sound,items,menuChange,installed=
  close.setAttribute('aria-label','メニューを閉じる');close.append(mark('close'));
  head.append(close);sheet.append(head,grid);sheet.hidden=true;
  const previous=[play,sound].map(button=>[button.parentElement,button.nextSibling,button]);
+ // Keep play suspended through the existing menu, including the live
+ // reel, decisions and award clock. The trailer never drives a payout.
+ let reel=null,canHear=false;
+ function stopReel(){
+   if(!reel)return;
+   const {url,v,box,watch}=reel;reel=null;
+   watch?.disconnect();
+   document.removeEventListener('visibilitychange',interrupt);
+   v.pause();v.removeAttribute('src');v.load();URL.revokeObjectURL(url);
+   box.remove();head.style.display=grid.style.display='';
+   sheet.classList.remove('tnc-showing')
+ }
+ function interrupt(){if(document.hidden&&reel)reel.v.pause()}
+ function review(){
+   const clip=bridge?.();
+   if(!clip||reel)return;
+   const url=URL.createObjectURL(clip),box=make('div','tnc-review');
+   const title=make('div','tnc-review-title','橋上決戦'),act=make('span','','01 / 05　襲来');
+   title.append(act);
+   const v=make('video','tnc-screen'),row=make('div','tnc-transport');
+   const toggle=make('button','','再生'),mute=make('button','',''),back=make('button','','戻る');
+   const meter=make('progress','tnc-progress');meter.max=15;meter.value=0;
+   meter.setAttribute('aria-label','橋上決戦の再生位置');
+   v.setAttribute('aria-label','橋上決戦　赤い獣と光の鳥');
+   v.playsInline=true;v.setAttribute('playsinline','');v.disablePictureInPicture=true;
+   v.muted=!canHear;v.src=url;
+   const watch=typeof MutationObserver==='function'?new MutationObserver(()=>{
+     if(!root.isConnected)stopReel()
+   }):null;
+   reel={box,v,url,watch};
+   watch?.observe(document.body,{childList:true,subtree:true});
+   function labels(){
+     toggle.textContent=v.ended?'もう一度':v.paused?'再生':'一時停止';
+     mute.textContent=v.muted?'音を出す':'音を消す'
+   }
+   function run(){
+     v.play().catch(()=>{if(reel?.v===v){labels();toggle.textContent=v.error?'再試行':'再生'}})
+   }
+   v.onplay=v.onpause=v.onended=labels;
+   v.ontimeupdate=()=>{
+     meter.value=v.currentTime;
+     const i=Math.min(4,Math.floor(v.currentTime/3));
+     const text='0'+(i+1)+' / 05　'+['襲来','飛翔','激突','反撃','決着'][i];
+     if(act.textContent!==text)act.textContent=text
+   };
+   toggle.onclick=()=>{if(v.error)v.load();if(v.paused||v.ended)run();else v.pause()};
+   mute.onclick=()=>{v.muted=!v.muted;labels()};
+   back.onclick=()=>{stopReel();grid.querySelector('[data-fn=bridge]')?.focus({preventScroll:true})};
+   row.append(toggle,mute,back);box.append(title,v,meter,row);
+   head.style.display=grid.style.display='none';sheet.append(box);
+   sheet.classList.add('tnc-showing');sheet.scrollTop=0;
+   document.addEventListener('visibilitychange',interrupt);
+   toggle.focus({preventScroll:true});labels();run()
+ }
  function dismiss(focus=true){
+   stopReel();
    if(sheet.hidden)return;
    sheet.hidden=true;more.setAttribute('aria-expanded','false');bar.inert=false;
    menuChange?.(false);
    if(focus)more.focus({preventScroll:true})
  }
  function show(){
-   grid.replaceChildren();head.querySelector('.tnc-option')?.remove();
+   grid.replaceChildren();head.querySelectorAll('.tnc-option').forEach(item=>item.remove());
    const choices=items();
+   canHear=sound.getAttribute('aria-pressed')==='true';
+   if(bridge?.())choices.unshift(['bridge','橋上決戦',review]);
    for(const [key,label,run,selected] of choices){
      const item=make('button','tnc-option',label);
      item.dataset.fn=key;item.prepend(mark(key));
      if(typeof selected==='boolean')item.setAttribute('aria-pressed',String(selected));
-     item.onclick=()=>{dismiss();run()};
-     if(key==='retry'&&choices.length>9)head.insertBefore(item,close);
+     item.onclick=()=>{if(key!=='bridge')dismiss();run()};
+     if((key==='retry'||key==='back'&&bridge?.())&&choices.length>9)head.insertBefore(item,close);
      else grid.append(item)
    }
    sheet.hidden=false;more.setAttribute('aria-expanded','true');bar.inert=true;
@@ -142,7 +214,8 @@ window.TNControls=function controls({root,play,sound,items,menuChange,installed=
  sheet.onkeydown=e=>{
    if(e.key==='Escape'){e.stopPropagation();e.preventDefault();dismiss()}
    if(e.key==='Tab'){
-     const first=head.querySelector('.tnc-option')||close,last=grid.lastElementChild||close;
+     const buttons=reel?.box.querySelectorAll('button');
+     const first=buttons?.[0]||head.querySelector('.tnc-option')||close,last=buttons?.[2]||grid.lastElementChild||close;
      if(e.shiftKey&&e.target===first){e.preventDefault();last.focus()}
      else if(!e.shiftKey&&e.target===last){e.preventDefault();first.focus()}
    }

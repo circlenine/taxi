@@ -1,6 +1,6 @@
 // TA卍I NOTE. This factory also runs inside the opaque-origin player.
 // Coordinates refer to the uncropped 188 × 105.75 layout drawings.
-window.TNCinema66=function cinema66(root,source,wear,requestRoad){
+window.TNCinema66=function cinema66(root,source,wear,requestRoad,requestAction){
  'use strict';
  const tracks={"d":[[81,42,21,-0.03],[77,42,22,-0.03],[71.5,41.5,22,-0.07],[81,42,23,0.06],[95,37.5,25,-0.02],[96,29.5,25,-0.05],[94,21,24,-0.04],[97,23.5,24,0.02],[97,22,24,-0.06],[92,20.5,22,-0.09],[97.5,24,23,-0.02],[103,26,23,-0.03],[102,28.5,24,-0.07],[100,28.5,26,-0.12],[111,25.5,32,-0.08],[113,29,51,-0.11]],"s":[null,[65,75,29,0.1],[109,59.5,26,0.08],[112.5,41,27,0.18],[118,29.5,29,0.11],[119.5,24,28,0.11],[123,25.5,28,0.14],[108.5,30.5,29,0.05],[107.5,28.5,29,0.03],[93,21.5,34,0.05],[94.5,19,37,-0.04],[103,27.5,33,-0.12],[90,37.5,36,-0.1],[79,38,37,-0.1],[78,39,38,-0.06],[80.5,35,39,-0.04]],"k":[[98,43.5,40,0.02],[98,39,41,0.06],[98,34,41,0.05],[97,30.5,41,0.04],[97,30.5,41,0.04],[99,29,40,0.08],[109.5,32.5,38,0.1],[113,25.5,33,-0.05],[86,34,39,-0.07],[92,41.5,38,0.18],[103,40.5,38,0.04],[126,48,38,0.31],[110,40.5,38,0.1],[100,38.5,38,0.13],[95,32.5,39,0.06],[94.5,33,39,0.07]],"a":[[107,28.5,17,-0.02],[110,28.5,27,-0.07],[114,25,33,-0.02],[120,42,35,0.03],[127,43,41,0.05],[128,60.5,41,0.02],[122,72,41,0.03],[110,76,41,-0.01],[121,45,41,0.03],[119,33.5,38,0.01],[112,25,37,-0.02],[103,24.5,38,-0.13],[102,23.5,39,-0.15],[106,25.5,38,-0.11],[109,24,39,-0.11],[107,23,37,-0.12]],"j":[[107.5,25,19,0.1],[115,25.5,20,0.08],[118,24,21,0.12],[119,27,19,0.09],[115.5,19,17,0.18],[104.5,23.5,20,0.3],[104,21,25,0.28],[105,17.5,26,0.35],[105.5,20,24,0.31],[98,20.5,23,0.3],[101,23,24,0.31],[99,29,24,0.29],[96,25.5,26,0.19],[96,25,30,0.08],[90,26,37,0.18],[89,28.5,46,0.16]],"p":[[91,37,41,-0.04],[91,37.5,41,-0.03],[94,41,40,-0.06],[107,50,40,-0.06],[111,43.5,42,-0.08],[106,35,40,-0.09],[104,30.5,41,-0.05],[105,29,40,-0.08],[106,28,41,-0.07],[104,27,40,-0.07],[100,25,40,-0.02],[98,27,41,-0.03],[97,30,42,-0.07],[102.5,34,41,-0.09],[114,41,41,-0.1],[113.5,43,41,-0.1]],"d2":[[82.5,40,35,-0.18],[69,43.5,34,-0.3],[130,49,33,0.32],[130,45,26,0.4],[90,37.5,34,-0.12],[101.5,37,41,0.14],[101,37,43,0.03],[138,31,32,0.04],[98,20.5,16,0.07],[87.5,21.5,19,-0.08],[64.5,18.5,20,-0.33],[60.5,16,20,-0.28],[57.5,29,21,-0.32],[73,26,20,-0.26],[71.5,17.5,20,-0.23],[80,28.5,27,-0.27]],"s2":[[104,36.5,37,0.07],[109.5,39,36,0.02],[116.5,41.5,36,0.1],[116,39,36,0.13],[112,35.5,36,0.06],[104,32,36,-0.05],[96.5,35.5,36,-0.09],[97.5,41.5,37,-0.02],[98,20,13,0.25],[100.5,23.5,17,-0.04],[100.5,20.5,16,-0.12],[75,27.5,20,-0.18],[59.5,21.5,14,0.06],[51.5,16,14,-0.07],[87,23,17,-0.32],[82,21.5,19,-0.15]],"k2":[[110,42.5,37,0.02],[114,44.5,38,-0.03],[115,44,38,0.01],[115.5,41.5,37,0.03],[114.5,36,38,0.04],[114,35,38,0.01],[115,31.5,39,0.04],[112.5,28,39,0.03],[76,28,16,0.06],[75,27,15,-0.05],[71,25.5,18,-0.03],[69,26,20,0.01],[65,29,25,0.11],[64.5,28.5,25,0.06],[69,29,28,0.07],[67.5,29,28,0.06]],"a2":[[97,37.5,44,-0.24],[95.5,36.5,44,-0.28],[95.5,37.5,45,-0.32],[103,31.5,45,-0.27],[106,29.5,46,-0.28],[103,32,44,-0.26],[96,32,45,-0.27],[105.5,26.5,44,-0.12],[86,19,16,-0.09],[82.5,27.5,19,-0.03],[107.5,31,18,-0.02],[96.5,46,22,0.02],[98,25,21,-0.15],[89,37,30,-0.13],[81,35,29,-0.09],[70,52,30,-0.17]],"j2":[[83,34.5,32,0.08],[90,35,30,0.09],[102.5,34,31,0.15],[102,34.5,31,0.22],[98,34,32,0.09],[108,32,28,0.15],[113.5,31,27,0.12],[114,31,26,0.11],[104.5,22,22,0.08],[106,24.5,22,0.11],[106,22.5,22,0.02],[99,24.5,22,0.13],[98.5,23.5,21,0.14],null,null,null],"p2":[[102.5,33,40,-0.05],[117.5,32,38,-0.08],null,[119,27,36,-0.02],[102,29,39,-0.09],[95.5,46,37,-0.23],[87.5,47.5,37,-0.22],null,[105.5,29.5,13,-0.01],[73,30,16,-0.04],[87,26,21,-0.08],[76.5,30,19,-0.32],[75,23.5,21,-0.29],[77.5,24.5,22,-0.3],[76.5,27,22,-0.25],[86.5,28.5,26,-0.22]],"k2double":[null,null,null,null,null,null,null,null,null,[145,27.5,18,-0.09],[117,24.5,18,-0.08],[122,26.5,20,-0.08],[125,27,29,-0.17],[120.5,28.5,29,-0.24],[111.5,31,28,-0.1],null]};
  const shots=['d','s','k','a','j','p','d2','s2','k2','a2','j2','p2','red','gate','dawn'];
@@ -21,6 +21,9 @@ root.TNSolo66=function(c,m,h,actor,age,action=false){
  }finally{c.restore()}
 };
 function render(c,raw){`)
+     .replace('if(!b.cross)preload(b.clash);','const clash67=root.TNCut66?.duel(c,1200,h,b,true);if(!clash67&&!b.cross)preload(b.clash);')
+     .replace('if(b.cross){','if(clash67){}else if(b.cross){')
+     .replace('if(b.intro||!root.Combat23?.draw(c,id,b.q,h,m.low))','if(!root.TNCut66?.duel(c,1200,h,b,false)&&(b.intro||!root.Combat23?.draw(c,id,b.q,h,m.low)))')
      .replace("P.pon(c,1200,h,m.t,{ep:76},m);","if(!root.TNSolo66(c,m,h,'p',b.t,true))$&")
      .replace("P.pon(c,1200,h,m.t,{ep:won?80:lost?76:74},m);","if(!root.TNSolo66(c,m,h,'p',elapsed,true))$&")
      .replace("root.TNSix.portrait(root,c,1200,h,m.t,beat===2?", "if(!root.TNSolo66(c,m,h,'p',b.t,true))$&")
@@ -139,12 +142,12 @@ function render(c,raw){`)
    if(url.startsWith('blob:'))URL.revokeObjectURL(url)
  }
  function pause(p){if(p&&!p.v.paused)p.v.pause()}
- function stop(){pause(actors);pause(road)}
+ function stop(){pause(actors);pause(road);stopAction()}
  function clear(){
    for(const im of images.values())if(im.src)URL.revokeObjectURL(im.src);
    images.clear();release(actors);actors=pack=null
  }
- function destroy(){alive=false;clearTimeout(hold);clear();release(road);road=null}
+ function destroy(){alive=false;clearTimeout(hold);clear();clearAction();release(road);road=null}
  function plate(key){
    if(!pack?.plates?.[key]||!root.Image)return null;
    if(!images.has(key)){
@@ -162,7 +165,7 @@ function render(c,raw){`)
    plate('red')
  }
  function supply(clip){if(clip&&alive&&!road)road=make(clip)}
- function read(item,time,lo,hi){
+ function read(item,time,lo,hi,actionFilm=false){
    if(!item)return null;
    const {v}=item,now=performance.now();
    if(v.error)return null;
@@ -174,16 +177,19 @@ function render(c,raw){`)
      const done=()=>{item.pending=false;if(!alive)pause(item)};
      try{Promise.resolve(v.play()).then(done,done)}catch{done()}
    }
-   const tick=item.frame>=0?item.frame:v.currentTime;
+   // Only the private wardrobe track requires exact presented frames.
+   // WebKit can briefly report the next keyframe after a seek.
+   const tick=!actionFilm&&item.frame>=0?item.frame:v.currentTime;
    if(tick!==item.last){item.last=tick;item.lastChange=now}
    if(v.seeking||v.readyState<2||!v.videoWidth||tick<lo-.002||tick>=hi||
-     Math.abs(tick-time)>.13||now-item.lastChange>145)return null;
+     Math.abs(tick-time)>(actionFilm ? .15:.13)||now-item.lastChange>145)return null;
    return {v,tick}
  }
  function travel(c,w,h,n,u){
    const start=n*3;
    const view=read(road,start+u%3,start,start+3);
    if(!view)return false;
+   scene='road';pause(actors);
    const v=view.v,f=Math.max(w/v.videoWidth,h/v.videoHeight);
    try{c.drawImage(v,(w-v.videoWidth*f)/2,(h-v.videoHeight*f)/2,v.videoWidth*f,v.videoHeight*f)}catch{return false}
    return true
@@ -239,6 +245,245 @@ function render(c,raw){`)
  ];
  const inserts={U:['red',0],u:['red',1],D:['k2',1],K:['k2',1],
    G:['gate',0],g:['gate',1],L:['dawn',0],l:['dawn',1],F:['red',.45]};
+ // No likenesses on the public reels. Times refer to the film clock in
+ // seconds, independent of the draw, reel stops, and current frame rate.
+ const scenes='breach parry umbrella grab double door key flare cab radio guard sun shadow lunge strike shelter'.split(' ');
+ const fight=['claw','dive','clash','riposte','shatter'];
+ const keys=[...scenes,...fight];
+ const media={},buffers={},tries={},stills=new Map();
+ let scene='',retryTime=0;
+ const duration=id=>fight.includes(id)?3:2;
+ function clearAction(){
+   for(const p of Object.values(media))release(p);
+   for(const im of stills.values())URL.revokeObjectURL(im.src);
+   stills.clear()
+ }
+ // All 21 takes are on the two MP4s. Under sustained decoder failure
+ // use the closest reaction shot when there is no same-take exposure bank.
+ const coverCut={parry:'guard',umbrella:'clash',shadow:'double',shelter:'cab',
+   strike:'riposte',shatter:'flare',sun:'door'};
+ const requests=new Map();
+ function receive(name,clip){
+   if(!clip||!alive||buffers[name])return;
+   if(name==='bridge'||name==='encounter')buffers[name]=clip;
+   else if(keys.includes(name)){
+     buffers[name]=clip;
+     strip(name)
+   }
+ }
+ function request(name){
+   name=coverCut[name]||name;
+   if(buffers[name]||!alive)return;
+   const now=performance.now();
+   if(now<(requests.get(name)||0))return;
+   requests.set(name,now+30000);
+   if(requestAction)requestAction(name);
+   else root.TNSlotData?.action67?.(name)?.then(clip=>receive(name,clip)).catch(()=>{})
+ }
+ function prime(){
+   const now=performance.now();
+   if(!alive||now<retryTime)return;
+   retryTime=now+30000;
+   // Fetch the first shots before the two movie files and only
+   // prefetch the following exposures for the actual route chosen.
+   for(const id of ['umbrella','double','cab','radio','breach','guard','encounter','bridge'])request(id)
+ }
+ function strip(id){
+   id=coverCut[id]||id;
+   if(!root.Image||!keys.includes(id))return null;
+   if(!buffers[id]){request(id);return null}
+   let im=stills.get(id);
+   if(!im){
+     if(stills.size>=8){
+       const first=stills.keys().next().value;
+       URL.revokeObjectURL(stills.get(first).src);stills.delete(first)
+     }
+     im=new root.Image();im.decoding='async';
+     im.src=URL.createObjectURL(buffers[id]);
+     im.decode?.().catch(()=>{})
+   }else stills.delete(id);
+   stills.set(id,im);
+   return im.naturalWidth>0&&im.naturalHeight>0?im:null
+ }
+ // The on-demand presentation carries a mixed stereo score. It is not
+ // needed for game playback. WebKit can fail a seek on its interleaved
+ // audio track. The pinned fast-start file contains a second (audio)
+ // trak box at 3744. Leave the byte offsets intact for the picture samples.
+ function bridgePicture(){
+   const full=buffers.bridge;
+   if(full.size!==3441057)return full;
+   return new Blob([full.slice(0,3748),'free',full.slice(3752)],{type:'video/mp4'})
+ }
+ function stopAction(){pause(media.bridge);pause(media.encounter)}
+ function action(c,w,h,id,age,sound,rate=1){
+   const span=duration(id),cg=span===3,name=cg?'bridge':'encounter';
+   const n=(cg?fight:scenes).indexOf(id);
+   if(n<0||age<0||!Number.isFinite(age))return false;
+   const u=Math.min(span-.043,age),base=span*n;
+   if(media[name]?.v.error&&(tries[name]||0)<2){
+     tries[name]=(tries[name]||0)+1;release(media[name]);media[name]=null
+   }
+   if(!media[name]&&buffers[name]){
+     media[name]=make(cg?bridgePicture():buffers[name])
+   }
+   const v=media[name]?.v;
+   if(v&&v.playbackRate!==rate)try{v.playbackRate=rate}catch{}
+   // Let contiguous shots play through the cut. Forcing a seek to
+   // every scene boundary causes gaps on mobile hardware decoders.
+   const im=strip(id),frame=read(media[name],base+u,0,cg?15:32,true);
+   if(!frame&&!im)return false;
+   const src=frame?.v||im;
+   const alt=coverCut[id]||id,altSpan=duration(alt);
+   const sw=frame?src.videoWidth:src.naturalWidth/4,sh=frame?src.videoHeight:src.naturalHeight/(altSpan*2);
+   const tile=frame?0:Math.floor(u*altSpan/span*8);
+   const k=Math.max(w/sw,h/sh),cw=w/k,ch=h/k;
+   try{
+     c.drawImage(src,tile%4*sw+(sw-cw)/2,Math.floor(tile/4)*sh+(sh-ch)*.39,cw,ch,0,0,w,h)
+   }catch{return false}
+   pause(actors);pause(road);pause(cg?media.encounter:media.bridge);
+   scene=id;
+   (sound||root.TNImpact67)?.(id,u);
+   return true
+ }
+ function battle(c,w,h,u,sound){
+   if(!alive||u<0||u>=15)return false;
+   prime();clearTimeout(hold);hold=setTimeout(stop,380);
+   const index=Math.floor(u/3);
+   if(index<4)strip(fight[index+1]);
+   return action(c,w,h,fight[index],u%3,sound)
+ }
+ // Individual exhibitions and glass confrontations use the same
+ // camera negatives. Keep the old voices, payoff, impact and stop HUD.
+ function duel(c,w,h,b,contact){
+   if(!alive||!b||b.key24)return false;
+   prime();clearTimeout(hold);hold=setTimeout(stop,380);
+   const hero='dskajp'.includes(b.id)?b.id:b.opponent;
+   const reply=({d:'parry',s:'umbrella',k:'strike',a:'guard',j:'dive',p:'grab'})[hero];
+   const attack=({f:'lunge',w:'claw',i:'breach'})[b.id]||reply||'parry';
+   const finish=({d:'clash',s:'strike',k:'riposte',a:'parry',j:'guard',p:'grab'})[hero]||'clash';
+   const age=Math.max(0,b.t||0);
+   if(b.intro){
+     strip(attack);strip(finish);
+     return action(c,w,h,'claw',.49+age)
+   }
+   let id=contact?finish:attack;
+   strip(finish);
+   if(!contact&&reply&&hero===b.id&&pack){
+     strip(id);
+     if(age<.68)return cut(c,w,h,hero,age);
+   }
+   const span=duration(id),lead=contact?0:reply&&hero===b.id&&pack?.clip ? .68:0;
+   const u=age-lead+Math.max(0,span+lead-(b.duration||span))*.47;
+   if(u>=span+.05)return sequence(c,w,h,['clash','parry','guard'],u-span);
+   return action(c,w,h,id,Math.max(0,u))
+ }
+ // Each encounter has a foreground action and a reaction. The fork
+ // changes what is shown, not only the text underneath the film.
+ const previewCuts=[
+   'cab shadow lunge radio radio shelter umbrella parry grab sun cab shadow',
+   'radio breach radio lunge claw dive clash riposte shatter sun radio strike',
+   'double breach guard radio double radio shadow strike key door shelter cab'
+ ].map(s=>s.split(' '));
+ const forkCuts=[
+   'shelter umbrella lunge grab shadow sun shelter radio',
+   'radio lunge breach strike flare sun radio shelter',
+   'radio shadow key door breach guard flare double'
+ ].map(s=>s.split(' '));
+ // Each row follows one night's six exchanges, three cues per exchange.
+ // A dash keeps the performer's full take and any registered accessories.
+ const story=[
+   'shelter umbrella - shadow - breach - - shadow double - - radio - - - - cab',
+   '- double - - - lunge - claw breach parry grab umbrella - key - - radio -',
+   'shelter key - - - radio - key - door guard - cab - shadow - - -',
+   'shelter - claw umbrella - - - shadow dive strike clash flare sun - - - - -'
+ ].map(s=>s.split(' '));
+ const extra=['parry','guard','strike','riposte','umbrella','clash'];
+ const trailer=['umbrella','breach','parry','claw','dive','clash','riposte','grab','key','door','guard','strike','flare','sun'];
+ function sequence(c,w,h,list,t,sound){
+   const span=list.reduce((a,id)=>a+duration(id),0);
+   let u=t%span;
+   for(const id of list){
+     if(u<duration(id)){
+       strip(list[(list.indexOf(id)+1)%list.length]);
+       return action(c,w,h,id,u,sound)
+     }
+     u-=duration(id)
+   }
+   return false
+ }
+ function direct(c,w,h,q){
+   const {caseIndex:i=0,part=0,turn=0,hold:lead=0,impact}=q;
+   const u=Math.max(0,q.age||0),t=Math.max(0,q.t||0);
+   if(q.all){
+     // Keep the six real takes for the opening roll call. A long
+     // background download should turn into a trailer, not six loops.
+     if(pack&&u<2.35)return false;
+     return sequence(c,w,h,trailer,pack?u-2.35:u,impact)
+   }
+   if(q.choice)return false;
+   if(!q.preview&&q.result&&pack)return false;
+   const hint=extra[(i*3+turn+part)%extra.length];
+   strip(hint);
+   if(q.hot&&(!q.preview||u>=2.5)){
+     const id=hint;
+     return lead<1.7?action(c,w,h,id,Math.max(0,lead)+duration(id)/2-.58,impact)
+       :sequence(c,w,h,trailer,lead-1.7,impact)
+   }
+   if(q.solo){
+     if(pack&&u<2)return false;
+     const ix=Math.max(0,'dskajp'.indexOf(q.actor));
+     const list=turn?[extra[ix],fight[ix%5],'grab','guard']:['radio','shadow',extra[ix],'breach'];
+     return sequence(c,w,h,list,pack?u-2:u,impact)
+   }
+   if(q.preview){
+     if(q.ordinary)return sequence(c,w,h,trailer,t,impact);
+     const j=(q.chapter??(i*12+part*6+turn))%12;
+     const row=q.route===1&&j>=4?forkCuts[i]:previewCuts[i];
+     const offset=row===forkCuts[i]?4:0;
+     const id=row?.[j-offset];
+     if(!id)return false;
+     const span=duration(id);
+     strip(row[j-offset+1]||previewCuts[(i+1)%3][0]);
+     if(j===3)strip(forkCuts[i][0]);
+     const follow=extra[(j+2*i)%extra.length];
+     strip(follow);
+     // Most lines last 2.56 seconds. Hold the reply on the actor
+     // only where we have the authenticated take.
+     if(pack&&u<.62&&span===2){strip(id);return false}
+     const rate=!pack&&span===2 ? .76:1;
+     const age=(u-(pack&&span===2 ? .62:0))*rate;
+     if(age<span)return action(c,w,h,id,age,impact,rate);
+     if(pack&&age<span+1.6)return false;
+     return sequence(c,w,h,[follow,'radio','umbrella','guard'],u-span/rate,impact)
+   }
+   const idx=turn*3+part;
+   const next=story[i]?.[idx+1];
+   if(next&&next!=='-')strip(next);
+   let id=story[i]?.[idx];
+   if(i===0&&turn===2&&part===2&&q.route===1)id='double';
+   if(i===1&&turn===2&&part===1&&q.route===1)id='radio';
+   if(i===3&&turn===2&&part===1&&q.route===1)id='umbrella';
+   if(!id||id==='-'){
+     if(pack)return false;
+     id=['radio','shelter','shadow','key','cab','double'][(idx+i)%6]
+   }
+   const start=pack ? .64:0;
+   if(u<start){
+     strip(id);
+     // Cue the upcoming angle under the speaker's reaction.
+     const name=duration(id)===3?'bridge':'encounter';
+     if(!media[name]&&buffers[name])media[name]=make(name==='bridge'?bridgePicture():buffers[name]);
+     const v=media[name]?.v;
+     const at=duration(id)*(name==='bridge'?fight:scenes).indexOf(id);
+     if(v&&v.readyState>=1&&v.paused&&!v.seeking&&Math.abs(v.currentTime-at)>.06){
+       try{v.currentTime=at}catch{}
+     }
+     return false
+   }
+   if(u-start<duration(id))return action(c,w,h,id,u-start,impact);
+   if(pack)return false;
+   return sequence(c,w,h,trailer,u-start-duration(id),impact)
+ }
  function play(c,w,h,q){
    if(!alive||!doc?.body)return false;
    const {actor,caseIndex:i=0,turn=0,part=0,solo=false,hot=false,all=false,choice=false}=q;
@@ -253,33 +498,43 @@ function render(c,raw){`)
    if(road?.v.error&&roadRetries++===0){
      release(road);road=null;asked=-Infinity
    }
+   prime();
    if(!actors&&pack)actors=make(pack.clip);
-   if(!road&&performance.now()-asked>30000){
+   if(pack&&!road&&performance.now()-asked>30000){
      asked=performance.now();
      if(requestRoad)requestRoad();else supply('film/nightshift66.mp4')
    }
    if(!choice){
      clearTimeout(hold);hold=setTimeout(stop,380)
    }
-   if(!pack){
-     if(requestRoad&&!road)return false;
-     return travel(c,w,h,Math.floor(t/3)%8,t)
-   }
-   if(all&&group(c,w,h,u)){pause(actors);return true}
+   if(direct(c,w,h,q))return true;
+   // An unavailable decoder must not take over the whole show. The
+   // host's local sequence runs while the signed media are coming in.
+   scene='';
+   if(!pack)return false;
+   stopAction();
+   if(!choice)scene=all?'cast':actor;
+   if(all&&group(c,w,h,u)){pause(actors);pause(road);return true}
    if(choice)return cut(c,w,h,actor+'2',u%1,true);
    const drive=i===0?0:i===1?[1,2,3,4,5,6][turn%6]:i===2?1:turn<3?6:7;
-   let key=actor||'red',at=u%2;
+   let key=actor||'red',at=u%2,driving=false;
    const pace=Math.min(1.22,Math.max(.84,(q.length||2)/2));
    const tick=Math.min(1.99,u/pace);
+   if(q.preview&&!all&&!hot&&!solo&&u>=2.62){
+     return cut(c,w,h,actor,(u-2.62)%2)
+   }
    if(hot||all||(!solo&&u>=(q.length||2.67))){
      const passed=hot?q.hold||0:all?u:u-(q.length||2.67);
-     if(travel(c,w,h,hot?6:drive,passed))return true;
+     // The payoff stays with the speaker, even when the last stop lasts longer.
+     if(!q.result&&!hot&&!all&&passed>.45){
+       driving=true;if(travel(c,w,h,drive,passed))return true
+     }
      key=actor+'2';at=passed%1
    }else if(solo||q.preview){
      const radio=solo?!turn:(turn+part)%2===0;
      if(radio&&actor&&at<1)key=actor+'2';
      else if(radio&&actor)at-=1;
-     if(u>=2&&!solo&&travel(c,w,h,Math.floor(t/3)%8,t))return true
+     if(u>=2&&!solo){key=actor;at=u%2}
    }else{
      const code=edit[i]?.[turn]?.[part]||'-';
      const insert=inserts[code];
@@ -292,14 +547,20 @@ function render(c,raw){`)
      }else if(/^\d$/.test(code)){
        // The middle of the rendered shot contains the action, not the
        // first second of a static lead-in.
-       if(travel(c,w,h,+code,1.04+tick-1))return true;
+       driving=true;if(travel(c,w,h,+code,1.04+tick-1))return true;
        key=actor;at=tick-1
      }
    }
+   if(!driving)pause(road);
    if(cut(c,w,h,key,at))return true;
    if(cut(c,w,h,actor+'2',u%1,true))return true;
    return travel(c,w,h,drive,u)
  }
  attach(source);
- return {get art(){return !!pack},play,supply,attach,stop,destroy,patch,title,group}
+ return {get art(){return !!pack},get scene(){return scene},get bridge(){return buffers.bridge},
+   span(i,turn,part){
+     const id=story[i]?.[turn*3+part];
+     return id&&id!=='-'?duration(id)+.64:0
+   },
+   play,battle,duel,supply,receive,attach,stop,destroy,patch,title,group}
 };

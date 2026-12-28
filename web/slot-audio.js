@@ -1,6 +1,91 @@
 // Adapt each verified player in its isolated frame. The opening and the
 // full cabinet share one master switch. Channel levels remain player-owned.
 window.TNSlotAudio=function slotAudio(source,name){
+ // This factory travels inside the sandbox adapter. Each screen owns its
+ // cue cursor. No extra context, timers, permissions or output connections.
+ function impact67(emit){
+   // [film time, material, peak, pitch, pan]. Short air pulls anticipate
+   // contact. Metal, recoil and falling fragments decay on separate beats.
+   const cuts={
+     breach:[[.73,'air',.12,.86,-.2],[1.05,'hit',.24,.93],[1.14,'glass',.07,.9,.2]],
+     parry:[[.78,'air',.13,1.15,.3],[1.05,'steel',.16,1.08,-.15],[1.1,'hit',.13,1.24]],
+     umbrella:[[.86,'air',.12,1.38],[1.05,'hit',.1,1.75]],
+     grab:[[.74,'air',.085,.94],[1.05,'hit',.17,1.13]],
+     double:[[.87,'air',.095,.73,-.27],[1.12,'air',.075,.93,.27]],
+     door:[[.76,'steel',.045,.63],[1.05,'hit',.2,.78],[1.28,'hit',.055,1.41]],
+     key:[[1.05,'steel',.073,1.44],[1.19,'hit',.066,1.9]],
+     flare:[[.63,'air',.13,.71],[1.05,'hit',.17,.84],[1.1,'air',.14,.61]],
+     guard:[[.78,'air',.12,1.12],[1.05,'hit',.19,.92],[1.07,'steel',.095,.72]],
+     shadow:[[.52,'air',.085,.85,-.2],[1.13,'air',.08,1.25,.22]],
+     lunge:[[.75,'air',.11,.91,-.21],[1.45,'hit',.16,.91,.24]],
+     strike:[[.43,'air',.085,1.13],[.97,'steel',.145,1.2],[1.16,'glass',.12,.72]],
+     claw:[[.49,'air',.085,1.12,-.27],[1.31,'air',.17,1.07,.22],[1.6,'hit',.25,1.1],[1.65,'steel',.1,.87,-.14]],
+     dive:[[.76,'air',.105,.61],[1.2,'air',.145,.74],[1.6,'hit',.28,.78],[1.7,'air',.115,.52]],
+     clash:[[.33,'steel',.086,1.14,-.24],[.62,'air',.14,1.12],[.917,'hit',.24,.87],[.917,'steel',.18,.91,.19],[1.21,'glass',.055,1.01]],
+     riposte:[[.71,'steel',.12,.73,.17],[1.32,'air',.17,1.21,-.23],[2.042,'hit',.265,1.04],[2.08,'steel',.108,1.26,.15]],
+     shatter:[[.67,'air',.13,.69],[1.167,'hit',.25,.87],[1.18,'glass',.17,1,-.15],[1.86,'glass',.085,.77,.23]]
+   };
+   // Four small mono samples, made lazily and shared across all shots.
+   // Fixed noise seed keeps repeated renders independent of the slot RNG.
+   const bank=new Map();
+   function sample(ac,key){
+     if(bank.has(key))return bank.get(key);
+     const rate=16000,seconds={air:.44,hit:.31,steel:.5,glass:.55}[key];
+     const buf=ac.createBuffer(1,Math.round(rate*seconds),rate),out=buf.getChannelData(0);
+     const {exp,sin,imul,min,max,abs}=Math,tau=Math.PI*2,end=out.length-1;
+     let seed=67,lo=0,hi=0,peak=.001;
+     for(let i=0;i<out.length;i++){
+       const t=i/rate,x=i/end;
+       seed=(imul(1664525,seed)+1013904223)>>>0;
+       const noise=seed/2147483648-1;
+       lo+=.084*(noise-lo);hi+=(.19+.56*x)*(noise-hi);
+       let v=0;
+       if(key==='air'){
+         v=(hi-lo)*x*x*x*x*(1-x)*(1-x)
+       }else if(key==='hit'){
+         const phase=tau*(76*t+2.5*(1-exp(-49*t)));
+         v=(sin(phase)+.42*sin(phase*2.11)+lo)*exp(-19*t)+noise*exp(-105*t)
+       }else if(key==='steel'){
+         v=(sin(947*tau*t)+.74*sin(1526*tau*t)+.46*sin(2918*tau*t))*exp(-9*t)+noise*exp(-93*t)
+       }else{
+         // Uneven, increasingly quiet impacts of individual pieces.
+         v=hi*exp(-19*t);
+         for(let n=1;n<=8;n++){
+           const d=t-.007*n*n;
+           if(d<0)break;
+           if(d<.085)v+=sin((1520+n%3*670+n*91)*tau*d)*exp(-63*d)/(1+n*.35)
+         }
+       }
+       out[i]=v*min(1,i/17,(end-i)/215);peak=max(peak,abs(out[i]))
+     }
+     for(let i=0;i<out.length;i++)out[i]/=peak;
+     bank.set(key,buf);return buf
+   }
+   let shot,last=-1,next=0;
+   return (id,u,ac,bus,enabled)=>{
+     if(!Number.isFinite(u)||u<0)return;
+     const cues=cuts[id];
+     if(!Array.isArray(cues))return;
+     if(shot!==id||u<last-.25){shot=id;next=0}
+     last=u;
+     while(next<cues.length&&cues[next][0]<=u){
+       const [at,key,level,rate,pan=0]=cues[next++];
+       // Consume muted or missed frames, so a seek or unlock never plays
+       // a burst of earlier impacts. No cues scheduled beyond this frame.
+       if(!enabled||!bus||ac?.state!=='running'||u-at>.115)continue;
+       try{
+         const buf=sample(ac,key);
+         if(emit){emit(buf,level,rate,false,false,0,0,pan);continue}
+         const node=ac.createBufferSource(),gain=ac.createGain();
+         node.buffer=buf;node.playbackRate.value=rate;gain.gain.value=level*.62;
+         node.connect(gain);gain.connect(bus);
+         node.onended=()=>{node.disconnect();gain.disconnect()};
+         node.start()
+       }catch{/* An audio interruption must never stop the film. */}
+     }
+   }
+ }
+ if(!arguments.length)return impact67;
  switch(name){
  case 'game.js':
    return source
@@ -61,6 +146,9 @@ function unlock27(e){`)
        "if(wantsSound&&alive()&&!garage?.page){if(muted||!audio.running())listen27();else track.resume()}");
  case 'audio.js':
    return source
+     .replace('root.TNSound={bind35,',`const impact67=(${impact67.toString()})((...args)=>sound(...args));
+ root.TNImpact67=(id,u)=>impact67(id,u,ac,foley,open&&!menu&&!document.hidden&&!shock()&&masterLevel&&levels.fx);
+ root.TNSound={bind35,`)
      // A live context can still have no output. Sample the post-fader
      // signal and, for an iOS media route, require its playback clock too.
      .replace('function running(){',`let meter59,heardAt59=0,checked59=-1,mediaClock59=-1,mediaMoved59=false;
@@ -123,3 +211,4 @@ function unlock27(e){`)
  default:return source;
  }
 };
+window.TNImpact67Factory=window.TNSlotAudio();

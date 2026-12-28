@@ -208,8 +208,46 @@
    if(blob){await indexed(cache,'write',blob);return}
    return (await sheets(await indexed(cache,'read')))||sheets(await indexed(key+'/sheets45','read'))
  }
- // This function runs entirely inside the sandbox. All file references resolve
- // to frame-owned Blob URLs which the browser releases on frame removal.
+ // The two cabinets consume the same, verified, face-free reels. Share the
+ // requests across the switch into the sandbox without exposing its URL.
+ const actionFiles={
+   breach:['action67/breach.webp',137444,'0560385055463bf877cef63d01c0d5ca9c7be8002d1c8518b07708745dc65217'],
+   grab:['action67/grab.webp',125862,'d7fc845721c173bef577be99015d9e4ecc0e7c12b841eff8820dff48abf86c45'],
+   double:['action67/double.webp',111758,'33f9173b7666800abcae6fd8f0336ec5be7f3cf74f5294c7b8f584e6155fbc5c'],
+   door:['action67/door.webp',125890,'f414fc52bdb4fe69ce53602bd7650d72b1a4b3b3884dd5bbb0d53c6f3b7100d8'],
+   key:['action67/key.webp',91364,'d925a797a237551014833e2d9df16a888322dd4a673ceeaf669faabbfb5f0d35'],
+   flare:['action67/flare.webp',174538,'85b7b2d1c26d1b1d984ce64c220441812560ed83a3476c266af1721bb530416f'],
+   cab:['action67/cab.webp',99102,'06f93e1af74dda604ff8bd131770b56869367f5bf000ad12ee09dae3e71de47e'],
+   radio:['action67/radio.webp',120138,'89e247f87ca85c3470b019125f65b8d20c999a47b977b43fee67575ae260e813'],
+   guard:['action67/guard.webp',156218,'68a7a29a9c9a543fdafa1bffb8975bdb155f93ca2feb483121c342c5b2956e9d'],
+   lunge:['action67/lunge.webp',123344,'2c11338a26bf536edaad88da3c4b8928d8d9d5ef4128c1ab45d91f0930ff624d'],
+   claw:['action67/claw.webp',123100,'8949ad6eea5f6a0ff71d0e8c9495cfb8ecd52d421aa90631b1af9d249d30bb52'],
+   dive:['action67/dive.webp',104174,'9b31f8d3b77ada306c2234554982f16a5f51a2c46bdcc0603a259449fbf57c0c'],
+   clash:['action67/clash.webp',133590,'e031152d7038909c7d726d9ebaf8481a2c58fd3a14a4e4637969058f48aeddd7'],
+   riposte:['action67/riposte.webp',147896,'54985a328583487c58296c679a4beb1ec1f5b3511a5420a5a23b51e69e5553ae'],
+   encounter:['encounter67.mp4',4470578,'4fba71ab3db268fbb015d4a3bfb45c6e3c47b58c9c6d12f9f3e2bbb9c0539ee6'],
+   bridge:['battle67.mp4',3441057,'bc886512e70af995bb3409941433caf78705ce47c0ee2badee69520dcd00ef7c']
+ };
+ const pending67=new Map();
+ function action67(name){
+   if(!Object.hasOwn(actionFiles,name))return Promise.resolve(null);
+   if(pending67.has(name))return pending67.get(name);
+   const [file,size,digest]=actionFiles[name];
+   const job=(async()=>{
+     const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),22000);
+     try{
+       const r=await fetch('film/'+file,{signal:controller.signal,credentials:'omit',redirect:'error'});
+       if(!r.ok||Number(r.headers.get('content-length'))>size)return null;
+       const data=await r.blob();
+       if(data.size!==size||hex(await crypto.subtle.digest('SHA-256',await data.arrayBuffer()))!==digest)return null;
+       return data.slice(0,size,file.endsWith('.webp')?'image/webp':'video/mp4')
+     }catch{return null}finally{clearTimeout(timer)}
+   })();
+   pending67.set(name,job);
+   job.then(clip=>{if(!clip)pending67.delete(name)});
+   return job
+ }
+ // The sandbox only projects blobs verified by the parent above.
  function player(art,guide,foil,layout,regulars,fitKaito,ponAccess,ensemble,sound,legacy59,controls,flight,jackpot,wardrobe,cinema){
    'use strict';
    // fitStage already measures the drums on resize. Match their bitmap to
@@ -301,6 +339,7 @@
          const pressed=id=>byId(id).getAttribute('aria-pressed')==='true';
          const parentAction=action=>()=>send({kind:'cabinet',action});
          controls({root:byId('game'),play:byId('miniLever'),sound:byId('sound'),installed:true,
+           bridge:()=>window.TNCut66?.bridge,
            menuChange:open=>{window.GameDevice44.menuOpen=open;byId('visual').inert=open},
            items:()=>[
              ['story','本編',click('regular'),pressed('regular')],
@@ -345,7 +384,7 @@
        reconnect=canRetry===true;
        if(foil)window.TNReelFoil=foil;
        window.TNWear=wardrobe?.(window);
-       window.TNCut66=cinema?.(window,portraits45?.movie66,window.TNWear,()=>send({kind:'night66'}));
+       window.TNCut66=cinema?.(window,portraits45?.movie66,window.TNWear,()=>send({kind:'night66'}),name=>send({kind:'action67',name}));
        const head=await blob.slice(0,8).arrayBuffer();
        classic=String.fromCharCode(...new Uint8Array(head,0,4))==='TN40';
        const end=8+new DataView(head).getUint32(4,true);
@@ -554,6 +593,7 @@
          else save?.click()
        }
        if(m.kind==='view'&&started&&[0,1,2,3,4].includes(m.room))byId('modes33').children[m.room]?.click();
+       if(m.kind==='action67')window.TNCut66?.receive(m.name,m.clip);
        if(m.kind==='night66')window.TNCut66?.supply(m.clip);
        if(m.kind==='nitro61')window.Nitro61?.supply(m.clip);
        if(m.kind==='soundSync'&&started){
@@ -668,6 +708,10 @@
        }catch{sessionOnly()}
        send({kind:'boot',blob,values:[...progress],canRetry,...(portraits45?{portraits45}:{})})
      }
+     if(begun&&m.kind==='action67'&&typeof m.name==='string'&&Object.hasOwn(actionFiles,m.name)){
+       const clip=await action67(m.name);
+       if(!closed)send({kind:'action67',name:m.name,clip})
+     }
      if(begun&&m.kind==='night66')driveFilm();
      if(begun&&m.kind==='nitro61')nitro();
      if(begun&&m.kind==='wardrobe66')w.TNWardrobe66?.(w).cache(key,m.assets);
@@ -704,5 +748,5 @@
    frame.srcdoc=frameSource;
    return {send,close(){closed=true;road?.abort();flying?.abort();port.close();for(const id of watchers.keys())clear(id)}}
  }
- w.TNSlotData=Object.freeze({version,reusableSize,deltaSize,reconstruct,storage,verify,verifyLegacy,filmSize,sheets,localCast,start,compact:!!(skin&&w.TNControls)});
+ w.TNSlotData=Object.freeze({action67,version,reusableSize,deltaSize,reconstruct,storage,verify,verifyLegacy,filmSize,sheets,localCast,start,compact:!!(skin&&w.TNControls)});
 })(window);

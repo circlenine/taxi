@@ -15,7 +15,7 @@ const edits=[
 ];
 const approach=[0,1,2,3,4,5,6];
 const rush=[0,1,2,3,4,5,6,7,3,0,1,2,9,6,3,8,4,0,1,2,6,5,3,9];
-function mount(root,foley,key){
+function mount(root,foley,key,impact){
  const flight=w.TNFlight61&&w.TNJackpot61?.(w.TNFlight61());
  const screen=root.querySelector('.np-film'),c=screen.getContext('2d');
  if(!c)return;
@@ -143,7 +143,7 @@ function mount(root,foley,key){
    return true
  }
  const marks=art.TNReels.marks;
- let talk=-1;
+ let talk=-1,route=null,reachAt=null;
  function paint(){
    if(!alive)return;
    art.TNReels.opening?.(root,now);
@@ -170,7 +170,14 @@ function mount(root,foley,key){
      if(jack)bitmap(cuts[0]);
      bitmap(cuts[list[(step+1)%list.length]]);
    }
+   // An award plays the whole bridge fight after surfacing. Neither
+   // the introduction nor the regular action waits for a winning spin.
+   if(prize&&phase==='bonus'&&!preview&&b>=34&&b<49&&moviePlayer?.battle?.(c,W,H,b-34,impact)){
+     if(screen.dataset&&mode!=='bridge')mode=screen.dataset.source='bridge';
+     return
+   }
    if(!prize&&moviePlayer?.play(c,W,H,{
+      impact,chapter:at,route,ordinary:talk<0,hot:reachAt!==null,hold:reachAt===null?0:t-reachAt,
       actor:cast[talk]||'p',all:phase==='lineup',preview:true,caseIndex:Math.floor(at/12),
       turn:at%6,part:Math.floor(at/6)%2,age:t,t:now
    })){
@@ -209,11 +216,13 @@ function mount(root,foley,key){
  function wake(){if(active){active.attempt=-1;start(active)}}
  root.addEventListener?.('pointerdown',wake,{passive:true});
  return {
+   bridge:()=>moviePlayer?.bridge,
    useCast,resumeWear(){art.TNWear?.reload?.()},
    preview(on){preview=on;b=0;if(!on)flight?.stop()},
    elapsed:()=>b,
    refresh(){art.TNReels.legend(root);paint()},
-   frame(chapter,who,status,dt,remaining){
+   frame(chapter,who,status,dt,remaining,choice){
+     route=choice;
      const n=marks.findIndex(m=>m.name===who);
      const change=at!==chapter||phase!==status||talk!==n;
      if((status==='lineup'&&phase!=='lineup')||talk!==n)t=0;
@@ -221,6 +230,8 @@ function mount(root,foley,key){
      if(screen.dataset&&change)screen.dataset.cast=status==='bonus'||status==='finale'?'':status==='lineup'?roster:cast[n]||'';
      if(at!==chapter){at=chapter;t=0}
      if(phase!==status&&status==='bonus')b=remaining===30?0:1.6+(30-remaining)*1.84;
+     if(status!=='reach'&&status!=='hot')reachAt=null;
+     else if(reachAt===null||t<reachAt)reachAt=t;
      phase=status;
      if(!playing&&w.requestAnimationFrame)return;
      if(!w.requestAnimationFrame){step(dt);paint()}
