@@ -1,6 +1,125 @@
 // Serialized into the isolated player after package verification. All coordinates
 // refer to the installed cels. No portraits, replacement frames or save data.
 window.TNFitKaito=function fitKaito(source,name){
+ // This runs inside the verified film. Exposures share the same 424×184
+ // framing in both portrait sets. Mask the *foreground* of each exposure:
+ // the grip, reaching fingers and wheel remain the original moving artwork.
+ function seated(c,id,q,w,h,face,time=q*2.2,talking=false){
+   if(!films[id]||!(w>0&&h>0))return;
+   const i=Math.round(Math.max(0,Math.min(1,q))*7),turn=id==='71',day=id==='72';
+   const art=root.Cast39,A=root.Avatar33;
+   const look=(face===undefined&&root.Movie33?.find('k'))||root.Closet33.look({},'k');
+   const photo=face===undefined?root.KaitoPhoto?.face?.():face;
+   const wardrobe=!!(look.coat||look.colors?.coat!==root.Closet33.look({},'k').colors.coat);
+   // Upper edge of each glove, in front of the coat. The hand lifts clear
+   // of the rim on the dawn take. The steering arc moves with the camera.
+   const left=turn?[144,134,117,81,88,128,144,161][i]:
+     day?143:[78,110,138,149,145,144,144,144][i];
+   const right=turn?[286,280,268,255,264,286,310,360][i]:
+     day?[290,291,325,327,327,327,327,327][i]:[346,346,319,274,277,282,282,282][i];
+   const arc=turn?[165,163,158,157,158,164,164,164][i]:day?159:166;
+   const cx=turn?[212,211,245,270,257,215,188,158][i]:212;
+   const rim=x=>arc+.00215*(x-cx)**2;
+   const lh=turn?[148,160,175,185,185,164,148,140][i]:
+     day?146:[188,164,137,124,142,146,146,146][i];
+   const rh=turn?[149,140,123,115,121,139,161,184][i]:
+     day?[147,124,98,78,57,55,55,55][i]:[187,187,170,136,147,149,149,149][i];
+   c.save();c.beginPath();c.rect(0,-h*.5,w,h*1.5);c.clip();
+   const scale=Math.min(w/424,h/184);
+   c.translate(w/2,h/2);c.scale(scale,scale);c.translate(-212,-92);
+   c.beginPath();c.moveTo(0,-80);c.lineTo(0,lh);
+   c.lineTo(left-25,lh);c.quadraticCurveTo(left,lh,left,rim(left));
+   c.quadraticCurveTo((left+right)/2,2*rim((left+right)/2)-(rim(left)+rim(right))/2,right,rim(right));
+   if(day&&i>=2){
+     // Trace the raised thumb back to the cuff. A rectangular cut here
+     // exposes the old shoulder between the glove and the headrest.
+     const grip=[,,[298,121,155],[298,112,150],[300,100,147],
+       [299,94,140],[299,86,132],[299,86,132]][i];
+     const [x,y,fingers]=grip;
+     c.lineTo(right,fingers+4);
+     c.bezierCurveTo(x+3,fingers-4,x-3,y+17,x,y);
+     c.quadraticCurveTo(301,y-9,320,rh);
+   }else c.quadraticCurveTo(right,rh,right+20,rh);
+   c.lineTo(424,rh);c.lineTo(424,-80);c.closePath();c.clip();
+   function tint(x,y,xx,yy,...colors){
+     const g=c.createLinearGradient(x,y,xx,yy);
+     colors.forEach((v,n)=>g.addColorStop(n/(colors.length-1),v));return g
+   }
+   const edge=day?'#ffdb94':turn?'#ffaf89':'#6b9dff';
+   const ink='#0a0915';
+   const paint=(p,color,line,width=1)=>{
+     const path=new Path2D(p);
+     if(color){c.fillStyle=color;c.fill(path)}
+     if(line){c.strokeStyle=line;c.lineWidth=width;c.stroke(path)}
+   };
+   // Continue the seat behind the slimmer shoulders. Do not paint a second
+   // jacket on top of the old uniform, even for a custom coat.
+   const seat=turn?
+     'M52 193 Q68 136 85 117 Q98 98 161 98 Q178 91 214 92 L270 90 Q322 85 340 112 L379 190Z':
+     'M54 193 Q69 138 84 119 Q90 108 115 108 L151 107 Q165 96 190 96 H257 Q274 98 280 106 Q341 105 350 130 L373 190Z';
+   paint(seat,tint(72,104,350,108,'#181623','#0b0d18','#101220','#080917','#1c1e29'),ink,1.1);
+   paint(turn?'M62 177 Q83 105 115 105 L155 102 M257 94 Q322 86 337 115 L356 150':
+     'M60 178 Q78 127 94 116 Q101 111 128 111 L156 109 M264 109 L319 111 Q343 111 357 158',null,edge+'72',1.4);
+   paint('M66 181 Q79 136 96 120 Q108 115 148 115 M295 116 L318 117 Q332 119 354 170',null,edge+'33',1);
+   const px=turn?[212,205,192,180,187,211,230,245][i]:212;
+   const roll=turn?[0,-.04,-.106,-.153,-.13,.016,.102,.158][i]:day?-.034*Math.sin(q*Math.PI):.016*Math.sin(q*6.28);
+   const cy=(turn?79:77)+Math.sin(time*2.3)*.66;
+   const recent=art?.fileFor?.('k')==='cast39/k45.webp';
+   const painted=!photo&&!wardrobe&&art?.available('k');
+   const width=painted?(recent?81:86):recent?78:84;
+   const tone=wardrobe&&/^#[0-9a-f]{6}$/i.test(look.colors?.coat)?look.colors.coat:'#1c2540';
+   // Link sleeve roots to the tilted shoulders and wrists to the gloves.
+   // The wrist leads into a turn; the torso follows, with much less roll.
+   function sleeve(sign){
+     const sx=px+sign*53,sy=cy+54+roll*sign*53;
+     const wrist=sign<0?turn?[84,87,96,96,96,89,94,111][i]:91:
+       turn?[339,330,321,312,321,324,333,329][i]:331;
+     const reach=(wrist-sx)*sign;
+     const lift=sign<0?0:turn?[0,3,8,11,8,1,0,0][i]:day&&i>1?6:0;
+     const joint=Math.max(16,Math.min(reach-12,34)),bend=joint+9;
+     c.save();c.translate(sx,sy);c.scale(sign,1);
+     const cut='M-42 -9 Q-19 -4 4 0 Q'+joint+' -4 '+bend+' '+(17-lift)+
+       ' Q'+(reach+11)+' '+(26-lift)+' '+(reach+24)+' 62 L-68 76 Z';
+     paint(cut,tint(19,0,35,45,ink,tone,ink,tone),ink,1.6);
+     c.clip(new Path2D(cut));
+     paint('M2 1 Q'+joint+' -2 '+bend+' '+(18-lift)+' L'+(bend+4)+' 24 Q29 5 2 1Z',edge+'65');
+     paint('M19 2 Q31 7 37 27 Q27 18 24 43 L6 64 Q27 20 19 2Z','#05051b8a');
+     paint('M28 25 Q43 6 69 26 Q53 17 35 27 L48 23 Q35 28 24 43Z',edge+'40');
+     paint('M35 28 Q53 19 76 36 Q58 28 35 33 L43 30Z',ink+'ac');
+     paint('M17 1 Q26 10 24 24 M27 31 Q40 11 61 22',null,edge+'57',.85);
+     c.restore()
+   }
+   sleeve(-1);sleeve(1);
+   c.save();c.translate(px,cy);c.rotate(roll);
+   if(painted){
+     // Use the full original cel, including the *painted* neck and lapels.
+     // Both art sets share the same viewport, with their own eye marks.
+     const opts={fixed:true,talk:talking};
+     c.translate(recent?1:7,0);c.rotate(recent?-.025:-.117);
+     art.draw(c,'k',0,0,width,time,opts);
+     if(look.hat||look.eyes||look.mask)art.gear(c,look,0,0,width,time,opts)
+   }else{
+     // A registered portrait stays local. Share the wardrobe's entire
+     // uniform and its collar, rather than cropping it to a square patch.
+     A.outfit(c,look,0,0,width,true);
+     if(photo){
+       const im=lighting(photo,id).image,fh=width*im.height/im.width;
+       c.drawImage(im,-width/2,-fh*.54,width,fh)
+     }else{
+       c.save();c.scale(width/100,width/100);actor(c,time,{talk:talking,day,corner:turn});c.restore()
+     }
+     wear(c,look,width,time,{talk:talking},photo)
+   }
+   c.restore();
+   // A diagonal safety belt in front of the lapel and behind both hands.
+   const belt=px-32;
+   paint('M98 116 L115 111 Q'+(belt-18)+' 139 '+(belt+50)+' 191 H'+(belt+24)+' Q'+(belt-26)+' 144 98 116Z',
+     tint(112,116,101,137,'#373548','#222335','#12131f','#29283b'), '#090815',1);
+   paint('M115 113 Q'+(belt-18)+' 139 '+(belt+48)+' 190',null,'#aaa0b961',.88);
+   const wash=tint(100,80,342,109,edge+'21','#140d2900',day?'#ffcb7d18':turn?'#f8442418':'#5f65db18');
+   c.fillStyle=wash;c.fillRect(52,0,320,186);
+   c.restore()
+ }
  switch(name){
  case 'cast39.js':
    // The full portraits are already painted in one piece. Only trim the
@@ -21,8 +140,27 @@ window.TNFitKaito=function fitKaito(source,name){
    if(!source.includes('k:[1,0],a:')&&!later)return source;
    // The newer seated study has cooler reflected light under the jaw.
    const light="g(-28,66,32,47,'#ffcda2','#d8916b','#b96f4a','#803827','#723625')";
-   const collar=later?"root.KaitoDriver?.cabinPlate?g(-28,66,32,47,'#e7b391','#ad7862','#985d4b','#693b2d','#603026'):"+light:light;
+   const collar=later?"root.Cast39?.fileFor?.('k')==='cast39/k45.webp'?g(-28,66,32,47,'#e7b391','#ad7862','#985d4b','#693b2d','#603026'):"+light:light;
    return source.replace(/k:\[(?:1,0|\.835,-2)\],a:/, 'k:[.858,4],a:')
+     .replace('const portraits=root.Cast39;',`const portraits=root.Cast39;
+ // The same speaking, resting and blinking cels used in the film. Keep
+ // the original jaw, collar and shirt together in every standard look.
+ if(portraits?.available(h)&&!look.coat&&
+    look.colors?.coat===root.Closet33.look({},h).colors.coat&&
+    !(h==='k'&&root.KaitoPhoto?.face?.())){
+   // Continue the sleeves below the soft edge of the original close-up
+   // where the moving wheel exposes the bottom of the portrait.
+   const {p,l,g}=graph(c),fabric=color(look,'coat');
+   const extent=span*103;
+   p('M-38 62 L-85 84 Q-'+extent+' 90 -'+(extent+15)+' 152 L-135 201 H135 L'+(extent+15)+' 152 Q'+extent+' 90 85 84 L38 62Z',
+     g(-119,81,118,121,ink,fabric,ink,fabric,ink),'#0c101e',1.7);
+   l('M-82 87 Q-100 97 -105 121 M81 86 Q97 94 105 120','#cadaeb40',1.3);
+   const opt={talk};
+   if(h==='k'&&portraits.fileFor(h)==='cast39/k40.webp'){c.translate(6,0);c.rotate(-.105)}
+   portraits.draw(c,h,0,0,100,time,opt);
+   if(look.hat||look.eyes||look.mask)portraits.gear(c,look,0,0,100,time,opt);
+   c.restore();return
+ }`)
      .replace('c.translate(2.6,-.7);c.rotate(lean)', 'c.translate(.45,.8);c.rotate(lean*.5)')
      .replace('=skin[hero],formal=',`=hero==='k'&&visible?[
     '#ffc99c45',
@@ -38,6 +176,10 @@ window.TNFitKaito=function fitKaito(source,name){
     else clothes(b,o)
    }`);
  case 'kaito-driver.js':
+   if(source.includes('function draw(c,id,q,w,h,face,time=q*2.2,talking=false){')){
+     return source.replace(/function draw\(c,id,q,w,h,face,time=q\*2\.2,talking=false\)\{[\s\S]*?\n\}/,
+       ()=>seated.toString()+'\nconst draw=seated;')
+   }
    // Keep the individual steering poses, hands and wheel. The animated head
    // and accessories move together above the fixed 60-unit collar.
    if(!/registered\?size:(?:70|62);/.test(source))return source;

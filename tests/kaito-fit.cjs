@@ -156,3 +156,56 @@ test('later radio posture, cabin and jacket use the same framing as the installe
  assert.equal(cabin(false,false,50),66);
  assert.equal(cabin(false,true,50),64)
 });
+
+test('each moving steering exposure uses one complete portrait, matching gear and a clean canvas',()=>{
+ const fixture="function draw(c,id,q,w,h,face,time=q*2.2,talking=false){\n throw Error('old cabin');\n}\ndraw";
+ const src=fit(fixture,'kaito-driver.js');
+ assert.notEqual(src,fixture);
+ assert.equal(fit(src,'kaito-driver.js'),src);
+ const base={hero:'k',colors:{coat:'#102030'}};
+ let art,look,depth=0,calls=[];
+ const root={
+   Closet33:{look:()=>base},Movie33:{find:()=>look},
+   Cast39:{available:id=>id==='k',fileFor:()=>art,
+     draw:(_,id,x,y,w,t,o)=>calls.push(['portrait',id,x,y,w,t,o.talk,o.fixed,o.headOnly]),
+     gear:(_,l,x,y,w,t,o)=>calls.push(['gear',l,x,y,w,t,o.talk,o.fixed,o.headOnly])},
+   Avatar33:{outfit:(_,l,x,y,w,neck)=>calls.push(['outfit',l,x,y,w,neck])}
+ };
+ const moves=[];
+ const c=new Proxy({
+   save(){depth++},restore(){assert(--depth>=0)},
+   scale(x,y){assert.equal(Math.abs(x),y)},
+   translate(x,y){moves.push([x,y])},
+   createLinearGradient:()=>({addColorStop(){}}),
+   drawImage:(im,x,y,w,h)=>calls.push(['photo',w/h,im.width/im.height])
+ },{get:(o,k)=>o[k]||(()=>{})});
+ const draw=vm.runInNewContext(src,{root,films:{70:1,71:1,72:1},
+   Path2D:class{constructor(d){assert.doesNotMatch(d,/NaN|undefined|Infinity/)}},
+   actor:(_,t,o)=>calls.push(['actor',o.talk]),
+   wear:(_,l)=>calls.push(['wear',l]),lighting:image=>({image})});
+ for(art of ['cast39/k40.webp','cast39/k45.webp']){
+   const width=art.includes('k45')?81:86;
+   for(const id of ['70','71','72']){
+     const turn=new Set();
+     for(let i=0;i<8;i++){
+       const talk=i%2===0;
+       look={...base,hat:1,eyes:2};calls=[];moves.length=0;
+       draw(c,id,i/7,424,184,undefined,i,talk);
+       assert.equal(depth,0);
+       assert(moves.flat().every(Number.isFinite));
+       assert.deepEqual(calls,[['portrait','k',0,0,width,i,talk,true,undefined],
+         ['gear',look,0,0,width,i,talk,true,undefined]]);
+       turn.add(moves.find(([x,y])=>y>74&&y<81)[0]);
+       look={...base,coat:1};calls=[];
+       draw(c,id,i/7,842,368,undefined,i,talk);
+       assert.equal(depth,0);
+       assert.deepEqual(calls,[['outfit',look,0,0,width===81?78:84,true],['actor',talk],['wear',look]]);
+       look=base;calls=[];
+       draw(c,id,i/7,424,184,{width:90,height:120},i,talk);
+       assert.equal(depth,0);
+       assert.deepEqual(calls.slice(1),[['photo',.75,.75],['wear',look]]);
+     }
+     if(id==='71')assert(turn.size>=6,'the torso follows steering into and out of the corner');
+   }
+ }
+});

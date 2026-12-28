@@ -29,7 +29,7 @@ window.TNEnsemble=function ensemble(){
    ['閉店前の食堂','ajp','a0 b0 91','ここのラーメン、今夜で食べ納めや。','店主が引退するんじゃと。','夜勤明けに、六人でよく来たよね。'],
    ['駅前','ksd','70 c1 d0','最後にみんなで食べに行かへん？','閉店まであと十分だよ。','全員は無理や。俺はまだ迎車中や。'],
    ['店のカウンター','jpk','b1 91 61','大将が店の外でも食べられるって。','じゃあ、どうやって運ぼう？','どこで落ち合おか？',
-     ['店主に頼むのは？','出前を頼む','丼を借りる','60 S0','配達してくれるって。六人分ね。','丼は明日返す約束で借りたよ。','じゃあ届け先を決めよか。','ほな、こぼさんように運ぼか。']],
+     ['店主に頼むのは？','出前を頼む','丼を借りる','60 a0','配達してくれるって。六人分ね。','丼は明日返す約束で借りたよ。','じゃあ届け先を決めよか。','ほな、こぼさんように運ぼか。']],
    ['車庫の休憩室','sda','c0 d0 e0','車庫の休憩室なら六人で座れるよ。','最後の送迎、終わったで！','俺が先に着いた。箸、並べとくわ。',
      ['続き','配達先は車庫にしよう。机もあるよ。','車庫で食べよう。丼を洗って返せるよ。']],
    ['車庫の前','pks','x0 71 c1','ラーメンが届いたよ。あれ、七人分？','一つ多いで。誰の分や？','いつもは厨房にいる、あの人の分。'],
@@ -131,12 +131,12 @@ window.TNEnsemble=function ensemble(){
    }
    return {next,choose,finish,team:true};
  }
- // Last exposure to use before the reverse angle. Cut back to the speaker
- // before a cab leaves the frame or the camera drops to the gearshift.
- const performance={
-   70:['k',7],71:['k',7],72:['k',7],
-   a0:['a',7],a1:['a',3],e0:['a',7],e1:['a',3],e2:['a',7],s2:['a',3],
-   b0:['j',7],b1:['j',6],s1:['j',2],c0:['s',7],c1:['s',7],h1:['s',6],d0:['d',3]
+ // The action sheets also contain gags from the individual episodes. In
+ // the group story keep their props, but stage the dialogue with the same
+ // registered faces and outfits that appear on the opening cut.
+ const angles={
+   a0:'noodles',a1:'pair',b0:'pair',b1:'close',c0:'close',c1:'pair',
+   d0:'group',e0:'pair',e1:'close',e2:'pair',h1:'door',s1:'pair',s2:'car'
  };
  // Reuse the installed sound mix and its reel clock. These inserts have
  // different cues from the standalone action reels they were cut from.
@@ -159,7 +159,9 @@ window.TNEnsemble=function ensemble(){
    const id=p.team57.actors[i+1],page=p.team57.versions[i].units[1].seg[0].id;
    const pose=7*ease(d.age/Math.min(3.4,d.limit));
    const a=root.Gold37.art;
-   if(!root.CelBank.portrait(c,page,pose,w,h))a.rect(c,0,0,w,h,'#131729');
+   if(page==='a0'){
+     c.save();c.translate((w-1200)/2,0);a.back(c,'cafe',t,h,m.low);c.restore()
+   }else if(!root.CelBank.portrait(c,page,pose,w,h))a.rect(c,0,0,w,h,'#131729');
    a.rect(c,0,0,w,h,a.shade(c,0,0,0,h,'#130c1b19','#03051f94'));
    a.actor(c,id,w*(i?.62:.38),h*.424,h*.414,t,d.picked===i?'smile':'calm',false,0,i?-.38:.38)
  }
@@ -245,6 +247,64 @@ window.TNEnsemble=function ensemble(){
      for(const side of [-1,1])seam(600+side*260,34,accent);
      player(who,center,h*.425,s,true,k%2?-.33:.33)
    }
+   function exchange(single){
+     // Reverse the angle on the answer. The listener is the previous
+     // speaker, or the driver about to respond at the start of a turn.
+     const side=(q.index+q.at+k)%2?1:-1;
+     const other=q.actors[k?k-1:1];
+     const move=motion*(1-progress);
+     const focus=600+side*(single?26:159);
+     c.save();
+     const zoom=1+.062*motion*progress;
+     c.translate(focus,h*.48);c.scale(zoom,zoom);c.translate(-focus,-h*.48);
+     a.back(c,place,t,h,m.low);c.restore();
+     if(!single){
+       const x=600-side*(274+move*26);
+       player(other,x,h*.492,Math.min(220,h*(.338+.022*move)),false,side*.54);
+       a.rect(c,0,0,1200,h,a.shade(c,x,0,focus,0,'#08072168','#0b092647','#12091c00'))
+     }
+     player(who,focus+side*move*33,h*.423,Math.min(single?302:278,
+       h*((single?.478:.447)-move*.047)),true,-side*.46)
+   }
+   function detail(kind){
+     // Each insert has its own camera so the tiny 424 x 184 exposures
+     // never need to fill the LCD. Crop on cel borders in the full sheet;
+     // no low-resolution poster or face from a different drawing leaks in.
+     if(!pic?.image||pic.rows!==2||pic.cols!==4)return exchange(true);
+     const door=kind==='door',food=kind==='noodles',car=kind==='car';
+     const frame=door?Math.min(2,shot.frame):food?Math.round(4*progress):
+       car?5+Math.round(2*progress):4+Math.round(2*progress);
+     const im=pic.image,w=im.width/4,v=im.height/2;
+     const [x,y,width,height]=door?[.675,.02,.32,.97]:food?[.292,.559,.32,.435]:
+       [.005,.01,.99,.98];
+     const half=Math.min(305,h*(door?.30:food?.455:.60));
+     const center=600-(door?76:0),lean=Math.min(37,half*.16);
+     const from=center-half,to=center+half;
+     const factor=Math.max((half+lean)*2/(w*width),h/(v*height))*(1+.082*motion*progress);
+     const sw=w*width*factor,sh=v*height*factor;
+     a.back(c,place,t,h,m.low);
+     c.save();c.beginPath();c.moveTo(from+lean,0);c.lineTo(to+lean,0);
+     c.lineTo(to-lean,h);c.lineTo(from-lean,h);c.closePath();c.clip();
+     c.drawImage(im,w*(frame%4+x),v*(Math.floor(frame/4)+y),w*width,v*height,
+       center-sw/2,(h-sh)*(food?.64:.48),sw,sh);
+     if(door){
+       const beat=shot.progress;
+       for(const hit of [.18,.32]){
+         const dt=beat-hit;
+         if(dt>=0&&dt<.13){
+           c.globalAlpha=1-dt/.13;a.glow(c,center,h*.64,h*(.16+dt*1.3),'#b3d7ff60')
+         }
+       }
+     }
+     c.restore();
+     const other=q.actors[k?k-1:1];
+     // The counter and the red reach strip occupy the upper left of the
+     // screen. Give the caller the opposite edge, clear of both.
+     player(other,from/2,h*.539,Math.min(183,h*.285),false,.46);
+     seam(from,lean,accent);seam(to,lean,accent);
+     player(who,to+(1200-to)*.49-motion*(progress-.5)*30,h*.443,
+       Math.min(252,(1200-to)*.565,h*(.407+.032*motion*progress)),true,-.44)
+   }
    const page=unit.seg[0].id;
    const action=shot?.page===page&&!m.result&&!m.decision&&!all&&!hot&&!shot.repeat;
    if(all||hot){
@@ -252,9 +312,10 @@ window.TNEnsemble=function ensemble(){
    }else if(m.decision){
      a.back(c,place,t,h,m.low)
    }else{
-     const match=performance[page];
+     const cabin=page==='70'||page==='71'||page==='72';
+     const angle=page==='s1'&&ending?'shift':angles[page];
      const native=action&&pic?.image;
-     const insert=native&&!match;
+     const insert=native&&!angle&&!cabin;
      if(insert){
        // The moving hand, lock, brothers or street remain on the left.
        // Start on the driver, never slide them in after the line has begun.
@@ -267,11 +328,21 @@ window.TNEnsemble=function ensemble(){
        player(who,(edge+1200)/2+motion*22*(1-beat),h*.427,
          Math.min(281,h*(.399+.042*motion*progress)),true);
        c.restore();seam(edge,39,accent)
-     }else if(native&&match?.[0]===who&&shot.frame<=match[1]&&
-       (shot.frame<4||h>=390&&!(k===1&&['b0','c0','c1'].includes(page)))){
-       root.Photography.render(c,m,shot,pic,h)
+     }else if(native&&cabin&&who==='k'&&shot.frame<=7){
+       // Reserve the caption strip *inside* the LCD. Keep the wheel and
+       // the hand at full turn above it, even in the shortest cabinet.
+       const gate=h-Math.min(83,h*.19);
+       a.rect(c,0,0,1200,h,'#04040a');
+       root.Photography.render(c,m,shot,pic,gate);
+       a.rect(c,0,gate-22,1200,23,a.shade(c,0,gate-22,0,gate,'#04040a00','#04040a'))
+     }else if(action&&angle&&angle!=='group'){
+       if(angle==='pair'||angle==='close')exchange(angle==='close');
+       else detail(angle)
      }else reply();
-     if(k<2||!root.Night23.reach(m))location(insert?633:1184);
+     if(k<2||!root.Night23.reach(m)){
+       const center=action&&pic?.cols===4&&pic.rows===2&&['noodles','car','door','shift'].includes(angle);
+       location(insert?633:center?768:1184)
+     }
      if(!m.result&&elapsed>=-.045)a.label(c,h,cue.caption,cue.speaker)
    }
    c.restore();
