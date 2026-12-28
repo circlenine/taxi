@@ -412,3 +412,87 @@ body[data-hand=l] #tnRace .tnrx.tn-slot-host .tnrx-toolbar,
 @media(prefers-reduced-motion:no-preference){
   #tnRace .np.reach.np-cut69:not(.np-preview):not(.frozen):not(.np-standby) .np-curtain{visibility:visible}
 }
+
+/* Both player surfaces use the same film and reel geometry. Reserve the
+   bottom-right 84px for the size switch, even when a menu is open. */
+#tnRace:has(>.tn-cinema-toggle){--tn-cab-note:44px}
+#tnRace:has(>.tn-cinema-toggle):not(.tn-cinema-open),.tn-cinema-space{
+  height:auto;min-height:0;max-height:none;padding-top:clamp(308px,calc(75% + 104px),524px)
+}
+.tn-cinema-space{margin-bottom:6px;pointer-events:none}
+#tnRace:has(>.tn-cinema-toggle)>:is(.np,.tnrx,.np-locked){max-width:560px}
+#tnRace:has(>.tn-cinema-toggle)>.np.np-unified.tnc{
+  grid-template-rows:minmax(0,3fr) minmax(0,1fr) 60px var(--tn-cab-note)
+}
+#tnRace .np.np-unified.tnc .np-film{object-fit:contain}
+#tnRace:has(>.tn-cinema-toggle)>.np.np-unified.tnc .np-info,
+#tnRace:has(>.tn-cinema-toggle)>.tnrx.tn-compact[data-room="0"]:not(.tn-slot-wide) .tn-slot-note{
+  padding:2px 88px 2px 8px
+}
+#tnRace:has(>.tn-cinema-toggle)>.np.np-unified.tnc :is(.tnc-sheet,.np-guide){
+  bottom:var(--tn-cab-note)
+}
+#tnRace>.tn-cinema-toggle{
+  position:absolute;bottom:0;right:max(0px,calc(50% - 280px));z-index:90;
+  box-sizing:border-box;display:flex;justify-content:center;align-items:center;
+  width:84px;height:44px;gap:5px;padding:0;background:#191522;color:#ffda97;
+  border:0;border-left:1px solid #4d3940;cursor:pointer;touch-action:manipulation;
+  font:750 14px/1 system-ui,sans-serif;letter-spacing:.03em
+}
+#tnRace>.tn-cinema-toggle svg{width:19px;height:19px}
+#tnRace>.tn-cinema-toggle:focus-visible{outline:2px solid #ffd394;outline-offset:-3px}
+#tnRace>.tn-cinema-toggle[aria-expanded=true]{color:#fff;background:#8d1d38}
+#tnRace:has(>.np-locked:not([hidden]),>.tn-slot-wide,>.tn-slot-active:not([data-room="0"]))>.tn-cinema-toggle,
+#tnRace:not(:has(>.np))>.tn-cinema-toggle{display:none}
+
+/* The browser's top layer keeps the live game attached to the same DOM.
+   Keep landscape controls clear of both the camera cutout and home bar. */
+html:has(#tnRace.tn-cinema-open),body:has(#tnRace.tn-cinema-open){overflow:hidden;overscroll-behavior:none}
+#tnRace.tn-cinema-open{
+  --safe-t:env(safe-area-inset-top,0px);--safe-b:env(safe-area-inset-bottom,0px);
+  --safe-l:env(safe-area-inset-left,0px);--safe-r:env(safe-area-inset-right,0px);
+  --screen-w:calc(100dvw - var(--safe-l) - var(--safe-r));
+  --screen-h:calc(100dvh - var(--safe-t) - var(--safe-b));
+  --plate-w:min(1120px,var(--screen-w),calc((var(--screen-h) - 104px)*4/3));
+  --plate-h:calc(var(--plate-w)*.75 + 104px);
+  position:fixed!important;inset:0;z-index:1900;
+  margin:0!important;border:0;border-radius:0;padding:0;width:100dvw;max-width:none;
+  height:100dvh;min-height:0;max-height:none;overflow:hidden;overscroll-behavior:contain;
+  background:radial-gradient(ellipse at center,#241729,#08070d 72%)
+}
+#tnRace.tn-cinema-open::backdrop{background:#08070d}
+#tnRace.tn-cinema-open:has(>.tn-cinema-toggle)>:is(.np,.tnrx.tn-slot-host,.np-locked){
+  inset:var(--safe-t) var(--safe-r) var(--safe-b) var(--safe-l);margin:auto;
+  width:var(--plate-w);height:var(--plate-h);max-width:none
+}
+#tnRace.tn-cinema-open .tnrx .tn-slot-frame{max-width:none}
+#tnRace.tn-cinema-open>.tn-cinema-toggle{
+  right:calc(var(--safe-r) + (var(--screen-w) - var(--plate-w))*.5);
+  bottom:calc(var(--safe-b) + (var(--screen-h) - var(--plate-h))*.5)
+}
+@media (min-width:568px) and (min-aspect-ratio:3/2) and (min-height:270px){
+  #tnRace.tn-cinema-open{
+    --plate-w:min(1470px,var(--screen-w),calc((var(--screen-h) - 44px)*16/9 + 190px));
+    --plate-h:calc((var(--plate-w) - 190px)*9/16 + 44px)
+  }
+  #tnRace.tn-cinema-open>.np.np-unified.tnc{
+    grid-template-columns:minmax(0,1fr) 36px 118px 36px;
+    grid-template-rows:minmax(0,1fr) 148px 44px;
+  }
+  #tnRace.tn-cinema-open>.np.np-unified.tnc .np-scene{grid-area:1/1/3/2}
+  #tnRace.tn-cinema-open>.np.np-unified.tnc .np-reels{grid-area:1/3}
+  #tnRace.tn-cinema-open>.np.np-unified.tnc .np-count{grid-area:1/2}
+  #tnRace.tn-cinema-open>.np.np-unified.tnc .np-count:last-child{grid-area:1/4}
+  #tnRace.tn-cinema-open>.np.np-unified.tnc :is(.np-count,.np-reels){align-self:center;height:min(80px,100%)}
+  #tnRace.tn-cinema-open>.np.np-unified.tnc .tnc-bar{
+    grid-area:2/2/3/-1;grid-template-columns:1fr;grid-template-rows:repeat(3,44px);
+    height:148px;padding:4px 7px;gap:4px
+  }
+  #tnRace.tn-cinema-open>.np.np-unified.tnc .tnc-bar:has(.tnc-six){
+    grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(2,54px);
+    align-content:center;gap:6px
+  }
+  #tnRace.tn-cinema-open>.np.np-unified.tnc .np-info{grid-area:3/1/4/-1}
+  #tnRace.tn-cinema-open>.np.np-unified.tnc::before,
+  #tnRace.tn-cinema-open>.np.np-unified.tnc::after{grid-area:1/2/2/-1}
+}

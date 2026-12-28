@@ -23,6 +23,13 @@ test('TA卍I NOTE has one title even in cached installers, dialogs and the chapt
  assert.doesNotMatch(player.title("const lines=['古い説明'];",'prologue32.js'),/古い説明/);
  player.destroy()
 });
+test('大阪腐種（オーサカブール） uses ブール for the species in the opening and synopsis',()=>{
+ const player=factory()({});
+ const intro=player.title("const lines=['old'];",'prologue32.js');
+ const book=player.title("function book25(){\n}\n$('book25')",'game.js');
+ for(const text of [intro,book])assert.match(text,/腐種（ブール）/);
+ player.destroy()
+});
 test('authenticated movie bytes and drum sheets are verified together before use',async()=>{
  const ids=['d','s45','k45','a45','j','p','shot-d','film'];
  const head=Buffer.from(JSON.stringify(ids.map(x=>[x,1]))),len=Buffer.alloc(4);

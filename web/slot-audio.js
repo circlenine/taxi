@@ -7,6 +7,12 @@ window.TNSlotAudio=function slotAudio(source,name){
    // [film time, material, peak, pitch, pan]. Short air pulls anticipate
    // contact. Metal, recoil and falling fragments decay on separate beats.
    const cuts={
+     'stride-d':[[.52,'air',.11,.95],[1,'hit',.23,.88],[1.14,'steel',.14,1.13],[1.22,'glass',.075,1.32,.26]],
+     'stride-s':[[.53,'air',.085,.84,-.18],[.94,'hit',.095,.71],[1.38,'steel',.106,1.65,.33]],
+     'stride-k':[[.58,'air',.1,1.15,-.26],[1,'air',.12,1.19],[1.25,'hit',.23,1.01,.34],[1.32,'glass',.12,.87,.33],[1.52,'hit',.1,.74]],
+     'stride-a':[[.84,'air',.08,.72],[1.1,'hit',.17,.78],[1.26,'steel',.13,.67,-.1],[1.61,'steel',.1,.95]],
+     'stride-j':[[.52,'air',.1,.86,-.24],[.93,'air',.12,1.35],[1.13,'hit',.14,1.49,.37],[1.21,'steel',.1,1.36],[1.53,'hit',.096,.74]],
+     'stride-p':[[.63,'air',.11,.86],[1.25,'steel',.1,1.41,.21],[1.39,'hit',.17,.79]],
      'lead-d':[[.45,'steel',.1,1.14],[.82,'hit',.22,.88], [.89,'glass',.095,1.24]],
      'lead-s':[[.54,'steel',.09,1.51],[.96,'steel',.09,1.51]],
      'lead-k':[[.5,'air',.1,.88],[1.11,'hit',.16,1.23],[1.18,'glass',.09,1.38]],

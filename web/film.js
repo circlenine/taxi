@@ -19,7 +19,7 @@ function mount(root,foley,key,impact){
  const flight=w.TNFlight61&&w.TNJackpot61?.(w.TNFlight61());
  const screen=root.querySelector('.np-film'),c=screen.getContext('2d');
  if(!c)return;
- const cache=new Map(),W=960,H=416;
+ const cache=new Map(),W=960,H=540;
  let alive=true,playing=false,t=0,b=0,at=-1,phase='',now=0,stamp=0,raf=0;
  let active=null,bonus=null,mode='',lastFrame=-1,preview=false;
  const calm=w.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
@@ -151,19 +151,6 @@ function mount(root,foley,key,impact){
    if(!moviePlayer?.art||at<0)return;
    const lineup=phase==='lineup',all=lineup&&moviePlayer.scene==='cast';
    if(root.classList.contains('np-cast-ready')!==all)root.classList.toggle('np-cast-ready',all);
-   if(all)return;
-   // Cut to each driver on the radio while the stunt keeps playing.
-   // An award/intro has its own six-way rotation; spoken lines use
-   // their actual speaker, including after a branch or a voice change.
-   const prize=phase==='bonus'||phase==='finale',silent=prize||talk<0;
-   const period=preview?3.8:2,clock=prize?b:lineup?Math.max(0,t-2.35):now;
-   const driver=silent?roster[Math.floor(clock/period)%6]:cast[talk];
-   if(moviePlayer.scene==='perform-'+driver||moviePlayer.scene==='lead-'+driver||(!silent&&moviePlayer.scene===driver)||silent&&/^(lead|perform)-/.test(moviePlayer.scene))return;
-   const side=phase==='hot'||phase==='reach'||root.classList.contains('lost')||root.classList.contains('won')&&!prize?'left':'right';
-   const offset=lineup||prize?0:H*.11;
-   c.save();c.translate(0,offset);
-   moviePlayer.radio(c,W,H*(lineup?.77:prize?.98:.76),driver,silent?clock%period:t,side,silent);
-   c.restore()
  }
  function picture(){
    if(!alive)return;
@@ -196,6 +183,14 @@ function mount(root,foley,key,impact){
    if(prize&&phase==='bonus'&&!preview&&b>=34&&b<49&&moviePlayer?.battle?.(c,W,H,b-34,impact)){
      if(screen.dataset&&mode!=='bridge')mode=screen.dataset.source='bridge';
      return
+   }
+   // On a win the six answer between the vault, flight and bridge shots.
+   if(!preview&&phase==='bonus'&&((b>=10.8&&b<22)||b>=49)){
+     const clock=b<22?(b-10.8)*12/11.2:b-49;
+     if(moviePlayer?.play(c,W,H,{ordinary:true,impact,t:clock,age:clock%2})){
+       if(screen.dataset&&mode!=='film')mode=screen.dataset.source='film';
+       return
+     }
    }
    if(!prize&&moviePlayer?.play(c,W,H,{
       impact,chapter:at,route,ordinary:talk<0,hot:reachAt!==null,hold:reachAt===null?0:t-reachAt,

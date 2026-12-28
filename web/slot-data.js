@@ -88,7 +88,7 @@
      tx.onabort=()=>{clearTimeout(timeout);reject(tx.error||Error('端末に保存できません。'))}
    });
    const count=Math.max(parts.length,...localBuilds().map(b=>b.parts.length));
-   const mediaSize=key.endsWith('/film70')?leadSize:key.endsWith('/film69')?actionSize:
+   const mediaSize=key.endsWith('/film71')?strideSize:key.endsWith('/film70')?leadSize:key.endsWith('/film69')?actionSize:
      key.endsWith('/film66')?filmSize:key.endsWith('/sheets45')?gallerySize:0;
    const drop=async uid=>{
      for(let i=0;i<count;i++)await run([key,uid,i],'delete')
@@ -169,6 +169,8 @@
    ['d',42110238,510046],['s45',44482502,470680],['k45',43342906,486684],
    ['a45',41001470,537838],['j',42976306,366600],['p',43829590,652912]
  ];
+ const strideSize=23372039;
+ const strideTag='695a93807c7e400666c15cfe89972af5d41a4bd165afbc07cbfaed72657cd18d';
  const leadSize=20075887;
  const leadTag='7358de0b4e7fad697e3540d2b2fda0c400242206b4f5b43a6070828af905e9f4';
  const actionSize=18267797;
@@ -177,7 +179,7 @@
  const filmTag='32b05e2e9f4f4469f0d7dc851458543a2a3308da3911b40eb55982ab56a48ace';
  async function dispatch(blob){
    const bytes=await blob.arrayBuffer();
-   const expected=blob.size===leadSize?leadTag:blob.size===actionSize?actionTag:filmTag;
+   const expected=blob.size===strideSize?strideTag:blob.size===leadSize?leadTag:blob.size===actionSize?actionTag:filmTag;
    if(hex(await crypto.subtle.digest('SHA-256',bytes))!==expected)return null;
    const copy=new Blob([bytes]),plates={},movie66={plates},cast={movie66};
    let start=4+new DataView(bytes).getUint32(0,true);
@@ -196,7 +198,7 @@
  const galleryTag='c9b897f68c11636291237469c4ab010e8f2b387f01f17bbb704bfccb92e94506';
  async function sheets(blob){
    if(!(blob instanceof Blob))return null;
-   if(blob.size===filmSize||blob.size===actionSize||blob.size===leadSize)return dispatch(blob);
+   if(blob.size===strideSize||blob.size===filmSize||blob.size===actionSize||blob.size===leadSize)return dispatch(blob);
    if(blob.size===105269713)blob=new Blob(sheetSpec.map(([,p,n])=>blob.slice(p,p+n)));
    if(blob.size!==gallerySize)return null;
    // Detach from a file handle before checking. Replacing an OPFS file
@@ -214,10 +216,10 @@
  }
  async function localCast(key,blob){
    if(blob){
-     const path=blob.size===leadSize?'/film70':blob.size===actionSize?'/film69':blob.size===filmSize?'/film66':'/sheets45';
+     const path=blob.size===strideSize?'/film71':blob.size===leadSize?'/film70':blob.size===actionSize?'/film69':blob.size===filmSize?'/film66':'/sheets45';
      await indexed(key+path,'write',blob);return
    }
-   for(const path of ['/film70','/film69','/film66','/sheets45']){
+   for(const path of ['/film71','/film70','/film69','/film66','/sheets45']){
      const saved=await sheets(await indexed(key+path,'read'));
      if(saved)return saved
    }
@@ -282,7 +284,8 @@
    // fitStage already measures the drums on resize. Match their bitmap to
    // that rectangle even when only the reel strip, not the LCD, has resized.
    function sizeDrums(source){
-     return source.replace('if(w!==lcd.width||height!==lcd.height){',
+     return source.replace('Math.min(630,1200*box.height/box.width)','Math.min(675,1200*box.height/box.width)')
+       .replace('if(w!==lcd.width||height!==lcd.height){',
        'const reelW=Math.round(w*954/1080),reelH=strip.width&&strip.height?Math.max(1,Math.round(reelW*strip.height/strip.width)):Math.round(w/3);\n'+
        ' if(w!==lcd.width||height!==lcd.height||reelW!==reels.canvas.width||reelH!==reels.canvas.height){')
        .replace('reels.canvas.width=Math.round(w*954/1080);reels.canvas.height=Math.round(w/3);',
@@ -624,8 +627,8 @@
        }
        if(m.kind==='view'&&started&&[0,1,2,3,4].includes(m.room))byId('modes33').children[m.room]?.click();
        if(m.kind==='action67')window.TNCut66?.receive(m.name,m.clip);
-       if(m.kind==='castUpdate'&&movie&&m.plates){
-         movie={...movie,crew69:m.crew69||movie.crew69,plates:{...movie.plates,...m.plates}};
+       if(m.kind==='castUpdate'&&(movie||m.clip)&&m.plates){
+         movie={clip:movie?.clip||m.clip,crew69:m.crew69||movie?.crew69,plates:{...movie?.plates,...m.plates}};
          window.TNCut66?.attach(movie)
        }
        if(m.kind==='night66')window.TNCut66?.supply(m.clip);
@@ -668,11 +671,11 @@
    // spin, decoder resources, and wardrobe while adding the missing takes.
    function useCast(next){
      const old=portraits45?.movie66,fresh=next?.movie66;
-     if(closed||!old||!fresh)return;
+     if(closed||!fresh?.clip)return;
      portraits45=next;
      if(!begun)return;
-     const plates=Object.fromEntries(Object.entries(fresh.plates).filter(([id])=>!old.plates[id]));
-     send({kind:'castUpdate',plates,crew69:old.crew69?null:fresh.crew69})
+     const plates=Object.fromEntries(Object.entries(fresh.plates).filter(([id])=>!old?.plates?.[id]));
+     send({kind:'castUpdate',plates,crew69:old?.crew69?null:fresh.crew69,...(!old?.clip?{clip:fresh.clip}:{})})
    }
    function clear(id){
      if(watchers.has(id)){watchers.get(id)();watchers.delete(id)}

@@ -390,6 +390,7 @@ test('verification opens with all six without spending, then a failed install au
   for(const [state,message] of [['loading',''],['loading','26%'],['idle','']]){
     game.message(state,message);advance(650);
     assert.equal(view('chapter').textContent,'全員モード');
+    assert.match(view('line span').textContent,/腐種（ブール）/);
     assert(!view('line span').textContent.includes('おじいさん、泣いとる'));
     assert.equal(view('resume').hidden,true);
     assert.equal(view('count strong').textContent,'680');
@@ -398,6 +399,8 @@ test('verification opens with all six without spending, then a failed install au
     assert(view('action').disabled);
   }
   game.message('failed','本編を起動できませんでした');
+  assert.match(view('line span').textContent,/腐種（ブール）/);
+  assert.match(game.root.innerHTML,/腐種（ブール）の運転手/);
   assert.equal(view('action')['aria-label'],'一時停止');
   advance(76);
   assert.equal(e.saved.length,1);
@@ -415,6 +418,17 @@ test('verification opens with all six without spending, then a failed install au
   assert.equal(e.saved.at(-1).bonusWin,410);
   assert.equal(view('guide').hidden,true);
   game.destroy()
+});
+
+test('the standby screen keeps the lineup reading when the main story closes',()=>{
+  const {game,view}=episode({},undefined,'0',{},true);
+  game.message('loading','');
+  const caption=view('line span').textContent;
+  game.message('active','');
+  game.message('idle','本編を閉じました。');
+  assert.match(caption,/腐種（ブール）/);
+  assert.equal(view('line span').textContent,caption);
+  game.destroy();
 });
 
 test('all three openings advance on their own, offer two leads and keep a parked award intact',()=>{

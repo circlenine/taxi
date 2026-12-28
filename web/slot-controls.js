@@ -1,4 +1,4 @@
-// The same three real buttons are used during loading, local play and in the
+// The same controls are used during loading, local play and in the
 // verified player. Keep the original sound button in the user's gesture path.
 window.TNControls=function controls({root,play,sound,items,menuChange,bridge,projection,installed=false}){
  const make=(tag,cls,title='')=>{
@@ -86,6 +86,14 @@ window.TNControls=function controls({root,play,sound,items,menuChange,bridge,pro
  :is(#tnRace .np,#game).tnc .tnc-bar button:nth-child(2)[aria-pressed=true]{background:#443320;color:#ffe2aa;border-color:#996e37}
  :is(#tnRace .np,#game).tnc .tnc-bar .tnc-more{color:#efeaf3}
  :is(#tnRace .np,#game).tnc .tnc-bar .tnc-more svg{width:16px}
+ :is(#tnRace .np,#game).tnc .tnc-bar:has(.tnc-six){
+   grid-template-columns:1.3fr 1.12fr 1fr .8fr;gap:4px;padding-inline:5px
+ }
+ :is(#tnRace .np,#game).tnc .tnc-bar .tnc-six{color:#fee5c3;background:#432237;border-color:#a75666}
+ @container (max-width:365px){
+   :is(#tnRace .np,#game).tnc .tnc-bar:has(.tnc-six) button svg{display:none}
+   :is(#tnRace .np,#game).tnc .tnc-bar:has(.tnc-six) button{font-size:12px;padding-inline:1px;gap:2px}
+ }
  :is(#tnRace .np,#game).tnc .tnc-sheet{
    position:absolute;inset:0;z-index:80;box-sizing:border-box;overflow:auto;
    overscroll-behavior:contain;touch-action:pan-y pinch-zoom;padding:0 10px 10px;
@@ -106,29 +114,73 @@ window.TNControls=function controls({root,play,sound,items,menuChange,bridge,pro
  :is(#tnRace .np,#game).tnc .tnc-choices button[aria-pressed=true]{background:#67422869;border-color:#eabd76a3;color:#ffdc9d}
  :is(#tnRace .np,#game).tnc .tnc-choices button[data-fn=back] svg{color:#ffaabb}
  :is(#tnRace .np,#game).tnc .tnc-showing{padding:0;overflow:hidden;background:#070913}
- :is(#tnRace .np,#game).tnc .tnc-review{display:grid;width:100%;height:100%;grid-template-rows:minmax(0,1fr) 3px clamp(49px,17cqw,72px) 58px}
- :is(#tnRace .np,#game).tnc .tnc-review-title{position:absolute;inset:0 0 auto;z-index:2;height:25px;display:flex;justify-content:space-between;align-items:center;background:linear-gradient(#080712ef,#0807124f);padding:0 12px;font:700 13px/1.1 system-ui,sans-serif;letter-spacing:.05em}
+ :is(#tnRace .np,#game).tnc .tnc-review{display:grid;width:100%;height:100%;grid-template-rows:minmax(0,1fr) 3px 44px clamp(36px,10cqw,60px) 56px}
+ :is(#tnRace .np,#game).tnc .tnc-review-title{display:flex;justify-content:space-between;align-items:center;background:#100e19;padding:0 12px;font:700 13px/1.1 system-ui,sans-serif;letter-spacing:.05em}
+ :is(#tnRace .np,#game).tnc .tnc-cast{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));background:#110e17}
+ :is(#tnRace .np,#game).tnc .tnc-sheet .tnc-cast button{padding:0;border-radius:0;border-color:transparent;font-size:clamp(10px,3cqw,14px)}
+ :is(#tnRace .np,#game).tnc .tnc-sheet .tnc-cast button[aria-pressed=true]{color:#ffe0a1;background:#632036;box-shadow:inset 0 -2px #ffb462}
  .tnc-review-title span{color:#ffdb94;font:700 12px/1.2 system-ui,sans-serif;font-variant-numeric:tabular-nums}
  .tnc-head .tnc-option[data-fn=back]{color:#ffbabb}
  .tnc-head:has(>.tnc-option:nth-of-type(2)){font-size:0!important}
  :is(#tnRace .np,#game).tnc .tnc-review .tnc-theater{position:relative;min-height:0;overflow:hidden;background:linear-gradient(180deg,#140b12,#060612);box-sizing:border-box}
- :is(#tnRace .np,#game).tnc .tnc-review :is(.tnc-com,.tnc-drums){display:block;position:static;min-width:0;min-height:0;width:100%;height:100%}
+ :is(#tnRace .np,#game).tnc .tnc-review .tnc-drums{display:block;position:static;min-width:0;min-height:0;width:100%;height:100%}
  :is(#tnRace .np,#game).tnc .tnc-review .tnc-wheel{display:grid;grid-template-columns:14% minmax(0,1fr) 14%;align-items:center;min-height:0;background:linear-gradient(150deg,#211820,#090813);color:#f5c683;font:800 clamp(10px,3.1cqw,14px)/1.2 system-ui;text-align:center}
- :is(#tnRace .np,#game).tnc .tnc-review .tnc-screen{position:absolute;inset:0;display:block;min-height:0;max-width:100%;width:89%;height:100%;min-width:0;object-fit:cover}
- :is(#tnRace .np,#game).tnc .tnc-review .tnc-com{position:absolute;inset:0 0 0 auto;width:26%}
+ :is(#tnRace .np,#game).tnc .tnc-review :is(.tnc-screen,.tnc-lead){position:absolute;inset:0;display:block;min-height:0;max-width:100%;width:100%;height:100%;min-width:0;object-fit:contain;background:#060612;pointer-events:none}
  :is(#tnRace .np,#game).tnc .tnc-progress{appearance:none;width:100%;height:3px;border:0;accent-color:#ff325c;background:#38303a}
  .tnc-progress::-webkit-progress-bar{background:#38303a}
  .tnc-progress::-webkit-progress-value{background:linear-gradient(90deg,#bb1746,#ffd795)}
- :is(#tnRace .np,#game).tnc .tnc-transport{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:7px}
+ :is(#tnRace .np,#game).tnc .tnc-transport{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:6px}
  :is(#tnRace .np,#game).tnc .tnc-transport button:first-child{background:#b71340}
+ :is(#tnRace .np,#game).tnc .tnc-sheet .tnc-angle{align-self:stretch;padding:0;min-height:0;white-space:normal;font-size:12px;color:#ffdf9c;border-radius:0}
  :is(#tnRace .np,#game).tnc .tnc-sheet .tnc-choices button:is([data-fn=bridge],[data-fn=crew]){color:#ffde99;background:#ffb32b14;border-color:#cf944957}
  :is(#tnRace .np,#game).tnc .tnc-choices:has(> :nth-child(10)){height:calc(100% - 46px);grid-auto-rows:minmax(44px,1fr);row-gap:4px}
  :is(#tnRace .np,#game).tnc .tnc-choices:has(> :nth-child(10)) button{height:100%;min-height:44px;gap:2px}
  @container (max-width:274px){
    :is(#tnRace .np,#game).tnc .tnc-bar button:not(:first-child) svg{display:none}
  }
+ /* Keep a 16:9 image above the drums. The parent reserves the same
+    height for the controls and status while the private player boots. */
+ body.mini:not(.inRoom33):not(.expanded) #game.tnc #visual{
+   grid-template-rows:minmax(0,3fr) minmax(0,1fr)
+ }
+ /* Only the widened frame has a landscape viewport. Put the machine
+    beside the picture, without changing or restarting the game. */
+ @media (min-width:480px) and (min-aspect-ratio:8/5){
+   body.mini:not(.inRoom33):not(.expanded) #game.tnc #visual{
+     height:100dvh;grid-template-columns:minmax(0,1fr) 190px;grid-template-rows:minmax(0,1fr) 148px
+   }
+   body.mini #game.tnc #visual>:not(#machine){grid-area:1/1/3/2;min-width:0}
+   body.mini #game.tnc #machine{
+     grid-area:1/2;align-self:center;height:min(80px,100%);min-width:0;
+     grid-template-columns:36px minmax(0,1fr) 36px
+   }
+   body.mini #game.tnc .tnc-bar{
+     position:absolute;bottom:0;right:0;height:148px;width:190px;padding:4px 7px;
+     grid-template-columns:minmax(0,1fr);grid-template-rows:repeat(3,44px);gap:4px
+   }
+   body.mini #game.tnc .tnc-bar:has(.tnc-six){
+     grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(2,54px);
+     align-content:center;gap:6px
+   }
+ }
+ :is(#tnRace .np,#game).tnc .tnc-sheet.tnc-showing{container:tn-gallery / size}
+ @container tn-gallery (min-aspect-ratio:8/5){
+   :is(#tnRace .np,#game).tnc .tnc-review{grid-template-columns:minmax(0,1fr) 190px;grid-template-rows:92px minmax(0,1fr) 56px 3px}
+   .tnc-review .tnc-theater{grid-area:1/1/4/2}
+   .tnc-review .tnc-progress{grid-area:4/1/5/3}
+   .tnc-review :is(.tnc-cast,.tnc-review-title){grid-area:1/2}
+   :is(#tnRace .np,#game).tnc .tnc-cast{grid-template-columns:repeat(3,minmax(0,1fr));align-content:center}
+   :is(#tnRace .np,#game).tnc .tnc-review .tnc-review-title{flex-direction:column;justify-content:center;gap:7px}
+   :is(#tnRace .np,#game).tnc .tnc-sheet .tnc-cast button{font-size:12px}
+   :is(#tnRace .np,#game).tnc .tnc-review .tnc-wheel{grid-area:2/2;grid-template-columns:35px minmax(0,1fr) 48px;align-self:center;height:min(100%,65px);font-size:10px}
+   :is(#tnRace .np,#game).tnc .tnc-review .tnc-transport{grid-area:3/2;gap:3px;padding-inline:3px}
+   :is(#tnRace .np,#game).tnc .tnc-sheet .tnc-transport button{font-size:12px;padding:0}
+ }
  `;
  const bar=make('div','tnc-bar'),more=make('button','tnc-more','その他');
+ const projector=projection?.TNCut66;
+ const six=projector?.reviewLead&&make('button','tnc-six','六人共闘');
+ const available=()=>projector?.firstUnit?.()||projector?.fullMotion?.();
  more.prepend(mark('more'));more.setAttribute('aria-expanded','false');
  bar.setAttribute('role','group');bar.setAttribute('aria-label','スロット操作');
  const sheet=make('div','tnc-sheet'),head=make('div','tnc-head','スロットメニュー');
@@ -140,7 +192,54 @@ window.TNControls=function controls({root,play,sound,items,menuChange,bridge,pro
  const previous=[play,sound].map(button=>[button.parentElement,button.nextSibling,button]);
  // Keep play suspended through the existing menu, including the live
  // reel, decisions and award clock. The trailer never drives a payout.
- let reel=null,canHear=false;
+ let reel=null,canHear=false,waiting=null;
+ // Promote the existing host, not a clone of the sandbox. The button
+ // lives outside either player and survives the opening-to-main handoff.
+ const host=!installed&&root.parentElement?.id==='tnRace'?root.parentElement:null;
+ if(host){
+   const zoom=make('button','tn-cinema-toggle'),label=make('span','','拡大');
+   zoom.append(mark('size'),label);
+   zoom.setAttribute('aria-controls',host.id);
+   zoom.setAttribute('aria-label','映像を拡大');
+   zoom.setAttribute('aria-expanded','false');
+   host.append(zoom);
+   let space=null,guard=null;
+   const unavailable=()=>!root.isConnected||host.hidden||document.hidden||
+     host.querySelector('.np-locked:not([hidden]),.tn-slot-wide,.tn-slot-active:not([data-room="0"])')||
+     document.querySelector('dialog[open],.modal:not([hidden])');
+   function leave(){
+     if(!space)return;
+     guard?.disconnect();
+     document.removeEventListener('keydown',escape);
+     document.removeEventListener('visibilitychange',leave);
+     host.removeAttribute('popover');host.classList.remove('tn-cinema-open');
+     space.remove();space=null;
+     zoom.setAttribute('aria-expanded','false');label.textContent='拡大';
+     zoom.setAttribute('aria-label','映像を拡大')
+   }
+   function escape(event){
+     if(event.key==='Escape'&&!event.defaultPrevented)leave()
+   }
+   zoom.onclick=()=>{
+     if(space)return leave();
+     if(unavailable())return;
+     space=make('div','tn-cinema-space');space.setAttribute('aria-hidden','true');
+     host.after(space);
+     host.classList.add('tn-cinema-open');
+     // A manual popover escapes clipping by the ledger's container
+     // without reparenting the iframe or requesting fullscreen video.
+     if(typeof host.showPopover==='function'){
+       host.setAttribute('popover','manual');
+       try{host.showPopover()}catch{host.removeAttribute('popover')}
+     }
+     zoom.setAttribute('aria-expanded','true');label.textContent='戻す';
+     zoom.setAttribute('aria-label','元の大きさに戻す');
+     document.addEventListener('keydown',escape);
+     document.addEventListener('visibilitychange',leave);
+     guard=new MutationObserver(()=>{if(unavailable())leave()});
+     guard.observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:['hidden','open','data-room','class']})
+   }
+ }
  function stopReel(){
    if(!reel)return;
    const {url,v,box,watch,frame}=reel;reel=null;
@@ -148,70 +247,91 @@ window.TNControls=function controls({root,play,sound,items,menuChange,bridge,pro
    v.onpause=v.onended=v.onplay=v.onerror=v.ontimeupdate=null;
    watch?.disconnect();
    document.removeEventListener('visibilitychange',interrupt);
-   v.pause();v.removeAttribute('src');v.load();URL.revokeObjectURL(url);
+   v.pause();if(url){v.removeAttribute('src');v.load();URL.revokeObjectURL(url)}
    box.remove();head.style.display=grid.style.display='';
    sheet.classList.remove('tnc-showing')
  }
  function interrupt(){if(document.hidden&&reel)reel.v.pause()}
- function review(crew=false){
-   const clip=crew?projection?.TNCut66?.crew69:bridge?.();
+ function review(crew=false,direct=false,localOnly=false){
+   const clip=crew?!localOnly&&projector?.crew69:bridge?.();
    const span=crew?12:15,heading=crew?'六人共闘':'橋上決戦';
-   const debut=crew&&projection.TNCut66.firstUnit?.()&&projection.TNCut66.reviewLead;
-   const canvas=debut&&make('canvas','tnc-lead');
-   let first=!!canvas;
-   if(first){
-     canvas.width=800;canvas.height=440;
-     canvas.style.cssText='display:block;position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none';
-   }
-   if(!clip||reel)return;
-   const url=URL.createObjectURL(clip),box=make('div','tnc-review');
+   if(reel)return;
+   const canvas=crew&&projector?.reviewLead&&make('canvas','tnc-lead');
+   const lens=canvas&&canvas.getContext('2d');
+   const debut=!!(lens&&available());
+   const angle=crew&&debut&&clip&&make('button','tnc-angle');
+   if(!clip&&!debut)return;
+   let first=debut;
+   if(lens){canvas.width=960;canvas.height=540}
+   const url=clip&&URL.createObjectURL(clip),box=make('div','tnc-review');
    const theater=make('div','tnc-theater'),wheel=make('div','tnc-wheel');
-   const com=make('canvas','tnc-com'),drums=make('canvas','tnc-drums');
-   com.width=254;com.height=430;drums.width=768;drums.height=192;
-   const radio=com.getContext('2d'),drum=drums.getContext('2d');
+   const drums=make('canvas','tnc-drums');
+   drums.width=768;drums.height=192;
+   const drum=drums.getContext('2d');
    const title=make('div','tnc-review-title',heading),act=make('span','',crew?(first?'出動　':'')+'01 / 06　ダイスケ':'01 / 05　襲来');
    title.append(act);
-   const v=make('video','tnc-screen'),row=make('div','tnc-transport');
+   // The live actor pass is playable before an optional movie arrives.
+   // Reuse the transport, including pause, seeking and the visibility gate.
+   const v=clip?make('video','tnc-screen'):{
+     currentTime:0,paused:true,ended:false,
+     play(){this.paused=this.ended=false;this.stamp=null;this.onplay?.();return Promise.resolve()},
+     pause(){this.paused=true;this.onpause?.()}
+   };
+   const row=make('div','tnc-transport'),phase=make('span','','体験');
    const toggle=make('button','','再生'),mute=make('button','',''),back=make('button','','戻る');
    const meter=make('progress','tnc-progress');meter.max=first?span*2:span;meter.value=0;
    meter.setAttribute('aria-label',heading+'の再生位置');
-   v.setAttribute('aria-label',crew?'六人共闘　六人のアクション集':'橋上決戦　赤い獣と光の鳥');
-   if(crew)v.style.width='100%';
-   v.playsInline=true;v.setAttribute('playsinline','');v.disablePictureInPicture=true;
-   v.muted=!canHear;v.src=url;
+   theater.setAttribute('aria-label',crew?'六人共闘　六人のアクション集':'橋上決戦　赤い獣と光の鳥');
+   if(clip){
+     v.playsInline=true;v.setAttribute('playsinline','');v.disablePictureInPicture=true;
+     v.muted=!canHear;v.src=url
+   }
    const watch=typeof MutationObserver==='function'?new MutationObserver(()=>{
      if(!root.isConnected)stopReel()
    }):null;
-   reel={box,v,url,watch};
+   reel={box,v,url,watch,direct};
    watch?.observe(document.body,{childList:true,subtree:true});
    function labels(){
      toggle.textContent=v.paused?'再生':'一時停止';
-     mute.textContent=v.muted?'音を出す':'音を消す'
+     mute.textContent=clip?(v.muted?'音を出す':'音を消す'):nextTake();
+     if(angle)angle.textContent=nextTake()
    }
+   function nextTake(){return first?'反撃へ':projector?.fullMotion?.()?'全身へ':'出動へ'}
    function run(){
      v.play().catch(()=>{if(reel?.v===v){labels();toggle.textContent=v.error?'再試行':'再生'}})
    }
    // A review uses the film clock and separate surfaces, never a
    // real stake. Do not advance or overwrite a pending manual stop.
+   const names=['ダイスケ','シュン','カイト','アナル','ジンキチ','ポンコツ'];
+   const cast=make('div','tnc-cast');
+   const tabs=crew?names.map((name,i)=>{
+     const b=make('button','',name);
+     b.onclick=()=>{
+       if(reel?.v!==v)return;
+       v.currentTime=i*2;last=-1;v.ontimeupdate();
+       if(v.paused)run()
+     };
+     cast.append(b);return b
+   }):[];
+   cast.setAttribute('role','group');cast.setAttribute('aria-label','見たい運転手から再生');
    let last=-1;
-   function follow(){
+   function follow(now){
      if(reel?.v!==v)return;
      reel.frame=0;
+     if(!clip&&!v.paused&&now!=null){
+       if(v.stamp!=null)v.currentTime=Math.min(span,v.currentTime+(now-v.stamp)/1000);
+       v.stamp=now;v.ontimeupdate();
+       if(v.currentTime>=span-.00001){v.paused=v.ended=true;v.onended();return}
+     }
      const t=Math.max(0,Math.min(span-.001,v.currentTime)),i=Math.floor(t*6/span);
-     if(t!==last||!com.dataset.actor){
+     if(t!==last){
        last=t;
        const id='dskajp'[i];
-       const projector=projection?.TNCut66;
-       if(crew){
-         com.dataset.actor=id;
-         if(first)projector.reviewLead(canvas.getContext('2d'),800,440,id,t%2)
-       }
-       else if(radio&&projector?.radio){
-         const w=com.width,h=com.height;
-         radio.clearRect(0,0,w,h);
-         radio.save();radio.translate(w-900,0);
-         if(projector.radio(radio,900,h,id,t%2.5,'right',true))com.dataset.actor=id;
-         radio.restore()
+       if(lens){
+         // Both passes share the live wardrobe. A missing exposure must
+         // reveal the moving base movie, not the previous driver's face.
+         const shown=projector.reviewLead(lens,canvas.width,canvas.height,id,t%2,first?0:1);
+         canvas.style.visibility=shown===false?'hidden':'visible'
        }
        if(drum)projection?.TNReels?.exhibition?.(drum,drums.width,drums.height,t*15/span)
      }
@@ -220,7 +340,7 @@ window.TNControls=function controls({root,play,sound,items,menuChange,bridge,pro
    v.onended=()=>{
      if(reel?.v!==v||!v.ended||v.seeking||v.currentTime<span-.2)return;
      if(!first){dismiss();return}
-     first=false;canvas.remove();last=-1;
+     first=false;last=-1;
      v.currentTime=0;v.ontimeupdate();
      if(!document.hidden)run()
    };
@@ -232,6 +352,7 @@ window.TNControls=function controls({root,play,sound,items,menuChange,bridge,pro
    let retried=false;
    v.onerror=()=>{
      if(reel?.v!==v)return;
+     if(clip&&debut&&!document.hidden){stopReel();review(true,direct,true);return}
      if(retried||document.hidden){toggle.textContent='再試行';return}
      retried=true;URL.revokeObjectURL(reel.url);
      v.src=reel.url=URL.createObjectURL(new Blob([clip],{type:'video/mp4'}));run()
@@ -239,36 +360,52 @@ window.TNControls=function controls({root,play,sound,items,menuChange,bridge,pro
    v.ontimeupdate=()=>{
      meter.value=v.currentTime+(debut&&!first?span:0);
      const i=Math.min(crew?5:4,Math.floor(v.currentTime/(crew?2:3)));
-     const text=crew?(debut?(first?'出動　':'反撃　'):'')+'0'+(i+1)+' / 06　'+['ダイスケ','シュン','カイト','アナル','ジンキチ','ポンコツ'][i]:'0'+(i+1)+' / 05　'+['襲来','飛翔','激突','反撃','決着'][i];
+     const text=crew?(debut?(first?'出動　':'反撃　'):'')+'0'+(i+1)+' / 06　'+names[i]:'0'+(i+1)+' / 05　'+['襲来','飛翔','激突','反撃','決着'][i];
+     if(crew&&act.textContent!==text){
+       tabs.forEach((b,n)=>b.setAttribute('aria-pressed',String(n===i)));
+       phase.textContent=first?(projector?.fullMotion?.()?'全身':'出動'):'反撃'
+     }
      if(act.textContent!==text)act.textContent=text
    };
    toggle.onclick=()=>{if(v.error)v.load();if(v.paused||v.ended)run();else v.pause()};
-   mute.onclick=()=>{v.muted=!v.muted;labels()};
-   back.onclick=()=>{stopReel();grid.querySelector(crew?'[data-fn=crew]':'[data-fn=bridge]')?.focus({preventScroll:true})};
+   function swapTake(){
+     first=!first;tabs[Math.min(5,Math.floor(v.currentTime/2))].click();labels()
+   }
+   if(angle)angle.onclick=swapTake;
+   mute.onclick=()=>{
+     if(clip)v.muted=!v.muted;
+     else swapTake();
+     labels()
+   };
+   back.onclick=()=>{if(direct)return dismiss();stopReel();grid.querySelector(crew?'[data-fn=crew]':'[data-fn=bridge]')?.focus({preventScroll:true})};
    row.append(toggle,mute,back);
-   theater.append(v);if(first)theater.append(canvas);if(!crew)theater.append(com);wheel.append(make('span','','体験'),drums,make('span','','＋0 pt'));
-   box.append(title,theater,meter,wheel,row);follow();
+   if(clip)theater.append(v);if(lens)theater.append(canvas);wheel.append(phase,drums,angle||make('span','','＋0 pt'));
+   if(crew){phase.textContent=first?(projector?.fullMotion?.()?'全身':'出動'):'反撃';tabs.forEach((b,n)=>b.setAttribute('aria-pressed',String(n===0)))}
+   box.append(theater,meter,crew?cast:title,wheel,row);follow();
    head.style.display=grid.style.display='none';sheet.append(box);
    sheet.classList.add('tnc-showing');sheet.scrollTop=0;
    document.addEventListener('visibilitychange',interrupt);
    toggle.focus({preventScroll:true});labels();run()
  }
  function dismiss(focus=true){
+   if(waiting!==null){clearTimeout(waiting);waiting=null}
+   const invoker=reel?.direct?six:more;
    stopReel();
    if(sheet.hidden)return;
    sheet.hidden=true;more.setAttribute('aria-expanded','false');bar.inert=false;
    menuChange?.(false);
-   if(focus)more.focus({preventScroll:true})
+   if(focus)invoker.focus({preventScroll:true})
  }
  function show(){
    grid.replaceChildren();head.querySelectorAll('.tnc-option').forEach(item=>item.remove());
-   const choices=items();
+   const choices=items().filter(([key])=>!host||key!=='size');
    const edition=projection?.TNCut66?.castEdition;
-   if(head.firstChild?.nodeType===3)head.firstChild.nodeValue=({private:'本人限定版',public:'公開版',stored:'保存版'})[edition]||'スロットメニュー';
+   if(head.firstChild?.nodeType===3)head.firstChild.nodeValue=projector?.fullMotion?.()?'本人限定版　全身アクション':
+     ({private:'本人限定版',public:'公開版',stored:'保存版'})[edition]||'スロットメニュー';
    const intent=sound.dataset.soundIntent;
    canHear=intent==null?sound.getAttribute('aria-pressed')==='true':intent==='1';
    if(bridge?.())choices.unshift(['bridge','橋上決戦',review]);
-   if(projection?.TNCut66?.crew69)choices.unshift(['crew','六人共闘',()=>review(true)]);
+   if(projector?.crew69||available())choices.unshift(['crew','六人共闘',()=>review(true)]);
    for(const [key,label,run,selected] of choices){
      const item=make('button','tnc-option',label);
      item.dataset.fn=key;item.prepend(mark(key));
@@ -281,12 +418,24 @@ window.TNControls=function controls({root,play,sound,items,menuChange,bridge,pro
    sheet.scrollTop=0;menuChange?.(true);close.focus({preventScroll:true})
  }
  more.onclick=show;close.onclick=()=>dismiss();
+ if(six)six.onclick=()=>{
+   show();
+   let remaining=50;
+   function ready(){
+     waiting=null;
+     if(reel||sheet.hidden||document.hidden||!root.isConnected)return;
+     if((projector.crew69||available())&&(!projector.pendingMotion||remaining<40)){review(true,true);return}
+     if(head.firstChild?.nodeType===3)head.firstChild.nodeValue=remaining?'六人共闘を準備中です':'読み込めませんでした';
+     if(remaining-- > 0)waiting=setTimeout(ready,180)
+   }
+   ready()
+ };
  sheet.onclick=e=>{if(e.target===sheet)dismiss()};
  sheet.onkeydown=e=>{
    if(e.key==='Escape'){e.stopPropagation();e.preventDefault();dismiss()}
    if(e.key==='Tab'){
      const buttons=reel?.box.querySelectorAll('button');
-     const first=buttons?.[0]||head.querySelector('.tnc-option')||close,last=buttons?.[2]||grid.lastElementChild||close;
+     const first=buttons?.[0]||head.querySelector('.tnc-option')||close,last=buttons?.[buttons.length-1]||grid.lastElementChild||close;
      if(e.shiftKey&&e.target===first){e.preventDefault();last.focus()}
      else if(!e.shiftKey&&e.target===last){e.preventDefault();first.focus()}
    }
@@ -294,7 +443,7 @@ window.TNControls=function controls({root,play,sound,items,menuChange,bridge,pro
  function enable(on){
    if(root.classList.contains('tnc')===on)return;
    root.classList.toggle('tnc',on);
-   if(on){bar.append(play,sound,more);root.append(style,bar,sheet)}
+   if(on){bar.append(play,sound);if(six)bar.append(six);bar.append(more);root.append(style,bar,sheet)}
    else{
      dismiss(false);
      for(const [parent,next,button] of previous)parent.insertBefore(button,next);

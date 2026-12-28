@@ -91,10 +91,10 @@
    game.className='np';game.setAttribute('aria-label','TA卍I NOTE　序章　消えた夜食');
    const reelBadge=n=>'<canvas width="464" height="192" aria-hidden="true" data-reel="'+order[n]+'"></canvas>';
    const legend=names.map((name,i)=>'<div>'+reelBadge(i)+'<span>'+name+'</span><strong>'+prizes[i]+' pt</strong></div>').join('');
-   game.innerHTML='<span class="np-curtain" aria-hidden="true"></span><div class="np-scene"><canvas class="np-film" width="960" height="416" aria-hidden="true"></canvas><div class="np-copy"><h2>TA<span>卍</span>I NOTE</h2><div class="np-chapter">序章　消えた夜食</div><div class="np-where"></div></div><div class="np-line"><b></b><span></span></div><div class="np-flash" hidden></div></div>'+
+   game.innerHTML='<span class="np-curtain" aria-hidden="true"></span><div class="np-scene"><canvas class="np-film" width="960" height="540" aria-hidden="true"></canvas><div class="np-copy"><h2>TA<span>卍</span>I NOTE</h2><div class="np-chapter">序章　消えた夜食</div><div class="np-where"></div></div><div class="np-line"><b></b><span></span></div><div class="np-flash" hidden></div></div>'+
    '<div class="np-deck"><div class="np-count"><small>序章 pt</small><strong>0</strong></div><div class="np-reels" role="img" aria-label="リール"></div><div class="np-count"><small>WIN</small><strong>0</strong></div></div>'+
    '<div class="np-controls"><button type="button" class="np-mode">自動</button><button type="button" hidden class="np-resume">前回の30連を再開</button><button type="button" class="np-sound">音量 OFF</button><button type="button" class="np-action">停止</button><button class="np-how" type="button" aria-expanded="false">遊び方・配当表</button></div>'+
-   '<div class="np-guide" hidden><b>序章の配当表</b><div class="np-rates">'+legend+'</div><b>全員モード</b><p>うんちを食べないと生きられない腐種（ふしゅ）の運転手六人。夜明けまでに地下の兄弟を救えるか。２回転ごとに話し手が替わります。選択肢が出たら、好きな作戦をタップ。選ばなくても５秒で物語は進みます。選択で会話が変わり、抽選確率は変わりません。</p><b>遊び方</b><p>中央に同じ図柄が３つ並ぶと当たり。７が揃うと30連に突入。NEXT！は次の回転で再びリーチになります。手動では「回す」の後、左・中・右の順で止めてください。リーチ中に右を押すと、演出の後で止まります。</p><p>自動再生では、画面を開いて最初の12回転、本編の読み込み中、前回の30連が残っている間は、新しい30連に入りません。途中で閉じた30連は「前回の30連を再開」で続きから遊べます。表示されるのは残りの回転数と、その30連で獲得した合計です。</p><p>序章のポイントはこの端末のゲーム専用です。乗車記録や本編のポイントには影響しません。</p><b>TA卍I NOTE 040 本編</b><p>本人連携が済むと、TA卍I NOTEのこの枠で本編が始まります。初回は約99 MBを自動で読み込みます。本編を開けない場合も、全員モードの序章が自動で始まります。着せ替えとドライブは本編で使えます。</p></div>'+
+   '<div class="np-guide" hidden><b>序章の配当表</b><div class="np-rates">'+legend+'</div><b>全員モード</b><p>うんちを食べないと生きられない腐種（ブール）の運転手六人。夜明けまでに地下の兄弟を救えるか。２回転ごとに話し手が替わります。選択肢が出たら、好きな作戦をタップ。選ばなくても５秒で物語は進みます。選択で会話が変わり、抽選確率は変わりません。</p><b>遊び方</b><p>中央に同じ図柄が３つ並ぶと当たり。７が揃うと30連に突入。NEXT！は次の回転で再びリーチになります。手動では「回す」の後、左・中・右の順で止めてください。リーチ中に右を押すと、演出の後で止まります。</p><p>自動再生では、画面を開いて最初の12回転、本編の読み込み中、前回の30連が残っている間は、新しい30連に入りません。途中で閉じた30連は「前回の30連を再開」で続きから遊べます。表示されるのは残りの回転数と、その30連で獲得した合計です。</p><p>序章のポイントはこの端末のゲーム専用です。乗車記録や本編のポイントには影響しません。</p><b>TA卍I NOTE 040 本編</b><p>本人連携が済むと、TA卍I NOTEのこの枠で本編が始まります。初回は約99 MBを自動で読み込みます。本編を開けない場合も、全員モードの序章が自動で始まります。着せ替えとドライブは本編で使えます。</p></div>'+
    '<div class="np-info" hidden><span role="status"></span><button hidden type="button">本編を開く</button></div>';
    // The compact toolbar reuses the original actions and sound switch.
    // During verification only the group opening runs. Never spend a turn
@@ -389,11 +389,12 @@
      questionMs=0;questionDelay=false;
      fork.hidden=true;game.classList.remove('np-choosing')
    }
+   const castCaption='うんちしか食べられない腐種（ブール）。';
    function renderLine(){
      if(openingCast){
        game.setAttribute('aria-label','TA卍I NOTE　全員モード');
        q('.np-line b').textContent='全員出動';
-       q('.np-line span').textContent='うんちしか食べられない腐種（ふしゅ）。';
+       q('.np-line span').textContent=castCaption;
        return
      }
      if(standby||ordinary){
@@ -401,7 +402,7 @@
        q('.np-chapter').textContent='全員モード';
        q('.np-where').textContent='';
        q('.np-line b').textContent='';
-       q('.np-line span').textContent=standby?(loading?'':'うんちしか食べられない種族、腐種。'):'通常モード';
+       q('.np-line span').textContent=standby?(loading?'':castCaption):'通常モード';
        return
      }
      const [where,who,words]=scenes[chapter];

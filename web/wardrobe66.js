@@ -5,7 +5,10 @@ window.TNWardrobe66=function wardrobe66(root){
  const ids='dskajp',items=['hat','eyes','mask','coat','kagune'];
  const known=id=>typeof id==='string'&&id.length===1&&ids.includes(id);
  const memo=new Map(),sent=new Map();
- let guest=null,detach=null,revision=0,warming=null;
+ let guest=null,detach=null,revision=0,warming=null,readWallet=null;
+ // The embedded movie may have captured a costume at the beginning of
+ // a turn. Consult the committed six-person wardrobe for every new pose.
+ function bind(read){readWallet=read;warm()}
  function signature(v){
    if(!known(v?.hero)||!items.every(p=>Number.isInteger(v[p])&&v[p]>=0&&v[p]<=(p==='kagune'?24:12)&&
      typeof v.colors?.[p]==='string'&&/^#[0-9a-f]{6}$/i.test(v.colors[p])))return '';
@@ -14,7 +17,9 @@ window.TNWardrobe66=function wardrobe66(root){
  function look(id){
    if(!known(id))return null;
    if(guest)return guest.get(id)?.suit||null;
-   const next=root.Movie33?.find(id),last=memo.get(id);
+   const saved=readWallet?.()?.wardrobe33?.looks;
+   const worn=saved?.[id];
+   const next=worn?.hero===id&&signature(worn)?worn:root.Movie33?.find(id),last=memo.get(id);
    if(!next||next.hero!==id){memo.delete(id);return null}
    if(last?.raw===next&&items.every(p=>last.suit[p]===next[p]&&
      last.suit.colors[p]===next.colors?.[p]))return last.suit;
@@ -193,6 +198,47 @@ window.TNWardrobe66=function wardrobe66(root){
    p:[[285,251,-.16],[285,251,-.16],[283,255,-.14],[295,243,-.17],[306,223,-.20],[324,171,-.19]]
  };
  const landmark=(id,i)=>root.TNCut66?.art&&dispatchEyes[id]?.[i]||null;
+ // Trim the costume to the moving shoulders, stopping before the prop.
+ // Preserve filmed highlights and folds; do not paint an opaque torso
+ // over a raised arm, the delivery tin, or the umbrella handle.
+ const collars=new WeakMap();
+ function filmCoat(c,im,unit,depth){
+   const hem=Math.max(1,Math.min(172,Math.round(depth*100/unit)));
+   // Keep one feathered tile per active suit. The edges fade into the
+   // lit sleeves and the hem vanishes before the hand in the next plane.
+   let collar=collars.get(im);
+   if(!collar){
+     const layer=document.createElement('canvas');
+     layer.width=464;layer.height=368;
+     collar={layer,hem:0};collars.set(im,collar)
+   }
+   if(collar.hem!==hem){
+     const g=collar.layer.getContext('2d');
+     g.clearRect(0,0,464,368);g.save();g.translate(232,22);g.scale(2,2);
+     tile(g,im,'coat',0,-69,100);
+     g.globalCompositeOperation='destination-in';
+     const edge=g.createLinearGradient(-115,0,115,0);
+     edge.addColorStop(0,'#0000');edge.addColorStop(.22,'#000');
+     edge.addColorStop(.78,'#000');edge.addColorStop(1,'#0000');
+     g.fillStyle=edge;g.fillRect(-116,-11,232,184);
+     const fade=g.createLinearGradient(0,-10,0,hem);
+     fade.addColorStop(0,'#0000');fade.addColorStop(.26,'#000');
+     fade.addColorStop(.52,'#000');fade.addColorStop(1,'#0000');
+     g.fillStyle=fade;g.fillRect(-116,-11,232,184);
+     g.restore();collar.hem=hem
+   }
+   c.beginPath();
+   c.moveTo(-115,hem);
+   c.bezierCurveTo(-115,19,-97,10,-34,-9);
+   c.bezierCurveTo(-20,12,22,12,34,-9);
+   c.bezierCurveTo(97,10,115,19,115,hem);
+   c.closePath();c.clip();
+   const a=c.globalAlpha;
+   c.globalAlpha=a*.86;c.globalCompositeOperation='color';
+   c.drawImage(collar.layer,-116,-11,232,184);
+   c.globalAlpha=a*.25;c.globalCompositeOperation='source-over';
+   c.drawImage(collar.layer,-116,-11,232,184)
+ }
  // cx,cy is already the tracked midpoint between the eyes. Avoid applying
  // the player renderer's built-in face offset a second time. Shoulders
  // have their own centre and roll and must never follow a head turn.
@@ -209,7 +255,14 @@ window.TNWardrobe66=function wardrobe66(root){
    if(opt.shot)foreground(c,cx,cy,opt);
    if(v.effect&&opt.power!==0){
      // Keep the effect behind the live performer, even in profile.
-     c.save();c.translate(sx,cy);c.scale(unit/100,unit/100);
+     c.save();
+     if(opt.film&&c.ellipse){
+       // A leaning face can be well outside the upright torso silhouette.
+       c.beginPath();c.rect(cx-unit*10,cy-unit*10,unit*20,unit*20);
+       c.moveTo(cx+b*.63,cy);c.ellipse(cx,cy,b*.63,b*.81,theta,0,Math.PI*2);
+       c.closePath();c.clip('evenodd')
+     }
+     c.translate(sx,cy);c.scale(unit/100,unit/100);
      c.beginPath();c.rect(-450,-320,900,700);c.moveTo(-65,-130);
      c.lineTo(65,-130);c.lineTo(65,51);c.lineTo(139,89);
      c.lineTo(174,377);c.lineTo(-174,377);c.lineTo(-139,89);c.lineTo(-65,51);
@@ -220,13 +273,20 @@ window.TNWardrobe66=function wardrobe66(root){
      c.restore()
    }
    if(v.fabric&&!opt.headOnly&&!fitted(c,im,cx,cy,opt)){
-     c.save();c.translate(sx,sy);c.rotate(opt.shoulderAngle||0);c.scale(unit/100,unit/100);
-     // Cut a collar line under the jaw so the original skin stays in shot.
-     c.beginPath();c.moveTo(-182,-70);c.lineTo(-45,-47);
-     c.bezierCurveTo(-28,-3,25,-3,45,-47);c.lineTo(182,-70);
-     c.lineTo(182,180);c.lineTo(-182,180);c.closePath();c.clip();
-     tile(c,im,'coat',0,-83,100);c.restore()
+     c.save();
+     if(typeof opt.torsoClip==='function')opt.torsoClip(c);
+     c.translate(sx,sy);c.rotate(opt.shoulderAngle||0);c.scale(unit/100,unit/100);
+     if(opt.film)filmCoat(c,im,unit,opt.clothDepth??unit*1.6);
+     else{
+       // Cut a collar line under the jaw so the original skin stays in shot.
+       c.beginPath();c.moveTo(-182,-70);c.lineTo(-45,-47);
+       c.bezierCurveTo(-28,-3,25,-3,45,-47);c.lineTo(182,-70);
+       c.lineTo(182,180);c.lineTo(-182,180);c.closePath();c.clip();
+       tile(c,im,'coat',0,-83,100)
+     }
+     c.restore()
    }
+   if(opt.bodyOnly){c.restore();return true}
    c.translate(cx,cy);c.rotate(theta);c.scale(b/100,b/100);
    if(opt.shot)c.globalAlpha*=.77;
    if(v.hat)tile(c,im,'hat',-30*yaw,0,100);
@@ -286,25 +346,40 @@ window.TNWardrobe66=function wardrobe66(root){
    return new Promise((ok,fail)=>{
      const req=indexedDB.open('tn-clothes',1);
      req.onupgradeneeded=()=>req.result.createObjectStore('outfits');
-     req.onerror=()=>fail(req.error);req.onsuccess=()=>ok(req.result)
+     let blocked=false;
+     req.onblocked=()=>{blocked=true;fail()};
+     req.onerror=()=>fail(req.error);
+     req.onsuccess=()=>{if(blocked)req.result.close();else ok(req.result)}
    })
  }
  async function cache(key,asset){
    const {id,tag,blob,fabric,effect}=asset||{};
    if(typeof key!=='string'||!key||!known(id)||typeof tag!=='string'||tag.length>64)return;
    if(blob!==null&&(!(blob instanceof Blob)||blob.type!=='image/png'||blob.size>2400000))return;
+   // Each message arrives in its own factory instance. Order writes by
+   // receipt, not the completion time of an asynchronous PNG conversion.
+   const pending=wardrobe66.pending??=new Map();
+   const token={},slot=JSON.stringify([key,id]);
+   pending.set(slot,token);
+   // Publish the garment locally first. In private browsing WebKit may
+   // refuse the database altogether; the live opening can still dress.
+   if(typeof window.dispatchEvent==='function'&&typeof CustomEvent==='function')
+     window.dispatchEvent(new CustomEvent('tn-wear-66',{detail:{key,id,tag,blob,fabric:!!fabric,effect:!!effect}}));
    try{
      // WebKit's ephemeral IndexedDB accepts byte arrays but can abort a
      // whole transaction if a value contains a Blob.
      const bytes=blob?await blob.arrayBuffer():null;
+     if(pending.get(slot)!==token)return;
      const db=await database();
      try{
+       if(pending.get(slot)!==token)return;
        const tx=db.transaction('outfits','readwrite'),store=tx.objectStore('outfits');
        if(bytes)store.put({tag,bytes,fabric:!!fabric,effect:!!effect},[key,id]);
        else store.delete([key,id]);
        tx.oncomplete=()=>window.dispatchEvent(new CustomEvent('tn-wear-66',{detail:key}))
      }finally{db.close()}
-   }catch{/* Storage may be blocked. The full player retains its own wardrobe. */}
+   }catch{/* Volatile outfit layers remain available in this tab. */}
+   finally{if(pending.get(slot)===token)pending.delete(slot)}
  }
  // Keep six PNG encodes off the player's startup path. On a wear action
  // the changed driver is refreshed synchronously instead.
@@ -314,7 +389,7 @@ window.TNWardrobe66=function wardrobe66(root){
    function step(){
      while(queue.length){
        const id=queue.shift();
-       if(!look(id))continue;
+       if(!look(id)&&!sent.has(id))continue;
        sync(id,false);
        break
      }
@@ -327,13 +402,14 @@ window.TNWardrobe66=function wardrobe66(root){
    const device=root.GameDevice44;
    for(const id of only?[only]:ids){
      const v=look(id),tag=signature(v);
-     if(!v||sent.get(id)===tag)continue;
+     if(!known(id)||sent.get(id)===tag||(!v&&!sent.has(id)&&!only))continue;
      sent.set(id,tag);
      const transmit=blob=>{
-       if(sent.get(id)===tag)device?.send?.({kind:'wardrobe66',assets:{id,tag,blob,fabric:v.fabric,effect:v.effect}})
+       if(sent.get(id)===tag)device?.send?.({kind:'wardrobe66',assets:{id,tag,blob,fabric:!!v?.fabric,effect:!!v?.effect}})
      };
+     const failed=()=>{if(sent.get(id)===tag)sent.delete(id)};
      if(!visible(v))transmit(null);
-     else try{image(v).toBlob(blob=>{if(blob)transmit(blob)},'image/png')}catch{}
+     else try{image(v).toBlob(blob=>{if(blob)transmit(blob);else failed()},'image/png')}catch{failed()}
    }
    if(only&&refresh){
      root.TNReels?.legend?.(document.getElementById('content')||document);
@@ -350,39 +426,70 @@ window.TNWardrobe66=function wardrobe66(root){
  function fromSave(key,refresh){
    destroy();guest=new Map();
    if(!key)return api;
-   const changed=e=>{if(e.detail===key)reload()};
+   // Keep only the last live layer for each of this member's six actors.
+   // A matching committed colour and item signature is always required.
+   const live=new Map();
+   const keys=[key+'/tn.ng.private.v9',key+'/tn.ng.private.v6'];
    let scheduled=null;
+   function changed(e){
+     const m=e.detail;
+     if(m===key)return reload();
+     if(m?.key!==key||!known(m.id)||typeof m.tag!=='string')return;
+     if(m.blob!==null&&(!(m.blob instanceof Blob)||m.blob.type!=='image/png'||m.blob.size>2400000))return;
+     live.set(m.id,m);reload()
+   }
+   function storage(e){
+     if(e.key!==null&&!keys.includes(e.key))return;
+     if(e.key===null||e.newValue===null)live.clear();
+     reload()
+   }
    async function read(){
-     const n=++revision;
-     try{
-       const state=JSON.parse(localStorage.getItem(key+'/tn.ng.private.v9')||localStorage.getItem(key+'/tn.ng.private.v6')||'{}');
-       const outfits=state?.wardrobe33?.looks||{};
-       const next=new Map();
-       const active=[...ids].filter(id=>outfits[id]?.hero===id&&signature(outfits[id]));
-       if(active.length){
-         const db=await database();
-         const tx=db.transaction('outfits','readonly'),store=tx.objectStore('outfits');
-         try{
-           await Promise.all(active.map(async id=>{
-             const saved=await new Promise((ok,fail)=>{const req=store.get([key,id]);req.onsuccess=()=>ok(req.result);req.onerror=fail});
-             const gear=outfits[id];
-             if(!saved||saved.tag!==signature(gear))return;
-             const before=guest?.get(id);
-             if(before?.tag===saved.tag){next.set(id,before);return}
-             if(!(saved.bytes instanceof ArrayBuffer)||saved.bytes.byteLength>2400000)return;
-             let art;
-             try{art=await decode(new Blob([saved.bytes],{type:'image/png'}))}catch{return}
-             next.set(id,{tag:saved.tag,art,suit:{...gear,fabric:saved.fabric,effect:saved.effect}})
-           }))
-         }finally{db.close()}
-       }
-       if(n!==revision||!guest)return;
-       const diff=[...ids].some(id=>guest.get(id)!==next.get(id));
-       guest=next;if(diff)refresh?.()
-     }catch{
-       // A failed reload may follow a reset. Never keep a stale costume.
-       if(n===revision&&guest?.size){guest.clear();refresh?.()}
+     const n=++revision,next=new Map();
+     let outfits={};
+     for(const name of keys){
+       try{
+         const saved=JSON.parse(localStorage.getItem(name)||'null');
+         if(saved?.wardrobe33?.looks){outfits=saved.wardrobe33.looks;break}
+       }catch{}
      }
+     const active=[...ids].filter(id=>outfits[id]?.hero===id&&signature(outfits[id]));
+     const pending=[];
+     for(const id of active){
+       const tag=signature(outfits[id]),before=guest?.get(id),item=live.get(id);
+       if(item?.tag===tag&&item.blob===null)continue;
+       if(before?.tag===tag){next.set(id,before);continue}
+       pending.push(id)
+     }
+     const restore=async(id,saved)=>{
+       const gear=outfits[id];
+       if(!saved||saved.tag!==signature(gear))return;
+       const blob=saved.blob||(saved.bytes instanceof ArrayBuffer&&saved.bytes.byteLength<=2400000&&
+         new Blob([saved.bytes],{type:'image/png'}));
+       if(!blob)return;
+       try{
+         const art=await decode(blob);
+         next.set(id,{tag:saved.tag,art,suit:{...gear,fabric:!!saved.fabric,effect:!!saved.effect}})
+       }catch{}
+     };
+     const missing=pending.filter(id=>live.get(id)?.tag!==signature(outfits[id]));
+     const tasks=pending.filter(id=>!missing.includes(id)).map(id=>restore(id,live.get(id)));
+     if(missing.length)tasks.push((async()=>{
+       let db;
+       try{
+         db=await database();
+         const tx=db.transaction('outfits','readonly'),store=tx.objectStore('outfits');
+         await Promise.all(missing.map(async id=>{
+           const saved=await new Promise(ok=>{
+             const req=store.get([key,id]);req.onsuccess=()=>ok(req.result);req.onerror=()=>ok(null)
+           });
+           await restore(id,saved)
+         }))
+       }catch{}finally{db?.close()}
+     })());
+     await Promise.all(tasks);
+     if(n!==revision||!guest)return;
+     const diff=[...ids].some(id=>guest.get(id)!==next.get(id));
+     guest=next;if(diff)refresh?.()
    }
    function reload(){
      if(scheduled!==null)clearTimeout(scheduled);
@@ -390,11 +497,16 @@ window.TNWardrobe66=function wardrobe66(root){
    }
    api.reload=reload;
    window.addEventListener('tn-wear-66',changed);
-   detach=()=>{window.removeEventListener('tn-wear-66',changed);clearTimeout(scheduled)};
+   window.addEventListener('storage',storage);
+   detach=()=>{
+     window.removeEventListener('tn-wear-66',changed);
+     window.removeEventListener('storage',storage);
+     clearTimeout(scheduled);live.clear()
+   };
    read();return api
  }
  function destroy(){
-   revision++;clearTimeout(warming);detach?.();detach=null;guest=null;cloth=null;memo.clear();sent.clear();api.reload=()=>{}
+   revision++;clearTimeout(warming);detach?.();detach=null;guest=null;readWallet=null;cloth=null;memo.clear();sent.clear();api.reload=()=>{}
  }
  function portraits(container){
    if(!container||!root.Avatar33||!root.Closet33)return;
@@ -415,7 +527,7 @@ window.TNWardrobe66=function wardrobe66(root){
    case 'cast39.js':
      return source.replace('[ex,ey,r]=eyes[id][i];','[ex,ey,r]=root.TNWear.landmark(id,i)||eyes[id][i];');
    case 'game.js':
-     return source.replace('Movie33.bind(()=>wallet.get());',"$&\n window.TNWear.warm();")
+     return source.replace('Movie33.bind(()=>wallet.get());',"$&\n window.TNWear.bind(()=>wallet.get());")
        .replace('worn(id,play){',`worn(id,play){
    // Returning from the fitting room must not turn a six-driver story
    // into a solo story or overwrite the user's selected lead.
@@ -448,6 +560,6 @@ window.TNWardrobe66=function wardrobe66(root){
    default:return source
    }
  }
- const api={look,badge,tracked,landmark,cache,sync,warm,fromSave,portraits,patch,destroy,reload(){}};
+ const api={bind,look,badge,tracked,landmark,cache,sync,warm,fromSave,portraits,patch,destroy,reload(){}};
  return api
 };

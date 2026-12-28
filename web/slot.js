@@ -153,12 +153,13 @@
    // Keep art tied to this mount. Never retain a portrait on the global
    // game singleton or use one account's preview for a different account.
    let gallery=null,castWait=null,older=null,movieReady=null;
-   const currentCast=()=>gallery&&(!data.filmSize||[...'dskajp'].every(id=>gallery.movie66?.plates?.['lead-'+id]));
+   const currentCast=()=>gallery&&(!data.filmSize||[...'dskajp'].every(id=>gallery.movie66?.plates?.['stride-'+id]));
    const canPreview=typeof options.useCast==='function'&&!!data.sheets;
    function acceptCast(checked,token,save=false){
      if(!checked||currentCast()||token!==serial||!valid())return;
      if(gallery?.movie66&&!checked.cast.movie66)return;
      if(gallery?.movie66?.crew69&&!checked.cast.movie66?.crew69)return;
+     if(gallery?.movie66?.plates?.['lead-d']&&!checked.cast.movie66?.plates?.['lead-d'])return;
      if(data.filmSize&&!checked.cast.movie66&&paired()&&navigator.onLine!==false){
        older=checked.cast;return
      }
@@ -190,7 +191,7 @@
          if(!valid()||serial!==token||blocked())return finish();
          if(e.data.kind==='ready'&&!sent&&e.data.edition===edition){
            sent=true;
-           child.contentWindow.postMessage({tag,kind:'film66',edition,revision:70,only:true},expected)
+           child.contentWindow.postMessage({tag,kind:'film66',edition,revision:71,only:true},expected)
          }else if(sent&&e.data.kind==='film66'){
            try{
              const got=await data.sheets(e.data.blob);
@@ -381,7 +382,7 @@
        if(session!==s)return;
        s.timer=setTimeout(()=>fail('startup'),15000);
        s.device=data.start(frame,blob,key,receive,!s.current&&paired(),gallery);stage.append(frame);
-       // A verified 066/069 movie plays immediately. The new takes arrive
+       // A verified 066/069/070 movie plays immediately. The new takes arrive
        // through this frame's private port, without restarting the game.
        if(gallery?.movie66&&!currentCast())requestCast(serial);
        s.pulse=setInterval(()=>{
@@ -415,7 +416,7 @@
        const ready=new Promise(resolve=>{done=resolve});
        const timeout=setTimeout(done,46000);
        movieReady={ready,finish(){clearTimeout(timeout);done()}};
-       post('film66',{edition,revision:70})
+       post('film66',{edition,revision:71})
      }
      post('hello',{edition,release:'040',reuse:!!previous&&previous.size===data.reusableSize});
      status('TA卍I NOTEを読み込んでいます…')
@@ -660,6 +661,10 @@
    function restored(e){
      if(e.persisted&&wanted&&!closed&&onscreen)resume()
    }
+   function refreshFilm(){
+     if(!disposed&&session?.ready&&valid()&&!blocked())requestCast(serial)
+   }
+   w.addEventListener('online',refreshFilm);
    w.addEventListener('pageshow',restored);
    w.addEventListener('message',onMessage);
    document.addEventListener('visibilitychange',hidden);document.addEventListener('keydown',escape);
@@ -690,6 +695,7 @@
      onscreen=false;
      if(session)stop()
    },destroy(){
+     w.removeEventListener('online',refreshFilm);
      w.removeEventListener('pageshow',restored);
      disposed=true;gallery=older=null;wind?.destroy();temporary=null;gate.disconnect();stop();w.removeEventListener('message',onMessage);
      document.removeEventListener('visibilitychange',hidden);document.removeEventListener('keydown',escape);
