@@ -438,7 +438,20 @@ function opening(host,time){
    stage.t=time
  }
  if(demo)return exhibition(ctx,canvas.width,canvas.height,stage.t);
- const offsets=cols.map((cell,j)=>spinning[j]?j-stage.t*(14+j*1.7):+cell.dataset.stop);
+ const offsets=cols.map((cell,j)=>{
+   if(!spinning[j])return +cell.dataset.stop;
+   const speed=14+j*1.7,free=j-stage.t*speed,brake=cell.tnBrake;
+   if(!brake)return free;
+   // Coast to the gap before the matched pair, with the same initial
+   // velocity as free play. Only settle() can expose the actual stop.
+   if(brake.start==null){
+     brake.start=free;
+     const gap=free-(Number(cols[0].dataset.stop)+.55);
+     brake.distance=gap-6*Math.floor((gap-3)/6)
+   }
+   const ease=1-Math.pow(1-brake.progress,speed*.64/brake.distance);
+   return brake.start-brake.distance*ease
+ });
  draw(ctx,canvas.width,canvas.height,stage.t,'night',offsets,spinning,won?1:0)
 }
 function closeOpening(){

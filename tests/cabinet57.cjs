@@ -28,6 +28,7 @@ test('loading, resume, jackpot and finale share the installed cabinet dimensions
   assert.match(read('slot-data.js'),/#machine\{grid-template-columns:minmax\(46px,14%\) minmax\(0,1fr\) minmax\(46px,14%\)/);
   const rails=['rail','dock','note'].map(k=>parseFloat(value('#tnRace','--tn-cab-'+k)));
   assert.deepEqual(rails,[46,50,32]);
+  assert.equal(value("#tnRace .np","gap"),"0","dashboard .hot spacing must never enter the cabinet");
   for(const width of [320,360,375,390,414,430,480,780]){
     const total=Math.max(278,Math.min(372,width*.78));
     const visual=total-rails.reduce((a,b)=>a+b);

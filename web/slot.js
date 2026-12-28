@@ -153,10 +153,11 @@
    // Keep art tied to this mount. Never retain a portrait on the global
    // game singleton or use one account's preview for a different account.
    let gallery=null,castWait=null,older=null,movieReady=null;
-   const currentCast=()=>gallery&&(!data.filmSize||gallery.movie66);
+   const currentCast=()=>gallery&&(!data.filmSize||gallery.movie66?.crew69);
    const canPreview=typeof options.useCast==='function'&&!!data.sheets;
    function acceptCast(checked,token,save=false){
      if(!checked||currentCast()||token!==serial||!valid())return;
+     if(gallery?.movie66&&!checked.cast.movie66)return;
      if(data.filmSize&&!checked.cast.movie66&&paired()&&navigator.onLine!==false){
        older=checked.cast;return
      }
@@ -184,7 +185,7 @@
          if(!valid()||serial!==token||blocked())return finish();
          if(e.data.kind==='ready'&&!sent&&e.data.edition===edition){
            sent=true;
-           child.contentWindow.postMessage({tag,kind:'film66',edition,only:true},expected)
+           child.contentWindow.postMessage({tag,kind:'film66',edition,revision:69,only:true},expected)
          }else if(sent&&e.data.kind==='film66'){
            try{
              const got=await data.sheets(e.data.blob);
@@ -337,7 +338,7 @@
          const code=typeof m.billing==='string'&&/^[dskajp][1-6]$/.test(m.billing)?m.billing:'';
          const lead=code&&({d:'ダイスケ',s:'シュン',k:'カイト',a:'アナル',j:'ジンキチ',p:'ポンコツ'})[code[0]];
          const team=typeof m.billing==='string'&&/^t[0-3][1-6]$/.test(m.billing)?m.billing:'';
-         const title=team&&['影のない客','二人のカイト','七番の扉','夜明けの運賃'][team[1]];
+         const title=team&&['返事のない夜','仮面のおとり','七番の扉','夜明けの運賃'][team[1]];
          const showing=team?'全員モード　'+title+'　'+team[2]+'/6':lead?'040　個人編リレー　'+code[1]+'/6　主役 '+lead:'TA卍I NOTE　スロット';
          const next=m.readyFaces===6&&m.fits?showing:s.badFit&&s.last-s.badFit>=2000?'画面の一部が枠からはみ出しています。':m.fits?'':s.check;
          if(next!==s.check){s.check=next;announce()}
@@ -406,7 +407,7 @@
        const ready=new Promise(resolve=>{done=resolve});
        const timeout=setTimeout(done,46000);
        movieReady={ready,finish(){clearTimeout(timeout);done()}};
-       post('film66',{edition})
+       post('film66',{edition,revision:69})
      }
      post('hello',{edition,release:'040',reuse:!!previous&&previous.size===data.reusableSize});
      status('TA卍I NOTEを読み込んでいます…')

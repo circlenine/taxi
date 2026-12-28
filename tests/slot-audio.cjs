@@ -65,6 +65,43 @@ test('activation retries only while requested and on a real, eligible gesture',(
  muted.input('click','#lcd');muted.window.resume();
  assert.deepEqual(muted.calls,['muted']);
 });
+test('bridge playback inherits the sound choice even when the paused cabinet is silent',()=>{
+ const nodes=[];
+ const make=()=>{
+   const node={dataset:{},style:{},classList:{contains:()=>false,toggle(){},add(){}},
+     setAttribute(k,v){this[k]=String(v)},getAttribute(k){return this[k]},
+     append(){},prepend(){},focus(){},querySelectorAll:()=>[],replaceChildren(){},
+     getContext:()=>null,paused:true,currentTime:0,play(){this.played=true;return Promise.resolve()}};
+   nodes.push(node);return node
+ };
+ const window={},document={createElement:make,createElementNS:make,addEventListener(){}};
+ vm.runInNewContext(readFileSync(join(__dirname,'../web/slot-controls.js'),'utf8'),
+   {window,document,URL:{createObjectURL:()=>''}});
+ const sound=make(),sync=vm.runInNewContext(adapt(`(wantsSound,paused,muted)=>{
+   const b=sound;
+   const waiting=wantsSound&&(muted||(!paused&&!audio.running()));
+   pressed(b,!waiting&&!muted);
+ }`,'game.js'),{sound,pressed:(node,on)=>node.setAttribute('aria-pressed',on),audio:{heard59:()=>true}});
+ function launch(expectedMute){
+   const start=nodes.length;
+   const controls=window.TNControls({root:make(),play:make(),sound,items:()=>[],bridge:()=>({})});
+   controls.show();
+   nodes.slice(start).find(node=>node.dataset.fn==='bridge').onclick();
+   const video=nodes.slice(start).find(node=>node.className==='tnc-screen');
+   assert(video.played);
+   assert.equal(video.muted,expectedMute)
+ }
+ sync(true,false,false);launch(false);
+ sync(true,true,false);
+ assert.equal(sound.getAttribute('aria-pressed'),'false');
+ launch(false);
+ sync(false,true,true);launch(true);
+ sync(true,true,true);launch(false);
+ sync(false,false,true);launch(true);
+ delete sound.dataset.soundIntent;
+ sound.setAttribute('aria-pressed',true);launch(false);
+ sound.setAttribute('aria-pressed',false);launch(true);
+});
 test('caption-only scenes release voice playback instead of repeating the previous take',()=>{
  const src=adapt('shot=>{if(shot.dialogue)audio.talk(shot.dialogue.key);else audio.releaseTalk()}','game.js');
  const heard=[];

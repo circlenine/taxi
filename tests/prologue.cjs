@@ -102,10 +102,56 @@ test('NEXT guarantees another reach, never a forced win or an endless continuati
   assert.equal(e.saved.at(-1).pt,0);
 });
 
+test('a brief cut can precede a miss or a jackpot, with no third stop or rainbow before the verdict',()=>{
+  for(const outcome of [.23,.01])for(const seed of [.01,.12]){
+    const e=episode(),root=e.game.root,drums=e.view('reels'),right=drums.children[2];
+    e.rolls.push(seed,outcome,.01,.99);
+    for(let i=0;i<4;i++)e.press();
+    assert.equal(e.view('flash').className,'np-flash red');
+    e.advance(12);
+    assert.equal(e.view('flash').className,'np-flash gold');
+    assert.equal(right.tnBrake.progress,0);
+    e.advance(11);
+    assert.equal(root.classList.contains('np-cut69'),seed===.01);
+    assert.equal(right.tnBrake.progress,11/16);
+    e.game.setPaused(true);e.advance(70);
+    assert.equal(right.tnBrake.progress,11/16);
+    e.game.setPaused(false);e.advance(4);
+    assert.equal(root.classList.contains('rainbow'),false);
+    assert(right.classList.contains('rolling'));
+    assert.equal(drums['aria-label'],'回転中');
+    assert.equal(e.saved.length,0);
+    e.advance(1);
+    assert.equal(root.classList.contains('np-cut69'),false);
+    assert.equal(right.tnBrake,null);
+    assert(!right.classList.contains('rolling'));
+    assert.equal(root.classList.contains('rainbow'),outcome===.01);
+    assert.equal(root.classList.contains('lost'),outcome===.23);
+    assert.equal(e.saved.at(-1).pt,outcome===.01?100:0);
+  }
+});
+
+test('manual waits stay in motion, and an ordinary miss immediately returns control',()=>{
+  const e=episode(),right=e.view('reels').children[2];
+  e.rolls.push(.01,.23,.01,.99);
+  for(let i=0;i<3;i++)e.press();
+  e.advance(90);
+  assert.equal(right.tnBrake,null);
+  assert(right.classList.contains('rolling'));
+  assert(!e.game.root.classList.contains('np-cut69'));
+  e.press();
+  assert.equal(e.view('flash').textContent,'ハズレ');
+  e.rolls.push(.85,.95,.5,.7);
+  for(let i=0;i<4;i++)e.press();
+  assert.equal(e.view('action').textContent,'回す');
+  assert(e.view('flash').hidden);
+  assert(!e.game.root.classList.contains('lost'));
+});
+
 test('six regulars share the opening, with the same names on the reels',()=>{
   const window={};vm.runInNewContext(src,{window});
   const cast=['カイト','ダイスケ','アナル','ポンコツ','シュン','ジンキチ'];
-  const lines=window.TNPrologue.scenes.slice(24);
+  const lines=window.TNPrologue.scenes.slice(0,12);
   for(const [n,name] of cast.entries()){
     for(const half of [lines.slice(0,6),lines.slice(6)])assert.equal(half.filter(line=>line[1]===name).length,1);
     const e=episode();
@@ -372,13 +418,13 @@ test('verification opens with all six without spending, then a failed install au
 });
 
 test('all three openings advance on their own, offer two leads and keep a parked award intact',()=>{
-  for(const [firstChapter,answers] of [
-    [12,['出身','無線を切っても']],
-    [24,['窓の曇り','赤い傘']],
-    [0,['橋を照らした','海を見ろ']]
+  for(const [at,answers] of [
+    [27,['わしの仮面','ダイスケの方']],
+    [2,['あの回収車','仮面を着けろ']],
+    [19,['橋を照らした','無線で合図']]
   ]){
     for(const pick of [0,1,null]){
-      const e=episode({firstChapter,auto:false,pt:680,bonus:9,bonusWin:360},undefined,'0',{},true);
+      const e=episode({story69:true,at,auto:false,pt:680,bonus:9,bonusWin:360},undefined,'0',{},true);
       const {game,advance,view}=e;
       // A load failure can arrive while a dialog has the game suspended.
       game.show(false);

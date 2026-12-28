@@ -158,7 +158,7 @@ function mount(root,foley,key,impact){
    const prize=phase==='bonus'||phase==='finale',silent=prize||talk<0;
    const period=preview?3.8:2,clock=prize?b:lineup?Math.max(0,t-2.35):now;
    const driver=silent?roster[Math.floor(clock/period)%6]:cast[talk];
-   if(!silent&&moviePlayer.scene===driver)return;
+   if(!silent&&(moviePlayer.scene===driver||moviePlayer.scene==='perform-'+driver))return;
    const side=phase==='hot'||phase==='reach'||root.classList.contains('lost')||root.classList.contains('won')&&!prize?'left':'right';
    const offset=lineup||prize?0:H*.11;
    c.save();c.translate(0,offset);

@@ -72,14 +72,14 @@ test('malformed progress resets safely, stale callbacks cannot advance a later t
 test('dispatch gives context once after a restart and the next exchange continues without an interruption',()=>{
   const open=device(JSON.stringify({cursor:4,prior:0}));
   const m=open(),first=m.next(draw);
-  assert.equal(first.team57.intro,'同じ顔の二人が、同じ声で返事をした。');
+  assert.equal(first.team57.intro,'落ちた弁当をポンコツが受け止めた。');
   assert(team.scene(root,first).units[0].dub[0].at>=2);
   m.finish(first);
   assert.equal(m.next(draw).team57.intro,'');
   assert(open().next(draw).team57.intro);
 });
 test('both routes have readable timed dialogue, independent endings and no spoilers on reload',()=>{
-  const nights=['影のない客','二人のカイト','七番の扉','夜明けの運賃'];
+  const nights=['返事のない夜','仮面のおとり','七番の扉','夜明けの運賃'];
   const endings=nights.map(()=>new Set());
   for(const branch of [0,1]){
     const open=device();
@@ -163,7 +163,7 @@ test('opening the new story ignores the chapter number from the previous plot',(
  const save=new Map([['rotation32.crew57','{"cursor":19,"prior":1}']]);
  const memory=(key,value)=>value===undefined?save.get(key):save.set(key,value);
  const first=team.create(root,memory),p=first.next(draw);
- assert.equal(p.team57.intro,'影のない客');
+ assert.equal(p.team57.intro,'返事のない夜');
  first.finish(p);
  assert.equal(JSON.parse(save.get('rotation32.crew57')).cursor,19);
  assert.equal(team.create(root,memory).next(draw).team57.at,1)

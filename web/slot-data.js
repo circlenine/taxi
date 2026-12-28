@@ -104,12 +104,12 @@
        }
        const saved=new Blob(chunks);
        // The caller verifies both size and digest before starting a stored game.
-       return (key.endsWith('/film66')&&saved.size===filmSize)||(key.endsWith('/sheets45')&&saved.size===gallerySize)||chunks.length===parts.length||localBuilds().some(b=>b.parts.length===chunks.length)?saved:null
+       return (key.endsWith('/film69')&&saved.size===actionSize)||(key.endsWith('/film66')&&saved.size===filmSize)||(key.endsWith('/sheets45')&&saved.size===gallerySize)||chunks.length===parts.length||localBuilds().some(b=>b.parts.length===chunks.length)?saved:null
      }
      if(mode==='write'){
        const uid=crypto.randomUUID();
        try{
-         const total=key.endsWith('/film66')||key.endsWith('/sheets45')?1:parts.length;
+         const total=key.endsWith('/film69')?Math.ceil(actionSize/piece):key.endsWith('/film66')||key.endsWith('/sheets45')?1:parts.length;
          for(let i=0;i<total;i++){
            const chunk=await blob.slice(i*piece,(i+1)*piece).arrayBuffer();
            await run([key,uid,i],'put',chunk)
@@ -166,17 +166,20 @@
    ['d',42110238,510046],['s45',44482502,470680],['k45',43342906,486684],
    ['a45',41001470,537838],['j',42976306,366600],['p',43829590,652912]
  ];
+ const actionSize=18267797;
+ const actionTag='ff3ea87973bd22afe99b39c7f47c9c35396bcf0cb87f51d9aa02185f9700db7b';
  const filmSize=14977748;
  const filmTag='32b05e2e9f4f4469f0d7dc851458543a2a3308da3911b40eb55982ab56a48ace';
  async function dispatch(blob){
    const bytes=await blob.arrayBuffer();
-   if(hex(await crypto.subtle.digest('SHA-256',bytes))!==filmTag)return null;
+   if(hex(await crypto.subtle.digest('SHA-256',bytes))!==(blob.size===actionSize?actionTag:filmTag))return null;
    const copy=new Blob([bytes]),plates={},movie66={plates},cast={movie66};
    let start=4+new DataView(bytes).getUint32(0,true);
    for(const [id,n] of JSON.parse(await copy.slice(4,start).text())){
-     const part=id==='film'?new Blob([new Uint8Array(bytes,start,n)],{type:'video/mp4'}):
+     const part=id==='film'||id==='crew69'?new Blob([new Uint8Array(bytes,start,n)],{type:'video/mp4'}):
        copy.slice(start,start+n,'image/webp');
      if(id==='film')movie66.clip=part;
+     else if(id==='crew69')movie66.crew69=part;
      else if(id.startsWith('shot-'))plates[id.slice(5)]=part;
      else cast[id[0]]={name:'cast39/'+id+'.webp',blob:part};
      start+=n
@@ -187,7 +190,7 @@
  const galleryTag='c9b897f68c11636291237469c4ab010e8f2b387f01f17bbb704bfccb92e94506';
  async function sheets(blob){
    if(!(blob instanceof Blob))return null;
-   if(blob.size===filmSize)return dispatch(blob);
+   if(blob.size===filmSize||blob.size===actionSize)return dispatch(blob);
    if(blob.size===105269713)blob=new Blob(sheetSpec.map(([,p,n])=>blob.slice(p,p+n)));
    if(blob.size!==gallerySize)return null;
    // Detach from a file handle before checking. Replacing an OPFS file
@@ -204,13 +207,20 @@
    return {cast,copy}
  }
  async function localCast(key,blob){
-   const cache=key+(blob&&blob.size!==filmSize?'/sheets45':'/film66');
+   const cache=key+(!blob||blob.size===actionSize?'/film69':blob.size===filmSize?'/film66':'/sheets45');
    if(blob){await indexed(cache,'write',blob);return}
-   return (await sheets(await indexed(cache,'read')))||sheets(await indexed(key+'/sheets45','read'))
+   return (await sheets(await indexed(cache,'read')))||(await sheets(await indexed(key+'/film66','read')))||sheets(await indexed(key+'/sheets45','read'))
  }
  // The two cabinets consume the same action footage and fictional radio cast. Share the
  // requests across the switch into the sandbox without exposing its URL.
  const actionFiles={
+   'crew69':['action69/crew.mp4',1862427,'26c5ddf509eb4108cdc60b6f9251df756d77530ff07540c3a37136bee8400000'],
+   'perform-d':['action69/d.webp',267100,'1bf1ea5ec8539f42d22affe0dae663e1b0cfe596012976630bd4f31670414a1e'],
+   'perform-s':['action69/s.webp',250596,'4fa3292eaad3066f11ebc760a541cac9801c4680252696a6343fd8069f45621a'],
+   'perform-k':['action69/k.webp',257170,'104283e87f26fa7cbe18845c0d69cb2f27279fbfe410132f89c9acad63b22389'],
+   'perform-a':['action69/a.webp',211456,'23041f2a74f72888fa633f662ca5d5ca87f2e2334cb8d1def54f7d3ef737774b'],
+   'perform-j':['action69/j.webp',266706,'3ac41606c3cfda8c5efb8e61317057e9de9b671406470c246480361ae5b817f6'],
+   'perform-p':['action69/p.webp',261102,'a2f1e79e1ea08ae91a8d81765dbadd41acbc5eb0cad0311421a3b664f6cd4660'],
    dispatch:['dispatch68.webp',397186,'45f105bef2a6da0eb612f026bdf209e7b9cdf3ab944b2052267c7752644c7878'],
    breach:['action67/breach.webp',137444,'0560385055463bf877cef63d01c0d5ca9c7be8002d1c8518b07708745dc65217'],
    grab:['action67/grab.webp',125862,'d7fc845721c173bef577be99015d9e4ecc0e7c12b841eff8820dff48abf86c45'],

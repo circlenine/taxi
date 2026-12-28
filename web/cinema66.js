@@ -108,10 +108,10 @@ function render(c,raw){`)
      }
    })(window);`;
    if(name==='prologue32.js')raw=raw.replace(/const lines=\[.*?\];/,
-     "const lines=['―雨の夜、大阪の街で、人の影を食べる子に出会った。','―影を失った仲間が、一人ずつ思い出をなくしていく。','―あの子を追うか、車に乗せて守るか。'];");
+     "const lines=['―うんちしか食べられない種族がいる。','―その名は腐種。今夜も六人で地下の兄弟に夜食を届ける。','―いつもの合図に、今夜は返事がない。'];");
    if(name==='game.js')raw=raw.replace(/function book25\(\)\{[\s\S]*?\n\}(?=\n\$\('book25'\))/,
      `function book25(){
-       dialog('全員モードのあらすじ','<h3>影のない客</h3><p>雨の新世界で、赤い傘を差した子が手を上げた。地面に映っていたのは、傘の影だけだった。</p><p>影を食べられたカイトは、仲間の名前を忘れ始める。六人は無線をつなぎ、失った記憶を追う。あの子が人の影を食べる理由とは？</p><p>各夜に一度、二つの行動から選べます。選択で仲間の返事や結末が変わります。</p>')
+       dialog('全員モードのあらすじ','<h3>夜明けの晩餐</h3><p>人のふりをして大阪の夜を走る六人。正体は、うんちを食べなければ生きていけない腐種（ふしゅ）だ。</p><p>毎晩、地下の兄弟に夜食を届ける。お椀を二度たたくと同じ音が返ってくるはずが、今夜は静まり返っていた。回収局の車が持ち去ったのは何だったのか。焼却まで、あと一晩。</p><p>全四幕。各幕で一度、二つの行動から選べます。選択で仲間の返事や結末が変わります。</p>')
      }`);
    return raw.replace(/大阪腐種(?:[　 ]*\(?OSAKA BOOHOUL\)?)?|TA卍INOTE|OSAKA BOOHOUL/g,'TA卍I NOTE')
  }
@@ -160,6 +160,17 @@ function render(c,raw){`)
  function attach(media){
    if(!alive||!media?.clip||pack===media)return;
    clear();pack=media;retries=0;
+   // Never mix an arriving local performance with an in-flight public
+   // negative. Only the owner's verified archive contains these frames.
+   if(pack.crew69){
+     release(crew);crew=null;
+     buffers.crew69=pack.crew69;
+     for(const key of performances){
+       const old=stills.get(key);
+       if(old){URL.revokeObjectURL(old.src);stills.delete(key)}
+       buffers[key]=pack.plates[key]
+     }
+   }
    // First composite and first dialogue can paint while the decoder opens.
    for(const id of 'dskajp')plate(id+'2');
    plate('red')
@@ -225,12 +236,15 @@ function render(c,raw){`)
  // The public radio reel contains only original fictional performances.
  // Individual dashboard takes stay attached to the account's local player.
  const team='dskajp',names=['ダイスケ','シュン','カイト','アナル','ジンキチ','ポンコツ'];
- let dispatch=null;
+ let dispatch=null,crew=null;
  function available(){return dispatch?.naturalWidth===768&&dispatch.naturalHeight===2304}
  function channel(c,id,w,h,t,badge=false){
    const ix=team.indexOf(id);
    if(ix<0||!id)return false;
-   if(!badge&&pack&&cut(c,w,h,id+'2',t%1,true))return true;
+   // The quick duck in the radio take crosses his eyes. Keep it in the
+   // long shot and use the surrounding reply frames in the narrow strip.
+   const beat=id==='p'?[0,1,3,4,5,4,3,1][Math.floor(8*t)%8]/8:t%1;
+   if(!badge&&pack&&cut(c,w,h,id+'2',beat,true))return true;
    if(!available())return false;
    // Eight independently drawn exposures per driver. Register on the eye
    // line and trim the seams where successive exposures meet.
@@ -277,13 +291,13 @@ function render(c,raw){`)
  }
  function group(c,w,h,t){
    if(![...team].every(id=>plate(id+'2'))&&!available())return false;
-   c.save();
+   c.save();c.fillStyle='#090711';c.fillRect(0,0,w,h);
    for(const [i,id] of [...'dskajp'].entries()){
-     c.save();c.translate(i*w/6,0);
+     c.save();c.translate(i*w/6,h*.12);
      // The radio takes occupy the first second of each two-part clip.
-     const height=pack?h:h*.855;
+     const height=h*.74;
      channel(c,id,w/6+.4,height,t+i*.054);
-     if(height<h){
+     if(height<h&&c.createLinearGradient){
        const shade=c.createLinearGradient(0,h*.51,0,height);
        shade.addColorStop(0,'#08061100');shade.addColorStop(1,'#080611');
        c.fillStyle=shade;c.fillRect(0,h*.51,w/6+.5,h*.49)
@@ -293,26 +307,22 @@ function render(c,raw){`)
    }
    c.restore();return true
  }
- // The three columns are the three lines of a turn. A radio reverse
- // shot stays inside the car. Reveal the double, the door opening and
- // sunrise only when the corresponding line has been spoken.
- const edit=[
-   ['R-U','BRu','-RF','KRD','RR-','-RR'],
-   ['UKD','KRR','-23','4BU','RRR','5R6'],
-   ['G-R','-R-','GRR','g-B','RR-','-RR'],
-   ['R-2','UBR','5BR','06L','l7R','RR7']
- ];
- const inserts={U:['red',0],u:['red',1],D:['k2',1],K:['k2',1],
-   G:['gate',0],g:['gate',1],L:['dawn',0],l:['dawn',1],F:['red',.45]};
+ // A full take stays on its speaker. Old 'double' and driving inserts
+ // belonged to the previous script and must not override this shot.
  // No likenesses on the public reels. Times refer to the film clock in
  // seconds, independent of the draw, reel stops, and current frame rate.
  const scenes='breach parry umbrella grab double door key flare cab radio guard sun shadow lunge strike shelter'.split(' ');
  const fight=['claw','dive','clash','riposte','shatter'];
- const keys=[...scenes,...fight];
+ // The new shots use local 400 x 220 camera registration. Null readings
+ // protect the fox mask when it covers the performer's own eyes.
+ const closeups={"d":[[171,83,94,-0.12,0.1],[174,94,91,-0.13,0.13],[174,97,91,-0.26,0.39],[140,93,87,-0.29,0.34],[142,85,85,-0.29,0.37],[146,82,82,-0.3,0.46],[147,78,78,-0.31,0.47],[202,66,77,-0.26,0.64],[211,66,75,-0.26,0.73],[212,59,74,-0.24,0.76],[211,58,75,-0.18,0.78],[212,71,75,-0.11,0.76],[210,74,78,-0.1,0.69],[195,78,83,-0.15,0.5],[180,68,89,-0.08,0.28],[174,56,89,-0.09,0.16]],"s":[[218,69,55,0.04,0.07],[237,74,83,0.08,0.21],[248,75,99,0.12,0.37],[258,68,99,0.16,0.55],[252,78,103,0.1,0.55],[256,77,103,0.13,0.56],[255,66,110,0.13,0.58],[226,66,121,0.13,0.58],[232,69,119,0.13,0.58],[227,67,115,0.13,0.56],[222,65,110,0.15,0.56],[218,65,111,0.15,0.54],[213,62,117,0.22,0.51],[196,57,120,0.22,0.48],[188,51,117,0.26,0.44],[188,58,119,0.29,0.37]],"k":[[230,78,83,0.14,0.46],[237,80,85,0.11,0.55],[208,95,80,0.03,0.48],[149,89,72,-0.03,0.56],[153,70,59,-0.15,0.62],[119,59,61,-0.42,0.72],[90,63,59,-0.72,0.72],[75,60,54,-0.96,0.81],[102,66,51,-0.99,0.82],[240,69,49,0.17,-0.37],[277,62,51,0.2,-0.42],[279,65,51,0.19,-0.42],[278,67,51,0.24,-0.35],[249,51,53,0.19,0.37],[229,81,69,0.15,0.42],[218,68,77,0.16,0.43]],"a":[[199,65,111,-0.26,0.21],[211,66,110,-0.16,0.36],[231,76,95,-0.13,0.41],[229,72,67,-0.03,0.36],[225,62,59,-0.04,0.36],[232,99,66,-0.19,0.54],[217,105,68,-0.26,0.45],[219,89,68,-0.09,0.37],[224,55,66,0.11,0.33],[213,51,56,0.1,0.36],[208,69,56,-0.07,0.31],[205,62,56,-0.15,0.37],[211,66,60,-0.17,0.36],[213,68,61,-0.08,0.33],[212,70,65,-0.14,0.31],[211,70,69,-0.12,0.23]],"j":[[227,65,88,0.18,0.57],[232,77,86,0.2,0.59],[230,79,85,0.16,0.62],[235,65,86,0.22,0.62],[232,56,85,0.27,0.61],[225,69,85,0.21,0.61],null,null,null,null,null,null,null,[231,78,84,-0.04,0.39],[249,49,89,0.24,0.56],[248,47,91,0.25,0.53]],"p":[[218,85,85,-0.13,0.11],[225,62,85,-0.19,0.28],[218,58,81,-0.23,0.38],[209,77,71,-0.2,0.49],[208,67,67,-0.2,0.44],[202,45,49,-0.24,0.38],[194,56,55,-0.24,0.25],[216,73,61,-0.31,0.3],[227,71,71,-0.28,0.19],[225,81,77,-0.22,0.15],[288,46,72,-0.03,-0.22],[298,115,67,0.47,-0.28],[251,70,71,-0.16,0.08],[240,71,70,-0.17,0.37],[193,67,84,-0.32,0.21],[194,43,85,-0.29,0.26]]};
+ const performances=[...team].map(id=>'perform-'+id);
+ const keys=[...scenes,...fight,...performances];
  const media={},buffers={},tries={},stills=new Map();
  let scene='',retryTime=0;
  const duration=id=>fight.includes(id)?3:2;
  function clearAction(){
+   release(crew);crew=null;
    if(dispatch){dispatch.onload=null;URL.revokeObjectURL(dispatch.src);dispatch=null}
    for(const p of Object.values(media))release(p);
    for(const im of stills.values())URL.revokeObjectURL(im.src);
@@ -330,7 +340,7 @@ function render(c,raw){`)
      dispatch=new root.Image();dispatch.decoding='async';
      dispatch.onload=()=>{if(alive&&available())ready?.()};
      dispatch.src=URL.createObjectURL(clip)
-   }else if(name==='bridge'||name==='encounter')buffers[name]=clip;
+   }else if(name==='bridge'||name==='encounter'||name==='crew69')buffers[name]=clip;
    else if(keys.includes(name)){
      buffers[name]=clip;
      strip(name)
@@ -350,6 +360,8 @@ function render(c,raw){`)
    if(!alive||now<retryTime)return;
    retryTime=now+30000;
    if(!pack)request('dispatch');
+   for(const id of 'pdkjsa')request('perform-'+id);
+   request('crew69');
    // Fetch the first shots before the two movie files and only
    // prefetch the following exposures for the actual route chosen.
    for(const id of ['umbrella','double','cab','radio','breach','guard','encounter','bridge'])request(id)
@@ -360,7 +372,7 @@ function render(c,raw){`)
    if(!buffers[id]){request(id);return null}
    let im=stills.get(id);
    if(!im){
-     if(stills.size>=8){
+     if(stills.size>=9){
        const first=stills.keys().next().value;
        URL.revokeObjectURL(stills.get(first).src);stills.delete(first)
      }
@@ -380,7 +392,7 @@ function render(c,raw){`)
    if(full.size!==3441057)return full;
    return new Blob([full.slice(0,3748),'free',full.slice(3752)],{type:'video/mp4'})
  }
- function stopAction(){pause(media.bridge);pause(media.encounter)}
+ function stopAction(){pause(media.bridge);pause(media.encounter);pause(crew)}
  function action(c,w,h,id,age,sound,rate=1){
    const span=duration(id),cg=span===3,name=cg?'bridge':'encounter';
    const n=(cg?fight:scenes).indexOf(id);
@@ -406,7 +418,7 @@ function render(c,raw){`)
    try{
      c.drawImage(src,tile%4*sw+(sw-cw)/2,Math.floor(tile/4)*sh+(sh-ch)*.39,cw,ch,0,0,w,h)
    }catch{return false}
-   pause(actors);pause(road);pause(cg?media.encounter:media.bridge);
+   pause(actors);pause(road);pause(crew);pause(cg?media.encounter:media.bridge);
    scene=id;
    (sound||root.TNImpact67)?.(id,u);
    return true
@@ -434,6 +446,7 @@ function render(c,raw){`)
    }
    let id=contact?finish:attack;
    strip(finish);
+   if(!contact&&reply&&hero===b.id&&'dk'.includes(hero)&&perform(c,w,h,hero,age))return true;
    if(!contact&&reply&&hero===b.id&&pack){
      strip(id);
      if(age<.68)return cut(c,w,h,hero,age);
@@ -445,23 +458,78 @@ function render(c,raw){`)
  }
  // Each encounter has a foreground action and a reaction. The fork
  // changes what is shown, not only the text underneath the film.
+ // First register the performers, then the angle to cut back to. A choice
+ // and the eventual payline never share an outcome or a random draw.
+ const acts=[
+   'p---jdpk----',
+   '-------k----',
+   '-k--jdp-sa--'
+ ];
+ const beats=[
+   'p-- --- --- -dp --- ---',
+   '--k --- --- j-- k-- ---',
+   '--- -s- --- --- --- -a-',
+   '--- --- --- --- --- ---'
+ ].map(row=>row.replaceAll(' ',''));
+ // The preview's last fork selects a masked decoy or a direct attack.
+ function stunt(q){
+   if(q.all||q.ordinary||q.choice||q.result||q.solo)return '';
+   const i=q.caseIndex||0,actor=q.actor;
+   const j=q.preview?(q.chapter??(12*i+6*(q.part||0)+(q.turn||0)))%12:3*(q.turn||0)+(q.part||0);
+   if(q.preview&&i===0&&j===4&&q.route!==1)return '';
+   if(q.preview&&i===0&&j===5&&q.route===1)return '';
+   if(q.preview&&i===2&&j===4&&q.route===1)return '';
+   if(q.preview&&i===2&&j===5&&q.route!==1)return '';
+   return (q.preview?acts:beats)[i]?.[j]===actor?actor:''
+ }
+ function perform(c,w,h,id,u,impact){
+   const index=team.indexOf(id),key='perform-'+id;
+   if(index<0||u>=2||u<0)return false;
+   const sheet=strip(key);
+   if(!crew&&buffers.crew69)crew=make(buffers.crew69);
+   const base=2*index,frame=read(crew,base+u,base,base+2);
+   if(!frame&&!sheet)return false;
+   const source=frame?.v||sheet,sw=frame?source.videoWidth:source.naturalWidth/4;
+   const sh=frame?source.videoHeight:source.naturalHeight/4;
+   const n=frame?0:Math.min(15,Math.floor(u*8));
+   const zoom=Math.max(w/sw,h/sh),cw=w/zoom,ch=h/zoom;
+   // Protect the top of the face in the wide display. Captions own
+   // the bottom fifth, including during a reach.
+   const top=(sh-ch)*.2;
+   try{c.drawImage(source,n%4*sw+(sw-cw)/2,(n>>2)*sh+top,cw,ch,0,0,w,h)}catch{return false}
+   if(pack?.crew69&&wear?.tracked){
+     const f=frame?Math.max(0,Math.min(15,Math.floor((frame.tick-base+.001)*8))):n;
+     const anchor=closeups[id][f];
+     if(anchor){
+       const [x,y,b,angle,facing]=anchor;
+       // In close combat keep the attacking arm, the fork and the
+       // delivery tin in front of the uniform and shoulder effects.
+       const guard=f>=3&&f<=13||id==='a'||id==='p'&&f>8;
+       wear.tracked(c,id,(x-(sw-cw)/2)*zoom,(y-top)*zoom,b*zoom,u,
+         {angle,facing,headOnly:guard,power:guard?0:1})
+     }
+   }
+   scene=key;pause(media.bridge);pause(media.encounter);pause(actors);pause(road);
+   (impact||root.TNImpact67)?.(key,u);
+   return true
+ }
  const previewCuts=[
-   'cab shadow lunge radio radio shelter umbrella parry grab sun cab shadow',
-   'radio breach radio lunge claw dive clash riposte shatter sun radio strike',
-   'double breach guard radio double radio shadow strike key door shelter cab'
+   'grab cab radio door shadow strike grab parry key flare cab guard',
+   'cab breach radio grab claw dive clash riposte shatter key radio cab',
+   'door parry key radio shadow guard grab breach key door radio sun'
  ].map(s=>s.split(' '));
  const forkCuts=[
-   'shelter umbrella lunge grab shadow sun shelter radio',
-   'radio lunge breach strike flare sun radio shelter',
-   'radio shadow key door breach guard flare double'
+   'guard lunge grab riposte key door radio cab',
+   'radio door grab strike claw shelter key cab',
+   'breach strike grab cab key guard sun radio'
  ].map(s=>s.split(' '));
  // Each row follows one night's six exchanges, three cues per exchange.
  // A dash keeps the performer's full take and any registered accessories.
  const story=[
-   'shelter umbrella - shadow - breach - - shadow double - - radio - - - - cab',
-   '- double - - - lunge - claw breach parry grab umbrella - key - - radio -',
-   'shelter key - - - radio - key - door guard - cab - shadow - - -',
-   'shelter - claw umbrella - - - shadow dive strike clash flare sun - - - - -'
+   'grab - radio radio - cab cab shelter shelter shelter strike grab key - flare - - radio',
+   'radio breach parry door - - shadow - cab guard lunge claw strike shatter - - - cab',
+   'door key - - key - flare - door door - - - grab - - guard cab',
+   'cab breach guard shadow - - - - - grab - flare - - - - radio -'
  ].map(s=>s.split(' '));
  const extra=['parry','guard','strike','riposte','umbrella','clash'];
  const trailer=['umbrella','breach','parry','claw','dive','clash','riposte','grab','key','door','guard','strike','flare','sun'];
@@ -487,6 +555,12 @@ function render(c,raw){`)
      return sequence(c,w,h,trailer,pack?u-2.35:u,impact)
    }
    if(q.choice)return false;
+   const leadActor=stunt(q);
+   if(leadActor&&u<2&&perform(c,w,h,leadActor,u,impact))return true;
+   pause(crew);
+   if(leadActor&&u>=2&&u<2.65&&!q.hot&&pack){
+     if(cut(c,w,h,leadActor+'2',(u-2)*.8)){scene=leadActor;return true}
+   }
    if(!q.preview&&q.result&&pack)return false;
    const hint=extra[(i*3+turn+part)%extra.length];
    strip(hint);
@@ -496,6 +570,7 @@ function render(c,raw){`)
        :sequence(c,w,h,trailer,lead-1.7,impact)
    }
    if(q.solo){
+     if(turn&&u<2&&'dk'.includes(q.actor)&&perform(c,w,h,q.actor,u,impact))return true;
      if(pack&&u<2)return false;
      const ix=Math.max(0,'dskajp'.indexOf(q.actor));
      const list=turn?[extra[ix],fight[ix%5],'grab','guard']:['radio','shadow',extra[ix],'breach'];
@@ -526,9 +601,10 @@ function render(c,raw){`)
    const next=story[i]?.[idx+1];
    if(next&&next!=='-')strip(next);
    let id=story[i]?.[idx];
-   if(i===0&&turn===2&&part===2&&q.route===1)id='double';
+   if(i===0&&turn===2&&part===2&&q.route===1)id='cab';
    if(i===1&&turn===2&&part===1&&q.route===1)id='radio';
-   if(i===3&&turn===2&&part===1&&q.route===1)id='umbrella';
+   if(i===2&&turn===2&&part===1&&q.route===1)id='flare';
+   if(i===3&&turn===2&&part===1&&q.route===1)id='radio';
    if(!id||id==='-'){
      if(pack)return false;
      id=['radio','shelter','shadow','key','cab','double'][(idx+i)%6]
@@ -577,7 +653,7 @@ function render(c,raw){`)
      scene='cast';pause(actors);pause(road);stopAction();return true
    }
    if(direct(c,w,h,q)){
-     if(!choice&&!q.preview&&actor&&!all&&!q.result)radio(c,w,h,actor,u);
+     if(!choice&&!q.preview&&actor&&!all&&!q.result&&scene!==actor&&scene!=='perform-'+actor)radio(c,w,h,actor,u);
      return true
    }
    // An unavailable decoder must not take over the whole show. The
@@ -611,19 +687,9 @@ function render(c,raw){`)
      else if(radio&&actor)at-=1;
      if(u>=2&&!solo){key=actor;at=u%2}
    }else{
-     const code=edit[i]?.[turn]?.[part]||'-';
-     const insert=inserts[code];
-     at=tick;
-     if(code==='B'||code==='R'||code!=='-'&&tick<1){
-       key=actor+'2';
-       if(code==='R'&&tick>=1){key=actor;at=tick-1}
-     }else if(insert){
-       [key,at]=insert;at+=tick-1
-     }else if(/^\d$/.test(code)){
-       // The middle of the rendered shot contains the action, not the
-       // first second of a static lead-in.
-       driving=true;if(travel(c,w,h,+code,1.04+tick-1))return true;
-       key=actor;at=tick-1
+     key=actor;at=tick;
+     if((turn+part+i)%3===0&&tick<1){
+       key=actor+'2';at=actor==='p'?.57*tick:tick
      }
    }
    if(!driving)pause(road);
@@ -633,7 +699,7 @@ function render(c,raw){`)
  }
  let ready=null;
  attach(source);
- return {get art(){return !!pack||available()},available,badge,radio,onReady(fn){ready=fn},get scene(){return scene},get bridge(){return buffers.bridge},
+ return {get art(){return !!pack||available()},available,badge,radio,onReady(fn){ready=fn},get scene(){return scene},get bridge(){return buffers.bridge},get crew69(){return buffers.crew69},
    span(i,turn,part){
      const id=story[i]?.[turn*3+part];
      return id&&id!=='-'?duration(id)+.64:0

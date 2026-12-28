@@ -10,7 +10,7 @@ function fixture(){
       drawImage(...a){images.push(a)},
       createLinearGradient:gradient,createRadialGradient:gradient
     },{get:(o,k)=>o[k]??(()=>{})});
-    return {images,getContext:()=>ctx,isConnected:true,dataset:{reel:String(n)},width:464,height:192};
+    return {images,getContext:()=>ctx,setAttribute(){},isConnected:true,dataset:{reel:String(n)},width:464,height:192};
   }
   const window={
     Cast39:{
@@ -19,12 +19,53 @@ function fixture(){
     },
     NG:{symbolAt(j,k){calls.push([j,k]);return k===0?j:j+3}}
   };
-  vm.runInNewContext(source,{window,document:{createElement:()=>canvas()},setTimeout(){},clearTimeout(){}});
+  vm.runInNewContext(source,{window,document:{createElement:()=>canvas()},setTimeout(){},clearTimeout(){},
+    MutationObserver:class{observe(){}disconnect(){}}});
   window.TNReelArt(window);
   const reels=window.TNReels,screen=canvas(),ctx=screen.getContext();
   const draw=(state,offsets=[0,0,0])=>reels.draw(ctx,300,70,0,'night',offsets,[false,true,false],0,state);
   return {window,canvas,available,painted,calls,warmed,reels,screen,ctx,draw}
 }
+
+test('the public reach visibly decelerates to the gap before the pair, then lands the real symbol',()=>{
+  const {window,canvas,reels}=fixture();
+  const cells=[0,1,2].map(i=>({
+    dataset:{stop:String(i===2?3:0)},classList:{contains:()=>i===2},
+    querySelectorAll:()=>Array.from({length:6},(_,n)=>canvas(n))
+  }));
+  let screen;
+  const rack={children:cells,classList:{add(){}},append(c){screen=c},
+    getBoundingClientRect(){return {width:240,height:64}}};
+  const host={classList:{contains:k=>k==='np-unified'},querySelector:()=>rack};
+  reels.opening(host);
+  const ctx=screen.getContext(),h=screen.height,w=screen.width;
+  const faces=cells[0].querySelectorAll().map((_,i)=>reels.icon(ctx,'night',i));
+  const {step}=window.TNReelLayout((w-h*.244)/3,h,faces[0][0].width/faces[0][0].height);
+  const render=t=>{
+    screen.images.length=0;reels.opening(host,t);
+    return screen.images.filter(([,x])=>x>w*.60);
+  };
+  const last=cells[2];
+  for(const start of [0,.1,.29,.52]){
+    last.tnBrake={};
+    let previous,speed=1;
+    for(let i=0;i<=16;i++){
+      last.tnBrake.progress=i/16;
+      const [[sprite,,y,,height]]=render(start+i*.04);
+      const id=faces.findIndex(pair=>pair[1]===sprite);
+      assert.notEqual(id,-1);
+      const raw=id-(y+height/2-h/2)/step;
+      if(i===0){previous=raw;continue}
+      const p=raw-6*Math.round((raw-previous)/6);
+      assert(previous>p&&previous-p<speed);
+      speed=previous-p;previous=p
+    }
+    assert(Math.abs(previous-6*Math.floor(previous/6)-.55)<1e-6)
+  }
+  last.classList.contains=()=>false;last.tnBrake=null;
+  assert(render().some(([img,,y,,height])=>img===faces[3][0]&&Math.abs(y+height/2-h/2)<1e-6));
+  reels.closeOpening();
+});
 
 test('late portrait decode upgrades a paused strip and the guide from the same six LCD cels',()=>{
   const {canvas,available,painted,calls,warmed,reels,screen,ctx,draw}=fixture();

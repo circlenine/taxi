@@ -770,7 +770,7 @@ test('only stable layout and decoded art report readiness, and scroll reuses ver
  await draw(4,true);assert.doesNotMatch(h.phases.at(-1)[1],/TA卍I NOTE　スロット/);
  await draw(6,true);assert.match(h.phases.at(-1)[1],/TA卍I NOTE　スロット/);
  const bill=billing=>h.ports[0].receive({kind:'draw',room:0,classic:true,readyFaces:6,fits:true,billing});
- await bill('t01');assert.equal(h.phases.at(-1)[1],'全員モード　影のない客　1/6');
+ await bill('t01');assert.equal(h.phases.at(-1)[1],'全員モード　返事のない夜　1/6');
  await bill('t36');assert.equal(h.phases.at(-1)[1],'全員モード　夜明けの運賃　6/6');
  await bill('t37');assert.match(h.phases.at(-1)[1],/TA卍I NOTE　スロット/);
  await bill('p6');assert.match(h.phases.at(-1)[1],/個人編リレー　6\/6　主役 ポンコツ/);
@@ -867,7 +867,7 @@ test('a paired verified save has a short launch deadline and keeps its sound pre
    const report={kind:'draw',room:0,classic:false,billing:'t01',readyFaces:6,fits:true};
    await port.receive(report);await port.receive(report);
    assert.deepEqual(port.sent.filter(m=>m.kind==='soundSync'),[{kind:'soundSync',value:'1'}]);
-   assert.equal(h.phases.at(-1)[1],'全員モード　影のない客　1/6');
+   assert.equal(h.phases.at(-1)[1],'全員モード　返事のない夜　1/6');
    if(!i){h.control.offscreen();await h.control.autostart()}
  }
  assert.equal(h.popups.length,1);

@@ -7,6 +7,13 @@ window.TNSlotAudio=function slotAudio(source,name){
    // [film time, material, peak, pitch, pan]. Short air pulls anticipate
    // contact. Metal, recoil and falling fragments decay on separate beats.
    const cuts={
+     'perform-d':[[.49,'air',.11,.73,-.2],[1.06,'hit',.25,.92],[1.16,'glass',.14,1.1,.25]],
+     'perform-s':[[.66,'steel',.05,1.32],[1.26,'steel',.12,1.69],[1.49,'hit',.12,1.56]],
+     'perform-k':[[.38,'air',.13,1.01,.26],[1.26,'air',.15,1.12,-.34],[1.43,'hit',.21,.88]],
+     'perform-a':[[.38,'steel',.13,.68],[.64,'hit',.21,.74],[1.38,'steel',.14,.87]],
+     'perform-j':[[.59,'air',.08,1.41],[1.1,'air',.1,.78],[1.33,'steel',.15,.92,-.21]],
+     'perform-p':[[.45,'air',.085,.98],[.92,'steel',.08,1.26],[1.23,'hit',.14,.8]],
+
      breach:[[.73,'air',.12,.86,-.2],[1.05,'hit',.24,.93],[1.14,'glass',.07,.9,.2]],
      parry:[[.78,'air',.13,1.15,.3],[1.05,'steel',.16,1.08,-.15],[1.1,'hit',.13,1.24]],
      umbrella:[[.86,'air',.12,1.38],[1.05,'hit',.1,1.75]],
@@ -96,7 +103,9 @@ window.TNSlotAudio=function slotAudio(source,name){
      .replace("const waiting=wantsSound&&(muted||(!paused&&!audio.running()));",
        "const waiting=wantsSound&&(muted||(!paused&&!audio.heard59()));")
      .replace("const state=waiting?'音声 再開'", "const state=paused&&wantsSound?'音声 休止':waiting?'音を 出す'")
-     .replace("pressed(b,!waiting&&!muted);","pressed(b,!paused&&!waiting&&!muted);")
+     // Output can be suspended while the player still wants the next
+     // explicitly launched clip to be audible. Keep both states distinct.
+     .replace("pressed(b,!waiting&&!muted);","b.dataset.soundIntent=wantsSound?'1':'0';pressed(b,!paused&&!waiting&&!muted);")
      .replace("b.setAttribute('aria-label',waiting?", "b.setAttribute('aria-label',paused&&wantsSound?'再開時の音声をオフにする':waiting?")
      .replace('paused=!paused;if(paused)feedback.cancel();',
        'paused=!paused;if(!paused&&muted&&wantsSound)listen27();if(paused)feedback.cancel();')

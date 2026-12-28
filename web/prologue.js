@@ -4,73 +4,73 @@
  // One team, three dispatches. Each regular speaks twice in each case.
  // Picking a lead changes the evidence and the reply, never the payout.
  const scenes=[
-   ['新世界','ポンコツ','「今の客、影だけ置いてったよ！」'],
-   ['新世界','カイト','「ドア開けたら、橋の方へ逃げたで」'],
-   ['川沿い','シュン','「川の上を、赤い獣が追いかけてる！」'],
-   ['橋の手前','アナル','「あの影、誰に返せばええの？」'],
-   ['車内','ジンキチ','「窓の曇りに、傘の絵が浮かんどる」'],
-   ['橋の手前','ダイスケ','「橋に赤い傘や！　あの子に返すで」'],
-   ['橋の上','ポンコツ','「危ない！　獣が傘の子に飛びかかる！」'],
-   ['橋の上','カイト','「俺が引きつける。影を頼むで！」'],
-   ['橋の上','シュン','「手を伸ばして！　絶対に離さへん！」'],
-   ['橋の上','アナル','「影が足元に戻った！　もう大丈夫やよ」'],
-   ['橋の出口','ジンキチ','「おい、車内にまだ一つ残っとるぞ」'],
-   ['橋の出口','ダイスケ','「俺の影やんけ。はよ戻ってこい！」'],
-   ['大阪港','ポンコツ','「無線に僕の声！　何も言ってないよ！」'],
-   ['大阪港','カイト','「今、二時ちょうどや。受信記録は？」'],
-   ['大阪港','シュン','「受信は二時五分。五分先からや！」'],
-   ['橋の手前','アナル','「『橋に近づくな』って。どうする？」'],
-   ['橋の手前','ジンキチ','「橋を照らしたぞ。赤い爪が見える！」'],
-   ['橋の手前','ダイスケ','「六台の光が集まって、鳥になった！」'],
-   ['橋の上','ポンコツ','「ぶつかる！　みんな、目を伏せて！」'],
-   ['橋の上','カイト','「爪をかわした！　今や、押し返せ！」'],
-   ['橋の上','シュン','「赤い獣が、火の粉になって消えた！」'],
-   ['橋の出口','アナル','「今、二時五分。あの無線の時刻やよ」'],
-   ['車内','ジンキチ','「ポンコツ、五分前のわしらに言うんじゃ」'],
-   ['車内','ダイスケ','「『橋に近づくな』……これでつながった」'],
-   ['旧車庫','ポンコツ','「点呼を取ったら、七人いたんだけど」'],
-   ['旧車庫','カイト','「ポンコツが二人？　後ろに何かおる！」'],
-   ['旧車庫','シュン','「赤い爪や！　二人とも、伏せて！」'],
-   ['無線室','アナル','「今のうちに、本物を見分けよう！」'],
-   ['無線室','ジンキチ','「出身はどこじゃ？　二人とも答えてみい」'],
-   ['無線室','ダイスケ','「一人は長野、もう一人は大阪やて」'],
-   ['旧車庫','ポンコツ','「僕は長野だよ。関西弁、練習中やで！」'],
-   ['旧車庫','カイト','「大阪の方、赤い爪から俺らを守ってる！」'],
-   ['七番の扉','シュン','「手の中に鍵がある。七番の扉や！」'],
-   ['七番の扉','アナル','「開いた！　閉じ込められとったのは影？」'],
-   ['七番の扉','ジンキチ','「あれは、助けを呼びに来た影じゃ」'],
-   ['旧車庫','ダイスケ','「せやから仲間の声を借りたんやな」']
+   ['道頓堀','ポンコツ','「僕ら腐種はうんちしか食べられない。」'],
+   ['裏口','カイト','「地下の兄弟に、今夜も出前や。」'],
+   ['裏口','シュン','「お椀を二回たたけば、返事がある。」'],
+   ['地下道','アナル','「返事がないよ。あっ、回収局の車や！」'],
+   ['検問所','ジンキチ','「あの回収車、弟の椀を積んどるぞ！」'],
+   ['検問所','ダイスケ','「赤い爪や！　俺が食い止める！」'],
+   ['路地裏','ポンコツ','「落ちた弁当、ぎりぎりセーフ！」'],
+   ['路地裏','カイト','「爪の下を抜けるで。伏せとき！」'],
+   ['荷札','シュン','「荷札に、夜明けに焼却って書いてる。」'],
+   ['高架下','アナル','「僕らを飢えさせて追い出す気や！」'],
+   ['高架下','ジンキチ','「回収車が橋へ向かったぞ！」'],
+   ['橋の南詰','ダイスケ','「朝までに、全部取り返すで！」'],
+   ['中之島','ポンコツ','「あの回収車、橋で止まったよ。」'],
+   ['橋の手前','カイト','「運転席が空っぽや。罠か？」'],
+   ['橋の手前','シュン','「荷台から、コン、コンって音が！」'],
+   ['橋の手前','アナル','「あの子らの合図や！　どうする？」'],
+   ['橋の上','ジンキチ','「橋を照らしたぞ。爪が伸びてきた！」'],
+   ['橋の上','ダイスケ','「お前の相手は俺や。かかってこい！」'],
+   ['橋の上','ポンコツ','「荷台が開いた！　お兄ちゃんだ！」'],
+   ['橋の上','カイト','「こっちや！　爪は俺が引き受ける。」'],
+   ['橋の上','シュン','「赤い爪が砕けた！　弟はどこ？」'],
+   ['橋の上','アナル','「お兄ちゃん、指で七って書いとる。」'],
+   ['橋の出口','ジンキチ','「七番車庫か。地下に焼却炉がある。」'],
+   ['橋の出口','ダイスケ','「兄ちゃんも乗り。弟を迎えに行こか。」'],
+   ['七番車庫','ポンコツ','「弟の声だ！　扉の向こうだよ！」'],
+   ['防火扉','カイト','「赤い爪が戻った！　俺が引きつける。」'],
+   ['防火扉','シュン','「フォークで鍵、開けられるかも。」'],
+   ['防火扉','アナル','「時間がないよ。誰がおとりになる？」'],
+   ['搬入口','ジンキチ','「わしの仮面はにおいもそっくりじゃ。」'],
+   ['搬入口','ダイスケ','「俺の顔で変な走り方すなや！」'],
+   ['地下倉庫','ポンコツ','「あっ、弟の背中からあの爪が！」'],
+   ['地下倉庫','カイト','「兄ちゃんを捜して伸びてたんか！」'],
+   ['地下倉庫','シュン','「鍵は開いたけど、扉が重すぎる！」'],
+   ['地下倉庫','アナル','「僕が持ち上げとく。二人とも走って！」'],
+   ['食卓','ジンキチ','「兄弟そろって、うんちのおかわりじゃ。」'],
+   ['食卓','ダイスケ','「出前六台分やぞ。領収書、誰宛てや？」']
  ];
  const leads=[
-   {options:['窓を見る','影を追う'],alternate:[
-     ['橋の手前','「赤い傘が見える。あの子が持ち主か？」'],
-     ['橋の手前','「ちゃう、あの子が獣と戦ってんねん！」'],
-     ['橋の上','「大変だ！　橋から誰か落ちそうだ！」'],
-     ['橋の上','「俺につかまれ！　せーので引くで！」'],
-     ['橋の上','「あっ、助けた人と同じ形の影や！」'],
-     ['橋の上','「追ってきた影、あの人に戻ったよ」'],
-     ['橋の出口','「礼を言おうにも、傘の子がおらんぞ」'],
-     ['橋の出口','「ほな、次は俺らがあの子を守る番や」']
+   {options:['車を追う','仮面で潜入'],alternate:[
+     ['検問所','「仮面を着けろ。連中の鼻をごまかすぞ！」'],
+     ['検問所','「俺の顔、何枚持ち歩いとんねん！」'],
+     ['路地裏','「あっ、回収車から弁当が落ちた！」'],
+     ['路地裏','「爪は俺に任せとけ！　箱、頼むで！」'],
+     ['荷札','「箱の底に、焼却炉の地図がある！」'],
+     ['高架下','「焼かれたら、兄弟のご飯がなくなるよ。」'],
+     ['高架下','「この地図、橋から地下に続いとる。」'],
+     ['橋の南詰','「ほな、先回りや。橋へ急ぐで！」']
    ]},
-   {options:['橋を照らす','無線を聞く'],alternate:[
-     ['大阪港','「声の続きが入った。『海を見ろ』じゃ」'],
-     ['岸壁','「水の上を赤い獣が走ってくるで！」'],
-     ['岸壁','「うわっ、こっちに飛びかかってきた！」'],
-     ['岸壁','「光を集めろ！　翼で爪を弾くんや！」'],
-     ['岸壁','「赤い獣、光の中で消えてしもた！」'],
-     ['岸壁','「二時五分やよ。無線が届いた時刻や」'],
-     ['車内','「今度はこっちが、五分前に伝える番じゃ」'],
-     ['車内','「『橋に近づくな。海を見ろ』や。頼むで」']
+   {options:['橋を照らす','合図を返す'],alternate:[
+     ['橋の上','「無線で合図を返すぞ。コン、コン。」'],
+     ['橋の上','「返事や！　こっちのドアを開けろ！」'],
+     ['橋の上','「飛び出してきた！　お兄ちゃんだ！」'],
+     ['橋の上','「後ろや！　その爪は俺が止める！」'],
+     ['橋の上','「お兄ちゃん、弟は一緒やないの？」'],
+     ['橋の上','「弟だけ、車庫に連れていかれたんやね。」'],
+     ['橋の出口','「焼却炉のある七番車庫じゃ。急ごう！」'],
+     ['橋の出口','「弟のとこまで、兄ちゃんを送るで！」']
    ]},
-   {options:['出身を聞く','声をたどる'],alternate:[
-     ['無線室','「無線を切っても声が聞こえるぞ」'],
-     ['七番の扉','「壁の向こうや。扉を開けてくれって」'],
-     ['七番の扉','「鍵が飛んできた！　僕が開けるよ！」'],
-     ['七番の扉','「扉から人の影がぎょうさん出てきた！」'],
-     ['七番の扉','「待って、赤い獣が追いかけてくる！」'],
-     ['旧車庫','「もう一人のポンコツが戦っとるよ！」'],
-     ['旧車庫','「あいつの足元を、みんなで照らすぞ！」'],
-     ['旧車庫','「一人に戻った。自分の影やったんか！」']
+   {options:['ジンキチ','ダイスケ'],alternate:[
+     ['搬入口','「赤い爪が、ダイスケの方へ行ったぞ！」'],
+     ['搬入口','「上等や。こっちの拳で相手したる！」'],
+     ['地下倉庫','「お兄ちゃんが弁当を投げてよこした！」'],
+     ['地下倉庫','「弟の爪や！　兄ちゃんを捜してたんや！」'],
+     ['地下倉庫','「鍵が開いた！　フォークは曲がった！」'],
+     ['地下倉庫','「任せて！　扉ごと持ち上げるよ！」'],
+     ['食卓','「兄弟で一口ずつ、分けて食べとる。」'],
+     ['食卓','「次の出前？　うち、タクシーやぞ！」']
    ]}
  ];
  const prizes=[100,40,20,10,30,15];
@@ -81,17 +81,20 @@
    const jackpot=!opening&&r<.025,hit=r<.21;
    const reach=hit||r<.36, a=jackpot?0:hit?1+Math.floor(seed*5):target;
    const other=()=>(a+1+Math.floor(rand()*5))%6;
-   return {reach,jackpot,faces:[a,reach?a:other(),hit?a:other()],win:hit?prizes[a]:0};
+   // The fraction inside a symbol's bucket is still uniform. A cut can
+   // precede either outcome on a pair of sevens, without rolling again.
+   const cut=a===0&&seed*6%1<.35;
+   return {reach,jackpot,cut,faces:[a,reach?a:other(),hit?a:other()],win:hit?prizes[a]:0};
  }
  function mount(host,{key,blocked,retry,unified=false,cancel}){
    const game=document.createElement('section');
-   game.className='np';game.setAttribute('aria-label','TA卍I NOTE　序章　影の忘れ物');
+   game.className='np';game.setAttribute('aria-label','TA卍I NOTE　序章　消えた夜食');
    const reelBadge=n=>'<canvas width="464" height="192" aria-hidden="true" data-reel="'+order[n]+'"></canvas>';
    const legend=names.map((name,i)=>'<div>'+reelBadge(i)+'<span>'+name+'</span><strong>'+prizes[i]+' pt</strong></div>').join('');
-   game.innerHTML='<div class="np-scene"><canvas class="np-film" width="960" height="416" aria-hidden="true"></canvas><div class="np-copy"><h2>TA<span>卍</span>I NOTE</h2><div class="np-chapter">序章　後ろの忘れ物</div><div class="np-where"></div></div><div class="np-line"><b></b><span></span></div><div class="np-flash" hidden></div></div>'+
+   game.innerHTML='<span class="np-curtain" aria-hidden="true"></span><div class="np-scene"><canvas class="np-film" width="960" height="416" aria-hidden="true"></canvas><div class="np-copy"><h2>TA<span>卍</span>I NOTE</h2><div class="np-chapter">序章　消えた夜食</div><div class="np-where"></div></div><div class="np-line"><b></b><span></span></div><div class="np-flash" hidden></div></div>'+
    '<div class="np-deck"><div class="np-count"><small>序章 pt</small><strong>0</strong></div><div class="np-reels" role="img" aria-label="リール"></div><div class="np-count"><small>WIN</small><strong>0</strong></div></div>'+
    '<div class="np-controls"><button type="button" class="np-mode">自動</button><button type="button" hidden class="np-resume">前回の30連を再開</button><button type="button" class="np-sound">音量 OFF</button><button type="button" class="np-action">停止</button><button class="np-how" type="button" aria-expanded="false">遊び方・配当表</button></div>'+
-   '<div class="np-guide" hidden><b>序章の配当表</b><div class="np-rates">'+legend+'</div><b>全員モード</b><p>六人の運転手が無線で協力する、三つの短い物語です。２回転ごとに無線の相手が替わります。二つの手がかりが出たら、調べたい方をタップ。選ばなくても５秒で物語は進みます。選択で会話が変わり、抽選確率は変わりません。</p><b>遊び方</b><p>中央に同じ図柄が３つ並ぶと当たり。７が揃うと30連に突入。NEXT！は次の回転で再びリーチになります。手動では「回す」の後、左・中・右の順で止めてください。リーチ中に右を押すと、演出の後で止まります。</p><p>自動再生では、画面を開いて最初の12回転、本編の読み込み中、前回の30連が残っている間は、新しい30連に入りません。途中で閉じた30連は「前回の30連を再開」で続きから遊べます。表示されるのは残りの回転数と、その30連で獲得した合計です。</p><p>序章のポイントはこの端末のゲーム専用です。乗車記録や本編のポイントには影響しません。</p><b>TA卍I NOTE 040 本編</b><p>本人連携が済むと、TA卍I NOTEのこの枠で本編が始まります。初回は約99 MBを自動で読み込みます。本編を開けない場合も、全員モードの序章が自動で始まります。着せ替えとドライブは本編で使えます。</p></div>'+
+   '<div class="np-guide" hidden><b>序章の配当表</b><div class="np-rates">'+legend+'</div><b>全員モード</b><p>うんちを食べないと生きられない腐種（ふしゅ）の運転手六人。夜明けまでに地下の兄弟を救えるか。２回転ごとに話し手が替わります。選択肢が出たら、好きな作戦をタップ。選ばなくても５秒で物語は進みます。選択で会話が変わり、抽選確率は変わりません。</p><b>遊び方</b><p>中央に同じ図柄が３つ並ぶと当たり。７が揃うと30連に突入。NEXT！は次の回転で再びリーチになります。手動では「回す」の後、左・中・右の順で止めてください。リーチ中に右を押すと、演出の後で止まります。</p><p>自動再生では、画面を開いて最初の12回転、本編の読み込み中、前回の30連が残っている間は、新しい30連に入りません。途中で閉じた30連は「前回の30連を再開」で続きから遊べます。表示されるのは残りの回転数と、その30連で獲得した合計です。</p><p>序章のポイントはこの端末のゲーム専用です。乗車記録や本編のポイントには影響しません。</p><b>TA卍I NOTE 040 本編</b><p>本人連携が済むと、TA卍I NOTEのこの枠で本編が始まります。初回は約99 MBを自動で読み込みます。本編を開けない場合も、全員モードの序章が自動で始まります。着せ替えとドライブは本編で使えます。</p></div>'+
    '<div class="np-info" hidden><span role="status"></span><button hidden type="button">本編を開く</button></div>';
    // The compact toolbar reuses the original actions and sound switch.
    // During verification only the group opening runs. Never spend a turn
@@ -134,7 +137,7 @@
    const openingSpins=12;
    let requested=false,opening=openingSpins,loading=unified;
    let preview=false,previousInfo='',boot=true,hold=false,openingMs=0,openingCast=false;
-   let route=null,questionMs=0,questionDelay=false,notice='';
+   let bowlTicks=0,route=null,questionMs=0,questionDelay=false,notice='';
    const fork=document.createElement('div');
    const roster=document.createElement('div');
    roster.className='np-roster';
@@ -150,8 +153,8 @@
    });
    const gauge=document.createElement('i');gauge.setAttribute('aria-hidden','true');
    fork.append(gauge);q('.np-scene').append(fork);
-   let half=false,auto=true,audio=false,pt=0,chapter=24,help=false,bonus=0,bonusWin=0;
-   let firstChapter=24;
+   let half=false,auto=true,audio=false,pt=0,chapter=0,help=false,bonus=0,bonusWin=0;
+   let firstChapter=0;
    let suspense=0,queued=false,continuing=false,nextChance=false;
    try{
      const saved=JSON.parse(localStorage.getItem(storage));
@@ -160,9 +163,10 @@
        if(!unified&&saved.six&&scenes[saved.at]&&Number.isInteger(saved.at)){
          chapter=saved.at;half=saved.half===true
        }
-       // Fresh entries start at a case boundary. Rotate the three cases,
-       // even for short visits, without jumping into a reply out of context.
-       if(unified&&[0,12,24].includes(saved.firstChapter))firstChapter=(saved.firstChapter+12)%36;
+       // Resume the interrupted act with its setup. Never begin a new
+       // story at the old release's last chapter or in mid-dialogue.
+       if(unified&&saved.story69===true&&Number.isInteger(saved.at)&&scenes[saved.at])
+         firstChapter=12*Math.floor(saved.at/12);
        remember(saved.bonus,saved.bonusWin);
        if(Array.isArray(saved.pending))for(const p of saved.pending)remember(p?.n,p?.total);
        auto=unified||saved.auto!==false;audio=saved.audio===true;
@@ -176,7 +180,7 @@
      }catch{}
    }
    readAudio();
-   const save=()=>{try{localStorage.setItem(storage,JSON.stringify({pt,at:chapter,half,six:true,auto,audio,bonus,bonusWin,pending,firstChapter}))}catch{}};
+   const save=()=>{try{localStorage.setItem(storage,JSON.stringify({pt,at:chapter,half,six:true,auto,audio,bonus,bonusWin,pending,story69:true}))}catch{}};
    let ac,bus,media,stream,previousType,activeAudio=false,beat=0,nextBeat=0,awardBeat=0;
    const nav=w.navigator,apple=/iPhone|iPad|iPod/i.test(nav?.userAgent||'')||
      (nav?.platform==='MacIntel'&&nav.maxTouchPoints>1);
@@ -389,7 +393,7 @@
      if(openingCast){
        game.setAttribute('aria-label','TA卍I NOTE　全員モード');
        q('.np-line b').textContent='全員出動';
-       q('.np-line span').textContent='六人の運転手が、夜の大阪を駆ける。';
+       q('.np-line span').textContent='うんちしか食べられない腐種（ふしゅ）。';
        return
      }
      if(standby||ordinary){
@@ -397,12 +401,13 @@
        q('.np-chapter').textContent='全員モード';
        q('.np-where').textContent='';
        q('.np-line b').textContent='';
-       q('.np-line span').textContent=standby?(loading?'':'六人の運転手が、夜の大阪を駆ける。'):'通常モード';
+       q('.np-line span').textContent=standby?(loading?'':'うんちしか食べられない種族、腐種。'):'通常モード';
        return
      }
      const [where,who,words]=scenes[chapter];
+     bowlTicks=chapter===2||chapter===14||chapter===16&&route===1?18:0;
      const [place,line]=(route===1&&leads[Math.floor(chapter/12)].alternate[chapter%12-4])||[where,words];
-     const title=chapter<12?'後ろの忘れ物':chapter<24?'五分後の無線':'七人目の声';
+     const title=chapter<12?'消えた夜食':chapter<24?'橋の上の罠':'最後の出前';
      game.classList.toggle('harbour',chapter>=12&&chapter<24);
      game.classList.toggle('rainy',chapter<3);
      game.setAttribute('aria-label','TA卍I NOTE　序章　全員モード　'+title);
@@ -422,6 +427,7 @@
    });
    function settle(i,id){
      const {cell,strip}=columns[i];
+     cell.tnBrake=null;
      cell.setAttribute('data-stop',String(id));
      strip.style.transform='translateY('+((id===0?6:id)*(-100/12))+'%)';
      cell.classList.remove('rolling');
@@ -454,6 +460,7 @@
    let dead=false,visible=false,paused=!auto,clock=null,stops=0,round=null,elapsed=0,delay=460;
    const needsTap=()=>audio&&activeAudio&&(!ready||ac?.state!=='running');
    function soundLabel(){
+     if(sound.dataset)sound.dataset.soundIntent=audio?'1':'0';
      const locked=needsTap();
      const label=!audio?'音量 OFF':!activeAudio?'音声休止':locked?'音を出す':'音量 ON';
      if(sound.textContent===label&&sound.getAttribute?.('aria-pressed')!=null)return;
@@ -510,7 +517,7 @@
    function beginResume(){
      const saved=pending.shift();
      requested=false;bonus=saved.n;bonusWin=saved.total;paused=false;delay=1100;
-     game.classList.remove('rainbow','finale','won','lost','reach','hot');
+     game.classList.remove('rainbow','finale','won','lost','reach','hot','np-cut69');
      game.classList.add('bonus');
      awardBeat=(30-bonus)*8;nextBeat=0;note(660,.35);prizeBoard();save();sync()
    }
@@ -542,8 +549,8 @@
      reels.setAttribute('aria-label','回転中');
      for(const c of columns)c.cell.classList.add('rolling');
      game.classList.remove('won','lost','reach');win.textContent='0';
-     game.classList.remove('rainbow','finale','hot');
-     if(!bonus)banner(continuing?'NEXT！':'','red');
+     game.classList.remove('rainbow','finale','hot','np-cut69');
+     if(!bonus)banner(continuing?'再挑戦':'','red');
      note(165,.2);controls();
    }
    function land(){
@@ -558,7 +565,7 @@
      pt+=result.win;
      showPoints();
      win.textContent=result.win;
-     game.classList.remove('reach','hot');
+     game.classList.remove('reach','hot','np-cut69');
      if(vibration&&result.win)nav?.vibrate?.(45);
      if(result.win){game.classList.add('won');note(988,.52);note(1318,.55,.025)}
      if(bonus){
@@ -609,7 +616,7 @@
      }
      if(preview&&film.elapsed()>=22.8){experience(false);return}
      paint(.04);
-     if(audio&&ac?.state==='running'&&nextBeat<=0)scoreBeat();
+     if(audio&&ac?.state==='running'&&nextBeat<=0&&(!game.classList.contains('np-cut69')||preview))scoreBeat();
      monitor();
      nextBeat-=40;
      if(standby||preview||menuOpen||hold)return;
@@ -625,14 +632,33 @@
        return
      }
      if(paused)return;
+     // The same two taps identify the brothers on both sides of the door.
+     if(!preview&&!bonus&&!ordinary&&bowlTicks>0){
+       if(bowlTicks===13||bowlTicks===5){
+         const pitch=bowlTicks===13?514:553;
+         note(pitch,.162,.093,'triangle');note(pitch*2.61,.08,.029)
+       }
+       bowlTicks--
+     }
      if(questionDelay){delay-=40;if(delay<=0)prompt();return}
      if(!round){delay-=40;if(delay<=0){if(requested)beginResume();else roll()}return}
      if(round.reach&&stops===2){
        suspense+=40;
+       const right=columns[2].cell;
+       const committed=queued||auto||requested;
+       // A manual player can wait indefinitely. Only brake a moving
+       // drum once its stop has been requested. No timeout can outlive
+       // the spin, preview or pause, and no result goes to the renderer.
+       if(committed&&suspense===480)right.tnBrake={progress:0};
+       if(right.tnBrake)right.tnBrake.progress=(suspense-480)/640;
        if(suspense===480&&(round.faces[0]===0||continuing)){
          game.classList.add('hot');banner('激アツ','gold');note(1175,.35)
        }
-       if((queued||auto||requested)&&suspense>=1120)land();
+       if(committed&&round.cut&&suspense===920){
+         note(83,.058,.11,'triangle');
+         game.classList.add('np-cut69')
+       }
+       if(committed&&suspense>=1120)land();
        return
      }
      if(!auto&&!bonus&&!requested)return;
@@ -705,7 +731,7 @@
        if(help)return showHelp(false);
        if(standby&&!loading)return;
        boot=false;hold=false;lineup(false);clearPrompt();parkAward();game.classList.remove('np-lead-in');local=false;standby=true;game.classList.add('np-standby');
-       game.classList.remove('np-focus','lost','won','hot','reach','rainbow','finale');
+       game.classList.remove('np-focus','lost','won','hot','reach','rainbow','finale','np-cut69');
        focus.setAttribute('aria-pressed','false');focus.setAttribute('aria-label','映像を拡大');
        banner('');round=null;nextChance=false;stops=0;
        [3,0,4].forEach((v,i)=>settle(i,v));win.textContent='0';
@@ -759,6 +785,7 @@
      if(!visible||blocked())return;
      if(questionMs||questionDelay)return;
      unlock();auto=!auto;hold=false;lineup(false);game.classList.remove('np-lead-in');
+     if(!auto&&(columns[2].cell.tnBrake||game.classList.contains('np-cut69')))queued=true;
      if(!bonus&&!requested)paused=!auto&&!round;
      save();sync()
    };

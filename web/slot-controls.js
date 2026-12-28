@@ -9,6 +9,7 @@ window.TNControls=function controls({root,play,sound,items,menuChange,bridge,pro
  };
  const icons={
    more:'M4 12h.1 M12 12h.1 M20 12h.1',close:'M6 6l12 12M6 18L18 6',
+   crew:'M4 4h16v16H4zM4 8h16M8 4l3 4m3-4 3 4m-6 3 4 3-4 3z',
    bridge:'M3 4l15 15m-4 0 5-5m2-10L6 19m0-5 5 5',
    story:'M12 6Q6 3 2 5v14q5-2 10 1 5-3 10-1V5q-4-2-10 1v14',
    film:'M3 5h18v14H3z M10 9l5 3-5 3z',
@@ -120,8 +121,9 @@ window.TNControls=function controls({root,play,sound,items,menuChange,bridge,pro
  .tnc-progress::-webkit-progress-value{background:linear-gradient(90deg,#bb1746,#ffd795)}
  :is(#tnRace .np,#game).tnc .tnc-transport{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:7px}
  :is(#tnRace .np,#game).tnc .tnc-transport button:first-child{background:#b71340}
- :is(#tnRace .np,#game).tnc .tnc-sheet .tnc-choices button[data-fn=bridge]{color:#ffde99;background:#ffb32b14;border-color:#cf944957}
- :is(#tnRace .np,#game).tnc .tnc-choices:has(> :nth-child(10)) button{height:clamp(48px,14cqw,61px)}
+ :is(#tnRace .np,#game).tnc .tnc-sheet .tnc-choices button:is([data-fn=bridge],[data-fn=crew]){color:#ffde99;background:#ffb32b14;border-color:#cf944957}
+ :is(#tnRace .np,#game).tnc .tnc-choices:has(> :nth-child(10)){height:calc(100% - 46px);grid-auto-rows:minmax(44px,1fr);row-gap:4px}
+ :is(#tnRace .np,#game).tnc .tnc-choices:has(> :nth-child(10)) button{height:100%;min-height:44px;gap:2px}
  @container (max-width:274px){
    :is(#tnRace .np,#game).tnc .tnc-bar button:not(:first-child) svg{display:none}
  }
@@ -151,21 +153,23 @@ window.TNControls=function controls({root,play,sound,items,menuChange,bridge,pro
    sheet.classList.remove('tnc-showing')
  }
  function interrupt(){if(document.hidden&&reel)reel.v.pause()}
- function review(){
-   const clip=bridge?.();
+ function review(crew=false){
+   const clip=crew?projection?.TNCut66?.crew69:bridge?.();
+   const span=crew?12:15,heading=crew?'六人共闘':'橋上決戦';
    if(!clip||reel)return;
    const url=URL.createObjectURL(clip),box=make('div','tnc-review');
    const theater=make('div','tnc-theater'),wheel=make('div','tnc-wheel');
    const com=make('canvas','tnc-com'),drums=make('canvas','tnc-drums');
    com.width=254;com.height=430;drums.width=768;drums.height=192;
    const radio=com.getContext('2d'),drum=drums.getContext('2d');
-   const title=make('div','tnc-review-title','橋上決戦'),act=make('span','','01 / 05　襲来');
+   const title=make('div','tnc-review-title',heading),act=make('span','',crew?'01 / 06　ダイスケ':'01 / 05　襲来');
    title.append(act);
    const v=make('video','tnc-screen'),row=make('div','tnc-transport');
    const toggle=make('button','','再生'),mute=make('button','',''),back=make('button','','戻る');
-   const meter=make('progress','tnc-progress');meter.max=15;meter.value=0;
-   meter.setAttribute('aria-label','橋上決戦の再生位置');
-   v.setAttribute('aria-label','橋上決戦　赤い獣と光の鳥');
+   const meter=make('progress','tnc-progress');meter.max=span;meter.value=0;
+   meter.setAttribute('aria-label',heading+'の再生位置');
+   v.setAttribute('aria-label',crew?'六人共闘　六人のアクション集':'橋上決戦　赤い獣と光の鳥');
+   if(crew)v.style.width='100%';
    v.playsInline=true;v.setAttribute('playsinline','');v.disablePictureInPicture=true;
    v.muted=!canHear;v.src=url;
    const watch=typeof MutationObserver==='function'?new MutationObserver(()=>{
@@ -186,19 +190,20 @@ window.TNControls=function controls({root,play,sound,items,menuChange,bridge,pro
    function follow(){
      if(reel?.v!==v)return;
      reel.frame=0;
-     const t=Math.max(0,Math.min(14.999,v.currentTime)),i=Math.floor(t/2.5);
+     const t=Math.max(0,Math.min(span-.001,v.currentTime)),i=Math.floor(t*6/span);
      if(t!==last||!com.dataset.actor){
        last=t;
        const id='dskajp'[i];
        const projector=projection?.TNCut66;
-       if(radio&&projector?.radio){
+       if(crew)com.dataset.actor=id;
+       else if(radio&&projector?.radio){
          const w=com.width,h=com.height;
          radio.clearRect(0,0,w,h);
          radio.save();radio.translate(w-900,0);
          if(projector.radio(radio,900,h,id,t%2.5,'right',true))com.dataset.actor=id;
          radio.restore()
        }
-       if(drum)projection?.TNReels?.exhibition?.(drum,drums.width,drums.height,t)
+       if(drum)projection?.TNReels?.exhibition?.(drum,drums.width,drums.height,t*15/span)
      }
      if(!v.paused&&!v.ended)reel.frame=requestAnimationFrame(follow)
    }
@@ -217,15 +222,15 @@ window.TNControls=function controls({root,play,sound,items,menuChange,bridge,pro
    };
    v.ontimeupdate=()=>{
      meter.value=v.currentTime;
-     const i=Math.min(4,Math.floor(v.currentTime/3));
-     const text='0'+(i+1)+' / 05　'+['襲来','飛翔','激突','反撃','決着'][i];
+     const i=Math.min(crew?5:4,Math.floor(v.currentTime/(crew?2:3)));
+     const text=crew?'0'+(i+1)+' / 06　'+['ダイスケ','シュン','カイト','アナル','ジンキチ','ポンコツ'][i]:'0'+(i+1)+' / 05　'+['襲来','飛翔','激突','反撃','決着'][i];
      if(act.textContent!==text)act.textContent=text
    };
    toggle.onclick=()=>{if(v.error)v.load();if(v.paused||v.ended)run();else v.pause()};
    mute.onclick=()=>{v.muted=!v.muted;labels()};
-   back.onclick=()=>{stopReel();grid.querySelector('[data-fn=bridge]')?.focus({preventScroll:true})};
+   back.onclick=()=>{stopReel();grid.querySelector(crew?'[data-fn=crew]':'[data-fn=bridge]')?.focus({preventScroll:true})};
    row.append(toggle,mute,back);
-   theater.append(v,com);wheel.append(make('span','','体験'),drums,make('span','','＋0 pt'));
+   theater.append(v);if(!crew)theater.append(com);wheel.append(make('span','','体験'),drums,make('span','','＋0 pt'));
    box.append(title,theater,meter,wheel,row);follow();
    head.style.display=grid.style.display='none';sheet.append(box);
    sheet.classList.add('tnc-showing');sheet.scrollTop=0;
@@ -242,13 +247,15 @@ window.TNControls=function controls({root,play,sound,items,menuChange,bridge,pro
  function show(){
    grid.replaceChildren();head.querySelectorAll('.tnc-option').forEach(item=>item.remove());
    const choices=items();
-   canHear=sound.getAttribute('aria-pressed')==='true';
+   const intent=sound.dataset.soundIntent;
+   canHear=intent==null?sound.getAttribute('aria-pressed')==='true':intent==='1';
    if(bridge?.())choices.unshift(['bridge','橋上決戦',review]);
+   if(projection?.TNCut66?.crew69)choices.unshift(['crew','六人共闘',()=>review(true)]);
    for(const [key,label,run,selected] of choices){
      const item=make('button','tnc-option',label);
      item.dataset.fn=key;item.prepend(mark(key));
      if(typeof selected==='boolean')item.setAttribute('aria-pressed',String(selected));
-     item.onclick=()=>{if(key!=='bridge')dismiss();run()};
+     item.onclick=()=>{if(key!=='bridge'&&key!=='crew')dismiss();run()};
      if((key==='retry'||key==='back'&&bridge?.())&&choices.length>9)head.insertBefore(item,close);
      else grid.append(item)
    }

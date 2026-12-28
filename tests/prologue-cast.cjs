@@ -85,7 +85,7 @@ for(const reload of [false,true]){
     const game=session(reload?{auto:false}:null),speakers=[];
     for(let n=0;n<144;n++){
       const {at,who}=game.current();
-      assert.equal(at,(24+Math.floor(n/2))%36);
+      assert.equal(at,Math.floor(n/2)%36);
       if(n%2===0&&cast.includes(who))speakers.push(who);
       game.spin();
       if(reload)game.open();
