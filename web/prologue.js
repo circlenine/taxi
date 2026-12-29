@@ -89,7 +89,7 @@
    const cut=a===0&&seed*6%1<.35;
    return {reach,jackpot,cut,faces:[a,reach?a:other(),hit?a:other()],win:hit?prizes[a]:0};
  }
- function mount(host,{key,blocked,retry,unified=false,cancel}){
+ function mount(host,{key,blocked,retry,unified=false,cancel,waitForCast}){
    const game=document.createElement('section');
    game.className='np';game.setAttribute('aria-label','TA卍I NOTE　序章　消えた夜食');
    const reelBadge=n=>'<canvas width="464" height="192" aria-hidden="true" data-reel="'+order[n]+'"></canvas>';
@@ -452,7 +452,7 @@
        source.buffer=sample;gain.gain.value=scale*.54;
        source.connect(gain).connect(bus);source.start(0,offset);return source
      },age,audio&&activeAudio&&bus&&!stall&&ac?.state==='running')
-   },key,(id,u)=>impact?.(id,u,ac,bus,audio&&activeAudio&&!stall&&visible&&!hold&&!menuOpen&&!help&&!document.hidden));
+   },key,(id,u)=>impact?.(id,u,ac,bus,audio&&activeAudio&&!stall&&visible&&!hold&&!menuOpen&&!help&&!document.hidden),waitForCast);
    function paint(dt=0){
      if(!film)return;
      const phase=bonus?'bonus':game.classList.contains('finale')?'finale':game.classList.contains('hot')?'hot':game.classList.contains('reach')?'reach':'';
@@ -638,6 +638,7 @@
      nextBeat-=40;
      if(standby||preview||menuOpen||hold)return;
      if(openingCast){
+       if(film?.projection?.TNCut66?.faceKey==='waiting')return;
        openingMs+=40;
        if(openingMs<1680)return;
        lineup(false);game.classList.toggle('np-lead-in',auto);renderLine();paint()
@@ -720,6 +721,7 @@
      if(!automatic&&again.hidden===false)cancel?.();
      boot=false;clearPrompt();route=null;
      openingMs=0;lineup(automatic===true);
+     if(openingCast)film?.rewindLineup?.();
      standby=false;local=true;ordinary=false;
      game.classList.remove('np-standby');
      if(help)showHelp(false);
@@ -903,7 +905,11 @@
    };
    nav?.audioSession?.addEventListener?.('statechange',sessionChange);
    return {
-     root:game,message,music,useCast:sheets=>film?.useCast?.(sheets),isSoundOn:()=>audio,isPaused:()=>hold,
+     root:game,message,music,allowPublic:()=>film?.allowPublic?.(),
+     useCast(sheets){
+       if(sheets?.movie66?.plates?.['stride-d']&&openingCast)openingMs=0;
+       return film?.useCast?.(sheets)
+     },isSoundOn:()=>audio,isPaused:()=>hold,
      setPaused(on){
        if(hold===on||dead)return;
        hold=paused=on;sync()

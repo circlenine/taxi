@@ -948,3 +948,35 @@ test('the same verified six portraits can come from the opening cache or the ori
   }
   assert.equal(await sheets({size:6}),null)
 });
+
+test('unpaired local opening waits for all six sheets, even when the game is absent',async()=>{
+  const h=mount(null,false,true);
+  h.control.destroy();
+  let done,seen=0,missing=0;
+  const library=new Promise(resolve=>{done=resolve});
+  h.app.TNSlotData.localCast=()=>library;
+  const cast={movie66:{plates:Object.fromEntries([...'dskajp'].map(id=>['stride-'+id,{}]))}};
+  const control=h.app.TNCarSlot.attach(h.shell,{
+    key,current:()=>true,waitingForCast:()=>true,
+    useCast(v){assert.equal(v,cast);seen++},missingCast(){missing++}
+  },noop,()=>false);
+  const launch=control.autostart();
+  await h.settle();assert.equal(missing,0);assert.equal(seen,0);
+  done({cast});await launch;
+  assert.equal(seen,1);assert.equal(missing,0);control.destroy()
+});
+
+test('an older preview cannot take over on a new device and unrelated files do not install',async()=>{
+  const h=mount(null,false,true);
+  h.control.destroy();
+  let seen=0,missing=0;
+  h.app.TNSlotData.localCast=async()=>({cast:{movie66:{plates:{'lead-d':{}}}}});
+  const control=h.app.TNCarSlot.attach(h.shell,{
+    key,current:()=>true,waitingForCast:()=>true,
+    useCast(){seen++},missingCast(){missing++}
+  },noop,()=>false);
+  await control.autostart();
+  assert.equal(seen,0);assert.equal(missing,1);
+  assert.equal(await control.importCast(new Blob(['wrong file'])),false);
+  assert.equal(seen,0);assert.equal(h.calls.includes('network'),false);control.destroy()
+});

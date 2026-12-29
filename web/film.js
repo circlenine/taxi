@@ -15,7 +15,7 @@ const edits=[
 ];
 const approach=[0,1,2,3,4,5,6];
 const rush=[0,1,2,3,4,5,6,7,3,0,1,2,9,6,3,8,4,0,1,2,6,5,3,9];
-function mount(root,foley,key,impact){
+function mount(root,foley,key,impact,waitForCast){
  const flight=w.TNFlight61&&w.TNJackpot61?.(w.TNFlight61());
  const screen=root.querySelector('.np-film'),c=screen.getContext('2d');
  if(!c)return;
@@ -57,11 +57,25 @@ function mount(root,foley,key,impact){
  if(key&&w.TNWardrobe66)art.TNWear=w.TNWardrobe66(art).fromSave(key,()=>{
    if(alive){art.TNReels?.legend(root);paint()}
  });
- const moviePlayer=art.TNCut66=w.TNCinema66?.(w,null,art.TNWear,null,null,w.TNCarSlot?.awaiting?.(key));
+ const moviePlayer=art.TNCut66=w.TNCinema66?.(w,null,art.TNWear,null,null,waitForCast??w.TNCarSlot?.awaiting?.(key));
+ // Keep the prologue's award sound and the main game's strike on one clock.
+ const awardPlayer={
+   fullMotion:()=>moviePlayer?.fullMotion?.(),
+   get scene(){return moviePlayer?.scene},
+   play:(ctx,width,height,cue)=>moviePlayer.play(ctx,width,height,{...cue,impact})
+ };
  const prepareCast=()=>moviePlayer?.preparing?.(root.classList.contains('np-standby'));
  prepareCast();
  w.TNReelArt(art);art.TNReels.legend(root);
- moviePlayer?.onReady?.(()=>{if(alive){art.TNReels.legend(root);paint()}});
+ let revealed=false;
+ moviePlayer?.onReady?.(()=>{
+   if(!alive)return;
+   if(!revealed&&moviePlayer.fullMotion?.()){
+     revealed=true;
+     if(phase==='lineup'){t=0;stamp=0}
+   }
+   art.TNReels.legend(root);paint()
+ });
  async function useCast(sheets){
    if(!alive||!sheets)return;
    const request=++loadId;
@@ -74,6 +88,8 @@ function mount(root,foley,key,impact){
      art.TNReels.legend(root);paint();
      return
    }
+   // A late legacy cache lookup must not undo an already accepted film.
+   if(moviePlayer?.pendingMotion||moviePlayer?.fullMotion?.())return;
    const result=Object.create(null);
    try{
      await Promise.all([...roster].map(async id=>{
@@ -168,7 +184,13 @@ function mount(root,foley,key,impact){
    prepareCast();
    art.TNReels.opening?.(root,now);
    if(at<0)return;
-   const prize=phase==='bonus'||phase==='finale',jack=phase==='bonus'&&b<10.8;
+   const motion=moviePlayer?.fullMotion?.();
+   if(moviePlayer?.faceKey==='waiting'&&moviePlayer.play(c,W,H,{all:true,t:now,age:0})){
+     if(screen.dataset)screen.dataset.source=mode='street';
+     return
+   }
+   const castPreview=preview&&motion;
+   const prize=phase==='bonus'||phase==='finale',jack=phase==='bonus'&&b<10.8&&!castPreview;
    const list=prize?rush:at===24&&talk<0?approach:edits[at];
    const elapsed=prize?Math.max(0,b-10.8):t,step=Math.floor(elapsed);
    const index=list[step%list.length],local=elapsed-step;
@@ -196,18 +218,26 @@ function mount(root,foley,key,impact){
      if(screen.dataset&&mode!=='bridge')mode=screen.dataset.source='bridge';
      return
    }
-   // On a win the six answer between the vault, flight and bridge shots.
-   if(!preview&&phase==='bonus'&&((b>=10.8&&b<22)||b>=49)){
-     const clock=b<22?(b-10.8)*12/11.2:b-49;
-     if(moviePlayer?.play(c,W,H,{ordinary:true,impact,t:clock,age:clock%2})){
+   // The short preview has 10.8 seconds before takeoff. Fit all six
+   // performances there without changing the 22.8-second playback clock.
+   const castTime=castPreview&&b<10.8?b*12/10.8:
+     !preview&&b>=10.8&&b<22?(b-10.8)*12/11.2:!preview&&b>=49?b-49:-1;
+   if(phase==='bonus'&&castTime>=0&&!moviePlayer?.pendingMotion){
+     if((motion&&castTime<12&&flight?.cast?.(awardPlayer,c,W,H,castTime))||
+        moviePlayer?.play(c,W,H,{ordinary:true,impact,t:castTime,age:castTime%2})){
        if(screen.dataset&&mode!=='film')mode=screen.dataset.source='film';
        return
      }
    }
-   if(!prize&&moviePlayer?.play(c,W,H,{
+   if(phase==='finale'&&motion&&moviePlayer.group?.(c,W,H,t)){
+     if(screen.dataset&&mode!=='film')mode=screen.dataset.source='film';
+     return
+   }
+   // A failed partial decode must stay on the car-only inserts below.
+   if(!prize&&!moviePlayer?.pendingMotion&&moviePlayer?.play(c,W,H,{
       impact,chapter:at,route,ordinary:talk<0,hot:reachAt!==null,hold:reachAt===null?0:t-reachAt,
       actor:cast[talk]||roster[Math.floor(now/2)%6],all:phase==='lineup',preview:true,caseIndex:Math.floor(at/12),
-      turn:at%6,part:Math.floor(at/6)%2,age:phase==='lineup'?t%2.35:t,t:now
+      turn:at%6,part:Math.floor(at/6)%2,age:phase==='lineup'&&!motion?t%2.35:t,t:now
    })){
      if(screen.dataset&&mode!=='film'){mode=screen.dataset.source='film'}
      return
@@ -229,7 +259,8 @@ function mount(root,foley,key,impact){
 
  }
  function step(dt){
-   now+=dt;t+=dt;
+   now+=dt;
+   if(phase!=='lineup'||moviePlayer?.faceKey!=='waiting')t+=dt;
    if(phase==='bonus'||phase==='finale')b+=dt
  }
  function animate(ms){
@@ -245,6 +276,13 @@ function mount(root,foley,key,impact){
  root.addEventListener?.('pointerdown',wake,{passive:true});
  return {
    projection:art,bridge:()=>moviePlayer?.bridge,
+   rewindLineup(){if(alive&&phase==='lineup'){t=0;stamp=0;paint()}},
+   allowPublic(){
+     if(!alive||moviePlayer?.fullMotion?.())return;
+     moviePlayer?.allowPublic?.();
+     if(phase==='lineup')t=0;
+     art.TNReels.legend(root);paint()
+   },
    useCast,resumeWear(){art.TNWear?.reload?.()},
    preview(on){
      if(preview===on)return;
@@ -262,7 +300,7 @@ function mount(root,foley,key,impact){
      route=choice;
      const n=marks.findIndex(m=>m.name===who);
      const change=at!==chapter||phase!==status||talk!==n;
-     if((status==='lineup'&&phase!=='lineup')||talk!==n)t=0;
+     if(((status==='lineup'||status==='finale')&&phase!==status)||talk!==n)t=0;
      talk=n;
      if(screen.dataset&&(change||!dt))screen.dataset.cast=status==='bonus'||status==='finale'?'':status==='lineup'?roster:cast[n]||'';
      if(at!==chapter){at=chapter;t=0}

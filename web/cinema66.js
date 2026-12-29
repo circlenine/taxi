@@ -97,6 +97,9 @@ function render(c,raw){`)
 };
  const doc=root.document,images=new Map();
  let waiting=false,edition=0,opening=false;
+ // Once a motion archive arrives, never silently downgrade to a different
+ // cast. The deadline only changes the message shown to the viewer.
+ let linkedMotion=false,brokenMotion=false,deadline=performance.now()+12000;
  let road=null,actors=null,pack=null,alive=true,asked=-Infinity,hold=0,retries=0,roadRetries=0;
  // Keep old save keys, file names, recorded cue IDs and the fixed manifest.
  function title(raw,name){
@@ -157,35 +160,48 @@ function render(c,raw){`)
      im.decoding='async';
      // Some decoders expose dimensions before pixels. Reading the first
      // crop at that point permanently caches a black garment for the pose.
-     const wait=key.startsWith('stride-')&&typeof im.decode==='function';
+     const motion=key.startsWith('stride-'),wait=(motion||key==='counter-a')&&typeof im.decode==='function';
+     const failed=()=>{
+       if(alive&&images.get(key)===im)brokenMotion=true
+     };
+     if(motion)im.onerror=failed;
      if(wait)pendingPixels.add(im);
-     if(key.startsWith('lead-')||key.startsWith('stride-'))im.onload=async()=>{
+     if(key.startsWith('lead-')||motion||key==='counter-a')im.onload=async()=>{
        if(wait){
-         try{await im.decode()}catch{if(!im.complete||!im.naturalWidth)return}
+         try{await im.decode()}catch{if(motion)failed();return}
          pendingPixels.delete(im)
        }
-       if(alive&&images.get(key)===im&&(key.startsWith('stride-')?fullMotion():firstUnit())){
+       if(motion&&(im.naturalWidth!==1600||im.naturalHeight!==900)){failed();return}
+       if(alive&&images.get(key)===im&&(motion?fullMotion():firstUnit())){
          root.TNReels?.refresh?.();ready?.()
        }
      };
-     im.src=URL.createObjectURL(pack.plates[key]);images.set(key,im)
+     images.set(key,im);im.src=URL.createObjectURL(pack.plates[key])
    }
    const im=images.get(key);
    return !pendingPixels.has(im)&&im.naturalWidth>0&&im.naturalHeight>0?im:null
  }
  function attach(media){
    if(!alive||!media?.clip||pack===media)return;
+   const motion=[...team].some(id=>media.plates?.['stride-'+id]);
+   if(!motion&&(linkedMotion||expectLocal))return;
+   if(motion){
+     linkedMotion=true;
+     brokenMotion=!root.Image||[...team].some(id=>!media.plates['stride-'+id]);
+     deadline=performance.now()+12000
+   }
    clear();pack=media;retries=0;edition++;
    // A cast change is atomic. Drop any temporary street doubles, including
    // ones that finished downloading while the user's own film was loading.
    for(const id of team){
      const key='lead-'+id;
      if(faces.has(id)){URL.revokeObjectURL(faces.get(id).src);faces.delete(id)}
-     if(!pack.plates?.['stride-d']&&pack.plates?.[key])plate(key);
+     if(!motion&&pack.plates?.[key])plate(key);
      plate('stride-'+id)
    }
    // Never mix an arriving local performance with an in-flight public
    // negative. Only the owner's verified archive contains these frames.
+   if(motion&&pack.plates['counter-a'])plate('counter-a');
    if(pack.crew69){
      release(crew);crew=null;
      buffers.crew69=pack.crew69;
@@ -197,7 +213,7 @@ function render(c,raw){`)
    }
    // A complete current film never needs the earlier radio portraits.
    // Leave those large images undecoded on memory-constrained devices.
-   if(!pack.plates?.['stride-d']){
+   if(!motion){
      for(const id of team)plate(id+'2');
      plate('red')
    }
@@ -264,15 +280,16 @@ function render(c,raw){`)
  // Individual dashboard takes stay attached to the account's local player.
  const team='dskajp',names=['ダイスケ','シュン','カイト','アナル','ジンキチ','ポンコツ'];
  let dispatch=null,crew=null;
- function waitingForFaces(){
-   if(!pack)return waiting||performance.now()<waitLocal;
-   if(!pack.plates?.['stride-d'])return waiting;
-   return !fullMotion()&&[...team].some(id=>{
-     const im=images.get('stride-'+id);
-     return im?.complete===false
-   })
+ function pendingMotion(){return !!(linkedMotion||expectLocal)&&!fullMotion()}
+ function motionFailed(){return pendingMotion()&&(brokenMotion||performance.now()>=deadline)}
+ function waitingForFaces(){return linkedMotion||expectLocal?pendingMotion():waiting}
+ function allowPublic(){
+   if(!alive||linkedMotion)return false;
+   expectLocal=false;waiting=false;opening=true;retryTime=0;
+   prime();root.TNReels?.refresh?.();ready?.();
+   return true
  }
- function available(){return !waitingForFaces()&&dispatch?.naturalWidth===768&&dispatch.naturalHeight===2304}
+ function available(){return !linkedMotion&&!waitingForFaces()&&dispatch?.naturalWidth===768&&dispatch.naturalHeight===2304}
  function channel(c,id,w,h,t,badge=false){
    const ix=team.indexOf(id);
    if(ix<0||!id||waitingForFaces())return false;
@@ -353,7 +370,7 @@ function render(c,raw){`)
  // The new shots use local 400 x 220 camera registration. Null readings
  // protect the fox mask when it covers the performer's own eyes.
  const closeups={"d":[[171,83,94,-0.12,0.1],[174,94,91,-0.13,0.13],[174,97,91,-0.26,0.39],[140,93,87,-0.29,0.34],[142,85,85,-0.29,0.37],[146,82,82,-0.3,0.46],[147,78,78,-0.31,0.47],[202,66,77,-0.26,0.64],[211,66,75,-0.26,0.73],[212,59,74,-0.24,0.76],[211,58,75,-0.18,0.78],[212,71,75,-0.11,0.76],[210,74,78,-0.1,0.69],[195,78,83,-0.15,0.5],[180,68,89,-0.08,0.28],[174,56,89,-0.09,0.16]],"s":[[218,69,55,0.04,0.07],[237,74,83,0.08,0.21],[248,75,99,0.12,0.37],[258,68,99,0.16,0.55],[252,78,103,0.1,0.55],[256,77,103,0.13,0.56],[255,66,110,0.13,0.58],[226,66,121,0.13,0.58],[232,69,119,0.13,0.58],[227,67,115,0.13,0.56],[222,65,110,0.15,0.56],[218,65,111,0.15,0.54],[213,62,117,0.22,0.51],[196,57,120,0.22,0.48],[188,51,117,0.26,0.44],[188,58,119,0.29,0.37]],"k":[[230,78,83,0.14,0.46],[237,80,85,0.11,0.55],[208,95,80,0.03,0.48],[149,89,72,-0.03,0.56],[153,70,59,-0.15,0.62],[119,59,61,-0.42,0.72],[90,63,59,-0.72,0.72],[75,60,54,-0.96,0.81],[102,66,51,-0.99,0.82],[240,69,49,0.17,-0.37],[277,62,51,0.2,-0.42],[279,65,51,0.19,-0.42],[278,67,51,0.24,-0.35],[249,51,53,0.19,0.37],[229,81,69,0.15,0.42],[218,68,77,0.16,0.43]],"a":[[199,65,111,-0.26,0.21],[211,66,110,-0.16,0.36],[231,76,95,-0.13,0.41],[229,72,67,-0.03,0.36],[225,62,59,-0.04,0.36],[232,99,66,-0.19,0.54],[217,105,68,-0.26,0.45],[219,89,68,-0.09,0.37],[224,55,66,0.11,0.33],[213,51,56,0.1,0.36],[208,69,56,-0.07,0.31],[205,62,56,-0.15,0.37],[211,66,60,-0.17,0.36],[213,68,61,-0.08,0.33],[212,70,65,-0.14,0.31],[211,70,69,-0.12,0.23]],"j":[[227,65,88,0.18,0.57],[232,77,86,0.2,0.59],[230,79,85,0.16,0.62],[235,65,86,0.22,0.62],[232,56,85,0.27,0.61],[225,69,85,0.21,0.61],null,null,null,null,null,null,null,[231,78,84,-0.04,0.39],[249,49,89,0.24,0.56],[248,47,91,0.25,0.53]],"p":[[218,85,85,-0.13,0.11],[225,62,85,-0.19,0.28],[218,58,81,-0.23,0.38],[209,77,71,-0.2,0.49],[208,67,67,-0.2,0.44],[202,45,49,-0.24,0.38],[194,56,55,-0.24,0.25],[216,73,61,-0.31,0.3],[227,71,71,-0.28,0.19],[225,81,77,-0.22,0.15],[288,46,72,-0.03,-0.22],[298,115,67,0.47,-0.28],[251,70,71,-0.16,0.08],[240,71,70,-0.17,0.37],[193,67,84,-0.32,0.21],[194,43,85,-0.29,0.26]]};
- const faces=new Map(),waitLocal=expectLocal?performance.now()+6500:0;
+ const faces=new Map();
  const performances=[...team].map(id=>'perform-'+id);
  const keys=[...scenes,...fight,...performances];
  const media={},buffers={},tries={},stills=new Map();
@@ -375,6 +392,7 @@ function render(c,raw){`)
  const requests=new Map();
  function receive(name,clip){
    if(!clip||!alive||buffers[name])return;
+   if((expectLocal||linkedMotion)&&(name.startsWith('lead-')||name==='dispatch'))return;
    if(name.startsWith('lead-')&&root.Image){
      const id=name.slice(5);
      if(pack||!id||id.length!==1||!team.includes(id)||faces.has(id))return;
@@ -406,8 +424,8 @@ function render(c,raw){`)
    const now=performance.now();
    if(!alive||now<retryTime)return;
    retryTime=now+30000;
-   if(!pack&&(now<waitLocal||waiting)){
-     retryTime=waiting?now+300:waitLocal;
+   if(!pack&&(expectLocal||waiting)){
+     retryTime=now+300;
      for(const id of ['umbrella','cab','radio','encounter','bridge'])request(id);
      return
    }
@@ -482,6 +500,7 @@ function render(c,raw){`)
  }
  function battle(c,w,h,u,sound){
    if(!alive||u<0||u>=15)return false;
+   if(pendingMotion())return night(c,w,h,u);
    prime();clearTimeout(hold);hold=setTimeout(stop,380);
    const index=Math.floor(u/3);
    if(index<4)strip(fight[index+1]);
@@ -506,7 +525,7 @@ function render(c,raw){`)
    strip(finish);
    if(reply&&fullMotion()&&(contact||hero===b.id)){
      const u=Math.min(1.999,age*2/Math.max(.25,b.duration||2));
-     return stride(c,w,h,hero,u,null,contact)
+     return stride(c,w,h,hero,u,null,contact,true)
    }
    if(!pack&&reply&&firstUnit()&&(contact||hero===b.id)){
      return leadShot(c,w,h,hero,Math.min(1.999,age*2/Math.max(.25,b.duration||2)))
@@ -554,7 +573,7 @@ function render(c,raw){`)
  function firstUnit(){
    // Switch the entire cast and every reel together on the first
    // complete decode. Never use a different driver's substitute frame.
-   return [...team].every(id=>{const im=bank(id);return im?.naturalWidth===1600&&im.naturalHeight===880&&im.complete!==false})
+   return !linkedMotion&&!expectLocal&&[...team].every(id=>{const im=bank(id);return im?.naturalWidth===1600&&im.naturalHeight===880&&im.complete!==false})
  }
  // Eye registration on the 400 x 220 animation negative, per exposure.
  const leadEyes={"d":[[195,80,108,-0.14],[195,80,108,-0.1],[198,82,108,-0.12],[193,78,108,-0.13],[191,79,108,-0.13],[193,79,106,-0.1],[191,74,104,-0.12],[191,76,106,-0.13],[195,80,106,-0.1],[191,75,104,-0.08],[191,73,104,-0.06],[193,78,104,-0.07],[188,74,104,-0.08],[191,74,104,-0.1],[188,74,104,-0.1],[193,76,104,-0.08]],"s":[[224,89,101,0.26],[224,89,101,0.23],[224,89,101,0.23],[224,89,101,0.23],[224,91,104,0.22],[221,91,104,0.22],[221,93,104,0.22],[221,98,104,0.22],[219,101,104,0.22],[219,96,104,0.21],[221,85,104,0.22],[224,80,106,0.22],[224,79,101,0.22],[226,79,101,0.17],[233,74,101,0.06],[238,67,101,0.1]],"k":[[224,99,99,0.46],[221,104,99,0.46],[221,99,99,0.46],[221,101,99,0.45],[219,98,94,0.42],[216,81,94,0.44],[209,88,92,0.39],[191,76,92,0.42],[188,82,96,0.4],[179,73,92,0.44],[167,78,94,0.44],[169,82,94,0.45],[167,84,94,0.44],[172,88,94,0.42],[179,86,94,0.44],[174,88,94,0.43]],"a":[[162,80,104,-0.3],[193,75,108,-0.27],[205,71,108,-0.3],[198,82,115,-0.19],[195,79,106,-0.11],[193,81,106,-0.06],[195,86,106,0],[179,91,104,0.05],[176,85,106,0.12],[158,101,104,-0.19],[153,108,106,-0.26],[151,101,108,-0.3],[162,98,104,-0.18],[179,81,106,-0.11],[160,74,106,-0.18],[148,74,108,-0.2]],"j":[[195,78,111,0.15],[195,85,108,0.12],[184,80,108,0.09],[188,82,106,0.04],[181,81,101,0.07],[172,65,101,0.02],[167,58,101,0.05],[162,58,101,0.02],[139,64,104,0.04],[127,61,101,0.01],[167,104,101,-0.03],[238,118,101,0.12],[275,91,106,0.2],[261,72,106,0.1],[266,84,106,0.17],[249,91,108,0.15]],"p":[[214,73,104,-0.12],[200,82,106,-0.16],[198,80,104,-0.2],[181,73,104,-0.25],[158,58,106,-0.4],[165,58,104,-0.4],[169,98,104,-0.51],[146,74,104,-0.43],[169,75,104,-0.44],[167,89,104,-0.54],[169,85,101,-0.4],[151,61,101,-0.36],[162,67,106,-0.4],[158,58,108,-0.39],[160,60,111,-0.29],[162,62,108,-0.3]]};
@@ -948,17 +967,41 @@ function render(c,raw){`)
  }
  // A driver's face and action share a single 4 x 4 sheet. Register the coat
  // against the shoulders even when the face turns or the camera moves.
- function frame71(c,id,n,t,sx,sy,sw,sh,x,y,z,previewLook){
-   const [cx,cy,b,angle,facing,ax,ay,span,roll,depth]=marks71[id][n];
+ // Counterattack, registered against the eyes, collar and shoulders of
+ // each exposure. The shutter rescue remains in the regular sequence.
+ const counterMarks=[
+   [165,79,94,-.16,.28,198,148,243,.22,98],
+   [156,77,91,-.17,.32,193,151,247,.15,101],
+   [144,61,46,.16,.23,154,95,127,.17,83],
+   [137,68,46,.07,.53,143,99,109,.12,78],
+   [178,35,29,.02,.66,174,57,77,.14,57],
+   [153,83,30,.18,.60,174,102,87,.17,53],
+   [138,114,32,.32,.55,164,121,86,.29,58],
+   [108,126,31,.37,.57,138,135,84,.35,53],
+   [164,44,33,.03,.64,152,80,100,.04,57],
+   [220,45,32,.15,.74,193,72,95,.16,59],
+   [218,42,30,.03,.94,169,71,71,.04,64],
+   [203,44,30,.06,.93,169,72,73,.07,64],
+   [196,45,31,.13,.88,172,73,75,.07,65],
+   [173,46,33,.1,.55,186,85,101,.15,66],
+   [163,71,102,-.23,.12,204,159,250,.27,107],
+   [148,74,99,-.22,.12,207,159,253,.27,107]
+ ];
+ function counterReady(){
+   const im=plate('counter-a');
+   return im?.naturalWidth===1600&&im.naturalHeight===900&&im.complete!==false
+ }
+ function frame71(c,id,n,t,sx,sy,sw,sh,x,y,z,previewLook,counter=false){
+   const [cx,cy,b,angle,facing,ax,ay,span,roll,depth]=(counter?counterMarks:marks71[id])[n];
    const px=u=>x+(u-sx)*z,py=v=>y+(v-sy)*z;
-   const sheet=plate('stride-'+id);
+   const sheet=plate(counter?'counter-a':'stride-'+id);
    c.drawImage(sheet,n%4*400+sx,(n>>2)*225+sy,sw,sh,x,y,sw*z,sh*z);
    wear?.tracked?.(c,id,px(cx),py(cy),b*z,t,{
      cel:{sheet,scale:z,left:px(0),top:py(0)},
-     angle,facing,film:true,frame:n,shoulderX:px(ax),shoulderY:py(ay),
+     angle,facing,film:true,counter,frame:n,shoulderX:px(ax),shoulderY:py(ay),
      shoulderWidth:span*z,shoulderAngle:roll,clothDepth:depth*z,power:.64,previewLook,
      clip:g=>{
-       const limit=id==='a'&&n===9?84:id==='a'&&n===10?54:0;
+       const limit=counter?0:id==='a'&&n===9?84:id==='a'&&n===10?54:0;
        const top=Math.max(y,py(limit));
        g.beginPath();g.rect(x,top,sw*z,Math.max(0,y+sh*z-top));g.clip()
      }
@@ -988,28 +1031,29 @@ function render(c,raw){`)
    }finally{c.restore()}
    return true
  }
- function stride(c,w,h,id,u,impact,tight=false){
+ function stride(c,w,h,id,u,impact,tight=false,battleShot=false){
    if(!marks71[id]||!(u>=0&&u<2)||!fullMotion())return false;
-   const n=Math.min(15,Math.floor(u*8)),key='stride-'+id;
+   const counter=battleShot&&id==='a'&&counterReady();
+   const n=Math.min(15,Math.floor(u*8)),key=counter?'counter-a':'stride-'+id;
    const z=Math.min(w/400,h/225),left=(w-400*z)/2,top=(h-225*z)/2;
    // The second cut stays on the same drawing, favouring the working
    // hand or the prop during the strike. Retain all 16 poses.
-   const scale=tight?1.15+.22*Math.sin(u*Math.PI/2)**2:1;
+   const scale=tight&&!counter?1.15+.22*Math.sin(u*Math.PI/2)**2:1;
    const sw=400/scale,sh=225/scale;
-   const at=marks71[id][n];
+   const at=(counter?counterMarks:marks71[id])[n];
    const sx=Math.max(0,Math.min(400-sw,(at[0]+200-sw)*.5));
    const sy=Math.max(0,Math.min(225-sh,at[1]-sh*.36));
    c.save();
    try{
      if(left>.1||top>.1){c.fillStyle='#050810';c.fillRect(0,0,w,h)}
-     frame71(c,id,n,u,sx,sy,sw,sh,left,top,z*scale);
+     frame71(c,id,n,u,sx,sy,sw,sh,left,top,z*scale,undefined,counter);
      if(!root.matchMedia?.('(prefers-reduced-motion: reduce)').matches&&c.scale&&c.rect){
        c.translate(left,top);c.scale(z,z);
        c.beginPath();c.rect(0,0,400,225);c.clip();rain(c,u)
      }
    }finally{c.restore()}
    scene=key;stopAction();pause(actors);pause(road);
-   (impact||root.TNImpact67)?.(scene,u);
+   (impact||root.TNImpact67)?.(counter?'strike':scene,u);
    return true
  }
  // During pairing, show moving lights on wet asphalt. Never fill an
@@ -1027,6 +1071,11 @@ function render(c,raw){`)
      c.globalAlpha=.42;c.fillRect(x,y,beam,beam*.49);
      c.globalAlpha=.17;c.fillRect(x,y+beam,beam,beam*5);c.globalAlpha=1
    }
+   if(motionFailed()&&c.fillText&&w>h){
+     c.textAlign='center';c.textBaseline='middle';c.fillStyle='#fff5df';
+     c.font='700 '+Math.min(w*.042,h*.085)+'px system-ui,sans-serif';
+     c.fillText('6人の映像を読み込めません。再接続してください',w/2,h*.37,w*.91)
+   }
    c.restore();return true
  }
  // Keep the full action with the speaker. The same reel stop can land
@@ -1041,7 +1090,7 @@ function render(c,raw){`)
    }
    if(q.ordinary&&!q.hot){
      const t=Math.max(0,q.t||0),lap=Math.floor(t/2);
-     return stride(c,w,h,team[lap%6],t%2,impact,Math.floor(lap/6)%2===1)
+     return stride(c,w,h,team[lap%6],t%2,impact,Math.floor(lap/6)%2===1,q.award===true)
    }
    if(!marks71[id])return false;
    if(q.result)return stride(c,w,h,id,1.999,()=>{});
@@ -1070,7 +1119,7 @@ function render(c,raw){`)
    if(physical(c,w,h,q))return true;
    // Stunts and dialogue must not enter a different lead or perform film
    // in the middle of the scene. Keep the environmental countershots.
-   if(fullMotion()&&marks71[q.actor]&&!q.choice&&!q.hot&&!q.all){
+   if(fullMotion()&&marks71[q.actor]&&!q.choice&&!q.all){
      const span=Math.max(2,q.length||2.65);
      if(stunt(q))return stride(c,w,h,q.actor,Math.min(1.999,2*(q.age||0)/span),q.impact,true)
    }
@@ -1188,8 +1237,8 @@ function render(c,raw){`)
      release(road);road=null;asked=-Infinity
    }
    prime();
-   if(!actors&&pack&&!pack.plates?.['stride-d'])actors=make(pack.clip);
-   if(pack&&!pack.plates?.['stride-d']&&!road&&performance.now()-asked>30000){
+   if(!actors&&pack&&!linkedMotion)actors=make(pack.clip);
+   if(pack&&!linkedMotion&&!road&&performance.now()-asked>30000){
      asked=performance.now();
      if(requestRoad)requestRoad();else supply('film/nightshift66.mp4')
    }
@@ -1253,7 +1302,7 @@ function render(c,raw){`)
  }
  let ready=null;
  attach(source);
- return {get art(){return !!pack||available()||firstUnit()},available,
+ return {get art(){return !waitingForFaces()&&(!!pack||available()||firstUnit())},available,allowPublic,
    firstUnit:()=>!waitingForFaces()&&(fullMotion()||firstUnit()),badge,
    portrait(c,id,w,h,t=0,previewLook){
      if(!marks71[id])return false;
@@ -1262,8 +1311,9 @@ function render(c,raw){`)
    },
    preparing(on){opening=true;if(waiting!==on){waiting=on;retryTime=0}},
    get faceKey(){return waitingForFaces()?'waiting':fullMotion()?'motion'+edition:firstUnit()?'lead'+edition:'other'+edition},
-   get castEdition(){return fullMotion()?'private':firstUnit()?(pack?'private':'public'):pack?'stored':''},
-   get pendingMotion(){return !!pack?.plates?.['stride-d']&&!fullMotion()},
+   get castEdition(){return waitingForFaces()?'':fullMotion()?'private':firstUnit()?(pack?'private':'public'):pack?'stored':''},
+   get pendingMotion(){return pendingMotion()},
+   get motionFailed(){return motionFailed()},
    fullMotion,reviewLead(c,w,h,id,u,pass=0){
      if(!alive||typeof id!=='string'||id.length!==1||!team.includes(id)||!(u>=0&&u<2))return false;
      const prior=scene,quiet=()=>{};

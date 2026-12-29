@@ -88,7 +88,7 @@
      tx.onabort=()=>{clearTimeout(timeout);reject(tx.error||Error('端末に保存できません。'))}
    });
    const count=Math.max(parts.length,...localBuilds().map(b=>b.parts.length));
-   const mediaSize=key.endsWith('/film71')?strideSize:key.endsWith('/film70')?leadSize:key.endsWith('/film69')?actionSize:
+   const mediaSize=key.endsWith('/film72')?counterSize:key.endsWith('/film71')?strideSize:key.endsWith('/film70')?leadSize:key.endsWith('/film69')?actionSize:
      key.endsWith('/film66')?filmSize:key.endsWith('/sheets45')?gallerySize:0;
    const drop=async uid=>{
      for(let i=0;i<count;i++)await run([key,uid,i],'delete')
@@ -170,6 +170,8 @@
    ['a45',41001470,537838],['j',42976306,366600],['p',43829590,652912]
  ];
  const strideSize=23372039;
+ const counterSize=23944073;
+ const counterTag='8729b1dc1bb1c6d19b59c7fc8d4bfbd19bf62ee456b669db8b03f20a644cffe1';
  const strideTag='695a93807c7e400666c15cfe89972af5d41a4bd165afbc07cbfaed72657cd18d';
  const leadSize=20075887;
  const leadTag='7358de0b4e7fad697e3540d2b2fda0c400242206b4f5b43a6070828af905e9f4';
@@ -179,7 +181,7 @@
  const filmTag='32b05e2e9f4f4469f0d7dc851458543a2a3308da3911b40eb55982ab56a48ace';
  async function dispatch(blob){
    const bytes=await blob.arrayBuffer();
-   const expected=blob.size===strideSize?strideTag:blob.size===leadSize?leadTag:blob.size===actionSize?actionTag:filmTag;
+   const expected=blob.size===counterSize?counterTag:blob.size===strideSize?strideTag:blob.size===leadSize?leadTag:blob.size===actionSize?actionTag:filmTag;
    if(hex(await crypto.subtle.digest('SHA-256',bytes))!==expected)return null;
    const copy=new Blob([bytes]),plates={},movie66={plates},cast={movie66};
    let start=4+new DataView(bytes).getUint32(0,true);
@@ -192,12 +194,21 @@
      else cast[id[0]]={name:'cast39/'+id+'.webp',blob:part};
      start+=n
    }
+   if(copy.size===counterSize&&start===strideSize){
+     plates['counter-a']=copy.slice(start,counterSize,'image/webp');
+     start=counterSize
+   }
    return start===copy.size?{cast,copy}:null
  }
  const gallerySize=3024760;
  const galleryTag='c9b897f68c11636291237469c4ab010e8f2b387f01f17bbb704bfccb92e94506';
- async function sheets(blob){
+ async function sheets(blob,counter){
    if(!(blob instanceof Blob))return null;
+   if(blob.size===counterSize)return dispatch(blob);
+   if(blob.size===strideSize&&counter instanceof Blob&&counter.size===counterSize-strideSize){
+     const combined=await dispatch(new Blob([blob,counter]));
+     if(combined)return combined
+   }
    if(blob.size===strideSize||blob.size===filmSize||blob.size===actionSize||blob.size===leadSize)return dispatch(blob);
    if(blob.size===105269713)blob=new Blob(sheetSpec.map(([,p,n])=>blob.slice(p,p+n)));
    if(blob.size!==gallerySize)return null;
@@ -216,10 +227,10 @@
  }
  async function localCast(key,blob){
    if(blob){
-     const path=blob.size===strideSize?'/film71':blob.size===leadSize?'/film70':blob.size===actionSize?'/film69':blob.size===filmSize?'/film66':'/sheets45';
+     const path=blob.size===counterSize?'/film72':blob.size===strideSize?'/film71':blob.size===leadSize?'/film70':blob.size===actionSize?'/film69':blob.size===filmSize?'/film66':'/sheets45';
      await indexed(key+path,'write',blob);return
    }
-   for(const path of ['/film71','/film70','/film69','/film66','/sheets45']){
+   for(const path of ['/film72','/film71','/film70','/film69','/film66','/sheets45']){
      const saved=await sheets(await indexed(key+path,'read'));
      if(saved)return saved
    }
@@ -447,7 +458,9 @@
        if(!started)return;
        const room=Number(document.body.dataset.room33||0);
        if(room&&window.GameDevice44.panel74?.active)window.GameDevice44.panel74.dismiss(false);
-       if(readyFaces<6&&window.Cast39?.available){
+       if(window.TNCut66?.pendingMotion)readyFaces=0;
+       else if(window.TNCut66?.fullMotion?.())readyFaces=cast.length;
+       else if(readyFaces<6&&window.Cast39?.available){
          warmCast();
          readyFaces=[...cast].filter(id=>window.Cast39?.available(id)).length
        }
@@ -498,9 +511,18 @@
        checkReady=function ready(){
          if(started)return;
          cancelAnimationFrame(next);
+         const film=window.TNCut66;
+         if(film?.pendingMotion){
+           if(film.motionFailed){checkReady=null;send({kind:'error',reason:'motion'});return}
+           next=requestAnimationFrame(ready);return
+         }
+         const motion=film?.fullMotion?.();
+         // A complete old portrait cache says nothing about the six
+         // performances. Redraw the real opening and reels before revealing.
+         if(motion)window.GameDevice44?.redraw?.();
          if(!byId('prologue32')?.open&&(!byId('lcd')?.getAttribute('aria-label')||byId('reels')?.getAttribute('aria-label')==='回転するリール'||!byId('modes33')?.children.length||!byId('miniLever')?.offsetWidth)){next=requestAnimationFrame(ready);return}
          if(byId('save').textContent){send({kind:'error'});return}
-         if(window.Cast39?.available&&window.GameDevice44?.redraw){
+         if(!motion&&window.Cast39?.available&&window.GameDevice44?.redraw){
            // The timeline waits for soundSync. Its very first draw may
            // predate the images, so re-render both canvases at the same
            // clock position before allowing the parent to reveal them.
@@ -515,12 +537,18 @@
        };
        next=requestAnimationFrame(checkReady)
      }
-     async function boot({blob,values,canRetry,portraits45}){
+     async function boot({blob,values,canRetry,portraits45,expectMotion=false}){
        reconnect=canRetry===true;
        if(foil)window.TNReelFoil=foil;
        window.TNWear=wardrobe?.(window);
        movie=portraits45?.movie66;
-       window.TNCut66=cinema?.(window,movie,window.TNWear,()=>send({kind:'night66'}),name=>send({kind:'action67',name}));
+       window.TNCut66=cinema?.(window,movie,window.TNWear,()=>send({kind:'night66'}),name=>send({kind:'action67',name}),expectMotion);
+       if((expectMotion||movie?.plates?.['stride-d'])&&!window.TNCut66)throw Error('motion');
+       window.TNCut66?.onReady?.(()=>{
+         if(started&&window.TNCut66.fullMotion()){
+           window.GameDevice44?.redraw?.();report()
+         }
+       });
        const head=await blob.slice(0,8).arrayBuffer();
        classic=String.fromCharCode(...new Uint8Array(head,0,4))==='TN40';
        const end=8+new DataView(head).getUint32(4,true);
@@ -763,7 +791,7 @@
  // Keep a consistent in-memory snapshot after a storage failure. Never merge
  // a partial save with a different profile or with a newly reopened page.
  let volatile=null;
- function start(frame,blob,key,onEvent,canRetry=false,portraits45=null){
+ function start(frame,blob,key,onEvent,canRetry=false,portraits45=null,expectMotion=false){
    if(volatile?.key!==key)volatile=null;
    const progress=volatile?.progress||new Map();
    function sessionOnly(){
@@ -859,7 +887,7 @@
            }
          }
        }catch{sessionOnly()}
-       send({kind:'boot',blob,values:[...progress],canRetry,...(portraits45?{portraits45}:{})})
+       send({kind:'boot',blob,values:[...progress],canRetry,...(portraits45?{portraits45}:{}),...(expectMotion?{expectMotion:true}:{})})
      }
      if(begun&&m.kind==='action67'&&typeof m.name==='string'&&Object.hasOwn(actionFiles,m.name)){
        const clip=await action67(m.name);

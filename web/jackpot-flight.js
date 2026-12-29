@@ -137,8 +137,8 @@ window.TNJackpot61=function jackpot61(movie,classic){
  function cast(projector,c,w,h,t,rounds=false){
    if(!(t>=0&&t<12)||!projector?.fullMotion?.())return false;
    const index=Math.floor(t/2),u=t-index*2;
-   if(!projector.play(c,w,h,{ordinary:true,age:u,t}))return false;
-   if(index===3)intercept(c,w,h,u);
+   if(!projector.play(c,w,h,{ordinary:true,award:true,age:u,t}))return false;
+   if(index===3&&projector.scene!=='counter-a')intercept(c,w,h,u);
    if(!c.fillText||!c.createLinearGradient)return true;
    c.save();
    try{

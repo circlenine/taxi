@@ -284,7 +284,9 @@ window.TNEnsemble=function ensemble(){
  }
  function warm(root,p){
    if(!p.team57)return;
-   for(const id of ids)root.Cast39.warm(id);
+   if(!root.TNCut66?.pendingMotion&&!root.TNCut66?.fullMotion?.()){
+     for(const id of ids)root.Cast39.warm(id)
+   }
    root.Gold37.warm('p')
  }
  function option(root,c,m,i){
@@ -334,7 +336,7 @@ window.TNEnsemble=function ensemble(){
    if(all||hot){
      a.label(c,h,hot?(elapsed<cue.d+1.02?'リーチ':'最後の一つ！'):q.intro,
        hot||!q.at?'全員出動':'前回まで',hot?'#ffda7a':'#fffaf0');
-     if(!hot&&shown&&screen?.art)for(let i=0;i<6;i++){
+     if(!hot&&shown&&screen?.scene==='cast')for(let i=0;i<6;i++){
        a.txt(c,root.Osaka.cast[ids[i]],100+200*i,h-Math.min(105,h*.29),Math.min(42,h*.104),'#fff5e0',178,6,a.sans)
      }
    }else if(!m.decision){

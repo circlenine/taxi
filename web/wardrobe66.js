@@ -354,6 +354,48 @@ window.TNWardrobe66=function wardrobe66(root){
      '16 225 36 171 76 132 127 135 177 225|181 170 201 165 225 225 207 225|228 146 246 161 248 187'
    ]
  };
+ // The counter uses a different take from the shutter lift. Follow the
+ // open jacket and rolled cuffs in each 400 x 225 exposure, leaving the
+ // white shirt, fists and foreground glass in their original colours.
+ const counterSeams=[
+   '105 225 109 205 117 190 141 168 155 145 161 158 153 188 145 225|175 225 199 159 220 129 228 110 234 109 248 130 271 140 305 160 327 179 351 225',
+   '111 225 117 197 114 147 120 132 137 116 152 134 151 159 146 224|190 225 178 194 175 166 183 136 199 111 208 86 214 85 224 99 255 106 290 121 312 137 334 168 365 225',
+   '79 160 82 141 99 133 104 102 110 89 122 80 133 92 145 102 141 147 146 170 157 205 169 225 132 225 124 178 115 189 96 194 84 189 98 189 113 181 117 153 124 149 133 144 139 124 129 117 111 113 103 129 95 144|172 99 182 65 203 72 222 72 248 85 265 106 282 129 301 134 315 161 312 188 306 195 305 170 296 159 279 156 268 162 260 182 248 193 234 192 221 205 218 213 202 193 183 149|272 225 286 204 299 197 312 225',
+   '24 129 31 114 48 104 58 83 79 70 97 67 108 90 98 121 94 159 86 191 72 215 56 225 48 189 54 154 66 142 85 140 92 123 86 115 72 110 57 123 39 120|144 99 153 80 180 94 199 110 206 128 222 143 239 171 242 189 232 199 223 204 234 189 228 174 215 166 195 172 175 164 163 164 154 175 157 188 170 198 193 195 210 202 217 225 168 225 146 197 134 163 130 135',
+   '124 82 129 69 134 52 144 43 155 39 164 52 163 81 166 96 162 117 150 131 153 107 148 94 155 88 157 78 148 73 139 80 132 77|184 51 191 40 212 46 222 55 231 69 245 77 250 87 241 86 229 94 233 114 235 122 228 135 209 126 194 111 184 90 181 69',
+   '105 121 111 105 115 89 128 76 132 88 146 101 155 112 158 124 170 131 151 131 151 122 141 114 130 123 116 119|169 70 192 73 206 80 221 85 241 99 235 115 219 111 227 134 199 128 184 124 175 112 170 95',
+   '104 138 111 132 118 128 122 139 112 140 105 149|148 92 167 89 187 92 208 100 237 112 231 129 216 125 226 145 241 150 220 155 188 156 168 149 159 129 157 107',
+   '78 164 76 141 80 127 77 119 84 110 91 132 105 143 111 153 103 156 100 165|113 104 142 98 168 98 190 102 200 112 195 134 188 142 185 160 175 143 158 149 138 147 125 142 122 119',
+   '106 80 115 70 119 57 129 52 142 48 149 64 145 91 144 115 128 128 130 99 122 91 117 83|164 66 174 50 194 56 208 65 216 71 231 78 235 85 224 85 217 96 220 104 211 103 222 133 199 119 183 113 169 99 165 82',
+   '123 65 136 55 153 52 166 44 181 44 191 48 195 61 186 85 168 115 163 128 145 131 147 107 152 98 166 94 168 88 161 81 148 77 140 64 132 60|218 65 229 57 245 64 254 78 268 94 255 108 241 103 252 133 224 125 226 104',
+   '137 77 148 62 157 51 175 47 199 50 216 55 259 57 258 83 228 86 209 114 193 124 171 131 146 126 154 99 154 86 144 84',
+   '123 77 141 55 156 47 174 47 198 52 213 57 243 60 241 83 208 88 192 106 178 120 161 128 143 128 124 137 129 109 141 83 127 80',
+   '119 75 136 60 153 52 168 52 192 60 229 65 224 89 193 91 176 114 158 125 132 128 108 131 126 101 127 86',
+   '105 98 112 86 119 79 126 62 137 54 151 50 157 59 150 81 147 111 141 119 142 111 130 108 126 101 117 95|175 69 185 54 205 60 219 72 233 101 220 103 211 111 205 108 212 132 224 150 216 151 195 131 180 107|123 147 122 133 130 124 139 128 144 123 141 134 129 140',
+   '132 225 136 192 147 170 164 154 177 135 181 146 168 182 153 225|182 225 198 180 221 135 241 104 248 104 257 122 288 135 325 160 354 196 364 225',
+   '112 225 121 199 135 180 153 164 163 147 169 161 154 193 144 225|170 225 184 186 204 148 231 110 238 108 249 125 283 141 317 168 345 199 353 225'
+ ];
+ const counterArms=[
+   '',
+   '',
+   '81 162 100 139 110 116 121 114 138 122 130 145 118 151 117 176 107 190 88 190 81 181|221 207 237 192 250 193 263 178 266 166 274 158 291 156 304 164 305 181 294 200 268 219 261 225 224 225',
+   '25 138 33 122 45 121 57 124 70 111 83 113 91 121 85 139 71 142 57 153 35 156 26 150|154 173 165 164 176 164 194 172 217 166 230 174 234 187 226 198 215 203 193 195 169 197 156 189',
+   '123 83 131 77 140 80 147 73 157 77 154 90 139 93 130 98 123 93|231 94 239 85 249 87 251 118 254 131 245 135 233 129 236 112',
+   '105 125 113 118 130 121 139 115 150 120 144 132 133 132 119 139 107 135|234 113 241 98 268 124 282 133 279 147 261 143 258 131',
+   '231 127 237 111 266 132 281 137 291 145 287 155 267 149 258 140',
+   '78 164 99 163 111 192 124 204 111 216 89 214 98 199|195 133 200 113 230 130 246 131 256 143 241 148 223 141',
+   '106 82 114 79 121 86 126 104 119 111 104 106|217 95 225 84 235 86 244 106 255 114 252 124 236 121 230 112',
+   '122 66 132 60 142 64 148 77 164 81 168 91 155 98 146 91 126 81|255 107 267 94 275 109 284 118 280 129 266 128 264 115',
+   '259 61 278 62 311 66 320 64 328 70 324 81 312 80 303 77 261 83',
+   '243 59 273 60 302 63 307 77 269 81 242 83',
+   '228 65 269 71 279 66 287 70 287 81 277 82 262 82 225 88',
+   '105 104 113 94 123 96 131 109 141 112 143 120 136 128 125 124|214 110 222 102 232 102 233 131 239 145 233 152 221 148 221 131',
+   '',
+   ''
+ ];
+ function garment(id,opt){
+   return (id==='a'&&opt.counter===true?counterSeams:seams[id])[opt.frame]
+ }
  // The cap already exists in Jinkichi's footage. Dye the actual canvas
  // weave and brim in place, so his custom cap cannot become a second hat.
  const crown=[
@@ -378,12 +420,13 @@ window.TNWardrobe66=function wardrobe66(root){
  // Rasterise the garment in the source exposure before projection. This
  // keeps every crop (reel, fitting mirror, normal, bonus) registered.
  // Only the item silhouettes from tilesFor() can reach persistent storage.
- let dyed=new WeakMap();
+ let dyed=new WeakMap(),dyedCounter=new WeakMap();
  function textile(c,v,opt){
    const {sheet,scale,left,top}=opt.cel,frame=opt.frame,id=v.hero;
-   let entry=dyed.get(v);
+   const layers=id==='a'&&opt.counter===true?dyedCounter:dyed;
+   let entry=layers.get(v);
    if(!entry||entry.sheet!==sheet){
-     entry={sheet,frames:[]};dyed.set(v,entry)
+     entry={sheet,frames:[]};layers.set(v,entry)
    }
    let layer=entry.frames[frame];
    const cap=id==='j'&&v.hat===1;
@@ -395,7 +438,7 @@ window.TNWardrobe66=function wardrobe66(root){
          pieces.push({points,hat})
        }
      }
-     if(v.fabric)cut(seams[id][frame],false);
+     if(v.fabric)cut(garment(id,opt),false);
      if(cap)cut(crown[frame],true);
      const xs=[],ys=[];
      for(const {points} of pieces)for(let i=0;i<points.length;i+=2){xs.push(points[i]);ys.push(points[i+1])}
@@ -599,9 +642,9 @@ window.TNWardrobe66=function wardrobe66(root){
      for(let j=2;j<p.length;j+=2)c.lineTo(left+p[j]*scale,top+p[j+1]*scale);
      c.closePath();c.clip('evenodd')
    }
-   const hand=raised[v.hero+opt.frame];
-   if(hand)clip(hand);
-   for(const part of seams[v.hero][opt.frame].split('|'))clip(part)
+   const hand=v.hero==='a'&&opt.counter===true?counterArms[opt.frame]:raised[v.hero+opt.frame];
+   if(hand)for(const arm of hand.split('|'))clip(arm);
+   for(const part of garment(v.hero,opt).split('|'))clip(part)
  }
  // cx,cy is already the tracked midpoint between the eyes. Avoid applying
  // the player renderer's built-in face offset a second time. Shoulders
@@ -657,6 +700,19 @@ window.TNWardrobe66=function wardrobe66(root){
    }
    if(!dyedFilm&&v.fabric&&!opt.headOnly&&!fitted(c,im,cx,cy,opt)){
      c.save();
+     // A browser can prohibit pixel sampling. Even then clip the tint
+     // to both sides of the open jacket, including the extended sleeve.
+     if(id==='a'&&opt.counter===true&&opt.cel){
+       const {left,top,scale}=opt.cel;
+       c.beginPath();
+       for(const part of garment(id,opt).split('|')){
+         const p=part.split(' ').map(Number);
+         c.moveTo(left+p[0]*scale,top+p[1]*scale);
+         for(let i=2;i<p.length;i+=2)c.lineTo(left+p[i]*scale,top+p[i+1]*scale);
+         c.closePath()
+       }
+       c.clip()
+     }
      if(typeof opt.torsoClip==='function')opt.torsoClip(c);
      c.translate(sx,sy);c.rotate(opt.shoulderAngle||0);c.scale(unit/100,unit/100);
      if(opt.film)filmCoat(c,im,unit,opt.clothDepth??unit*1.6);
@@ -892,7 +948,7 @@ window.TNWardrobe66=function wardrobe66(root){
    read();return api
  }
  function destroy(){
-   revision++;clearTimeout(warming);detach?.();detach=null;guest=null;readWallet=null;cloth=null;fitting=null;dyed=new WeakMap();memo.clear();sent.clear();api.reload=()=>{}
+   revision++;clearTimeout(warming);detach?.();detach=null;guest=null;readWallet=null;cloth=null;fitting=null;dyed=new WeakMap();dyedCounter=new WeakMap();memo.clear();sent.clear();api.reload=()=>{}
  }
  // A picker can open before the six film sheets finish decoding. Redraw
  // its disks once when the new portraits are ready, not every movie tick.

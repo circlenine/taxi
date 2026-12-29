@@ -155,8 +155,11 @@
    let gallery=null,castWait=null,older=null,movieReady=null;
    const currentCast=()=>gallery&&(!data.filmSize||[...'dskajp'].every(id=>gallery.movie66?.plates?.['stride-'+id]));
    const canPreview=typeof options.useCast==='function'&&!!data.sheets;
+   const full=cast=>[...'dskajp'].every(id=>cast?.movie66?.plates?.['stride-'+id]);
+   const held=()=>canPreview&&!currentCast()&&!!options.waitingForCast?.();
    function acceptCast(checked,token,save=false){
      if(!checked||currentCast()||token!==serial||!valid())return;
+     if(held()&&(!full(checked.cast)||(options.refreshCast&&!checked.cast.movie66.plates['counter-a'])))return;
      if(gallery?.movie66&&!checked.cast.movie66)return;
      if(gallery?.movie66?.crew69&&!checked.cast.movie66?.crew69)return;
      if(gallery?.movie66?.plates?.['lead-d']&&!checked.cast.movie66?.plates?.['lead-d'])return;
@@ -167,6 +170,18 @@
      options.useCast(gallery);
      session?.device?.useCast?.(gallery);
      if(save)data.localCast(key,checked.copy).catch(()=>{})
+   }
+   async function importCast(file){
+     if(!canPreview||!valid()||blocked()||!(file instanceof Blob)||file.size!==23944073)return false;
+     const checked=await data.sheets(file);
+     if(!full(checked?.cast)||!valid()||blocked())return false;
+     // Only the recognised media digest is accepted. Never upload the file,
+     // interpret file names, or transfer data between account namespaces.
+     let saved=true;
+     try{await data.localCast(key,checked.copy)}catch{saved=false}
+     if(!valid()||blocked())return false;
+     acceptCast(checked,serial);
+     return currentCast()?{saved}:false
    }
    function requestCast(token){
      if(!canPreview||currentCast()||castWait||!paired()||navigator.onLine===false||!valid()||document.hidden||!onscreen)return;
@@ -191,10 +206,10 @@
          if(!valid()||serial!==token||blocked())return finish();
          if(e.data.kind==='ready'&&!sent&&e.data.edition===edition){
            sent=true;
-           child.contentWindow.postMessage({tag,kind:'film66',edition,revision:71,only:true},expected)
+           child.contentWindow.postMessage({tag,kind:'film66',edition,revision:72,only:true},expected)
          }else if(sent&&e.data.kind==='film66'){
            try{
-             const got=await data.sheets(e.data.blob);
+             const got=await data.sheets(e.data.blob,e.data.counter);
              if(castWait===finish&&paired()&&!blocked())acceptCast(got,token,true)
            }catch{}finally{finish()}
          }
@@ -235,6 +250,7 @@
      note.textContent=text;note.hidden=!text;
      if(session?.ready&&!session.current&&paired())note.append(reconnect);
      phase(session?.ready?'active':state,text)
+     if(held()&&!session?.ready&&(state==='failed'||(state==='idle'&&text)))options.missingCast?.()
    }
    function post(kind,fields){
      try{popup?.postMessage({tag,kind,...fields},source)}catch{}
@@ -285,6 +301,15 @@
    }
    function launch(blob){
      if(!valid()||blocked()||document.hidden){stop();return}
+     if(held()){
+       const token=serial;
+       pending=true;
+       options.missingCast?.(()=>{
+         if(token!==serial||!valid()||held())return;
+         pending=false;playWhenVisible(blob)
+       });
+       return
+     }
      const frame=el('iframe','tn-slot-frame');
      frame.title='TA卍I NOTE　停車中のスロット';frame.referrerPolicy='no-referrer';frame.inert=true;
      const s=session={frame,blob,current:previous!==blob,last:Date.now(),ready:false,badFit:0};
@@ -381,7 +406,7 @@
      function begin(){
        if(session!==s)return;
        s.timer=setTimeout(()=>fail('startup'),15000);
-       s.device=data.start(frame,blob,key,receive,!s.current&&paired(),gallery);stage.append(frame);
+       s.device=data.start(frame,blob,key,receive,!s.current&&paired(),gallery,!!currentCast()&&full(gallery));stage.append(frame);
        // A verified 066/069/070 movie plays immediately. The new takes arrive
        // through this frame's private port, without restarting the game.
        if(gallery?.movie66&&!currentCast())requestCast(serial);
@@ -416,7 +441,7 @@
        const ready=new Promise(resolve=>{done=resolve});
        const timeout=setTimeout(done,46000);
        movieReady={ready,finish(){clearTimeout(timeout);done()}};
-       post('film66',{edition,revision:71})
+       post('film66',{edition,revision:72})
      }
      post('hello',{edition,release:'040',reuse:!!previous&&previous.size===data.reusableSize});
      status('TA卍I NOTEを読み込んでいます…')
@@ -473,13 +498,15 @@
      stopCar();const token=++serial;pending=true;controls();status('ゲームを確認しています…');
      // Only mount an authenticated source if the local edition is missing. Users
      // with a current save stay in TAXINOTE, even when playing offline.
-     // The verified preview belongs to this account's mount. It can finish
-     // even if a missing game ends the installer and leaves the opening live.
+     // A missing game must not start a different cast while a slow device
+     // is still checking the local film. Keep reads scoped to this mount.
      const cached=canPreview&&!currentCast()
-       ?data.localCast(key).then(got=>acceptCast(got,serial)).catch(()=>{}):null;
+       ?data.localCast(key).then(got=>acceptCast(got,token)).catch(()=>{}):null;
      let marked=false;
      try{marked=w.localStorage.getItem(marker)===edition}catch{}
      try{
+       if(cached)await cached;
+       if(token!==serial||!valid())return;
        if(resumeBlob){
          const {blob,current}=resumeBlob;resumeBlob=null;
          previous=current?null:blob;
@@ -505,17 +532,12 @@
          if(token!==serial)return;
          if(!valid()||blocked())return stop();
          const original=await intro;
-         if(cached&&!currentCast()&&token===serial){
-           let timer;
-           await Promise.race([cached,new Promise(ok=>{timer=setTimeout(ok,1200)})]);
-           clearTimeout(timer)
-         }
          if(!valid()||token!==serial)return;
          if(canPreview&&!currentCast()){
            await restore(key,()=>valid()&&token===serial);
            if(!valid()||token!==serial)return;
-           if(!gallery?.movie66)await requestCast(token);
-           if(valid()&&token===serial&&!gallery&&older){gallery=older;options.useCast(gallery)}
+           if(!gallery?.movie66||held())await requestCast(token);
+           if(valid()&&token===serial&&!gallery&&older&&!held()){gallery=older;options.useCast(gallery)}
            if(!valid()||token!==serial)return;
            if(blocked())return stop()
          }
@@ -595,7 +617,7 @@
      if(!connected)return;
      if(kind==='film66'&&canPreview){
        const job=movieReady,from=popup;
-       data.sheets(blob).then(checked=>{
+       data.sheets(blob,e.data.counter).then(checked=>{
          if(valid()&&popup===from&&movieReady===job&&!blocked())acceptCast(checked,serial,true)
        }).catch(()=>{}).finally(()=>job?.finish());
        return
@@ -689,7 +711,7 @@
      stop();closed=false;wanted=true;
      return resume()
    }
-   return {stop,controls:update,autostart,retry,
+   return {stop,controls:update,autostart,retry,importCast,
      cancel(){closed=true;stop('本編を閉じました。')},
      offscreen(){
      onscreen=false;

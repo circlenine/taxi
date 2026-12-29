@@ -6,11 +6,11 @@ const drivers=[...'dskajp'];
 
 // The sandbox builds a copy from the function's source. Model decoded sheet
 // sizes and a failed video decoder without relying on a linked film archive.
-function projector(t){
+function projector(t,expectMotion=false,time=performance){
   const window={},draws=[],poses=[];
   vm.runInNewContext(source('cinema66.js'),{window});
   const URL={createObjectURL:blob=>blob.key||'retry',revokeObjectURL(){}};
-  const build=vm.runInNewContext('('+window.TNCinema66.toString()+')',{URL,Blob,performance,setTimeout,clearTimeout});
+  const build=vm.runInNewContext('('+window.TNCinema66.toString()+')',{URL,Blob,performance:time,setTimeout,clearTimeout});
   const root={
     Image:class{
       set src(key){
@@ -27,7 +27,7 @@ function projector(t){
   const c={drawImage(image,...args){draws.push({key:image.key,args})},save(){},restore(){},fillRect(){}};
   const wear={tracked(ctx,id,x,y,width,time,opt){poses.push({id,x,y,width,opt});return true}};
   let sizes={};
-  const player=build(root,null,wear,()=>{},()=>{});
+  const player=build(root,null,wear,()=>{},()=>{},expectMotion);
   t.after(()=>player.destroy());
   const blob=key=>Object.assign(new Blob([key]),{key});
   function link(cast=drivers,dimensions={}){
@@ -59,32 +59,101 @@ function projector(t){
   return {player,link,exposure,blob,c,draws,poses};
 }
 
-test('motion 71 switches all six performers together and falls back to edition 70 on a missing or malformed sheet',t=>{
-  const {player,link,exposure,blob}=projector(t);
+test('motion 71 rejects missing and malformed sheets without ever drawing edition 70',t=>{
+  const {player,link,blob,c,draws}=projector(t);
+  const messages=[];
+  Object.assign(c,{createLinearGradient:()=>({addColorStop(){}}),fillText(s){messages.push(s)}});
   // Individual street assets are not a replacement for a verified pack.
   for(const id of drivers)player.receive('stride-'+id,blob('stride-'+id));
   assert.equal(player.fullMotion(),false);
   link();
   assert.equal(player.fullMotion(),true);
-  function fallback(){
+  function held(){
     assert.equal(player.fullMotion(),false);
+    assert.equal(player.pendingMotion,true);
+    assert.equal(player.allowPublic(),false);
+    assert.equal(player.faceKey,'waiting');
+    assert.equal(player.castEdition,'');
+    assert.equal(player.art,false);
     for(const id of drivers){
-      exposure('lead',id,4,c=>player.reviewLead(c,960,540,id,.5,0));
-      exposure('perform',id,4,c=>player.reviewLead(c,960,540,id,.5,1));
+      assert(player.reviewLead(c,960,540,id,.5,0));
+      assert(player.reviewLead(c,960,540,id,.5,1));
+      assert.equal(player.badge(c,id,40,40,25),false);
     }
+    assert.deepEqual(draws,[]);
   }
   for(const absent of drivers){
     link(drivers.filter(id=>id!==absent));
-    fallback();
+    held();
+    assert(player.motionFailed);
+    assert.match(messages.at(-1),/再接続/);
   }
   for(const size of [[0,0],[1599,900],[1600,880],[1600,901]]){
     link(drivers,{'stride-p':size});
-    fallback();
+    held();
   }
   link([]);
-  fallback();
+  held();
   link();
   assert.equal(player.fullMotion(),true);
+  assert.equal(player.motionFailed,false);
+});
+
+test('an expected film stays private past its deadline and can still recover',t=>{
+  let now=0;
+  const {player,link,blob,c,draws}=projector(t,true,{now:()=>now});
+  const messages=[];
+  Object.assign(c,{createLinearGradient:()=>({addColorStop(){}}),fillText(s){messages.push(s)},translate(){}});
+  player.preparing(false);
+  link([]);
+  for(const id of drivers)player.receive('lead-'+id,blob('lead-'+id));
+  now=8000;
+  assert(player.play(c,960,540,{all:true,t:now/1000}));
+  assert.equal(player.faceKey,'waiting');
+  assert.deepEqual(messages,[]);
+  now=15000;
+  assert(player.play(c,960,540,{ordinary:true,t:now/1000}));
+  assert.match(messages.at(-1),/再接続/);
+  assert.equal(player.faceKey,'waiting');
+  assert.deepEqual(draws,[]);
+  link();
+  assert(player.fullMotion());
+  assert.equal(player.motionFailed,false);
+  assert(player.play(c,960,540,{all:true,age:.2}));
+  assert.deepEqual(draws.map(d=>d.key),drivers.map(id=>'stride-'+id));
+});
+
+test('an unlinked viewer can explicitly choose the public cast',t=>{
+  const {player,blob}=projector(t,true);
+  player.preparing(true);
+  assert(player.pendingMotion);
+  assert(player.allowPublic());
+  assert.equal(player.pendingMotion,false);
+  for(const id of drivers)player.receive('lead-'+id,blob('lead-'+id));
+  assert.equal(player.castEdition,'public');
+});
+
+test('the sandbox only reveals the redrawn opening when the six actual sheets are ready',()=>{
+  const logic=source('slot-data.js').split('checkReady=function ready(){')[1].split('next=requestAnimationFrame(checkReady)')[0];
+  const events=[],film={pendingMotion:true,motionFailed:false,fullMotion(){return !this.pendingMotion}};
+  const host={
+    window:{TNCut66:film,GameDevice44:{redraw(){events.push('redraw')}},
+      Cast39:{available(){assert.fail('legacy cast checked')}}},
+    send(m){events.push(m.reason)},report(){events.push('visible')},
+    requestAnimationFrame(fn){events.push('wait');return 1},cancelAnimationFrame(){},
+    byId(){return {open:true,textContent:''}},started:false
+  };
+  vm.runInNewContext('let next=0;checkReady=function ready(){'+logic,host);
+  const check=host.checkReady;
+  check();
+  assert.deepEqual(events,['wait']);
+  film.motionFailed=true;
+  check();
+  assert.deepEqual(events,['wait','motion']);
+  assert.equal(host.started,false);
+  film.pendingMotion=film.motionFailed=false;
+  check();
+  assert.deepEqual(events,['wait','motion','redraw','visible']);
 });
 
 test('each gallery selection plays 16 full-stage motion frames followed by 16 close-ups with matching costumes',t=>{
@@ -132,10 +201,10 @@ test('the bridge and live projector never add a radio inset',()=>{
   assert.doesNotMatch(play,/\bradio\s*\(/);
 });
 
-test('both the cast-only refresh and regular install request film revision 71',()=>{
+test('both the cast-only refresh and regular install request film revision 72',()=>{
   const slot=source('slot.js').replace(/\s+/g,'');
-  assert.match(slot,/kind:'film66',edition,revision:71,only:true/);
-  assert.match(slot,/post\('film66',\{edition,revision:71\}\)/);
+  assert.match(slot,/kind:'film66',edition,revision:72,only:true/);
+  assert.match(slot,/post\('film66',\{edition,revision:72\}\)/);
 });
 
 test('one cast from standby through the last stop, a costume preview, and both battle angles',t=>{
@@ -274,7 +343,34 @@ test('do not sample the garment until all six images provide decoded pixels',asy
  assert.equal(player.fullMotion(),false);
  const jobs=drivers.map(id=>requests.get('stride-'+id).onload());
  assert.equal(player.fullMotion(),false);
+ assert.equal(player.faceKey,'waiting');
  for(const id of drivers.slice(0,-1))decoders.get('stride-'+id)();
  await Promise.all(jobs.slice(0,-1));assert.equal(player.fullMotion(),false);
+ assert.equal(player.faceKey,'waiting');
+ assert.equal(player.badge({},'p',40,40,25),false);
  decoders.get('stride-p')();await jobs.at(-1);assert.equal(player.fullMotion(),true)
+});
+
+test('counter and rescue use separate 16-frame takes with pose-specific clothing',t=>{
+  const {player,link,blob,c,draws,poses}=projector(t,true);
+  link(drivers,{'counter-a':[1600,900]});
+  const plates=Object.fromEntries(drivers.map(id=>['stride-'+id,blob('stride-'+id)]));
+  plates['counter-a']=blob('counter-a');
+  player.attach({clip:blob('local'),plates});
+  for(let n=0;n<16;n++){
+    for(const award of [false,true]){
+      const t=6+(n+.1)/8;
+      draws.length=poses.length=0;
+      assert(player.play(c,960,540,{ordinary:true,award,t}));
+      assert.equal(draws.length,1);
+      assert.equal(draws[0].key,award?'counter-a':'stride-a');
+      assert.equal(poses[0].id,'a');
+      assert.equal(poses[0].opt.frame,n);
+      assert.equal(poses[0].opt.counter,award);
+      assert.deepEqual(draws[0].args.slice(0,4),[400*(n%4),225*(n>>2),400,225]);
+    }
+    draws.length=0;
+    assert(player.duel(c,960,540,{id:'a',t:(n+.1)/8,duration:2},true));
+    assert.equal(draws[0].key,'counter-a')
+  }
 });
