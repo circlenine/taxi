@@ -10,20 +10,25 @@ function factory(){
  vm.runInNewContext(src('cinema66.js'),{window});
  return vm.runInNewContext('('+window.TNCinema66.toString()+')',{performance,URL,Blob,setTimeout,clearTimeout})
 }
-test('TA卍I NOTE has one title even in cached installers, dialogs and the chapter opening',()=>{
+test('TA卍I NOTE keeps only the app brand, including in cached editions',()=>{
  const player=factory()({});
  assert.match(src('index.html'),/<title>TA卍I NOTE<\/title>/);
- for(const name of ['prologue.js','slot.css','slot.js'])assert.doesNotMatch(src(name),/大阪腐種|BOOHOUL|TA卍INOTE/);
+ for(const name of ['prologue.js','slot.css','slot.js','cab-games.js'])assert.doesNotMatch(src(name),/大阪腐種|BOOHOUL|TA卍INOTE/);
  const old='大阪腐種(OSAKA BOOHOUL)';
  assert.equal(player.title('<title>'+old+' 040</title>','game.html'),'<title>TA卍I NOTE</title>');
  assert.equal(player.title(old,'game.js'),'TA卍I NOTE');
- const brand={};
- vm.runInNewContext(player.title(old,'brand36.js'),{window:brand,document:{getElementById(){}}});
- assert.equal(brand.Brand36.mark.replace(/<[^>]*>/g,''),'TA卍I NOTE');
+ const brand={},nodes={title36:{innerHTML:old},logo36:{innerHTML:old}};
+ vm.runInNewContext(player.title(old,'brand36.js'),{window:brand,document:{getElementById(id){return nodes[id]}}});
+ assert.equal(brand.Brand36.mark,'');
+ for(const node of Object.values(nodes)){assert.equal(node.innerHTML,'');assert.equal(node.hidden,true)}
+ assert.doesNotMatch(src('prologue.js'),/<h2>TA<span>卍/);
+ assert.doesNotMatch(src('slot.css'),/content:\s*"TA卍I NOTE"/);
+ assert.match(src('slot-data.js'),/#title36,#logo36\{display:none!important\}/);
+ assert.match(src('index.html'),/class="dn"[^>]*><span class="l1">TA<span class="xg">卍<\/span>I<\/span> <span class="l2">NOTE<\/span>/);
  assert.doesNotMatch(player.title("const lines=['古い説明'];",'prologue32.js'),/古い説明/);
  player.destroy()
 });
-test('大阪腐種（オーサカブール） uses ブール for the species in the opening and synopsis',()=>{
+test('The story uses ブール for the species in the opening and synopsis',()=>{
  const player=factory()({});
  const intro=player.title("const lines=['old'];",'prologue32.js');
  const book=player.title("function book25(){\n}\n$('book25')",'game.js');

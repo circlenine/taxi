@@ -52,10 +52,6 @@ body[data-hand=l] #tnRace .tn-slot-host .tn-play-slot{order:-1}
 #tnRace .tn-loading:not(.tn-slot-active) .tnrx-stage{
   display:grid;place-items:center;background:radial-gradient(ellipse at center,#491329,#100812 72%);
 }
-#tnRace .tn-loading:not(.tn-slot-active) .tnrx-stage::before{
-  content:"TA卍I NOTE";font:900 clamp(28px,9vw,48px) "Yu Mincho",serif;
-  letter-spacing:.12em;color:#fff2d9;text-shadow:0 2px 16px #e31b56
-}
 #tnRace .tn-slot-host:not(.tn-slot-active){height:auto;display:block}
 .bncard .bnwx{display:flex;align-items:center;flex-wrap:nowrap;gap:clamp(5px,2vw,10px);margin:0;min-height:49px;padding:4px 9px;box-sizing:border-box}
 .bnwx .wxNow{flex:none;display:grid;grid-template-columns:auto auto;align-items:center;justify-content:start;column-gap:5px;line-height:1.1}

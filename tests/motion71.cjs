@@ -148,7 +148,7 @@ test('one cast from standby through the last stop, a costume preview, and both b
   assert.equal(player.faceKey,'waiting');
   assert.equal(player.firstUnit(),false);
   assert(player.play(c,960,540,{all:true,age:9.7}));
-  assert.deepEqual(titles,['大阪腐種','オーサカブール']);
+  assert.deepEqual(titles,[],'loading film must not show a title or logo');
   assert.equal(draws.length,0);
   assert.equal(player.badge(c,'d',40,40,25),false);
   link();

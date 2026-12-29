@@ -7,9 +7,6 @@
 .np .np-art{position:absolute;inset:0;z-index:-2;background-color:#0e101d;background-size:100% 300%;background-repeat:no-repeat}
 .np .np-scene:before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(0deg,#050611fa 0%,#0705148f 17%,transparent 40%),linear-gradient(90deg,#080912ed,#0a0813a1 30%,transparent 69%)}
 .np .np-copy{position:absolute;left:4%;top:9%;font-family:"Yu Mincho",serif}
-#tnRace .np h2{display:block;margin:0;padding:0;border:0;box-shadow:none;font:900 clamp(24px,7.3cqw,39px)/1.15 "Hiragino Mincho ProN","Yu Mincho",serif;letter-spacing:.035em;color:#fff5e6;background:none;text-shadow:0 2px 5px #000}
-#tnRace .np h2:before,#tnRace .np h2:after{display:none}
-.np .np-copy h2 span{color:#ff3356;font-size:1.13em;text-shadow:0 0 12px #e20841a8}
 .np .np-chapter{color:var(--gold);font-size:clamp(11px,3.2cqw,17px);margin-top:4%;letter-spacing:.04em}
 .np .np-where{font:600 clamp(10px,2.7cqw,13px)/1.4 system-ui,sans-serif;color:#d1d0de;margin-top:2px}
 .np .np-line{position:absolute;inset:auto 0 0;display:flex;gap:2%;padding:0 3% 1.6%;align-items:baseline;white-space:nowrap;text-shadow:0 1px 5px black,1px 1px 2px black;font-size:clamp(11px,3.7cqw,19px)}
@@ -107,7 +104,6 @@
 .np .np-flash:not(.rush){right:35%;top:35%;font-size:clamp(14px,5.5cqw,32px)}
 .np .np-count .compact{font-size:clamp(10px,3.6cqw,18px)}
 @container (max-width:295px){
-  #tnRace .np h2{font-size:20px}
   .np .np-copy{top:6%}
   .np .np-line{padding-inline:1.6%;font-size:clamp(9px,3.85cqw,11px)}
   .np .np-where,.np .np-chapter{font-size:10px}

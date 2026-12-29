@@ -407,7 +407,7 @@ window.TNCabGames=function cabGames(root,options){
    }
    if(p==='intro'){
      if(!g){
-       info.append(make('div','cab74-cap','大阪腐種　／　オーサカブール'),make('b','','乗務チャレンジ'));
+       info.append(make('b','','乗務チャレンジ'));
        const list=make('div','cab74-choices');info.append(list);
        for(let i=1;i<4;i++)btn(list,'0'+i+'　'+titles[i],()=>select(i)).append(make('small','',['','見極め','反射神経','道案内'][i]+'  ›'));
        btn(tools,'閉じる',leave);btn(tools,'物語を見る',()=>select(4),'gold');return

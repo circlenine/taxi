@@ -102,10 +102,10 @@ function render(c,raw){`)
  function title(raw,name){
    if(name==='game.html')raw=raw.replace(/<title>[^<]*<\/title>/i,'<title>TA卍I NOTE</title>');
    if(name==='brand36.js')return `((root)=>{
-     const mark='<span style="white-space:nowrap;font:900 .74em Georgia,serif;letter-spacing:.03em">TA<span style="color:#fb2852">卍</span>I NOTE</span>';
-     root.Brand36={mark};
+     // Saved editions retain the API, but no visible slot logo.
+     root.Brand36={mark:''};
      for(const key of ['title36','logo36']){
-       const el=document.getElementById(key);if(el)el.innerHTML=mark
+       const el=document.getElementById(key);if(el){el.innerHTML='';el.hidden=true}
      }
    })(window);`;
    if(name==='prologue32.js')raw=raw.replace(/const lines=\[.*?\];/,
@@ -1026,13 +1026,6 @@ function render(c,raw){`)
      c.fillStyle=s>0?'#e96049':'#8ad8f8';c.fillRect(x,h*.51-beam,beam,beam);
      c.globalAlpha=.42;c.fillRect(x,y,beam,beam*.49);
      c.globalAlpha=.17;c.fillRect(x,y+beam,beam,beam*5);c.globalAlpha=1
-   }
-   if(c.fillText){
-     c.textAlign='center';c.fillStyle='#fff6de';c.textBaseline='middle';
-     c.font='bold '+h*.135+'px "Hiragino Mincho ProN","Noto Serif CJK JP",serif';
-     c.fillText('大阪腐種',w/2,h*.4);
-     c.font='bold '+h*.054+'px "Hiragino Sans","Noto Sans CJK JP",sans-serif';
-     c.fillStyle='#ffe1b2';c.fillText('オーサカブール',w/2,h*.62)
    }
    c.restore();return true
  }

@@ -480,7 +480,7 @@
              ['size','詳細操作',click('scope')],
              ['mode',byId('miniMode').textContent==='手動'?'自動に切替':'手動に切替',click('miniMode')],
              ['vibration','振動 '+byId('feelState26').textContent,click('feel26'),pressed('feel26')],
-             ['back','タイトルへ',parentAction('close')],
+             ['back','閉じる',parentAction('close')],
              ...(reconnect?[['retry','本編に再接続',parentAction('retry')]]:[])
            ]
          });
@@ -648,6 +648,7 @@
        }
        const compactStyle='<style id="tn-cabinet-fixed">\n'+
          'html,body{max-width:100%;overflow-x:hidden}'+
+         '#title36,#logo36{display:none!important}' +
          'body.mini main,body.mini #rooms33,body.mini #game{width:100%;max-width:100%;min-width:0}'+
          'body.mini #machine{grid-template-columns:minmax(46px,14%) minmax(0,1fr) minmax(46px,14%)}'+
          'body.mini:not(.inRoom33):not(.expanded) #game:not([hidden]){display:block!important}'+
