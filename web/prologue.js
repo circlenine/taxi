@@ -76,10 +76,13 @@
  const prizes=[100,40,20,10,30,15];
  const order=[0,1,5,4,2,3];
  const names=['カイトの赤７','ダイスケの紅眼','アナルの水晶','ポンコツのベル','シュンの彼岸花','ジンキチの仮面'];
- function draw(rand=Math.random,opening=false){
-   const seed=rand(),target=Math.floor(seed*6),r=rand();
+ function draw(rand=Math.random,opening=false,challenge=''){
+   const seed=rand(),target=Math.floor(seed*6);
+   // Restrict only the upcoming draw. A horn clear grants a reach on
+   // the original random outcome, not three matching symbols.
+   const raw=rand(),r=challenge==='win'?raw*.21:challenge==='miss'?.36+raw*.64:raw;
    const jackpot=!opening&&r<.025,hit=r<.21;
-   const reach=hit||r<.36, a=jackpot?0:hit?1+Math.floor(seed*5):target;
+   const reach=challenge==='hot'||hit||r<.36, a=jackpot?0:hit?1+Math.floor(seed*5):target;
    const other=()=>(a+1+Math.floor(rand()*5))%6;
    // The fraction inside a symbol's bucket is still uniform. A cut can
    // precede either outcome on a pair of sevens, without rolling again.
@@ -156,6 +159,7 @@
    let half=false,auto=true,audio=false,pt=0,chapter=0,help=false,bonus=0,bonusWin=0;
    let firstChapter=0;
    let suspense=0,queued=false,continuing=false,nextChance=false;
+   let challenge='',spins=0,rotation=0;
    try{
      const saved=JSON.parse(localStorage.getItem(storage));
      if(saved){
@@ -538,8 +542,10 @@
      game.classList.remove('np-lead-in');
      const ordinaryOnly=auto&&(loading||opening>0||pending.length>0);
      if(!bonus&&opening>0)opening--;
-     round=draw(Math.random,ordinaryOnly);stops=0;elapsed=0;suspense=0;queued=false;
-     continuing=nextChance;nextChance=false;
+     const outcome=bonus?'':challenge;
+     if(outcome){challenge='';panel?.clearOffer?.()}
+     round=draw(Math.random,ordinaryOnly&&(!outcome||pending.length>0),outcome);stops=0;elapsed=0;suspense=0;queued=false;
+     continuing=outcome?outcome==='hot':nextChance;nextChance=false;
      if(bonus){
        const v=1+bonus%5;
        round={faces:[v,v,v],win:prizes[v],reach:false,jackpot:false}
@@ -551,7 +557,7 @@
      for(const c of columns)c.cell.classList.add('rolling');
      game.classList.remove('won','lost','reach');win.textContent='0';
      game.classList.remove('rainbow','finale','hot','np-cut69');
-     if(!bonus)banner(continuing?'再挑戦':'','red');
+     if(!bonus)banner(outcome==='hot'?'激アツ昇格':continuing?'再挑戦':'','red');
      note(165,.2);controls();
    }
    function land(){
@@ -606,7 +612,17 @@
          }
        }
      }
-     save();if(paused)sync();else controls()
+     save();if(paused)sync();else controls();
+     // Never stake an already guaranteed award. The optional encore
+     // applies only after the final guaranteed spin has settled.
+     if((!bonus||result.jackpot)&&!challenge&&!questionDelay&&!requested&&panel?.offer){
+       const last=game.classList.contains('finale');
+       if(last||result.win||++spins===5){
+         const id=last?3:result.jackpot?2:rotation++%3+1;
+         spins=0;
+         panel.offer(id,(last?'30連達成　':result.jackpot?'大当たり　':result.win?'継続挑戦　':'挑戦　')+['','チャブリ','クラクション','ムチャブリ'][id]+' ▶')
+       }
+     }
    }
    function tick(){
      if(dead||(!visible&&!song)||help||blocked())return;
@@ -734,7 +750,7 @@
        boot=false;hold=false;lineup(false);clearPrompt();parkAward();game.classList.remove('np-lead-in');local=false;standby=true;game.classList.add('np-standby');
        game.classList.remove('np-focus','lost','won','hot','reach','rainbow','finale','np-cut69');
        focus.setAttribute('aria-pressed','false');focus.setAttribute('aria-label','映像を拡大');
-       banner('');round=null;nextChance=false;stops=0;
+       banner('');round=null;nextChance=false;stops=0;challenge='';panel?.clearOffer?.();
        [3,0,4].forEach((v,i)=>settle(i,v));win.textContent='0';
        cancel?.();renderLine();sync()
      };
@@ -829,7 +845,14 @@
        if(!standby||loading)list.push(['back',standby?'読込を中止':'タイトルへ',()=>leave.click()]);
        return list
      };
-     panel=w.TNControls({root:game,play:action,sound,items:choices,bridge:film?.bridge,projection:film?.projection,menuChange:on=>{menuOpen=on;sync()}});
+     panel=w.TNControls({root:game,play:action,sound,items:choices,bridge:film?.bridge,projection:film?.projection,
+       challenge:{
+         ready:()=>!dead&&visible&&!blocked()&&!standby&&!loading&&!preview&&!questionMs&&!questionDelay&&!requested&&!challenge,
+         afterBonus:()=>bonus>0,
+         status:()=>challenge?'通常回転に反映':requested?'継続終了後':preview?'体験終了後':questionMs||questionDelay?'選択後':standby&&!loading?'開始後に遊べます':'準備中',
+         finish(answer){challenge=answer.result}
+       },
+       menuChange:on=>{menuOpen=on;sync()}});
      done=document.createElement('button');done.type='button';done.className='np-done';
      done.textContent='閉じる';done.onclick=()=>showHelp(false);guide.prepend(done);
      guide.onkeydown=e=>{if(e.key==='Escape'){e.stopPropagation();showHelp(false)}}
@@ -837,6 +860,7 @@
    function message(state,text){
      if(preview)experience(false);
      if(unified&&state==='active'){
+       challenge='';panel?.dismiss(false);
        boot=true;lineup(false);clearPrompt();
        installed=true;
        if(help)showHelp(false);
@@ -891,7 +915,7 @@
        visible=on;if(on)autoStart();sync()
      },
      destroy(){
-       dead=true;film?.destroy();
+       dead=true;panel?.destroy?.();film?.destroy();
        for(const name of gestures)document.removeEventListener(name,requestAudio);
        nav?.audioSession?.removeEventListener?.('statechange',sessionChange);
        sync();game.remove()

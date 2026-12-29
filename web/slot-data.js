@@ -279,8 +279,101 @@
    return job
  }
  // The sandbox only projects blobs verified by the parent above.
- function player(art,guide,foil,layout,regulars,fitKaito,ponAccess,ensemble,sound,legacy59,controls,flight,jackpot,wardrobe,cinema){
+ function player(art,guide,foil,layout,regulars,fitKaito,ponAccess,ensemble,sound,legacy59,controls,flight,jackpot,wardrobe,cinema,street,miniatures,cabArt){
    'use strict';
+   window.TNCabArt=cabArt;
+   window.TNCabStreet=street;
+   window.TNCabGames=miniatures;
+   // Installed inside the game's own closure. The result is consumed by
+   // one regular spin in the same mode. A rehearsal, guaranteed rematch
+   // or saved RUSH cannot spend it. Settlement stays with the reel engine.
+   function roadRounds74(){
+     const device=window.GameDevice44;
+     const verdict=['',''];
+     const mode=()=>manual?1:0;
+     const pending=()=>verdict[mode()];
+     const rush=()=>typeof currentRush41==='function'&&currentRush41()?.left;
+     const reserved=()=>rescue().again||rescue().left||typeof requested59!=='undefined'&&requested59;
+     const ready=()=>!device.waiting&&!document.hidden&&!garage?.page&&!pop.open&&
+       !window.Prologue32?.active&&parking!=='checking'&&(!manual||safe())&&
+       !run?.practice&&!reserved()&&!pending();
+     let rotation=0,seen=null;
+     device.challenge={
+       ready,afterBonus:rush,
+       status:()=>pending()?'通常回転に反映':reserved()?'継続終了後':run?.practice?'本編で遊べます':'準備中',
+       finish({result}){if(ready()&&['win','miss','hot'].includes(result))verdict[mode()]=result},
+       hold(open){
+         lastTime=0;
+         if(open){
+           feedback.cancel();track.pause();audio.silence();
+           device.backing?.()
+         }else if(!muted&&alive()&&!garage?.page){
+           audio.silence('round');track.resume()
+         }
+       }
+     };
+     function draw(card,rank){
+       const result=pending();
+       if(!result||reserved()||rush())return T.liveDraw(Math.random,card,false,rank);
+       verdict[mode()]='';
+       // In the 432-entry live table the first 86 entries pay, followed by
+       // 36 replays, the extra outfit entries, then misses. Preserve gear,
+       // card choice and all subsequent randomness. Horn never grants a win.
+       const extra=(C33.rates[rank]||6)-6;
+       let first=true;
+       const roll=()=>{
+         const r=Math.random();
+         if(!first||result==='hot')return r;
+         first=false;
+         if(result==='miss')return (122+extra+r*(310-extra))/432;
+         const hit=r*(86+extra);
+         return (hit<86?hit:hit+36)/432
+       };
+       const p=T.liveDraw(roll,card,false,rank);
+       return {...p,cab74:result,forceReach:result==='hot'}
+     }
+     function stage(p){
+       if(p.cab74!=='hot')return;
+       if(p.role==='miss'&&p.chase==null)p.chase=0;
+       if(p.glass)p.signal=2
+     }
+     function update(m){
+       const panel=device.panel74;
+       if(!panel||!run||run.practice||device.menuOpen)return;
+       if(m.plan.cab74==='hot'&&m.landed===2&&!run.horn74&&!m.result){
+         run.horn74=true;
+         panel.offer(0,'激アツリーチ　あと１本！')
+       }
+       if(!m.result||seen===run)return;
+       if(run.horn74){panel.clearOffer();run.horn74=false}
+       if(!ready()||roundBusy)return;
+       const big=m.amount>=200;
+       if(big?m.age<Night23.jackpotSec-3.2:rush())return;
+       seen=run;
+       const last=m.plan.rush41||m.plan.rescue25;
+       if(!last&&!m.amount&&games%5)return;
+       const id=big||last?3:rotation++%3+1;
+       const label=big?'大当たり継続':last?'延長挑戦':m.amount?'継続挑戦':'挑戦';
+       panel.offer(id,label+'　'+['','チャブリ','クラクション','ムチャブリ'][id]+' ▶')
+     }
+     return {draw,pending,stage,update}
+   }
+   function challenges74(source){
+     const header='function spin33(card=-1){',live='T.liveDraw(Math.random,card,false,rank)';
+     if(!source.includes(header)||!source.includes(live))return source;
+     return source
+       .replace(header,'const road74=('+roadRounds74.toString()+')();\nfunction spin33(card=-1,street74=false){')
+       .replace('...'+live,'...(street74?road74.draw(card,rank):'+live+')')
+       .replace(/function (nextAuto|primary)\(\)\{[\s\S]*?\n\}/g,part=>part
+         .replaceAll('spin33()','spin33(-1,true)').replaceAll('spin33(card)','spin33(card,true)')
+         .replace('if(mix32?.team&&games<2){','if(!road74.pending()&&mix32?.team&&games<2){'))
+       .replace('function insert34(draw){','$&\n if(draw.cab74)return null;')
+       .replace('p=p.slot23?p:Night23.equip(p);','$&road74.stage(p);')
+       .replace('function refresh(m){','$&\n road74.update(m);')
+       .replace('if(wantsSound&&!muted&&!paused&&!document.hidden&&!pop.open)audio.backing59',
+         'if(!window.GameDevice44.menuOpen&&wantsSound&&!muted&&!paused&&!document.hidden&&!pop.open)audio.backing59')
+       .replace("document.addEventListener('keydown',e=>{","$&\n if(window.GameDevice44.menuOpen)return;")
+   }
    // fitStage already measures the drums on resize. Match their bitmap to
    // that rectangle even when only the reel strip, not the LCD, has resized.
    function sizeDrums(source){
@@ -353,6 +446,7 @@
      function report(){
        if(!started)return;
        const room=Number(document.body.dataset.room33||0);
+       if(room&&window.GameDevice44.panel74?.active)window.GameDevice44.panel74.dismiss(false);
        if(readyFaces<6&&window.Cast39?.available){
          warmCast();
          readyFaces=[...cast].filter(id=>window.Cast39?.available(id)).length
@@ -370,9 +464,13 @@
          const click=id=>()=>byId(id).click();
          const pressed=id=>byId(id).getAttribute('aria-pressed')==='true';
          const parentAction=action=>()=>send({kind:'cabinet',action});
-         controls({root:byId('game'),play:byId('miniLever'),sound:byId('sound'),installed:true,
+         const panel=controls({root:byId('game'),play:byId('miniLever'),sound:byId('sound'),installed:true,
+           challenge:window.GameDevice44.challenge,
            bridge:()=>window.TNCut66?.bridge,projection:window,
-           menuChange:open=>{window.GameDevice44.menuOpen=open;byId('visual').inert=open},
+           menuChange:open=>{
+             window.GameDevice44.menuOpen=open;byId('visual').inert=open;
+             window.GameDevice44.challenge?.hold(open)
+           },
            items:()=>[
              ['story','本編',click('regular'),pressed('regular')],
              ['normal','通常モード',click('cab23'),pressed('cab23')],
@@ -385,6 +483,11 @@
              ['back','タイトルへ',parentAction('close')],
              ...(reconnect?[['retry','本編に再接続',parentAction('retry')]]:[])
            ]
+         });
+         window.GameDevice44.panel74=panel;
+         addEventListener('pagehide',event=>{
+           if(event.persisted)panel.dismiss(false);
+           else panel.destroy()
          })
        }
        const watch=new MutationObserver(report);
@@ -503,7 +606,8 @@
          }))
        }
        if(controls&&files.has('game.js')){
-         const code=await files.get('game.js').text();
+         const native=await files.get('game.js').text();
+         const code=street&&miniatures?challenges74(native):native;
          const simple=code.replace('function foreground(){return ',
            'function foreground(){return !window.GameDevice44.waiting&&!window.GameDevice44.menuOpen&&')
            .replace('function refresh(m){','window.GameDevice44.redraw=()=>draw(clock.read());\nfunction refresh(m){')
@@ -651,7 +755,8 @@
  }
  const rules="default-src 'none'; img-src blob: data:; media-src blob:; font-src blob:; script-src 'unsafe-inline' blob:; worker-src blob:; style-src 'unsafe-inline'; connect-src blob:; form-action 'none'; base-uri 'none'; frame-src 'none'";
  const skin=w.TNReelArt&&w.TNCastGuide&&w.TNReelLayout?[w.TNReelArt.toString(),w.TNCastGuide.toString(),JSON.stringify(w.TNReelFoil||''),w.TNReelLayout.toString(),
-   ...[w.TNRegulars,w.TNFitKaito,w.TNPonAccess,w.TNEnsemble,w.TNSlotAudio,w.TNLegacy59,w.TNControls,w.TNFlight61,w.TNJackpot61,w.TNWardrobe66,w.TNCinema66].map(fn=>fn?fn.toString():'null')].join(','):'';
+   ...[w.TNRegulars,w.TNFitKaito,w.TNPonAccess,w.TNEnsemble,w.TNSlotAudio,w.TNLegacy59,w.TNControls,w.TNFlight61,w.TNJackpot61,w.TNWardrobe66,w.TNCinema66,w.TNCabStreet,w.TNCabGames].map(fn=>fn?fn.toString():'null'),
+   JSON.stringify(w.TNCabArt||{}).replace(/</g,'\\u003c')].join(','):'';
  const frameSource='<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="'+rules+'"><script>('+player.toString()+')('+skin+')<\/script>';
  const allowed=k=>typeof k==='string'&&/^(tn\.ng\.private\.v[69]|bg\.kaito\.head\.v1|bg\.story21\.[\w.-]{1,110})$/.test(k);
  // Keep a consistent in-memory snapshot after a storage failure. Never merge

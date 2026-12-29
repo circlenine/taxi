@@ -1,6 +1,6 @@
 // The same controls are used during loading, local play and in the
 // verified player. Keep the original sound button in the user's gesture path.
-window.TNControls=function controls({root,play,sound,items,menuChange,bridge,projection,installed=false}){
+window.TNControls=function controls({root,play,sound,items,menuChange,bridge,projection,installed=false,challenge}){
  const make=(tag,cls,title='')=>{
    const node=document.createElement(tag);
    node.className=cls;node.textContent=title;
@@ -8,6 +8,7 @@ window.TNControls=function controls({root,play,sound,items,menuChange,bridge,pro
    return node
  };
  const icons={
+   games:'M7 6h10c2 0 3 2 4 6l1 5c0 2-2 3-4 1l-3-3H9l-3 3c-2 2-4 1-4-1l1-5q1-6 4-6M8 9v4m-2-2h4m5 1h.2m2-2h.2',
    more:'M4 12h.1 M12 12h.1 M20 12h.1',close:'M6 6l12 12M6 18L18 6',
    crew:'M4 4h16v16H4zM4 8h16M8 4l3 4m3-4 3 4m-6 3 4 3-4 3z',
    bridge:'M3 4l15 15m-4 0 5-5m2-10L6 19m0-5 5 5',
@@ -111,6 +112,25 @@ window.TNControls=function controls({root,play,sound,items,menuChange,bridge,pro
    flex-direction:column;height:clamp(53px,15.7cqw,66px);font-size:clamp(12px,3.5cqw,14px);gap:4px;
  }
  :is(#tnRace .np,#game).tnc .tnc-choices svg{color:#f7d396}
+ :is(#tnRace .np,#game).tnc .tnc-choices button[data-fn=games]{
+   color:#fff1d0;border-color:#eca349;background:linear-gradient(135deg,#842a23,#461d2b)
+ }
+ :is(#tnRace .np,#game).tnc .tnc-choices button[data-fn=games]:disabled{
+   color:#d9c5ab;background:#30242b;border-color:#a7805b80;cursor:default
+ }
+ :is(#tnRace .np,#game).tnc .tnc-choices button[data-fn=games] small{font-size:.8em}
+ :is(#tnRace .np,#game).tnc .tnc-chance{
+   position:absolute;z-index:62;inset:5px auto auto 50%;transform:translateX(-50%);
+   box-sizing:border-box;min-height:44px;display:flex;align-items:center;justify-content:center;
+   border:1px solid #ffd180;box-shadow:0 2px 12px #090412bb;border-radius:9px;
+   background:linear-gradient(155deg,#8d2032f5,#230d1df5);color:#fff5dc;
+   width:max-content;max-width:83%;padding:4px 12px;letter-spacing:0;
+   font:800 clamp(11px,3.2vw,15px)/1.2 system-ui,sans-serif;touch-action:manipulation
+ }
+ :is(#tnRace .np,#game).tnc .tnc-chance:disabled{
+   pointer-events:none;min-height:27px;background:#0f101cee;color:#ffde92;opacity:1
+ }
+ :is(#tnRace .np,#game).tnc .tnc-chance[hidden]{display:none!important}
  :is(#tnRace .np,#game).tnc .tnc-choices button[aria-pressed=true]{background:#67422869;border-color:#eabd76a3;color:#ffdc9d}
  :is(#tnRace .np,#game).tnc .tnc-choices button[data-fn=back] svg{color:#ffaabb}
  :is(#tnRace .np,#game).tnc .tnc-showing{padding:0;overflow:hidden;background:#070913}
@@ -387,7 +407,62 @@ window.TNControls=function controls({root,play,sound,items,menuChange,bridge,pro
    document.addEventListener('visibilitychange',interrupt);
    toggle.focus({preventScroll:true});labels();run()
  }
+ // A challenge holds the running film and its pending stop exactly like the
+ // menu. Only the cabinet may use its verdict, once, on an unopened spin.
+ let session=null,hint=null,hintTimer=null,observer=null,disposed=false;
+ const availableGame=()=>!disposed&&challenge&&window.TNCabGames&&window.TNCabStreet;
+ const canGame=()=>!!(availableGame()&&challenge.ready());
+ function clearOffer(){
+   if(hintTimer!=null)clearTimeout(hintTimer);
+   hintTimer=null;
+   if(hint){hint.hidden=true;hint.onclick=null}
+ }
+ function offer(id,label){
+   if(disposed||session||!sheet.hidden||!root.isConnected||!root.classList.contains('tnc')||document.hidden||id&&!canGame())return;
+   clearOffer();
+   if(!hint){hint=make('button','tnc-chance');hint.setAttribute('aria-live','polite');root.append(hint)}
+   hint.disabled=!id;hint.textContent=label;hint.hidden=false;
+   if(id)hint.onclick=()=>launch(id);
+   hintTimer=setTimeout(clearOffer,id?5500:2400)
+ }
+ function release(ticket,answer){
+   if(!ticket||ticket!==session)return;
+   session=null;
+   try{
+     ticket.instance?.destroy();
+     const {game,result}=answer||{};
+     if(answer?.interrupted&&result==='cancel'){
+       offer(0,'映像を読み込めず中断しました。再挑戦できます')
+     }else if(!document.hidden&&root.isConnected&&[1,2,3].includes(game)&&(!ticket.id||ticket.id===game)&&
+        (result==='miss'||result===(game===2?'hot':'win'))&&canGame()){
+       challenge.finish({game,result});
+       const when=challenge.afterBonus?.()?'継続終了後の通常回転':'次の通常回転';
+       offer(0,when+'　'+(result==='hot'?'激アツリーチ':result==='win'?'当たり確定':'ハズレ'))
+     }
+   }finally{
+     bar.inert=false;menuChange?.(false);
+     if(answer&&!document.hidden&&root.isConnected)more.focus({preventScroll:true})
+   }
+ }
+ function launch(id){
+   if(session||reel||document.hidden||!root.isConnected||!canGame())return false;
+   clearOffer();
+   // Switch directly from the open menu without resuming the payout clock.
+   if(!sheet.hidden){sheet.hidden=true;more.setAttribute('aria-expanded','false')}
+   else menuChange?.(true);
+   const ticket=session={id};
+   bar.inert=true;
+   try{
+     ticket.instance=window.TNCabGames(window,{
+       host:root,finish:answer=>release(ticket,answer),
+       sound:()=>sound.dataset.soundIntent==null?sound.getAttribute('aria-pressed')==='true':sound.dataset.soundIntent==='1'
+     });
+     if(ticket.instance.open(id)!==false)return true
+   }catch(error){console.warn('ミニゲームを起動できませんでした',error)}
+   release(ticket);return false
+ }
  function dismiss(focus=true){
+   clearOffer();release(session);
    if(waiting!==null){clearTimeout(waiting);waiting=null}
    const invoker=reel?.direct?six:more;
    stopReel();
@@ -397,6 +472,8 @@ window.TNControls=function controls({root,play,sound,items,menuChange,bridge,pro
    if(focus)invoker.focus({preventScroll:true})
  }
  function show(){
+   if(session||disposed)return;
+   clearOffer();
    grid.replaceChildren();head.querySelectorAll('.tnc-option').forEach(item=>item.remove());
    const choices=items().filter(([key])=>!host||key!=='size');
    const edition=projection?.TNCut66?.castEdition;
@@ -406,11 +483,16 @@ window.TNControls=function controls({root,play,sound,items,menuChange,bridge,pro
    canHear=intent==null?sound.getAttribute('aria-pressed')==='true':intent==='1';
    if(bridge?.())choices.unshift(['bridge','橋上決戦',review]);
    if(projector?.crew69||available())choices.unshift(['crew','六人共闘',()=>review(true)]);
+   if(availableGame())choices.unshift(['games','ミニゲーム',()=>launch()]);
    for(const [key,label,run,selected] of choices){
      const item=make('button','tnc-option',label);
-     item.dataset.fn=key;item.prepend(mark(key));
+     item.dataset.fn=key;
+     if(key==='games'&&!canGame()){
+       item.disabled=true;
+       item.append(make('small','',challenge.status?.()||'待機中'))
+     }else item.prepend(mark(key));
      if(typeof selected==='boolean')item.setAttribute('aria-pressed',String(selected));
-     item.onclick=()=>{if(key!=='bridge'&&key!=='crew')dismiss();run()};
+     item.onclick=()=>{if(key!=='bridge'&&key!=='crew'&&key!=='games')dismiss();run()};
      if((key==='retry'||key==='back'&&bridge?.())&&choices.length>9)head.insertBefore(item,close);
      else grid.append(item)
    }
@@ -452,8 +534,9 @@ window.TNControls=function controls({root,play,sound,items,menuChange,bridge,pro
  }
  enable(true);
  if(installed){
-   const watch=new MutationObserver(()=>enable(document.body.classList.contains('mini')));
-   watch.observe(document.body,{attributes:true,attributeFilter:['class']})
+   observer=new MutationObserver(()=>enable(document.body.classList.contains('mini')));
+   observer.observe(document.body,{attributes:true,attributeFilter:['class']})
  }
- return {dismiss,show,bar,sheet,more}
+ return {dismiss,show,bar,sheet,more,offer,launch,clearOffer,get active(){return !!session},
+   destroy(){disposed=true;observer?.disconnect();dismiss(false);hint?.remove()}}
 };

@@ -225,9 +225,13 @@ function plate(c,n,portrait,renderFoil){
 }
 function icon(ctx,mode,n){
  const cached=sprites[n],cast=root.Cast39,id=marks[n].id;
- const unit=!!root.TNCut66?.firstUnit?.(),native=!!cast?.available(id),portrait=unit||native||!!root.TNCut66?.available?.(),foil=foilReady,style=root.TNWear?.look(id);
- if(cached&&cached.unit===unit&&cached.style===style&&cached.cast===cast&&cached.native===native&&cached.portrait===portrait&&cached.foil===foil)return cached;
- if(!native)cast?.warm(id);
+ // Readiness alone cannot distinguish a decoded earlier cast from the
+ // full-body film. Invalidate both the blurred and stopped sprite together.
+ const faceKey=root.TNCut66?.faceKey,waiting=faceKey==='waiting';
+ const unit=!waiting&&!!root.TNCut66?.firstUnit?.(),native=!waiting&&!!cast?.available(id);
+ const portrait=!waiting&&(unit||native||!!root.TNCut66?.available?.()),foil=foilReady,style=root.TNWear?.look(id);
+ if(cached&&cached.faceKey===faceKey&&cached.unit===unit&&cached.style===style&&cached.cast===cast&&cached.native===native&&cached.portrait===portrait&&cached.foil===foil)return cached;
+ if(!native&&!unit&&!waiting)cast?.warm(id);
  const w=badgeW,h=badgeH,normal=surface(ctx,w,h),c=normal.getContext('2d');
  c.lineJoin='round';c.lineCap='round';c.translate(w/2,h/2);c.scale(2,2);
  plate(c,n,portrait,foil);
@@ -239,7 +243,7 @@ function icon(ctx,mode,n){
  g.globalAlpha=.51;
  g.drawImage(normal,0,0);
  raster(fast);
- return sprites[n]=Object.assign([normal,fast],{unit,cast,native,portrait,foil,style})
+ return sprites[n]=Object.assign([normal,fast],{unit,cast,native,portrait,foil,style,faceKey})
 }
 const loading=sprite=>!sprite.portrait||!!(foilImage&&!sprite.foil);
 // Strip and paytable share each exact stopped raster. Public assets signal

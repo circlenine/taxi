@@ -37,7 +37,7 @@ function projector(t){
     for(const id of cast)plates['stride-'+id]=blob('stride-'+id);
     player.attach({clip:blob('local'),crew69:blob('crew69'),plates});
   }
-  function exposure(take,id,n,render,rect=[0,0,960,540]){
+  function exposure(take,id,n,render,rect=[0,0,960,540],crop=false){
     const key=take+'-'+id,msg=key+' frame '+n;
     draws.length=poses.length=0;
     assert(render(c),msg);
@@ -45,8 +45,9 @@ function projector(t){
     const [x,y,w,h,...dest]=draws[0].args;
     const row=take==='stride'?225:220,left=(n%4)*400,top=(n>>2)*row;
     assert(w>0&&h>0&&x>=left-.01&&y>=top-.01&&x+w<=left+400.01&&y+h<=top+row+.01,msg);
-    assert.deepEqual(dest,rect,msg+' must occupy the stage');
-    if(take==='stride')assert.deepEqual([x,y,w,h],[left,top,400,225],msg+' must retain the full frame');
+    assert(dest.every((v,i)=>Math.abs(v-rect[i])<1e-7),msg+' must occupy the stage');
+    if(crop)assert(w<400&&h<225,'second camera uses a tighter crop');
+    else if(take==='stride')assert.deepEqual([x,y,w,h],[left,top,400,225],msg+' must retain the full frame');
     assert.equal(poses.length,1,msg);
     const pose=poses[0],o=pose.opt;
     assert.equal(pose.id,id,msg);
@@ -55,7 +56,7 @@ function projector(t){
     assert(!o.headOnly&&pose.width>0&&o.shoulderWidth>0&&o.clothDepth>0,msg);
     return pose;
   }
-  return {player,link,exposure,blob};
+  return {player,link,exposure,blob,c,draws,poses};
 }
 
 test('motion 71 switches all six performers together and falls back to edition 70 on a missing or malformed sheet',t=>{
@@ -90,10 +91,10 @@ test('each gallery selection plays 16 full-stage motion frames followed by 16 cl
   const {player,link,exposure}=projector(t);
   link();
   const scene=player.scene;
-  for(const id of drivers)for(const [pass,take] of ['stride','lead'].entries()){
+  for(const id of drivers)for(const [pass,take] of ['stride','stride'].entries()){
     const positions=new Set();
     for(let n=0;n<16;n++){
-      const {opt}=exposure(take,id,n,c=>player.reviewLead(c,960,540,id,n/8,pass));
+      const {opt}=exposure(take,id,n,c=>player.reviewLead(c,960,540,id,n/8,pass),undefined,!!pass);
       positions.add([opt.shoulderX,opt.shoulderY].join(','));
       assert.equal(player.scene,scene,'gallery playback must not change the running game');
     }
@@ -135,4 +136,145 @@ test('both the cast-only refresh and regular install request film revision 71',(
   const slot=source('slot.js').replace(/\s+/g,'');
   assert.match(slot,/kind:'film66',edition,revision:71,only:true/);
   assert.match(slot,/post\('film66',\{edition,revision:71\}\)/);
+});
+
+test('one cast from standby through the last stop, a costume preview, and both battle angles',t=>{
+  const {player,link,blob,c,draws,poses}=projector(t);
+  const titles=[];
+  Object.assign(c,{translate(){},createLinearGradient:()=>({addColorStop(){}}),fillText(s){titles.push(s)}});
+  for(const id of drivers)player.receive('lead-'+id,blob('lead-'+id));
+  assert(player.firstUnit());
+  player.preparing(true);
+  assert.equal(player.faceKey,'waiting');
+  assert.equal(player.firstUnit(),false);
+  assert(player.play(c,960,540,{all:true,age:9.7}));
+  assert.deepEqual(titles,['大阪腐種','オーサカブール']);
+  assert.equal(draws.length,0);
+  assert.equal(player.badge(c,'d',40,40,25),false);
+  link();
+  assert.match(player.faceKey,/^motion/);
+  assert(player.play(c,960,540,{all:true,age:.2}));
+  assert.deepEqual(draws.map(d=>d.key),drivers.map(id=>'stride-'+id));
+  player.preparing(false);
+  for(const [i,id] of drivers.entries()){
+    const look={hero:id};
+    const check=fn=>{
+      draws.length=poses.length=0;
+      assert(fn());
+      assert.deepEqual(draws.map(d=>d.key),['stride-'+id]);
+      assert.deepEqual(poses.map(p=>p.id),[id]);
+    };
+    check(()=>player.portrait(c,id,156,156,0,look));
+    assert.equal(poses[0].opt.previewLook,look);
+    check(()=>player.badge(c,id,40,40,25));
+    assert.equal(poses[0].opt.previewLook,undefined);
+    check(()=>player.play(c,960,540,{actor:id,part:2,age:3.6,result:true}));
+    assert.equal(poses[0].opt.frame,15);
+    check(()=>player.play(c,960,540,{choice:true,actor:id,age:1}));
+    check(()=>player.play(c,960,540,{ordinary:true,t:12+2*i+.5}));
+    for(const contact of [false,true])check(()=>player.duel(c,960,540,{id,t:.75,duration:2},contact));
+  }
+  const initial=player.faceKey;
+  link();
+  assert.notEqual(player.faceKey,initial,'a new film must invalidate cached reel images');
+});
+
+test('unlinked public preview also keeps one lead per person on subsequent passes',t=>{
+  const {player,blob,c,draws}=projector(t);
+  for(const id of drivers)for(const take of ['lead-','perform-'])player.receive(take+id,blob(take+id));
+  for(const [i,id] of drivers.entries()){
+    draws.length=0;
+    for(const time of [0,12,24])assert(player.play(c,960,540,{ordinary:true,t:time+i*2+.7}));
+    assert(player.play(c,960,540,{actor:id,solo:true,turn:1,age:.7}));
+    assert(player.reviewLead(c,960,540,id,.7,1));
+    assert(player.duel(c,960,540,{id,t:.7,duration:2},false));
+    assert.deepEqual(draws.map(d=>d.key),Array(6).fill('lead-'+id));
+  }
+});
+
+test('a slow sixth image cannot leak another face through the reel cache or the group shot',t=>{
+  const window={},pending={},draws=[];
+  const ctx=new Proxy({
+    createLinearGradient:()=>({addColorStop(){}}),createRadialGradient:()=>({addColorStop(){}}),
+    drawImage(im){if(im.key)draws.push(im.key)}
+  },{get:(target,key)=>target[key]||(()=>{})});
+  const document={body:{},createElement:()=>({getContext:()=>ctx})};
+  const URL={createObjectURL:b=>b.key,revokeObjectURL(){}};
+  const env={window,URL,document,Blob,performance,setTimeout,clearTimeout};
+  vm.runInNewContext(source('cinema66.js'),env);
+  vm.runInNewContext(source('film-reels.js'),env);
+  window.document=document;
+  window.Image=class{
+    set src(key){
+      this.key=key;this.naturalWidth=1600;
+      this.naturalHeight=key.startsWith('stride-')?900:880;
+      this.complete=key!=='stride-p';
+      if(!this.complete)pending.finish=()=>{this.complete=true;this.onload()}
+    }
+    get src(){return this.key}
+  };
+  const player=window.TNCut66=window.TNCinema66(window,null,null,()=>{},()=>{});
+  t.after(()=>player.destroy());
+  const blob=key=>Object.assign(new Blob([key]),{key});
+  window.Cast39={available:()=>true,draw(){assert.fail('legacy portrait')},warm(){}};
+  window.TNReelArt(window);
+  const icon=n=>window.TNReels.icon(ctx,'night',n);
+  const plates={};
+  for(const id of drivers){
+    player.receive('lead-'+id,blob('lead-'+id));
+    for(const tag of ['stride-','lead-'])plates[tag+id]=blob(tag+id);
+  }
+  const old=icon(4);
+  assert.deepEqual(draws.splice(0),['lead-p']);
+  player.attach({clip:blob('movie'),plates});
+  const waiting=icon(4);
+  assert(!waiting.portrait);
+  assert.equal(player.group(ctx,960,540,.2),false);
+  assert.deepEqual(draws,[]);
+  pending.finish();
+  for(const [n,id] of [...'kdsjpa'].entries()){
+    const fresh=icon(n);
+    assert.deepEqual(draws.splice(0),['stride-'+id]);
+    if(n===4)for(const index of [0,1]){
+      assert.notEqual(fresh[index],old[index]);
+      assert.notEqual(fresh[index],waiting[index]);
+    }
+  }
+});
+
+test('all 24 team turns have a defined fallback between the last gesture and each reel stop',t=>{
+  const {player,link,c,draws,poses}=projector(t);
+  link();
+  const box={};vm.runInNewContext(source('ensemble.js'),{window:box});
+  const scenes=box.TNEnsemble().cases;
+  for(const [caseIndex,[,rows]] of scenes.entries())for(const [turn,[,cast]] of rows.entries()){
+    for(const [part,actor] of [...cast].entries())for(const route of [0,1]){
+      for(const age of [0,.28,1.99,2.01,2.74,2.91]){
+        poses.length=draws.length=0;
+        const state={caseIndex,turn,part,route,actor,age,length:2.75,t:age};
+        assert.equal(player.play(c,960,540,state),true,[caseIndex,turn,part,route,actor,age].join('/'));
+        for(const p of poses)assert.equal(p.id,actor);
+      }
+    }
+  }
+});
+
+test('do not sample the garment until all six images provide decoded pixels',async t=>{
+ const win={};vm.runInNewContext(source('cinema66.js'),{window:win});
+ const requests=new Map(),decoders=new Map();
+ const make=vm.runInNewContext('('+win.TNCinema66.toString()+')',{URL:{createObjectURL:b=>b.key,revokeObjectURL(){}},Blob,performance,setTimeout,clearTimeout});
+ const host={document:{body:{}},Image:class{
+   set src(k){this.name=k;requests.set(k,this);this.complete=true;this.naturalWidth=1600;this.naturalHeight=900}
+   get src(){return this.name}
+   decode(){return new Promise(resolve=>decoders.set(this.name,resolve))}
+ }};
+ const plates=Object.fromEntries(drivers.map(id=>['stride-'+id,{key:'stride-'+id}]));
+ const player=make(host,{clip:{},plates},null,()=>{},()=>{});
+ t.after(()=>player.destroy());
+ assert.equal(player.fullMotion(),false);
+ const jobs=drivers.map(id=>requests.get('stride-'+id).onload());
+ assert.equal(player.fullMotion(),false);
+ for(const id of drivers.slice(0,-1))decoders.get('stride-'+id)();
+ await Promise.all(jobs.slice(0,-1));assert.equal(player.fullMotion(),false);
+ decoders.get('stride-p')();await jobs.at(-1);assert.equal(player.fullMotion(),true)
 });

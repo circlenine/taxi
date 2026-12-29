@@ -60,6 +60,23 @@ window.TNEnsemble=function ensemble(){
   ['','弟のいる焼却炉へは鍵が必要だ。','銀のフォークで扉を開けた。','火は消えたが、防火扉が下りてきた。','空腹のアナルには扉が重すぎる。','シュンが最後の一口を差し出した。'],
   ['','赤い爪は兄を守ろうとしていた。','兄を捜す弟の爪が暴走していた。','兄の声なら弟に届くはずだ。','兄弟の合図が通じ、赤い爪は消えた。','兄はシュンのために半分残していた。']
  ];
+ // Each insert lives on the reel clock, before the next driver's first line.
+ // Keep this inside the factory so the installed iframe gets it as well.
+ const visits=[
+   [0,1,'少女','あの車だよ！　この子が匂いを覚えてる！'],
+   [1,1,'カネキ','荷台の鍵だ！　そっちで受け取れ！'],
+   [2,2,'トーカ','奥を照らすよ。火を止める方法を探して！'],
+   [3,1,'ヤモリ','搬出口は俺が支える！　車を出せ！']
+ ];
+ let guestArt;
+ function guests(root){
+   if(!root.Image||!root.TNCabArt?.actions)return null;
+   if(!guestArt){
+     guestArt=new root.Image();
+     guestArt.src=root.TNCabArt.actions
+   }
+   return guestArt
+ }
  function scene(root,plan){
    const q=plan.team57;
    return q.versions[plan.branch??0]
@@ -67,19 +84,20 @@ window.TNEnsemble=function ensemble(){
  function compose(root,index,at,prior,draw,rand,resuming){
    const [title,rows]=cases[index];
    const intro=at===0?title:resuming?recall[index][at]:'';
+   const guest=guests(root)?visits.findIndex(([act,scene])=>act===index&&scene===at):-1;
    const [place,actors,reel,a,b,c,fork]=rows[at];
    const pick=fork?.length===8,continuity=fork?.[0]==='続き';
    const choice=pick?{at:1,title:fork[0],options:fork.slice(1,3)}:null;
    const ep=root.Leads.byId(actors[0]).start;
-   const near=!draw.opening57&&draw.role==='miss'&&rand()<.16;
-   const heat=near||draw.role==='eye'||draw.role==='seven';
+   const near=draw.role==='miss'&&(draw.cab74==='hot'||!draw.opening57&&rand()<.16);
+   const heat=near||draw.cab74==='hot'||draw.role==='eye'||draw.role==='seven';
    const salt=Math.floor(rand()*5);
    const lines=new Set();
    function cut(text,who,id,n){
      const take=who==='p'&&root.Speakers35?.ponTakes().find(t=>t.caption===text);
      const sound=take?[take.key,take.d]:root.Lines22?.[who]?.[text]||root.Voices23?.[who+'|'+text];
      const d=Math.max(1.63,.54+text.length*.092,sound?.[1]||0);
-     const lead=intro&&n===0?(at===0?2.15:2.3):.10;
+     const lead=n===0&&(intro||guest>=0)?(intro?(at===0?2.15:2.3):0)+(guest>=0?2.7:0):.10;
      // Leave room for the reaction and then the complete physical action.
      // No hold on ordinary replies, no change to the three-stop draw.
      const span=root.TNCut66?.span?.(index,at,n)||0;
@@ -87,7 +105,7 @@ window.TNEnsemble=function ensemble(){
      if(sound)lines.add(sound[0]);
      // Hold the title before the first exposure. Do not spend the opening
      // gestures (or the end of the line) underneath the six-person lineup.
-     const start=intro&&n===0?lead:0;
+     const start=(intro||guest>=0)&&n===0?lead:0;
      return {total,seg:[{id,secs:total-start,start}],dub:[{
         who,speaker:root.Osaka.cast[who],caption:text,key:sound?.[0]||null,silent:!sound,d,at:lead,color:root.Osaka.colors[who]
      }]}
@@ -107,9 +125,10 @@ window.TNEnsemble=function ensemble(){
    return {...draw,ep,choice,autoPick:pick?+(rand()>=.5):undefined,slot23:true,salt,challenge:false,
      chase:near?(salt%2):null,eyeDigit:actors[0]==='p'?9:ids.indexOf(actors[0])+1,
      program32:{at,count:6,kind:'crew',title,label:'全員編',hint:place,owner:actors[0]},
-     team57:{index,at,actors,versions,heat,title,place,intro}}
+     team57:{index,at,actors,versions,heat,title,place,intro,guest}}
  }
  function create(root,record,rand=Math.random){
+   guests(root);
    let data;
    try{data=JSON.parse(record(storeKey))}catch{}
    let cursor=Number.isInteger(data?.cursor)&&data.cursor>=0&&data.cursor<cases.length*6?data.cursor:0;
@@ -293,6 +312,20 @@ window.TNEnsemble=function ensemble(){
    const screen=root.TNCut66;
    c.save();c.scale(c.canvas.width/1200,c.canvas.height/h);
    c.beginPath();c.rect(0,0,1200,h);c.clip();
+   if(q.guest>=0&&!k&&!m.decision&&elapsed>=-2.7&&elapsed<0){
+     const im=guests(root);
+     if(im?.naturalWidth&&im.complete!==false){
+       const u=1+elapsed/2.7,frame=u<.235?0:u<.414?1:u<.6?2:3;
+       const w0=im.naturalWidth/4,h0=im.naturalHeight/4;
+       const [,,speaker,words]=visits[q.guest];
+       const scale=Math.max(1200/(w0-4),h/(h0-4));
+       const w1=(w0-4)*scale,h1=(h0-4)*scale;
+       c.drawImage(im,frame*w0+2,q.guest*h0+2,w0-4,h0-4,(1200-w1)/2,(h-h1)/2,w1,h1);
+       a.label(c,h,words,speaker);
+       c.restore();
+       return {score23:'drive',key:'teamRadio',id:'guest'+q.guest,duration:2.7,progress:u,osaka:true,dialogue:null}
+     }
+   }
    const shown=screen?.play(c,1200,h,{actor:who,caseIndex:q.index,turn:q.at,part:k,length,
      age:m.decision?m.decision.age:all?age:Math.max(0,elapsed)+(end?m.age||0:0),
      t,all,hot,result:end,route:p.branch??0,hold:elapsed-length});

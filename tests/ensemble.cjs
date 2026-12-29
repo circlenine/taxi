@@ -168,3 +168,40 @@ test('opening the new story ignores the chapter number from the previous plot',(
  assert.equal(JSON.parse(save.get('rotation32.crew57')).cursor,19);
  assert.equal(team.create(root,memory).next(draw).team57.at,1)
 });
+
+test('four dispatch inserts precede the first gesture and never consume driver dialogue, including on resume',()=>{
+  const view={...root,Image:class{constructor(){this.naturalWidth=1672;this.naturalHeight=941;this.complete=true}},
+    TNCabArt:{actions:'test'},Osaka:{...root.Osaka,shot:()=>({})}};
+  const labels=[],frames=[];
+  view.Gold37={art:{label(c,h,words,speaker){labels.push([speaker,words])}}};
+  const c={canvas:{width:960,height:540},save(){},scale(){},beginPath(){},rect(){},clip(){},restore(){},drawImage(...args){frames.push(args)}};
+  const casts=['少女','カネキ','トーカ','ヤモリ'];
+  for(const resume of [false,true]) {
+    let raw;
+    const open=()=>team.create(view,(_,x)=>x===undefined?raw:raw=x,()=>.51);
+    let state=open(),seen=[];
+    for(let n=0;n<24;n++){
+      if(resume)state=open();
+      const plan=state.next(draw);
+      const k=plan.team57.guest;
+      if(k>=0){
+        seen.push(n);
+        const unit=team.scene(view,plan).units[0],start=unit.dub[0].at;
+        assert.equal(start,resume?5:2.7);
+        assert.equal(unit.seg[0].start,start);
+        assert(unit.total-start>=unit.dub[0].d);
+        const cols=[];
+        for(const frac of [.03,.28,.51,.85]){
+          const shot=team.play(view,c,{plan,landed:0,spinTime:start-2.7+2.7*frac,t:0},675);
+          assert.equal(shot.id,'guest'+k);assert.equal(shot.dialogue,null);
+          assert.equal(labels.at(-1)[0],casts[k]);
+          const [,x,y]=frames.at(-1);cols.push(x);
+          assert.equal(y,941*k/4+2)
+        }
+        assert.equal(new Set(cols).size,4);
+      }
+      state.finish(plan);
+    }
+    assert.deepEqual(seen,[1,7,14,19])
+  }
+});

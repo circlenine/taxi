@@ -58,11 +58,22 @@ function mount(root,foley,key,impact){
    if(alive){art.TNReels?.legend(root);paint()}
  });
  const moviePlayer=art.TNCut66=w.TNCinema66?.(w,null,art.TNWear,null,null,w.TNCarSlot?.awaiting?.(key));
+ const prepareCast=()=>moviePlayer?.preparing?.(root.classList.contains('np-standby'));
+ prepareCast();
  w.TNReelArt(art);art.TNReels.legend(root);
  moviePlayer?.onReady?.(()=>{if(alive){art.TNReels.legend(root);paint()}});
  async function useCast(sheets){
    if(!alive||!sheets)return;
    const request=++loadId;
+   // A current film already contains the six registered close-ups. Do
+   // not decode the unrelated earlier portraits as an interim cast.
+   if(moviePlayer&&sheets.movie66?.plates?.['stride-d']){
+     portraits=null;
+     moviePlayer.attach(sheets.movie66);
+     art.Cast39={...art.Cast39};
+     art.TNReels.legend(root);paint();
+     return
+   }
    const result=Object.create(null);
    try{
      await Promise.all([...roster].map(async id=>{
@@ -148,12 +159,13 @@ function mount(root,foley,key,impact){
  function paint(){
    if(!alive)return;
    picture();
-   if(!moviePlayer?.art||at<0)return;
+   if(!moviePlayer||at<0)return;
    const lineup=phase==='lineup',all=lineup&&moviePlayer.scene==='cast';
    if(root.classList.contains('np-cast-ready')!==all)root.classList.toggle('np-cast-ready',all);
  }
  function picture(){
    if(!alive)return;
+   prepareCast();
    art.TNReels.opening?.(root,now);
    if(at<0)return;
    const prize=phase==='bonus'||phase==='finale',jack=phase==='bonus'&&b<10.8;
@@ -195,7 +207,7 @@ function mount(root,foley,key,impact){
    if(!prize&&moviePlayer?.play(c,W,H,{
       impact,chapter:at,route,ordinary:talk<0,hot:reachAt!==null,hold:reachAt===null?0:t-reachAt,
       actor:cast[talk]||roster[Math.floor(now/2)%6],all:phase==='lineup',preview:true,caseIndex:Math.floor(at/12),
-      turn:at%6,part:Math.floor(at/6)%2,age:t,t:now
+      turn:at%6,part:Math.floor(at/6)%2,age:phase==='lineup'?t%2.35:t,t:now
    })){
      if(screen.dataset&&mode!=='film'){mode=screen.dataset.source='film'}
      return
