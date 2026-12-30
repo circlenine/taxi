@@ -512,7 +512,7 @@ window.TNControls=function controls({root,play,sound,items,menuChange,bridge,pro
    canHear=intent==null?sound.getAttribute('aria-pressed')==='true':intent==='1';
    if(projector?.registeredCast||bridge?.())choices.unshift(['bridge','橋上決戦',review]);
    if(six)choices.unshift(['crew','六人共闘',()=>review(true)]);
-   if(availableGame())choices.unshift(['games','ミニゲーム',()=>launch()]);
+   if(availableGame()&&!challenge.unified)choices.unshift(['games','ミニゲーム',()=>launch()]);
    if(availableGame()&&projector?.registeredCast&&projector.rescue)
      choices.unshift(['rescue','救援シーン',()=>launch(4)]);
    for(const [key,label,run,selected] of choices){
@@ -566,5 +566,6 @@ window.TNControls=function controls({root,play,sound,items,menuChange,bridge,pro
    observer.observe(document.body,{attributes:true,attributeFilter:['class']})
  }
  return {dismiss,show,bar,sheet,more,offer,launch,clearOffer,get active(){return !!session},
+   suspendForTown(on){session?.instance?.suspendForTown?.(on)},
    destroy(){disposed=true;observer?.disconnect();dismiss(false);hint?.remove()}}
 };

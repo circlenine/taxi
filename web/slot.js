@@ -144,6 +144,7 @@
    const data=w.TNSlotData;
    if(!options||!data)return;
    const illustrated=data.illustrated===true;
+   let town=false;
    const stage=shell.querySelector('.tnrx-stage'),bar=shell.querySelector('.tnrx-toolbar');
    const key=options.key;
    let temporary=volatileGame?.key===key?volatileGame.blob:null,session=null,disposed=false,popup=null,pending=false,serial=0;
@@ -361,6 +362,7 @@
        }
        if(m.kind==='cabinet'){
          if(!s.ready||s.intro||shell.dataset.room!=='0'||!onscreen)return;
+         if(m.action==='town'&&illustrated)return options.onTown?.();
          if(m.action==='close')return stop('',true);
          if(m.action==='retry'&&!s.current&&paired())return retry();
          if(m.action==='dress'||m.action==='drive'){
@@ -369,7 +371,7 @@
          return
        }
        if(m.kind==='backing'){
-         if(s.ready)options.music?.(m.clip,m.level);
+         if(s.ready&&!town)options.music?.(m.clip,m.level);
          return
        }
        if(m.kind==='fitting'){status('試着中のパーツは保存できません。入手済みのパーツを選んでください。');return}
@@ -408,7 +410,8 @@
            try{value=w.localStorage.getItem(key+'/bg.story21.sound27')}catch{}
            const sync={kind:'soundSync',value:value==='0'||value==='1'?value:null};
            if(options.isPaused?.())sync.paused=true;
-           s.device.send(sync)
+           s.device.send(sync);
+           if(town)s.device.send({kind:'town',active:true})
          }
          s.ready=true;clearTimeout(s.timer);
          stage.querySelector('canvas')?.setAttribute('aria-hidden','true');
@@ -439,7 +442,11 @@
          if(session!==s)return;
          if(!valid()||blocked()||!frame.isConnected||document.hidden)return stop();
          if(s.ready&&Date.now()-s.last>8500)return fail('heartbeat');
-         s.device.send({kind:'ping'})
+         const ping={kind:'ping'};
+         if(illustrated&&s.ready&&!town&&!s.intro&&shell.dataset.room==='0'&&w.TNEventMeter){
+           ping.events=w.TNEventMeter.current()
+         }
+         s.device.send(ping)
        },1000)
      }
      // Prevent two tabs from crediting or overwriting the same saved game.
@@ -835,6 +842,11 @@
      await add(file,null)
    }
    return {stop,controls:update,autostart,retry,importCast,importIllustrated,
+     setTown(on){
+       town=!!on;
+       if(town)options.music?.();
+       if(session?.ready)session.device.send({kind:'town',active:town})
+     },
      castChosen(){castWait?.();movieReady?.finish()},
      cancel(){closed=true;stop('本編を閉じました。')},
      offscreen(){

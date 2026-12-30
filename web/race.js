@@ -68,7 +68,7 @@
     lock.textContent='移動中はスロットを休止します';
     host.append(shell,lock);
     const log=window.TNDriveLog?.open();
-    let dead=false,paused=false,away=false,active=false,cabinet;
+    let dead=false,paused=false,away=false,active=false,cabinet,views;
     const current=settings.current||settings.slot?.current||(()=>true);
     const moving=()=>!!log?.moving||document.documentElement.matches('.tn-guiding,.tn-trip-open');
     const blocked=()=>dead||paused||!current()||moving()||
@@ -163,10 +163,12 @@
       if(picker.hidden===showPicker)picker.hidden=!showPicker;
       if(episode.root.inert!==waiting)episode.root.inert=waiting;
       if(lock.hidden===locked)lock.hidden=!locked;
+      views?.update(!locked&&!blocked()&&!away&&!document.hidden);
       const real=active&&!locked;
       if(shell.classList.contains('tn-wait')===real)shell.classList.toggle('tn-wait',!real);
-      if(shell.inert===real)shell.inert=!real;
-      const hide=active||locked;
+      const inert=!real||!!views?.town;
+      if(shell.inert!==inert)shell.inert=inert;
+      const hide=active||locked||!!views?.town;
       if(episode.root.hidden!==hide)episode.root.hidden=hide;
       episode.show(!waiting&&!hide&&!document.hidden&&!away&&!blocked())
     }
@@ -177,11 +179,16 @@
     }
     if(settings.slot&&!unavailable){
       cabinet=window.TNCarSlot?.attach(shell,{current,...settings.slot,phase,missingCast,outdatedCast,storyUpdate:settings.requireCast?storyUpdate:null,waitingForCast:()=>waiting,importing:()=>reading,
+        onTown:()=>views?.select(true),
         useCast(sheets){
           if(!waiting||dead||!current()||!window.TNCarSlot.completeCast?.(sheets))return;
           episode.useCast(sheets);
           releaseCast()
         },isPaused:()=>episode.isPaused?.(),setPaused:on=>episode.setPaused?.(on),music:(clip,level)=>episode.music(clip,level)},()=>{},blocked)
+    }
+    if(illustrated&&account&&window.TNTownArt&&window.TNTown){
+      views=window.TNTown.mount(host,account,on=>{cabinet?.setTown(on);paint()});
+      lock.textContent='移動中はスロットと街を休止します'
     }
     const unsubscribe=log?.subscribe(change=>{
       if(log.moving||change==='external'){
@@ -213,7 +220,7 @@
         window.removeEventListener('pagehide',leave);
         window.removeEventListener('pageshow',resume);
         document.removeEventListener('visibilitychange',visibility);
-        continueGame=keepCast=null;picker.remove();cabinet?.destroy();episode.destroy();shell.remove();lock.remove();mounts.delete(host)
+        continueGame=keepCast=null;views?.destroy();picker.remove();cabinet?.destroy();episode.destroy();shell.remove();lock.remove();mounts.delete(host)
       }
     };
     mounts.set(host,api);

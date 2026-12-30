@@ -4,6 +4,10 @@ window.TNCabGames=function cabGames(root,options){
  'use strict';
  options=options||{};
  const {host,finish=()=>{},sound=()=>false,random=Math.random}=options;
+ // Only a film intermission has a deadline. The stand-alone rehearsal and
+ // legacy menus still wait for input. An unattended paid game is skipped.
+ const intermission=root.GameDevice44?.challenge?.unified;
+ const needed=g=>g===3?[]:g===2?['people','hazards']:['people','reach'];
  const doc=root.document,art=root.TNCabArt||{},images={},silhouettes={},street=root.TNCabStreet(root);
  const W=1280,H=720,clamp=x=>Math.max(0,Math.min(1,x)),ease=x=>clamp(x)**2*(3-2*clamp(x));
  const titles=['夜の乗務','チャブリチャレンジ','クラクションチャレンジ','ムチャブリチャレンジ'];
@@ -12,7 +16,7 @@ window.TNCabGames=function cabGames(root,options){
  const command=['そこ左！','まっすぐ！','そこ右！'];
  const rules=[[],['女性客・泥酔客　→　回走','リーマン客・富裕層客　→　空車','早めの切替もOK！ 乗車で当たり。'],['飛び出しには「見極めろッ!!!!」で鳴らせ！','警察の検問では押さずに待とう。','危険を5回回避で激アツへ。検問は数えない。'],['交差点の手前で、お客の指示を聞け！','「見極めろッ!!!!」で左・直進・右を選ぼう。','時間内に5回連続正解で当たり。']];
  const font='"Hiragino Sans","Noto Sans CJK JP",sans-serif',serif='"Hiragino Mincho ProN","Noto Serif CJK JP",serif';
- let m,run=false,ended=false,paused=false,dead=false,canvas,node,tools,clock=0,raf=0,last=0,audio=null,storyDeck=null;
+ let m,run=false,ended=false,paused=false,town=false,dead=false,canvas,node,tools,clock=0,raf=0,last=0,audio=null,storyDeck=null;
  const pick=n=>Math.min(n-1,Math.floor(random()*n));
  function shuffled(values){
    const r=[...values];for(let i=r.length-1;i>0;i--){const j=pick(i+1);[r[i],r[j]]=[r[j],r[i]]}return r
@@ -74,10 +78,14 @@ window.TNCabGames=function cabGames(root,options){
    m={game,time:0,distance:0,flip:10,horn:10,phase:game===4?'story':'intro',duration:Infinity,age:0,sign:game===3?'実車':'回走',
       stage:0,count:0,dir:0,turn:0,progress:0,cross:30.5,subject:null,result:null,message:'',queue:[],choice:null,detail:'',streak:0};
    if(game===4)m.duration=10.8;
+   else if(intermission&&game){
+     m.demo=!!root.GameDevice44.challenge.demo();
+     m.duration=m.demo?5:7;
+   }
    if(node)refresh();return true
  }
  function begin(){
-   if(!m||dead||ended||m.phase!=='intro'||!m.game)return false;
+   if(!m||dead||ended||paused||town||m.phase!=='intro'||!m.game)return false;
    if(m.game===1){
      m.queue=shuffled([0,1]).slice(0,pick(3));m.queue.push(2+pick(2));
    }else if(m.game===2){
@@ -100,10 +108,12 @@ window.TNCabGames=function cabGames(root,options){
    if(result==='miss'&&m.game===2)call('police');
    enter(result==='miss'?'fail':result==='hot'?'hot':'success',result==='miss'?2.65:2.28)
  }
- function act(key){
+ function act(key,automatic=false){
    if(!m||ended||dead||paused)return false;
    if(key==='start')return begin();
    const g=m.game,p=m.phase;
+   if(!automatic&&((g===1&&['空車','回走','switch'].includes(key))||
+      (g===2&&key==='horn')||(g===3&&[-1,0,1].includes(key))))m.watching=false;
    if(g===1&&(p==='approach'||p==='judge')&&['空車','回走','switch'].includes(key)){
      const sign=key==='switch'?(m.sign==='空車'?'回走':'空車'):key;
      if(sign!==m.sign){m.sign=sign;m.flip=0;call('switch');if(node)refresh()}
@@ -126,6 +136,9 @@ window.TNCabGames=function cabGames(root,options){
  }
  function advance(){
    switch(m.phase){
+    case 'intro':
+     if(!m.demo){end('cancel');break}
+     m.watching=true;begin();break;
     case 'story':if(options.fixed)end('cancel');else select(0);break;
     case 'approach':enter('judge',m.limit);call('judge');if(m.game===3)speak(command[m.dir+1]);break;
     case 'judge':
@@ -165,6 +178,13 @@ window.TNCabGames=function cabGames(root,options){
      }else if(m.phase==='turn'){m.turn=clamp(m.age/1.25);m.cross=6.5*(1-m.turn);m.distance+=5.2*n}
      else if(m.phase==='pass')m.distance+=7*n;
      else if(m.phase==='intro'||m.phase==='story')m.distance+=1.8*n;
+     if(m.watching&&m.phase==='judge'&&!m.shown&&m.age>=.68){
+       m.shown=true;
+       if(m.game===1)act(m.subject<2?'回走':'空車',true);
+       else if(m.game===2&&m.subject!==4)act('horn',true);
+       else if(m.game===3)act(m.dir,true)
+     }
+     if(m.phase!=='judge')m.shown=false;
      if(m.age>=m.duration-1e-7)advance()
    }
  }
@@ -437,12 +457,12 @@ window.TNCabGames=function cabGames(root,options){
        for(let i=1;i<4;i++)btn(list,'0'+i+'　'+titles[i],()=>select(i)).append(make('small','',['','見極め','反射神経','道案内'][i]+'  ›'));
        btn(tools,'閉じる',leave);if(images.actions)btn(tools,'物語を見る',()=>select(4),'gold');return
      }
-     info.append(make('div','cab74-cap','挑戦 0'+g+'　／　遊び方'),make('b','',titles[g]));
+     const hint=intermission?(m.demo?'5秒後に自動プレイ　操作で参加':'7秒後にスキップ'):'遊び方';
+     info.append(make('div','cab74-cap','挑戦 0'+g+'　／　'+hint),make('b','',titles[g]));
      for(const row of rules[g])info.append(make('p','',row));
-     const needed=g===3?[]:g===2?['people','hazards']:['people','reach'];
-     const ok=needed.every(ready);
-     if(!ok)info.append(make('p','',needed.some(k=>!images[k]||images[k].complete&&!ready(k))?'画像を読み込めません。閉じて再度お試しください。':'映像を読み込み中…'));
-     btn(tools,options.fixed?'閉じる':'戻る',options.fixed?leave:back);
+     const required=needed(g),ok=required.every(ready);
+     if(!ok)info.append(make('p','',required.some(k=>!images[k]||images[k].complete&&!ready(k))?'画像を読み込めません。閉じて再度お試しください。':'映像を読み込み中…'));
+     btn(tools,intermission?'スキップ':options.fixed?'閉じる':'戻る',options.fixed?leave:back);
      btn(tools,ok?'挑戦開始':'読込中',begin,'gold',!ok);return
    }
    if(!m.result){btn(nav,'Ⅱ',pauseManual).setAttribute('aria-label','一時停止');btn(nav,'×',leave).setAttribute('aria-label','中断して閉じる')}
@@ -458,10 +478,16 @@ window.TNCabGames=function cabGames(root,options){
    else for(const k of [-1,0,1])btn(tools,['← 左','↑ 直進','右 →'][k+1],()=>act(k),p==='judge'?'gold':'',p!=='judge')
  }
  function pauseManual(){if(!paused&&!m.result&&m.phase!=='intro'){manualPause=true;pause()}}
- function pause(){paused=true;last=0;if(raf)root.cancelAnimationFrame(raf);raf=0;audio?.suspend?.().catch(()=>{});refresh()}
- function resume(){if(dead||!paused||doc.hidden)return;manualPause=false;paused=false;last=0;audio?.resume?.().catch(()=>{});refresh();if(!raf)raf=root.requestAnimationFrame(loop)}
- function visibility(){if(!node||dead)return;if(doc.hidden){if(m.phase!=='intro')pause()}else if(!manualPause&&paused)resume()}
- function blur(){if(!paused&&!dead&&m.phase!=='intro')pause()}
+ function pause(){paused=true;last=0;if(raf)root.cancelAnimationFrame(raf);raf=0;audio?.suspend?.().catch(()=>{});if(node)refresh()}
+ function resume(){if(dead||town||!paused||doc?.hidden)return;manualPause=false;paused=false;last=0;audio?.resume?.().catch(()=>{});if(node){refresh();if(!raf)raf=root.requestAnimationFrame(loop)}}
+ function suspendForTown(on){
+   if(dead||town===!!on)return;
+   town=!!on;
+   if(town){if(m)delete m.loadingSince;if(!paused)pause()}
+   else if(!manualPause)resume()
+ }
+ function visibility(){if(!node||dead)return;if(doc.hidden){if(intermission||m.phase!=='intro')pause()}else if(!manualPause&&paused)resume()}
+ function blur(){if(!paused&&!dead&&(intermission||m.phase!=='intro'))pause()}
  function focus(){if(!manualPause&&paused)resume()}
  function releaseScene(){
    street.release?.();
@@ -477,7 +503,10 @@ window.TNCabGames=function cabGames(root,options){
  function loop(now){
    raf=0;if(dead||paused||!run)return;
    try{
-     if(m.phase==='story'&&!ready('actions')){
+     if(intermission&&m.phase==='intro'&&!needed(m.game).every(ready)){
+       m.loadingSince??=now;
+       if(now-m.loadingSince>10000||needed(m.game).some(k=>!images[k]||images[k].complete&&!ready(k)))return end('cancel',true);
+     }else if(m.phase==='story'&&!ready('actions')){
        // The first exposure must get its entire time even on a cold cache.
        if(!images.actions||images.actions.complete||m.loadingSince&&now-m.loadingSince>12000)return end('cancel',true);
        m.loadingSince??=now;
@@ -507,7 +536,7 @@ window.TNCabGames=function cabGames(root,options){
    if(m.game===2&&y>440&&y<=720&&x>660&&x<=1280)act('horn')
  }
  function onKey(e){
-   if(dead||!node||e.metaKey||e.ctrlKey||e.altKey)return;
+   if(dead||town||!node||e.metaKey||e.ctrlKey||e.altKey)return;
    const key=e.key;
    if(key==='Tab'){
      const list=Array.from(node.querySelectorAll('button:not(:disabled)'));
@@ -553,7 +582,7 @@ window.TNCabGames=function cabGames(root,options){
    audio?.close?.().catch(()=>{});audio=null
  }
  // Rehearsal uses the exact same clock and renderer with no player host.
- const api={open,destroy,close:()=>end(m?.result||'cancel'),get active(){return run}};
+ const api={open,destroy,suspendForTown,close:()=>end(m?.result||'cancel'),get active(){return run}};
  if(!host)Object.assign(api,{choose:select,start:begin,input:act,step,paint,read:()=>({...m,queue:m.queue.slice()}),ready});
  return api
 };

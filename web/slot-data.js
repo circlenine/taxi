@@ -414,7 +414,7 @@
    return job
  }
  // The sandbox only projects blobs verified by the parent above.
- function player(art,guide,foil,layout,regulars,fitKaito,ponAccess,ensemble,sound,legacy59,controls,flight,jackpot,wardrobe,cinema,street,miniatures,cabArt,illustrated){
+ function player(art,guide,foil,layout,regulars,fitKaito,ponAccess,ensemble,sound,legacy59,controls,flight,jackpot,wardrobe,cinema,street,miniatures,cabArt,illustrated,illustratedFit,program,meter){
    'use strict';
    window.TNCabArt=cabArt;
    window.TNCabStreet=street;
@@ -429,17 +429,10 @@
      if(name==='lead-art.js')raw=raw
        .replace('color=hero.color;', "color=hero?.color||'#ffda88';")
        .replace('label=labels[hero.id];',"label=labels[hero?.id]||'二回、合図を返せ';");
-     if(name==='actors37.js')raw=raw.replace('if(root.Cast39?.draw(', "if(id!=='k'&&root.Cast39?.draw(");
-     if(name==='gold37.js')raw=raw.replace("if(root.Cast39?.gear(","if(id!=='k'&&root.Cast39?.gear(")
-       .replaceAll("const painted=root.Cast39?.available('k')&&!root.KaitoPhoto?.face?.()","const painted=false");
-     // The original driver has a complete inked head under its optional
-     // portrait layer. Keep its own eyes and gear anchors in the same pose.
-     if(name==='kaito-driver.js')raw=raw
-       .replace('if(root.Cast39?.head(c,t,{talk,attack}))return;','')
-       .replace("const eyes=!portrait&&root.Cast39?.available?.('k')&&root.Cast39.anchor?.(t,{talk,attack});","const eyes=null;");
      // Program32 constructs its original five-route deck at script load.
      // Register the sixth selectable lead only after it has built the deck.
      if(name==='prologue32.js')raw='window.TNSix.addRoute(window);\n'+raw
+       .replace('if(document.hidden||!inView)', 'if(root.GameDevice44?.town||document.hidden||!inView)')
        .replace(/'<div class="line36" id="logo36">'.*?'<\/div>'/,"'<p class=\"line36 call36\">腐種（ブール）</p>'")
        .replace('その名を、大阪腐種(OSAKA BOOHOUL)','その名を、腐種（ブール）');
      if(name==='movie33.js')raw=raw.replace(/function insert\(c,s,m,h\)\{[\s\S]*?\n\}/,'function insert(){}');
@@ -565,7 +558,7 @@ function boot32(){`)
        .replace('p=p.slot23?p:Night23.equip(p);','$&road74.stage(p);')
        .replace('function refresh(m){','$&\n road74.update(m);')
        .replace('if(wantsSound&&!muted&&!paused&&!document.hidden&&!pop.open)audio.backing59',
-         'if(!window.GameDevice44.menuOpen&&wantsSound&&!muted&&!paused&&!document.hidden&&!pop.open)audio.backing59')
+         'if(!window.GameDevice44.town&&!window.GameDevice44.meterOpen&&!window.GameDevice44.menuOpen&&wantsSound&&!muted&&!paused&&!document.hidden&&!pop.open)audio.backing59')
        .replace("document.addEventListener('keydown',e=>{","$&\n if(window.GameDevice44.menuOpen)return;")
    }
    // fitStage already measures the drums on resize. Match their bitmap to
@@ -655,6 +648,7 @@ function boot32(){`)
        const billing=room===0?(illustrated?document.body.dataset.chapter040:document.body.dataset.cast56):'';
        send({kind:'draw',room,classic,readyFaces,fits,intro,billing})
      }
+     let updateMeter;
      function connect(){
        if(controls){
          const click=id=>()=>byId(id).click();
@@ -665,22 +659,25 @@ function boot32(){`)
            bridge:()=>window.TNCut66?.bridge,projection:window,
            menuChange:open=>{
              window.GameDevice44.menuOpen=open;byId('visual').inert=open;
-             window.GameDevice44.challenge?.hold(open)
+             window.GameDevice44.challenge?.hold(open||!!window.GameDevice44.town)
            },
            items:()=>[
+             ...(illustrated?[['story','主役切替',click('castOpen')]]:[
              ['story','本編',click('regular'),pressed('regular')],
              ['normal','通常モード',click('cab23'),pressed('cab23')],
-             ['film','演出一覧',click('scene'),pressed('scene')],
+             ['film','演出一覧',click('scene'),pressed('scene')]]),
              ['shirt','着せ替え',parentAction('dress')],
+             ...(illustrated?[['mode',byId('miniMode').textContent==='手動'?'自動再生':'自分で回す',click('miniMode')]]:[
              ['car','ドライブ',parentAction('drive')],
              ['size','詳細操作',click('scope')],
-             ['mode',byId('miniMode').textContent==='手動'?'自動に切替':'手動に切替',click('miniMode')],
+             ['mode',byId('miniMode').textContent==='手動'?'自動に切替':'手動に切替',click('miniMode')]]),
              ['vibration','振動 '+byId('feelState26').textContent,click('feel26'),pressed('feel26')],
-             ['back','閉じる',parentAction('close')],
+             ...(illustrated?[]:[['back','閉じる',parentAction('close')]]),
              ...(reconnect?[['retry','本編に再接続',parentAction('retry')]]:[])
            ]
          });
          window.GameDevice44.panel74=panel;
+         if(illustrated&&meter)updateMeter=meter(window.GameDevice44);
          addEventListener('pagehide',event=>{
            if(event.persisted)panel.dismiss(false);
            else panel.destroy()
@@ -769,7 +766,8 @@ function boot32(){`)
            fixed=chapter040(fixed,name);
            if(sound)fixed=sound(fixed,name);
            if(fixed!==original)files.set(name,new Blob([fixed],{type:file.type}))
-         }))
+         }));
+         if(illustratedFit)await illustratedFit(files,fitKaito)
        }else if(classic&&regulars&&fitKaito&&ponAccess){
          const team=window.TNTeam57=ensemble?.();
          const six=window.TNSix=regulars();
@@ -836,18 +834,20 @@ function boot32(){`)
          const native=await files.get('game.js').text();
          const code=street&&miniatures?challenges74(native):native;
          const simple=code.replace('function foreground(){return ',
-           'function foreground(){return !window.GameDevice44.waiting&&!window.GameDevice44.menuOpen&&')
+           'function foreground(){return !window.GameDevice44.meterOpen&&!window.GameDevice44.waiting&&!window.GameDevice44.menuOpen&&')
            .replace('function refresh(m){','window.GameDevice44.redraw=()=>draw(clock.read());\nfunction refresh(m){')
            // Only carry an explicit playback state across a fresh frame.
            // The built-in pagehide cleanup clears run before its own pause.
            .replace('function refresh(m){',`function refresh(m){
  const device=window.GameDevice44;
+ device.meterBusy=!!(garage?.page||pop.open||m.decision||m.action||m.result||run?.practice||paused||manual&&active()||window.Prologue32?.active);
  if(run&&!device.waiting&&!document.hidden&&paused!==device.paused){
    device.paused=paused;device.send({kind:'pause',paused})
  }`)
            .replace("waiting?'play':muted?'mute':'vol'","waiting?'vol':muted?'mute':'vol'")
            .replace("+'<span>'+state+'</span>'","+'<span>'+state.replace('音を 出す','音を出す').replace('音声 休止','音声休止')+'</span>'");
-         files.set('game.js',new Blob([simple],{type:types.js}))
+         files.set('game.js',new Blob([simple],{type:types.js}));
+         if(illustrated&&program)await program(files)
        }
        // Use the LCD's local Cast39 cels on the drums and in the guide.
        // TN40 and TN45 need guide markup. TN46/47 already have it.
@@ -974,7 +974,17 @@ function boot32(){`)
          window.TNPlayback57?.(m.value,m.paused===true);
          window.GameDevice44.waiting=false
        }
-       if(m.kind==='ping'){if(started)report();else checkReady?.()}
+       if(m.kind==='town'&&started){
+         const device=window.GameDevice44;
+         device.town=!!m.active;
+         device.panel74?.suspendForTown(device.town);
+         if(device.town)updateMeter?.([]);
+         device.challenge?.hold(device.town||device.menuOpen)
+       }
+       if(m.kind==='ping'){
+         if(started){report();updateMeter?.(m.events||[])}
+         else checkReady?.()
+       }
        if(m.kind==='zoom'&&started){
          document.body.classList.toggle('mini',!m.full);
          document.body.classList.toggle('expanded',m.full);
@@ -988,7 +998,8 @@ function boot32(){`)
  const rules="default-src 'none'; img-src blob: data:; media-src blob:; font-src blob:; script-src 'unsafe-inline' blob:; worker-src blob:; style-src 'unsafe-inline'; connect-src blob:; form-action 'none'; base-uri 'none'; frame-src 'none'";
  const skin=w.TNReelArt&&w.TNCastGuide&&w.TNReelLayout?[w.TNReelArt.toString(),w.TNCastGuide.toString(),JSON.stringify(w.TNReelFoil||''),w.TNReelLayout.toString(),
    ...[w.TNRegulars,w.TNFitKaito,w.TNPonAccess,!illustrated&&w.TNEnsemble,w.TNSlotAudio,!illustrated&&w.TNLegacy59,w.TNControls,!illustrated&&w.TNFlight61,!illustrated&&w.TNJackpot61,!illustrated&&w.TNWardrobe66,!illustrated&&w.TNCinema66,w.TNCabStreet,w.TNCabGames].map(fn=>fn?fn.toString():'null'),
-   JSON.stringify(w.TNCabArt||{}).replace(/</g,'\\u003c'),String(illustrated)].join(','):'';
+   JSON.stringify(w.TNCabArt||{}).replace(/</g,'\\u003c'),String(illustrated),
+   ...[w.TNIllustratedFit,w.TNSlotProgram,w.TNEventMeter?.install].map(fn=>fn?fn.toString().replace(/<\/script/gi,'<\\/script'):'null')].join(','):'';
  const frameSource='<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="'+rules+'"><script>('+player.toString()+')('+skin+')<\/script>';
  const allowed=k=>typeof k==='string'&&/^(tn\.ng\.private\.v[69]|bg\.kaito\.head\.v1|bg\.story21\.[\w.-]{1,110})$/.test(k);
  // Keep a consistent in-memory snapshot after a storage failure. Never merge
