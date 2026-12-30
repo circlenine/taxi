@@ -112,6 +112,11 @@ window.TNControls=function controls({root,play,sound,items,menuChange,bridge,pro
    flex-direction:column;height:clamp(53px,15.7cqw,66px);font-size:clamp(12px,3.5cqw,14px);gap:4px;
  }
  :is(#tnRace .np,#game).tnc .tnc-choices svg{color:#f7d396}
+ #tnRace .np.tnc .tnc-sheet .tnc-choices .tnc-colour{
+   display:grid;grid-template-rows:minmax(0,1fr) auto;place-items:center;height:clamp(70px,21cqw,112px);
+   padding:0 0 4px;gap:2px;overflow:hidden;font-size:clamp(10px,3.1cqw,13px);border-bottom:3px solid var(--swatch)
+ }
+ #tnRace .np.tnc .tnc-colour canvas{width:100%;height:100%;object-fit:cover;position:static;min-height:0}
  :is(#tnRace .np,#game).tnc .tnc-choices button[data-fn=games]{
    color:#fff1d0;border-color:#eca349;background:linear-gradient(135deg,#842a23,#461d2b)
  }
@@ -151,7 +156,6 @@ window.TNControls=function controls({root,play,sound,items,menuChange,bridge,pro
  .tnc-progress::-webkit-progress-value{background:linear-gradient(90deg,#bb1746,#ffd795)}
  :is(#tnRace .np,#game).tnc .tnc-transport{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:6px}
  :is(#tnRace .np,#game).tnc .tnc-transport button:first-child{background:#b71340}
- :is(#tnRace .np,#game).tnc .tnc-sheet .tnc-angle{align-self:stretch;padding:0;min-height:0;white-space:normal;font-size:12px;color:#ffdf9c;border-radius:0}
  :is(#tnRace .np,#game).tnc .tnc-sheet .tnc-choices button:is([data-fn=bridge],[data-fn=crew]){color:#ffde99;background:#ffb32b14;border-color:#cf944957}
  :is(#tnRace .np,#game).tnc .tnc-choices:has(> :nth-child(10)){height:calc(100% - 46px);grid-auto-rows:minmax(44px,1fr);row-gap:4px}
  :is(#tnRace .np,#game).tnc .tnc-choices:has(> :nth-child(10)) button{height:100%;min-height:44px;gap:2px}
@@ -200,7 +204,8 @@ window.TNControls=function controls({root,play,sound,items,menuChange,bridge,pro
  const bar=make('div','tnc-bar'),more=make('button','tnc-more','その他');
  const projector=projection?.TNCut66;
  const six=projector?.reviewLead&&make('button','tnc-six','六人共闘');
- const available=()=>projector?.firstUnit?.()||projector?.fullMotion?.();
+ const available=()=>six&&!projector.pendingMotion&&projector.faceKey!=='waiting'&&
+   (projector.fullMotion?.()||projector.firstUnit?.());
  more.prepend(mark('more'));more.setAttribute('aria-expanded','false');
  bar.setAttribute('role','group');bar.setAttribute('aria-label','スロット操作');
  const sheet=make('div','tnc-sheet'),head=make('div','tnc-head','スロットメニュー');
@@ -262,7 +267,8 @@ window.TNControls=function controls({root,play,sound,items,menuChange,bridge,pro
  }
  function stopReel(){
    if(!reel)return;
-   const {url,v,box,watch,frame}=reel;reel=null;
+   const {url,v,box,watch,frame,idle}=reel;reel=null;
+   clearTimeout(idle);
    if(frame)cancelAnimationFrame(frame);
    v.onpause=v.onended=v.onplay=v.onerror=v.ontimeupdate=null;
    watch?.disconnect();
@@ -272,16 +278,35 @@ window.TNControls=function controls({root,play,sound,items,menuChange,bridge,pro
    sheet.classList.remove('tnc-showing')
  }
  function interrupt(){if(document.hidden&&reel)reel.v.pause()}
- function review(crew=false,direct=false,localOnly=false){
-   const clip=crew?!localOnly&&projector?.crew69:bridge?.();
+ // Both entrances wait for the same cast. Never time out into an older
+ // edition. A different menu action cancels the outstanding request.
+ function cancelWait(){
+   if(waiting!==null){clearTimeout(waiting);waiting=null}
+ }
+ function afterCast(key,run){
+   cancelWait();
+   const crew=key==='crew',until=performance.now()+15000;
+   function ready(){
+     waiting=null;
+     if(reel||sheet.hidden||document.hidden||!root.isConnected||disposed)return;
+     if(crew?available():!projector?.pendingMotion){run();return}
+     const failed=projector?.motionFailed||performance.now()>=until;
+     if(head.firstChild?.nodeType===3)head.firstChild.nodeValue=failed?'映像を読み込めません。再接続してください':crew?'六人共闘を準備中です':'6人の映像を準備中です';
+     if(!failed)waiting=setTimeout(ready,180)
+   }
+   ready()
+ }
+ function review(crew=false,direct=false){
+   // Only the standalone bridge has a movie. For the cast, the live
+   // wardrobe renderer owns both passes and the animation clock.
+   const squad=!crew&&projector?.registeredCast&&!!projector.battle;
+   const clip=crew||squad?null:bridge?.();
    const span=crew?12:15,heading=crew?'六人共闘':'橋上決戦';
    if(reel)return;
-   const canvas=crew&&projector?.reviewLead&&make('canvas','tnc-lead');
+   const canvas=(crew&&projector?.reviewLead||squad)&&make('canvas','tnc-lead');
    const lens=canvas&&canvas.getContext('2d');
-   const debut=!!(lens&&available());
-   const angle=crew&&debut&&clip&&make('button','tnc-angle');
-   if(!clip&&!debut)return;
-   let first=debut;
+   if(crew||squad?(!lens||!available()):!clip)return;
+   let first=crew;
    if(lens){canvas.width=960;canvas.height=540}
    const url=clip&&URL.createObjectURL(clip),box=make('div','tnc-review');
    const theater=make('div','tnc-theater'),wheel=make('div','tnc-wheel');
@@ -290,7 +315,6 @@ window.TNControls=function controls({root,play,sound,items,menuChange,bridge,pro
    const drum=drums.getContext('2d');
    const title=make('div','tnc-review-title',heading),act=make('span','',crew?(first?'出動　':'')+'01 / 06　ダイスケ':'01 / 05　襲来');
    title.append(act);
-   // The live actor pass is playable before an optional movie arrives.
    // Reuse the transport, including pause, seeking and the visibility gate.
    const v=clip?make('video','tnc-screen'):{
      currentTime:0,paused:true,ended:false,
@@ -301,7 +325,7 @@ window.TNControls=function controls({root,play,sound,items,menuChange,bridge,pro
    const toggle=make('button','','再生'),mute=make('button','',''),back=make('button','','戻る');
    const meter=make('progress','tnc-progress');meter.max=first?span*2:span;meter.value=0;
    meter.setAttribute('aria-label',heading+'の再生位置');
-   theater.setAttribute('aria-label',crew?'六人共闘　六人のアクション集':'橋上決戦　赤い獣と光の鳥');
+   theater.setAttribute('aria-label',crew?'六人共闘　六人のアクション集':squad?'橋上決戦　六人の迎撃':'橋上決戦　赤い獣と光の鳥');
    if(clip){
      v.playsInline=true;v.setAttribute('playsinline','');v.disablePictureInPicture=true;
      v.muted=!canHear;v.src=url
@@ -313,8 +337,7 @@ window.TNControls=function controls({root,play,sound,items,menuChange,bridge,pro
    watch?.observe(document.body,{childList:true,subtree:true});
    function labels(){
      toggle.textContent=v.paused?'再生':'一時停止';
-     mute.textContent=clip?(v.muted?'音を出す':'音を消す'):nextTake();
-     if(angle)angle.textContent=nextTake()
+     mute.textContent=clip?(v.muted?'音を出す':'音を消す'):squad?'最初から':nextTake();
    }
    function nextTake(){return first?'反撃へ':projector?.fullMotion?.()?'全身へ':'出動へ'}
    function run(){
@@ -328,34 +351,45 @@ window.TNControls=function controls({root,play,sound,items,menuChange,bridge,pro
      const b=make('button','',name);
      b.onclick=()=>{
        if(reel?.v!==v)return;
-       v.currentTime=i*2;last=-1;v.ontimeupdate();
+       v.currentTime=i*2;v.stamp=null;last=-1;v.ontimeupdate();
        if(v.paused)run()
      };
      cast.append(b);return b
    }):[];
    cast.setAttribute('role','group');cast.setAttribute('aria-label','見たい運転手から再生');
-   let last=-1;
+   let last=-1,lastKey,lastLook;
    function follow(now){
      if(reel?.v!==v)return;
      reel.frame=0;
+     clearTimeout(reel.idle);
+     if(crew&&!available()){
+       stopReel();afterCast('crew',()=>review(true,direct));return
+     }
      if(!clip&&!v.paused&&now!=null){
        if(v.stamp!=null)v.currentTime=Math.min(span,v.currentTime+(now-v.stamp)/1000);
        v.stamp=now;v.ontimeupdate();
        if(v.currentTime>=span-.00001){v.paused=v.ended=true;v.onended();return}
      }
-     const t=Math.max(0,Math.min(span-.001,v.currentTime)),i=Math.floor(t*6/span);
-     if(t!==last){
-       last=t;
-       const id='dskajp'[i];
+     const t=Math.max(0,Math.min(span-.001,v.currentTime)),i=squad?Math.max(0,Math.floor((t-3)/2)):Math.floor(t*6/span);
+     const id='dskajp'[i],key=canvas&&projector.faceKey,look=canvas&&projection.TNWear?.look?.(id);
+     if(t!==last||key!==lastKey||look!==lastLook){
+       last=t;lastKey=key;lastLook=look;
        if(lens){
-         // Both passes share the live wardrobe. A missing exposure must
-         // reveal the moving base movie, not the previous driver's face.
-         const shown=projector.reviewLead(lens,canvas.width,canvas.height,id,t%2,first?0:1);
-         canvas.style.visibility=shown===false?'hidden':'visible'
+         // Clear the last exposure before painting a new driver. Even a
+         // failed draw cannot expose another face or an uncostumed movie.
+         lens.clearRect(0,0,canvas.width,canvas.height);
+         const shown=squad?projector.battle(lens,canvas.width,canvas.height,t,()=>{}):
+           projector.reviewLead(lens,canvas.width,canvas.height,id,t%2,first?0:1);
+         if(shown===false){
+           stopReel();
+           if(head.firstChild?.nodeType===3)head.firstChild.nodeValue='映像を読み込めません。再接続してください';
+           close.focus({preventScroll:true});return
+         }
        }
        if(drum)projection?.TNReels?.exhibition?.(drum,drums.width,drums.height,t*15/span)
      }
-     if(!v.paused&&!v.ended)reel.frame=requestAnimationFrame(follow)
+     if(!v.paused&&!v.ended)reel.frame=requestAnimationFrame(follow);
+     else if(canvas&&!v.ended)reel.idle=setTimeout(follow,250)
    }
    v.onended=()=>{
      if(reel?.v!==v||!v.ended||v.seeking||v.currentTime<span-.2)return;
@@ -372,15 +406,16 @@ window.TNControls=function controls({root,play,sound,items,menuChange,bridge,pro
    let retried=false;
    v.onerror=()=>{
      if(reel?.v!==v)return;
-     if(clip&&debut&&!document.hidden){stopReel();review(true,direct,true);return}
      if(retried||document.hidden){toggle.textContent='再試行';return}
      retried=true;URL.revokeObjectURL(reel.url);
      v.src=reel.url=URL.createObjectURL(new Blob([clip],{type:'video/mp4'}));run()
    };
    v.ontimeupdate=()=>{
-     meter.value=v.currentTime+(debut&&!first?span:0);
+     meter.value=v.currentTime+(crew&&!first?span:0);
      const i=Math.min(crew?5:4,Math.floor(v.currentTime/(crew?2:3)));
-     const text=crew?(debut?(first?'出動　':'反撃　'):'')+'0'+(i+1)+' / 06　'+names[i]:'0'+(i+1)+' / 05　'+['襲来','飛翔','激突','反撃','決着'][i];
+     const text=crew?(first?'出動　':'反撃　')+'0'+(i+1)+' / 06　'+names[i]:
+       squad?(v.currentTime<3?'襲来':'迎撃　'+names[Math.min(5,Math.floor((v.currentTime-3)/2))]):
+         '0'+(i+1)+' / 05　'+['襲来','飛翔','激突','反撃','決着'][i];
      if(crew&&act.textContent!==text){
        tabs.forEach((b,n)=>b.setAttribute('aria-pressed',String(n===i)));
        phase.textContent=first?(projector?.fullMotion?.()?'全身':'出動'):'反撃'
@@ -391,17 +426,17 @@ window.TNControls=function controls({root,play,sound,items,menuChange,bridge,pro
    function swapTake(){
      first=!first;tabs[Math.min(5,Math.floor(v.currentTime/2))].click();labels()
    }
-   if(angle)angle.onclick=swapTake;
    mute.onclick=()=>{
      if(clip)v.muted=!v.muted;
+     else if(squad){v.currentTime=0;v.stamp=null;last=-1;v.ontimeupdate();if(v.paused)run()}
      else swapTake();
      labels()
    };
    back.onclick=()=>{if(direct)return dismiss();stopReel();grid.querySelector(crew?'[data-fn=crew]':'[data-fn=bridge]')?.focus({preventScroll:true})};
    row.append(toggle,mute,back);
-   if(clip)theater.append(v);if(lens)theater.append(canvas);wheel.append(phase,drums,angle||make('span','','＋0 pt'));
+   if(clip)theater.append(v);if(lens)theater.append(canvas);wheel.append(phase,drums,make('span','','＋0 pt'));
    if(crew){phase.textContent=first?(projector?.fullMotion?.()?'全身':'出動'):'反撃';tabs.forEach((b,n)=>b.setAttribute('aria-pressed',String(n===0)))}
-   box.append(theater,meter,crew?cast:title,wheel,row);follow();
+   box.append(theater,meter,crew?cast:title,wheel,row);
    head.style.display=grid.style.display='none';sheet.append(box);
    sheet.classList.add('tnc-showing');sheet.scrollTop=0;
    document.addEventListener('visibilitychange',interrupt);
@@ -463,7 +498,7 @@ window.TNControls=function controls({root,play,sound,items,menuChange,bridge,pro
  }
  function dismiss(focus=true){
    clearOffer();release(session);
-   if(waiting!==null){clearTimeout(waiting);waiting=null}
+   cancelWait();
    const invoker=reel?.direct?six:more;
    stopReel();
    if(sheet.hidden)return;
@@ -471,18 +506,52 @@ window.TNControls=function controls({root,play,sound,items,menuChange,bridge,pro
    menuChange?.(false);
    if(focus)invoker.focus({preventScroll:true})
  }
+ function fitting(){
+   if(!projector?.registeredCast||!projection.TNWear?.stageColor)return;
+   head.querySelectorAll('.tnc-option').forEach(item=>item.remove());
+   if(head.firstChild?.nodeType===3)head.firstChild.nodeValue='タップで衣装の色を変更';
+   grid.replaceChildren();
+   const palette=['','#f23950','#2fcbed','#376ff6','#f69223','#ab68fc','#0ed59f','#ffca52'];
+   const labels=['標準','紅','水色','青','橙','紫','緑','金'];
+   const names=['ダイスケ','シュン','カイト','アナル','ジンキチ','ポンコツ'];
+   for(const [i,id] of [...'dskajp'].entries()){
+     const b=make('button','tnc-colour'),canvas=make('canvas',''),label=make('span','');
+     canvas.width=352;canvas.height=198;
+     const ctx=canvas.getContext('2d');
+     const paint=()=>{
+       const value=projection.TNWear.stageColor(id);
+       b.disabled=value===null;
+       const colour=value===null?'本編':labels[Math.max(0,palette.indexOf(value))];
+       b.style.setProperty('--swatch',value||'#776e65');
+       label.textContent=names[i]+'　'+colour;
+       if(ctx)projector.portrait(ctx,id,canvas.width,canvas.height,0)
+     };
+     b.onclick=()=>{
+       const at=palette.indexOf(projection.TNWear.stageColor(id));
+       projection.TNWear.stageColor(id,palette[(at+1)%palette.length]);paint()
+     };
+     b.append(canvas,label);grid.append(b);paint()
+   }
+   const back=make('button','','戻る'),apply=make('button','','映像に戻る');
+   apply.style.gridColumn='span 2';back.onclick=show;apply.onclick=()=>dismiss();
+   grid.append(back,apply);sheet.scrollTop=0
+ }
  function show(){
    if(session||disposed)return;
+   cancelWait();
    clearOffer();
    grid.replaceChildren();head.querySelectorAll('.tnc-option').forEach(item=>item.remove());
    const choices=items().filter(([key])=>!host||key!=='size');
    const edition=projection?.TNCut66?.castEdition;
-   if(head.firstChild?.nodeType===3)head.firstChild.nodeValue=projector?.fullMotion?.()?'本人限定版　全身アクション':
+   if(head.firstChild?.nodeType===3)head.firstChild.nodeValue=projector?.registeredCast?'6人専用版 73':projector?.fullMotion?.()?'本人限定版　全身アクション':
      ({private:'本人限定版',public:'公開版',stored:'保存版'})[edition]||'スロットメニュー';
    const intent=sound.dataset.soundIntent;
    canHear=intent==null?sound.getAttribute('aria-pressed')==='true':intent==='1';
-   if(bridge?.())choices.unshift(['bridge','橋上決戦',review]);
-   if(projector?.crew69||available())choices.unshift(['crew','六人共闘',()=>review(true)]);
+   if(projector?.registeredCast||bridge?.())choices.unshift(['bridge','橋上決戦',review]);
+   if(!installed&&projector?.registeredCast&&projection.TNWear?.stageColor&&
+      [...'dskajp'].some(id=>projection.TNWear.stageColor(id)!==null))
+     choices.unshift(['shirt','衣装の色',fitting]);
+   if(six)choices.unshift(['crew','六人共闘',()=>review(true)]);
    if(availableGame())choices.unshift(['games','ミニゲーム',()=>launch()]);
    for(const [key,label,run,selected] of choices){
      const item=make('button','tnc-option',label);
@@ -492,7 +561,12 @@ window.TNControls=function controls({root,play,sound,items,menuChange,bridge,pro
        item.append(make('small','',challenge.status?.()||'待機中'))
      }else item.prepend(mark(key));
      if(typeof selected==='boolean')item.setAttribute('aria-pressed',String(selected));
-     item.onclick=()=>{if(key!=='bridge'&&key!=='crew'&&key!=='games')dismiss();run()};
+     item.onclick=()=>{
+       cancelWait();
+       const open=()=>{if(run!==fitting&&key!=='bridge'&&key!=='crew'&&key!=='games')dismiss();run()};
+       if(['crew','bridge','shirt','film','story','normal'].includes(key))afterCast(key,open);
+       else open()
+     };
      if((key==='retry'||key==='back'&&bridge?.())&&choices.length>9)head.insertBefore(item,close);
      else grid.append(item)
    }
@@ -502,15 +576,7 @@ window.TNControls=function controls({root,play,sound,items,menuChange,bridge,pro
  more.onclick=show;close.onclick=()=>dismiss();
  if(six)six.onclick=()=>{
    show();
-   let remaining=50;
-   function ready(){
-     waiting=null;
-     if(reel||sheet.hidden||document.hidden||!root.isConnected)return;
-     if((projector.crew69||available())&&(!projector.pendingMotion||remaining<40)){review(true,true);return}
-     if(head.firstChild?.nodeType===3)head.firstChild.nodeValue=remaining?'六人共闘を準備中です':'読み込めませんでした';
-     if(remaining-- > 0)waiting=setTimeout(ready,180)
-   }
-   ready()
+   afterCast('crew',()=>review(true,true))
  };
  sheet.onclick=e=>{if(e.target===sheet)dismiss()};
  sheet.onkeydown=e=>{

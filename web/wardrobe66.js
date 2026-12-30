@@ -16,7 +16,7 @@ window.TNWardrobe66=function wardrobe66(root){
  }
  function look(id){
    if(!known(id))return null;
-   if(guest)return guest.get(id)?.suit||null;
+   if(guest)return guest.get(id)?.suit||street.get(id)||null;
    const saved=readWallet?.()?.wardrobe33?.looks;
    const worn=saved?.[id];
    const next=worn?.hero===id&&signature(worn)?worn:root.Movie33?.find(id),last=memo.get(id);
@@ -394,6 +394,7 @@ window.TNWardrobe66=function wardrobe66(root){
    ''
  ];
  function garment(id,opt){
+   if(opt.track)return opt.track[1];
    return (id==='a'&&opt.counter===true?counterSeams:seams[id])[opt.frame]
  }
  // The cap already exists in Jinkichi's footage. Dye the actual canvas
@@ -420,10 +421,11 @@ window.TNWardrobe66=function wardrobe66(root){
  // Rasterise the garment in the source exposure before projection. This
  // keeps every crop (reel, fitting mirror, normal, bonus) registered.
  // Only the item silhouettes from tilesFor() can reach persistent storage.
- let dyed=new WeakMap(),dyedCounter=new WeakMap();
+ let dyed=new WeakMap(),dyedCounter=new WeakMap(),dyedClose=new WeakMap(),dyedAction=new WeakMap();
  function textile(c,v,opt){
    const {sheet,scale,left,top}=opt.cel,frame=opt.frame,id=v.hero;
-   const layers=id==='a'&&opt.counter===true?dyedCounter:dyed;
+   const layers=opt.take==='portrait'?dyedClose:opt.take==='action'?dyedAction:
+     id==='a'&&opt.counter===true?dyedCounter:dyed;
    let entry=layers.get(v);
    if(!entry||entry.sheet!==sheet){
      entry={sheet,frames:[]};layers.set(v,entry)
@@ -439,14 +441,15 @@ window.TNWardrobe66=function wardrobe66(root){
        }
      }
      if(v.fabric)cut(garment(id,opt),false);
-     if(cap)cut(crown[frame],true);
+     if(cap)cut(opt.track?opt.track[2]:crown[frame],true);
      const xs=[],ys=[];
      for(const {points} of pieces)for(let i=0;i<points.length;i+=2){xs.push(points[i]);ys.push(points[i+1])}
      const x=Math.min(...xs),y=Math.min(...ys),w=Math.max(...xs)-x,h=Math.max(...ys)-y;
      const node=document.createElement('canvas');node.width=w;node.height=h;
      const g=node.getContext('2d',{willReadFrequently:true});
      if(!g?.getImageData||!g.putImageData)return false;
-     g.drawImage(sheet,(frame%4)*400+x,(frame>>2)*225+y,w,h,0,0,w,h);
+     const d=opt.cel.density||1;
+     g.drawImage(sheet,((frame%4)*400+x)*d,((frame>>2)*225+y)*d,w*d,h*d,0,0,w,h);
      const light=g.getImageData(0,0,w,h);
      g.clearRect(0,0,w,h);
      for(const {points,hat} of pieces){
@@ -469,7 +472,7 @@ window.TNWardrobe66=function wardrobe66(root){
          (matte[k-1]+matte[k+7]+matte[k-w*4+3]+matte[k+w*4+3])/1020:.43;
        // Preserve warm skin, gold chains, cross-body straps and hard
        // reflections. White cotton has a different tone curve to navy.
-       const protect=hat?limit((r-b-47)/33):white?
+       const protect=opt.track&&white?limit((82-l)/39):hat?limit((r-b-47)/33):white?
          max(limit((r-b-39)/23),limit((85-l)/45)):
          max(limit((r-b-5)/23),limit((l-130)/86));
        const alpha=limit((1-protect)*edge)*(.95-.23*limit((l-176)/65));
@@ -501,7 +504,7 @@ window.TNWardrobe66=function wardrobe66(root){
          }
        }
        const d=white?limit((l-22)/236):limit((l-3)/145);
-       const strength=white?d*.85:sqrt(d)*(.83-.24*d);
+       const strength=white?d*.85:sqrt(d)*(.83-.24*d)*(opt.track?1.18:1);
        const scatter=white?.27:min(.88,.32+.45*d);
        const highlight=white?max(0,l-191)*.65:max(0,l-95)*.22;
        const dye=strength*panel,base=glint+highlight;
@@ -642,7 +645,7 @@ window.TNWardrobe66=function wardrobe66(root){
      for(let j=2;j<p.length;j+=2)c.lineTo(left+p[j]*scale,top+p[j+1]*scale);
      c.closePath();c.clip('evenodd')
    }
-   const hand=v.hero==='a'&&opt.counter===true?counterArms[opt.frame]:raised[v.hero+opt.frame];
+   const hand=opt.track?opt.track[3]:v.hero==='a'&&opt.counter===true?counterArms[opt.frame]:raised[v.hero+opt.frame];
    if(hand)for(const arm of hand.split('|'))clip(arm);
    for(const part of garment(v.hero,opt).split('|'))clip(part)
  }
@@ -663,7 +666,7 @@ window.TNWardrobe66=function wardrobe66(root){
    }else v=look(id);
    if(!visible(v)||opt.occluded||!(b>0)||![cx,cy,b].every(Number.isFinite))return false;
    const im=draft!=null?(fitting.art??=tilesFor(v)):image(v);
-   if(!im)return false;
+   if(!im&&!(opt.cel&&v===street.get(id)))return false;
    const yaw=Math.max(-1,Math.min(1,opt.facing??side[opt.shot]?.[opt.frame]??0)),theta=opt.angle||0;
    const sx=opt.shoulderX??cx-.215*b*yaw,sy=opt.shoulderY??cy+.83*b;
    const unit=opt.shoulderWidth>0?opt.shoulderWidth/2.22:b;
@@ -698,11 +701,11 @@ window.TNWardrobe66=function wardrobe66(root){
    if(opt.cel&&(v.fabric||id==='j'&&v.hat===1)){
      try{dyedFilm=textile(c,v,opt)}catch{/* Protected canvases retain the legacy wardrobe layer. */}
    }
-   if(!dyedFilm&&v.fabric&&!opt.headOnly&&!fitted(c,im,cx,cy,opt)){
+   if(im&&!dyedFilm&&v.fabric&&!opt.headOnly&&!fitted(c,im,cx,cy,opt)){
      c.save();
      // A browser can prohibit pixel sampling. Even then clip the tint
      // to both sides of the open jacket, including the extended sleeve.
-     if(id==='a'&&opt.counter===true&&opt.cel){
+     if(opt.cel){
        const {left,top,scale}=opt.cel;
        c.beginPath();
        for(const part of garment(id,opt).split('|')){
@@ -755,6 +758,7 @@ window.TNWardrobe66=function wardrobe66(root){
      // Badges have fixed camera poses unlike the film. Align caps to the
      // crown and glasses to each gaze, including the bell's shouting pose.
      const im=image(v);
+     if(!im)return false;
      let [dx,dy,angle,neck,chin]=({d:[.066,.008,-.04,.52,.78],s:[.147,.009,.10,.32,.67],
        k:[.154,.020,.13,.28,.64],a:[.108,-.012,.13,.31,.68],j:[.261,0,.17,.43,.72],
        p:shout?[.176,-.079,-.13,.26,.74]:[.063,.029,-.08,.26,.75]})[id];
@@ -865,9 +869,33 @@ window.TNWardrobe66=function wardrobe66(root){
      im.onerror=()=>{URL.revokeObjectURL(url);fail()};im.src=url
    })
  }
+ // A device with only the opening film can colour its own six costumes.
+ // This never grants an item or changes an installed player's wallet.
+ const street=new Map();
  function fromSave(key,refresh){
    destroy();guest=new Map();
    if(!key)return api;
+   const shirtKey=key+'/stage-colors-73';
+   const paint=(id,hex)=>{
+     if(!known(id))return;
+     if(typeof hex!=='string'||!/^#[a-f0-9]{6}$/i.test(hex)){street.delete(id);return}
+     street.set(id,{hero:id,coat:3,fabric:true,eyes:0,hat:0,mask:0,kagune:0,effect:false,
+       colors:{coat:hex,hat:'#e7d9bd',eyes:'#000000',mask:'#000000',kagune:'#000000'}})
+   };
+   try{
+     const saved=JSON.parse(localStorage.getItem(shirtKey)||'{}');
+     for(const id of ids)paint(id,saved[id])
+   }catch{}
+   api.stageColor=(id,hex)=>{
+     if(!guest||!known(id)||guest.has(id))return null;
+     if(hex!==undefined){
+       paint(id,hex);
+       try{localStorage.setItem(shirtKey,JSON.stringify(Object.fromEntries(
+         [...street].map(([k,suit])=>[k,suit.colors.coat]))))}catch{}
+       refresh?.()
+     }
+     return street.get(id)?.colors.coat||''
+   };
    // Keep only the last live layer for each of this member's six actors.
    // A matching committed colour and item signature is always required.
    const live=new Map();
@@ -948,7 +976,9 @@ window.TNWardrobe66=function wardrobe66(root){
    read();return api
  }
  function destroy(){
-   revision++;clearTimeout(warming);detach?.();detach=null;guest=null;readWallet=null;cloth=null;fitting=null;dyed=new WeakMap();dyedCounter=new WeakMap();memo.clear();sent.clear();api.reload=()=>{}
+   revision++;clearTimeout(warming);detach?.();detach=null;guest=null;street.clear();readWallet=null;cloth=null;fitting=null;
+   dyed=new WeakMap();dyedCounter=new WeakMap();dyedClose=new WeakMap();dyedAction=new WeakMap();
+   memo.clear();sent.clear();api.reload=()=>{}
  }
  // A picker can open before the six film sheets finish decoding. Redraw
  // its disks once when the new portraits are ready, not every movie tick.

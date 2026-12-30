@@ -148,11 +148,23 @@ function render(c,raw){`)
  function pause(p){if(p&&!p.v.paused)p.v.pause()}
  function stop(){pause(actors);pause(road);stopAction()}
  function clear(){
+   for(const timer of retrySheets.values())clearTimeout(timer);
+   retrySheets.clear();attempts.clear();
    for(const im of images.values())if(im.src)URL.revokeObjectURL(im.src);
    images.clear();release(actors);actors=pack=null
  }
  function destroy(){alive=false;clearTimeout(hold);clear();clearAction();release(road);road=null}
- const pendingPixels=new WeakSet();
+ const pendingPixels=new WeakSet(),retrySheets=new Map(),attempts=new Map();
+ function sheetSize(key){
+   if(key.startsWith('identity72-'))return [1280,360];
+   if(key.startsWith('attack72-'))return [1600,450];
+   if(key.startsWith('stride-')||key==='counter-a')return [1600,900];
+   return null
+ }
+ function loaded(key,im){
+   const [width,height]=sheetSize(key);
+   return im?.naturalWidth===width&&im.naturalHeight===height&&im.complete!==false
+ }
  function plate(key){
    if(!pack?.plates?.[key]||!root.Image)return null;
    if(!images.has(key)){
@@ -160,18 +172,30 @@ function render(c,raw){`)
      im.decoding='async';
      // Some decoders expose dimensions before pixels. Reading the first
      // crop at that point permanently caches a black garment for the pose.
-     const motion=key.startsWith('stride-'),wait=(motion||key==='counter-a')&&typeof im.decode==='function';
-     const failed=()=>{
-       if(alive&&images.get(key)===im)brokenMotion=true
+     const motion=!!sheetSize(key),wait=motion&&typeof im.decode==='function';
+     const failed=(permanent=false)=>{
+       if(!alive||images.get(key)!==im||retrySheets.has(key))return;
+       const attempt=attempts.get(key)||0;
+       if(permanent||!pack.register72||attempt>=2){brokenMotion=true;return}
+       pendingPixels.add(im);
+       attempts.set(key,attempt+1);
+       // A lost decoder during an iOS background transition is local to
+       // the sheet. Keep its verified bytes, wardrobe and game clock.
+       retrySheets.set(key,setTimeout(()=>{
+         retrySheets.delete(key);
+         if(!alive||images.get(key)!==im)return;
+         im.onload=im.onerror=null;URL.revokeObjectURL(im.src);
+         images.delete(key);plate(key)
+       },attempt===0?220:900))
      };
-     if(motion)im.onerror=failed;
+     if(motion)im.onerror=()=>failed();
      if(wait)pendingPixels.add(im);
      if(key.startsWith('lead-')||motion||key==='counter-a')im.onload=async()=>{
        if(wait){
          try{await im.decode()}catch{if(motion)failed();return}
          pendingPixels.delete(im)
        }
-       if(motion&&(im.naturalWidth!==1600||im.naturalHeight!==900)){failed();return}
+       if(motion&&!loaded(key,im)){failed(true);return}
        if(alive&&images.get(key)===im&&(motion?fullMotion():firstUnit())){
          root.TNReels?.refresh?.();ready?.()
        }
@@ -182,12 +206,15 @@ function render(c,raw){`)
    return !pendingPixels.has(im)&&im.naturalWidth>0&&im.naturalHeight>0?im:null
  }
  function attach(media){
-   if(!alive||!media?.clip||pack===media)return;
+   if(!alive||!(media?.clip||media?.register72)||pack===media||(pack?.register72&&!media.register72))return;
    const motion=[...team].some(id=>media.plates?.['stride-'+id]);
    if(!motion&&(linkedMotion||expectLocal))return;
    if(motion){
      linkedMotion=true;
      brokenMotion=!root.Image||[...team].some(id=>!media.plates['stride-'+id]);
+     if(media.register72)brokenMotion||=!media.plates['counter-a']||[...team].some(id=>
+       !media.plates['identity72-'+id]||!media.plates['attack72-'+id]||
+       media.register72[id]?.portrait?.length!==2||media.register72[id]?.action?.length!==8);
      deadline=performance.now()+12000
    }
    clear();pack=media;retries=0;edition++;
@@ -197,6 +224,7 @@ function render(c,raw){`)
      const key='lead-'+id;
      if(faces.has(id)){URL.revokeObjectURL(faces.get(id).src);faces.delete(id)}
      if(!motion&&pack.plates?.[key])plate(key);
+     if(pack.register72){plate('identity72-'+id);plate('attack72-'+id)}
      plate('stride-'+id)
    }
    // Never mix an arriving local performance with an in-flight public
@@ -347,9 +375,9 @@ function render(c,raw){`)
    if(waitingForFaces()||(!fullMotion()&&!firstUnit()&&![...team].every(id=>plate(id+'2'))&&!available()))return false;
    c.save();c.fillStyle='#090711';c.fillRect(0,0,w,h);
    for(const [i,id] of [...'dskajp'].entries()){
-     c.save();c.translate(i*w/6,h*.12);
+     c.save();c.translate(i*w/6,h*(pack?.register72 ? .075 : .12));
      // The radio takes occupy the first second of each two-part clip.
-     const height=h*.74;
+     const height=h*(pack?.register72 ? .79 : .74);
      channel(c,id,w/6+.4,height,t+i*.054);
      if(height<h&&c.createLinearGradient){
        const shade=c.createLinearGradient(0,h*.51,0,height);
@@ -392,7 +420,8 @@ function render(c,raw){`)
  const requests=new Map();
  function receive(name,clip){
    if(!clip||!alive||buffers[name])return;
-   if((expectLocal||linkedMotion)&&(name.startsWith('lead-')||name==='dispatch'))return;
+   if((expectLocal||linkedMotion)&&(name.startsWith('lead-')||name==='dispatch'||
+      name==='crew69'||name.startsWith('perform-')))return;
    if(name.startsWith('lead-')&&root.Image){
      const id=name.slice(5);
      if(pack||!id||id.length!==1||!team.includes(id)||faces.has(id))return;
@@ -435,8 +464,10 @@ function render(c,raw){`)
      if(!opening)request('dispatch');
      for(const id of 'pkjasd')if(!faces.has(id))request('lead-'+id)
    }
-   for(const id of 'pdkjsa')request('perform-'+id);
-   request('crew69');
+   if(!linkedMotion){
+     for(const id of 'pdkjsa')request('perform-'+id);
+     request('crew69')
+   }
    // Fetch the first shots before the two movie files and only
    // prefetch the following exposures for the actual route chosen.
    for(const id of ['umbrella','double','cab','radio','breach','guard','encounter','bridge'])request(id)
@@ -502,6 +533,14 @@ function render(c,raw){`)
    if(!alive||u<0||u>=15)return false;
    if(pendingMotion())return night(c,w,h,u);
    prime();clearTimeout(hold);hold=setTimeout(stop,380);
+   // Establish the bridge, then cut to six full-body replies on the
+   // existing 15-second clock. No outfit-free doubles in the replies.
+   if(pack?.register72&&fullMotion()){
+     if(u<3&&action(c,w,h,fight[0],u,sound))return true;
+     if(u<3)return group(c,w,h,u);
+     const age=u-3,id=team[Math.floor(age/2)];
+     return stride(c,w,h,id,age%2,sound,false,true,true)
+   }
    const index=Math.floor(u/3);
    if(index<4)strip(fight[index+1]);
    return action(c,w,h,fight[index],u%3,sound)
@@ -950,10 +989,11 @@ function render(c,raw){`)
    ]
  };
  function fullMotion(){
-   return !!pack?.plates?.['stride-d']&&[...team].every(id=>{
-     const im=plate('stride-'+id);
-     return im?.naturalWidth===1600&&im.naturalHeight===900&&im.complete!==false
-   })
+   if(!pack?.plates?.['stride-d']||brokenMotion)return false;
+   if(pack.register72&&!counterReady())return false;
+   return [...team].every(id=>loaded('stride-'+id,plate('stride-'+id))&&
+     (!pack.register72||loaded('identity72-'+id,plate('identity72-'+id))&&
+      loaded('attack72-'+id,plate('attack72-'+id))))
  }
  const drops=Array.from({length:52},(_,i)=>[(i*127.13)%416,(i*37.31)%249,1+(i%7)/7]);
  function rain(c,u){
@@ -964,6 +1004,26 @@ function render(c,raw){`)
      c.moveTo(left,v);c.lineTo(left-.43*s,v+7*s)
    }
    c.stroke();c.restore()
+ }
+ // Glass follows the actual point of contact on the wide camera. Each
+ // fragment starts at the impact, then spins and falls under gravity.
+ function spray(c,id,u){
+   const start=u-1.125;
+   if(start<0||start>.73||!c.fill||!c.lineTo)return;
+   const [x,y]=({d:[308,60],s:[302,60],k:[301,56],a:[292,55],j:[300,90],p:[291,65]})[id];
+   c.save();
+   c.globalCompositeOperation='screen';
+   for(let i=0;i<24;i++){
+     const angle=i*2.39996,speed=58+(i*31%142),r=start*speed;
+     const px=x+Math.cos(angle)*r+start*59,py=y+Math.sin(angle)*r-50*start+173*start*start;
+     const tilt=angle+start*(i%2?-1:1)*(i%9+4),len=1+(i%5);
+     const dx=len*Math.cos(tilt),dy=len*Math.sin(tilt);
+     c.fillStyle=i%4?'#ff5654':'#ffe0a6';
+     c.globalAlpha=Math.min(.8,(.73-start)*1.6);
+     c.beginPath();c.moveTo(px+dx,py+dy);c.lineTo(px-dy*.25,py+dx*.25);
+     c.lineTo(px-dx*.7,py-dy*.7);c.lineTo(px+dy*.22,py-dx*.22);c.fill()
+   }
+   c.restore()
  }
  // A driver's face and action share a single 4 x 4 sheet. Register the coat
  // against the shoulders even when the face turns or the camera moves.
@@ -988,20 +1048,21 @@ function render(c,raw){`)
    [148,74,99,-.22,.12,207,159,253,.27,107]
  ];
  function counterReady(){
-   const im=plate('counter-a');
-   return im?.naturalWidth===1600&&im.naturalHeight===900&&im.complete!==false
+   return loaded('counter-a',plate('counter-a'))
  }
- function frame71(c,id,n,t,sx,sy,sw,sh,x,y,z,previewLook,counter=false){
-   const [cx,cy,b,angle,facing,ax,ay,span,roll,depth]=(counter?counterMarks:marks71[id])[n];
+ function frame71(c,id,n,t,sx,sy,sw,sh,x,y,z,previewLook,counter=false,take=null){
+   const track=take&&pack.register72[id][take][n];
+   const [cx,cy,b,angle,facing,ax,ay,span,roll,depth]=track?track[0]:(counter?counterMarks:marks71[id])[n];
    const px=u=>x+(u-sx)*z,py=v=>y+(v-sy)*z;
-   const sheet=plate(counter?'counter-a':'stride-'+id);
-   c.drawImage(sheet,n%4*400+sx,(n>>2)*225+sy,sw,sh,x,y,sw*z,sh*z);
+   const sheet=plate(take==='portrait'?'identity72-'+id:take==='action'?'attack72-'+id:counter?'counter-a':'stride-'+id);
+   const density=take==='portrait'?1.6:1;
+   c.drawImage(sheet,(n%4*400+sx)*density,((n>>2)*225+sy)*density,sw*density,sh*density,x,y,sw*z,sh*z);
    wear?.tracked?.(c,id,px(cx),py(cy),b*z,t,{
-     cel:{sheet,scale:z,left:px(0),top:py(0)},
+     cel:{sheet,scale:z,left:px(0),top:py(0),density},track,take,
      angle,facing,film:true,counter,frame:n,shoulderX:px(ax),shoulderY:py(ay),
      shoulderWidth:span*z,shoulderAngle:roll,clothDepth:depth*z,power:.64,previewLook,
      clip:g=>{
-       const limit=counter?0:id==='a'&&n===9?84:id==='a'&&n===10?54:0;
+       const limit=counter||track?0:id==='a'&&n===9?84:id==='a'&&n===10?54:0;
        const top=Math.max(y,py(limit));
        g.beginPath();g.rect(x,top,sw*z,Math.max(0,y+sh*z-top));g.clip()
      }
@@ -1012,16 +1073,21 @@ function render(c,raw){`)
    // The still used on every reel is the first frame of that driver's
    // entrance. Restrict the lineup to its adjacent close-ups.
    const n=t>0&&t%3.2>1.5&&t%3.2<2.67?1:0;
-   const [cx,cy,b]=marks71[id][n];
+   const take=pack.register72?'portrait':null;
+   const [cx,cy,b]=take?pack.register72[id].portrait[n][0]:marks71[id][n];
    const small=w/h<.72,cap=(previewLook||wear?.look?.(id))?.hat;
-   const z=Math.max(w/400,Math.min(w/(b*(small?1.26:1.66)),h/(b*(cap?2.32:1.95))));
+   // All six upright strips share a top edge and scale through the gaze
+   // change. A turn must not shift the edge of one strip up or down.
+   const z=take&&small?Math.min(h/225,w/111):
+     Math.max(w/400,Math.min(w/(b*(small?1.26:1.66)),h/(b*(cap?2.32:1.95))));
    const sw=Math.min(400,w/z),sh=Math.min(225,h/z);
-   const sx=Math.max(0,Math.min(400-sw,cx-sw*.5)),sy=Math.max(0,Math.min(225-sh,cy-sh*(cap?.49:.41)));
-   const top=Math.max(0,(h-sh*z)*(small?.12:.5));
+   const centre=take?cx-({k:14,j:9,p:6,a:-5}[id]||0):cx;
+   const sx=Math.max(0,Math.min(400-sw,centre-sw*.5)),sy=Math.max(0,Math.min(225-sh,cy-sh*(cap?.49:.41)));
+   const top=Math.max(0,(h-sh*z)*(small?(take ? .34 : .12):.5));
    c.save();
    try{
      if(sh*z<h-.01){c.fillStyle='#080912';c.fillRect(0,0,w,h)}
-     frame71(c,id,n,t,sx,sy,sw,sh,(w-sw*z)/2,top,z,previewLook);
+     frame71(c,id,n,t,sx,sy,sw,sh,(w-sw*z)/2,top,z,previewLook,false,take);
      if(sh*z<h-1&&c.createLinearGradient){
        const edge=top+sh*z,band=Math.min(edge*.26,h*.19);
        const g=c.createLinearGradient(0,edge-band,0,edge);
@@ -1031,29 +1097,34 @@ function render(c,raw){`)
    }finally{c.restore()}
    return true
  }
- function stride(c,w,h,id,u,impact,tight=false,battleShot=false){
+ function stride(c,w,h,id,u,impact,tight=false,battleShot=false,bridge=false){
    if(!marks71[id]||!(u>=0&&u<2)||!fullMotion())return false;
-   const counter=battleShot&&id==='a'&&counterReady();
-   const n=Math.min(15,Math.floor(u*8)),key=counter?'counter-a':'stride-'+id;
+   const counter=battleShot&&!bridge&&id==='a'&&counterReady();
+   const reply=pack.register72&&battleShot&&!counter;
+   const intro=pack.register72&&u<.25;
+   const take=intro?'portrait':reply?'action':null;
+   const n=take==='action'?Math.min(7,Math.floor((u-.25)*8/1.75)):Math.min(15,Math.floor(u*8));
+   const key=counter?'counter-a':reply?'attack72-'+id:'stride-'+id;
    const z=Math.min(w/400,h/225),left=(w-400*z)/2,top=(h-225*z)/2;
    // The second cut stays on the same drawing, favouring the working
    // hand or the prop during the strike. Retain all 16 poses.
-   const scale=tight&&!counter?1.15+.22*Math.sin(u*Math.PI/2)**2:1;
+   const scale=tight&&!counter&&!pack.register72?1.15+.22*Math.sin(u*Math.PI/2)**2:1;
    const sw=400/scale,sh=225/scale;
-   const at=(counter?counterMarks:marks71[id])[n];
+   const at=take?pack.register72[id][take][n][0]:(counter?counterMarks:marks71[id])[n];
    const sx=Math.max(0,Math.min(400-sw,(at[0]+200-sw)*.5));
    const sy=Math.max(0,Math.min(225-sh,at[1]-sh*.36));
    c.save();
    try{
      if(left>.1||top>.1){c.fillStyle='#050810';c.fillRect(0,0,w,h)}
-     frame71(c,id,n,u,sx,sy,sw,sh,left,top,z*scale,undefined,counter);
+     frame71(c,id,n,u,sx,sy,sw,sh,left,top,z*scale,undefined,counter&&!intro,take);
      if(!root.matchMedia?.('(prefers-reduced-motion: reduce)').matches&&c.scale&&c.rect){
        c.translate(left,top);c.scale(z,z);
        c.beginPath();c.rect(0,0,400,225);c.clip();rain(c,u)
+       if(take==='action')spray(c,id,u)
      }
    }finally{c.restore()}
    scene=key;stopAction();pause(actors);pause(road);
-   (impact||root.TNImpact67)?.(counter?'strike':scene,u);
+   (impact||root.TNImpact67)?.(counter||reply?'strike':scene,u);
    return true
  }
  // During pairing, show moving lights on wet asphalt. Never fill an
@@ -1090,7 +1161,8 @@ function render(c,raw){`)
    }
    if(q.ordinary&&!q.hot){
      const t=Math.max(0,q.t||0),lap=Math.floor(t/2);
-     return stride(c,w,h,team[lap%6],t%2,impact,Math.floor(lap/6)%2===1,q.award===true)
+     const next=Math.floor(lap/6)%2===1;
+     return stride(c,w,h,team[lap%6],t%2,impact,next,q.award===true||!!pack.register72&&next)
    }
    if(!marks71[id])return false;
    if(q.result)return stride(c,w,h,id,1.999,()=>{});
@@ -1311,6 +1383,11 @@ function render(c,raw){`)
    },
    preparing(on){opening=true;if(waiting!==on){waiting=on;retryTime=0}},
    get faceKey(){return waitingForFaces()?'waiting':fullMotion()?'motion'+edition:firstUnit()?'lead'+edition:'other'+edition},
+   get registeredCast(){return !!pack?.register72&&fullMotion()},
+   retryCast(){
+     if(!alive||!pack?.register72||!motionFailed())return false;
+     attach({...pack});return true
+   },
    get castEdition(){return waitingForFaces()?'':fullMotion()?'private':firstUnit()?(pack?'private':'public'):pack?'stored':''},
    get pendingMotion(){return pendingMotion()},
    get motionFailed(){return motionFailed()},
@@ -1319,7 +1396,7 @@ function render(c,raw){`)
      const prior=scene,quiet=()=>{};
      try{
        if(waitingForFaces())return night(c,w,h,u);
-       if(stride(c,w,h,id,u,quiet,!!pass))return true;
+       if(stride(c,w,h,id,u,quiet,!!pass,!!pass))return true;
        if(pass&&(pack||!firstUnit())&&perform(c,w,h,id,u,quiet,true))return true;
        return leadShot(c,w,h,id,u,quiet)||perform(c,w,h,id,u,quiet,true)||stride(c,w,h,id,u,quiet)
      }finally{scene=prior}

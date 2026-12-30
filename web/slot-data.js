@@ -88,7 +88,7 @@
      tx.onabort=()=>{clearTimeout(timeout);reject(tx.error||Error('端末に保存できません。'))}
    });
    const count=Math.max(parts.length,...localBuilds().map(b=>b.parts.length));
-   const mediaSize=key.endsWith('/film72')?counterSize:key.endsWith('/film71')?strideSize:key.endsWith('/film70')?leadSize:key.endsWith('/film69')?actionSize:
+   const mediaSize=key.endsWith('/cast73')?castSize:key.endsWith('/film72')?counterSize:key.endsWith('/film71')?strideSize:key.endsWith('/film70')?leadSize:key.endsWith('/film69')?actionSize:
      key.endsWith('/film66')?filmSize:key.endsWith('/sheets45')?gallerySize:0;
    const drop=async uid=>{
      for(let i=0;i<count;i++)await run([key,uid,i],'delete')
@@ -170,6 +170,8 @@
    ['a45',41001470,537838],['j',42976306,366600],['p',43829590,652912]
  ];
  const strideSize=23372039;
+ const castSize=6213891;
+ const castTag='d1e45e7f9b5732e7c68ea4fca87c5a8e04553fe77f40e20b22230c3550d670ee';
  const counterSize=23944073;
  const counterTag='8729b1dc1bb1c6d19b59c7fc8d4bfbd19bf62ee456b669db8b03f20a644cffe1';
  const strideTag='695a93807c7e400666c15cfe89972af5d41a4bd165afbc07cbfaed72657cd18d';
@@ -181,14 +183,15 @@
  const filmTag='32b05e2e9f4f4469f0d7dc851458543a2a3308da3911b40eb55982ab56a48ace';
  async function dispatch(blob){
    const bytes=await blob.arrayBuffer();
-   const expected=blob.size===counterSize?counterTag:blob.size===strideSize?strideTag:blob.size===leadSize?leadTag:blob.size===actionSize?actionTag:filmTag;
+   const expected=blob.size===castSize?castTag:blob.size===counterSize?counterTag:blob.size===strideSize?strideTag:blob.size===leadSize?leadTag:blob.size===actionSize?actionTag:filmTag;
    if(hex(await crypto.subtle.digest('SHA-256',bytes))!==expected)return null;
    const copy=new Blob([bytes]),plates={},movie66={plates},cast={movie66};
    let start=4+new DataView(bytes).getUint32(0,true);
    for(const [id,n] of JSON.parse(await copy.slice(4,start).text())){
      const part=id==='film'||id==='crew69'?new Blob([new Uint8Array(bytes,start,n)],{type:'video/mp4'}):
        copy.slice(start,start+n,'image/webp');
-     if(id==='film')movie66.clip=part;
+     if(id==='register72'&&blob.size===castSize)movie66.register72=JSON.parse(await part.text());
+     else if(id==='film')movie66.clip=part;
      else if(id==='crew69')movie66.crew69=part;
      else if(id.startsWith('shot-'))plates[id.slice(5)]=part;
      else cast[id[0]]={name:'cast39/'+id+'.webp',blob:part};
@@ -204,7 +207,7 @@
  const galleryTag='c9b897f68c11636291237469c4ab010e8f2b387f01f17bbb704bfccb92e94506';
  async function sheets(blob,counter){
    if(!(blob instanceof Blob))return null;
-   if(blob.size===counterSize)return dispatch(blob);
+   if(blob.size===castSize||blob.size===counterSize)return dispatch(blob);
    if(blob.size===strideSize&&counter instanceof Blob&&counter.size===counterSize-strideSize){
      const combined=await dispatch(new Blob([blob,counter]));
      if(combined)return combined
@@ -227,10 +230,11 @@
  }
  async function localCast(key,blob){
    if(blob){
+     if(blob.size===castSize)return indexed(key+'/cast73','write',blob);
      const path=blob.size===counterSize?'/film72':blob.size===strideSize?'/film71':blob.size===leadSize?'/film70':blob.size===actionSize?'/film69':blob.size===filmSize?'/film66':'/sheets45';
      await indexed(key+path,'write',blob);return
    }
-   for(const path of ['/film72','/film71','/film70','/film69','/film66','/sheets45']){
+   for(const path of ['/cast73','/film72','/film71','/film70','/film69','/film66','/sheets45']){
      const saved=await sheets(await indexed(key+path,'read'));
      if(saved)return saved
    }
@@ -557,7 +561,7 @@
        for(const [path,size] of JSON.parse(await blob.slice(8,end).text())){
          files.set(path,blob.slice(offset,offset+size,types[path.split('.').pop()]||'application/octet-stream'));offset+=size
        }
-       if(portraits45&&files.has('cast39.js')){
+       if(portraits45?.d?.blob&&files.has('cast39.js')){
          // Keep the save, wardrobe and cut lists. Rebind accessories, the
          // driver collar and every URL alias before any image is decoded.
          for(const [id,{name,blob:sheet}] of Object.entries(portraits45)){
@@ -760,7 +764,10 @@
        }
        if(m.kind==='view'&&started&&[0,1,2,3,4].includes(m.room))byId('modes33').children[m.room]?.click();
        if(m.kind==='action67')window.TNCut66?.receive(m.name,m.clip);
-       if(m.kind==='castUpdate'&&(movie||m.clip)&&m.plates){
+       if(m.kind==='castUpdate'&&m.register72&&m.plates){
+         movie={plates:m.plates,register72:m.register72};
+         window.TNCut66?.attach(movie)
+       }else if(m.kind==='castUpdate'&&!movie?.register72&&(movie||m.clip)&&m.plates){
          movie={clip:movie?.clip||m.clip,crew69:m.crew69||movie?.crew69,plates:{...movie?.plates,...m.plates}};
          window.TNCut66?.attach(movie)
        }
@@ -805,7 +812,13 @@
    // spin, decoder resources, and wardrobe while adding the missing takes.
    function useCast(next){
      const old=portraits45?.movie66,fresh=next?.movie66;
-     if(closed||!fresh?.clip)return;
+     if(closed||!fresh)return;
+     if(fresh.register72){
+       portraits45=next;
+       if(begun)send({kind:'castUpdate',plates:fresh.plates,register72:fresh.register72});
+       return
+     }
+     if(old?.register72||!fresh.clip)return;
      portraits45=next;
      if(!begun)return;
      const plates=Object.fromEntries(Object.entries(fresh.plates).filter(([id])=>!old?.plates?.[id]));

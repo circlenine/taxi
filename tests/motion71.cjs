@@ -201,10 +201,65 @@ test('the bridge and live projector never add a radio inset',()=>{
   assert.doesNotMatch(play,/\bradio\s*\(/);
 });
 
-test('both the cast-only refresh and regular install request film revision 72',()=>{
+test('both the cast-only refresh and regular install request film revision 73',()=>{
   const slot=source('slot.js').replace(/\s+/g,'');
-  assert.match(slot,/kind:'film66',edition,revision:72,only:true/);
-  assert.match(slot,/post\('film66',\{edition,revision:72\}\)/);
+  assert.match(slot,/kind:'film66',edition,revision:73,only:true/);
+  assert.match(slot,/post\('film66',\{edition,revision:73\}\)/);
+});
+
+test('registered private portraits, reels and all action routes use the same six leads',t=>{
+  const {player,link,blob,c,draws,poses}=projector(t,true);
+  const plates={'counter-a':blob('counter-a')},register72={},sizes={'counter-a':[1600,900]};
+  Object.assign(c,{translate(){},createLinearGradient:()=>({addColorStop(){}})});
+  for(const id of drivers){
+    const pose=[[200,88,94,0,0,190,150,210,0,76],'112 225 145 166 250 166 290 225'];
+    register72[id]={portrait:Array(2).fill(pose),action:Array(8).fill(pose)};
+    for(const prefix of ['stride-','identity72-','attack72-'])plates[prefix+id]=blob(prefix+id);
+    sizes['identity72-'+id]=[1280,360];
+    sizes['attack72-'+id]=[1600,450];
+  }
+  link(drivers,sizes);
+  player.attach({plates,register72});
+  assert.equal(player.registeredCast,true);
+  assert(player.group(c,960,540,.2));
+  assert.deepEqual(draws.splice(0).map(item=>item.key),drivers.map(id=>'identity72-'+id));
+  for(const [idx,id] of drivers.entries()){
+    assert(player.badge(c,id,0,0,45));
+    assert.equal(draws.pop().key,'identity72-'+id);
+    const reply=id==='a'?'counter-a':'attack72-'+id;
+    const seen=new Set();
+    for(let n=0;n<48;n++){
+      const u=(n+.25)/24;
+      const routes=[
+        [()=>player.play(c,960,540,{ordinary:true,t:idx*2+u}),'stride-'+id],
+        [()=>player.play(c,960,540,{ordinary:true,award:true,t:idx*2+u}),reply],
+        [()=>player.reviewLead(c,960,540,id,u,1),reply],
+        [()=>player.battle(c,960,540,3+idx*2+u),'attack72-'+id]
+      ];
+      for(const [draw,key] of routes){
+        poses.length=0;draws.length=0;
+        assert(draw());assert.equal(draws.length,1);assert.equal(poses.length,1);
+        assert.equal(draws[0].key,u<.25?'identity72-'+id:key);
+        assert.equal(poses[0].id,id);
+        const {frame,cel,take}=poses[0].opt;
+        if(take==='action')seen.add(frame);
+        assert.equal(cel.density,u<.25?1.6:1);
+        const [sx,sy,sw,sh]=draws[0].args;
+        assert(sx>=0&&sy>=0&&sx+sw<=cel.sheet.naturalWidth&&sy+sh<=cel.sheet.naturalHeight);
+      }
+    }
+    assert.equal(seen.size,8);
+  }
+  player.attach({clip:blob('older'),plates:{}});
+  assert.equal(player.registeredCast,true);
+  for(const key of ['identity72-d','attack72-s','counter-a']){
+    const size=sizes[key];sizes[key]=[16,16];
+    player.attach({register72,plates});
+    assert.equal(player.registeredCast,false);assert.equal(player.pendingMotion,true);
+    assert.equal(player.allowPublic(),false);
+    sizes[key]=size;player.attach({register72,plates});
+    assert.equal(player.registeredCast,true)
+  }
 });
 
 test('one cast from standby through the last stop, a costume preview, and both battle angles',t=>{

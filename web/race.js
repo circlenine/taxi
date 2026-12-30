@@ -19,13 +19,10 @@
     const blocked=()=>dead||paused||!current()||moving()||
       !!document.querySelector('dialog[open],.modal:not([hidden])');
     const account=settings.slot?.key;
-    const castKey=account+'/cast-choice-71';
     const choose=!!(account&&window.TNCarSlot&&window.TNSlotData?.sheets&&window.TNCinema66);
-    let waiting=choose,continueGame=null,seen=false,refreshCast=false;
-    try{
-      refreshCast=new URL(location.href).searchParams.get('cast')==='local';
-      if(choose&&!refreshCast&&localStorage.getItem(castKey)==='public'&&!window.TNCarSlot.awaiting?.(account))waiting=false
-    }catch{}
+    // Public playback is an explicit choice for this screen only. Always
+    // check this account's current package before showing any portraits.
+    let waiting=choose,continueGame=null,seen=false;
     const episode=window.TNPrologue.mount(host,{
       key:settings.key||settings.slot?.key,blocked,retry:()=>cabinet?.retry(),
       waitForCast:choose?true:undefined,
@@ -33,19 +30,25 @@
     });
     const picker=document.createElement('div');
     picker.className='tn-cast-select';picker.hidden=true;
-    picker.innerHTML='<strong>6人の映像</strong><span role="status">写真をもとに描いた専用版を、この端末で再生します。</span><div><button type="button">専用版を読み込む</button><button type="button">公開版で遊ぶ</button></div><input type="file" hidden>';
+    picker.innerHTML='<strong>6人専用版 73</strong><span role="status">「6人専用版-73.dat」を選ぶと、この端末に保存します。公開版は別の顔で再生します。</span><div><button type="button">専用版を読み込む</button><button type="button">公開版で遊ぶ</button></div><input type="file" hidden>';
     const message=picker.querySelector('span'),input=picker.querySelector('input');
     const load=picker.querySelector('button:first-child'),guest=picker.querySelector('button:last-child');
     if(choose)host.append(picker);
+    let outdated=false;
+    const outdatedCast=()=>{
+      if(!waiting||dead||!current())return;
+      outdated=true;
+      message.textContent='最新版「6人専用版-73.dat」を選んでください。公開版は別の顔で再生します。'
+    };
     const missingCast=next=>{
       if(!waiting||dead||!current())return;
       if(next)continueGame=next;
       seen=true;paint()
     };
     function releaseCast(kind){
-      if(dead||!current())return;
+      if(!waiting||dead||!current())return;
       waiting=false;seen=false;
-      try{localStorage.setItem(castKey,kind)}catch{}
+      cabinet?.castChosen?.();
       if(kind==='public')episode.allowPublic?.();
       const next=continueGame;continueGame=null;
       paint();next?.()
@@ -55,14 +58,14 @@
     input.onchange=async()=>{
       const file=input.files?.[0];
       if(!file||!waiting||blocked())return;
-      load.disabled=guest.disabled=true;
+      load.disabled=true;outdated=false;
       message.textContent='6人分の映像を確認中です…';
       let result;
       try{result=await cabinet.importCast(file)}catch{}
       if(dead||!current())return;
-      input.value='';load.disabled=guest.disabled=false;
-      if(!result)message.textContent='読み込めませんでした。専用の映像ファイルを選んでください。';
-      else if(!result.saved)episode.message('idle','今回はこの画面でのみ再生します。')
+      input.value='';load.disabled=false;
+      if(!result&&waiting&&!outdated)message.textContent='確認できませんでした。最新版の専用ファイルを選び直してください。';
+      else if(result&&!result.saved&&!active)episode.message('idle','今回はこの画面でのみ再生します。')
     };
     function paint(){
       if(dead)return;
@@ -84,11 +87,11 @@
       episode.message(state,text);paint()
     }
     if(settings.slot){
-      cabinet=window.TNCarSlot?.attach(shell,{...settings.slot,phase,missingCast,refreshCast,waitingForCast:()=>waiting,
+      cabinet=window.TNCarSlot?.attach(shell,{current,...settings.slot,phase,missingCast,outdatedCast,waitingForCast:()=>waiting,
         useCast(sheets){
-          if(dead||!current())return;
+          if(!waiting||dead||!current()||!window.TNCarSlot.completeCast?.(sheets))return;
           episode.useCast(sheets);
-          if(choose&&[...'dskajp'].every(id=>sheets?.movie66?.plates?.['stride-'+id]))releaseCast('local')
+          releaseCast('local')
         },isPaused:()=>episode.isPaused?.(),setPaused:on=>episode.setPaused?.(on),music:(clip,level)=>episode.music(clip,level)},()=>{},blocked)
     }
     const unsubscribe=log?.subscribe(change=>{
@@ -126,7 +129,6 @@
     };
     mounts.set(host,api);
     if(cabinet)episode.message("loading","");
-    if(choose&&!waiting)episode.allowPublic?.();
     paint();cabinet?.autostart();
     return api
   }

@@ -834,6 +834,8 @@
      q('.np-count small').textContent='PT';
      const choices=()=>{
        const list=[];
+       const player=film?.projection?.TNCut66;
+       if(player?.motionFailed&&player.retryCast)list.push(['retry','6人の映像を再読込',()=>player.retryCast()]);
        if(!loading&&!bonus&&film?.preview&&!game.classList.contains('finale'))list.push(['film',preview?'体験を終了':'大当たり体験',()=>experience(!preview)]);
        if(preview)return list;
        if(!standby){
@@ -843,7 +845,7 @@
           ['size',game.classList.contains('np-focus')?'元に戻す':'映像を拡大',()=>focus.click()])
        }
        list.push(['help','遊び方',()=>how.click()]);
-       if(!again.hidden&&!openMain)list.push(['retry',again.textContent==='再接続'?'本編に再接続':'本編を開く',()=>again.click()]);
+       if(!player?.motionFailed&&!again.hidden&&!openMain)list.push(['retry',again.textContent==='再接続'?'本編に再接続':'本編を開く',()=>again.click()]);
        if(!standby||loading)list.push(['back',standby?'読込を中止':'閉じる',()=>leave.click()]);
        return list
      };
@@ -916,7 +918,7 @@
      },
      show(on){
        if(on===visible||dead)return;
-       if(on){film?.resumeWear?.();song=null;stopSong();opening=openingSpins;readAudio()}
+       if(on){film?.projection?.TNCut66?.retryCast?.();film?.resumeWear?.();song=null;stopSong();opening=openingSpins;readAudio()}
        else {panel?.dismiss(false);if(preview)experience(false);parkAward()}
        visible=on;if(on)autoStart();sync()
      },

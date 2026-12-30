@@ -131,6 +131,14 @@
      state.paint=setTimeout(()=>repaint.apply(this,args),1200)
    }
  }
+ // Validation of bytes belongs to TNSlotData. This check is common to the
+ // opening, the cabinet, and manual imports, including previously saved films.
+ function completeCast(cast){
+   const film=cast?.movie66,p=film?.plates;
+   return !!(film?.register72&&p?.['counter-a']&&[...'dskajp'].every(id=>
+     p['stride-'+id]&&p['identity72-'+id]&&p['attack72-'+id]&&
+     film.register72[id]?.portrait?.length===2&&film.register72[id]?.action?.length===8))
+ }
  function attach(shell,options,stopCar,blocked){
    const data=w.TNSlotData;
    if(!options||!data)return;
@@ -152,39 +160,35 @@
    };
    // Keep art tied to this mount. Never retain a portrait on the global
    // game singleton or use one account's preview for a different account.
-   let gallery=null,castWait=null,older=null,movieReady=null;
-   const currentCast=()=>gallery&&(!data.filmSize||[...'dskajp'].every(id=>gallery.movie66?.plates?.['stride-'+id]));
+   let gallery=null,castWait=null,movieReady=null;
+   const currentCast=()=>completeCast(gallery);
    const canPreview=typeof options.useCast==='function'&&!!data.sheets;
-   const full=cast=>[...'dskajp'].every(id=>cast?.movie66?.plates?.['stride-'+id]);
-   const held=()=>canPreview&&!currentCast()&&!!options.waitingForCast?.();
+   const wantsCast=()=>canPreview&&!currentCast()&&options.waitingForCast?.()!==false;
+   const held=()=>wantsCast()&&!!options.waitingForCast;
    function acceptCast(checked,token,save=false){
-     if(!checked||currentCast()||token!==serial||!valid())return;
-     if(held()&&(!full(checked.cast)||(options.refreshCast&&!checked.cast.movie66.plates['counter-a'])))return;
-     if(gallery?.movie66&&!checked.cast.movie66)return;
-     if(gallery?.movie66?.crew69&&!checked.cast.movie66?.crew69)return;
-     if(gallery?.movie66?.plates?.['lead-d']&&!checked.cast.movie66?.plates?.['lead-d'])return;
-     if(data.filmSize&&!checked.cast.movie66&&paired()&&navigator.onLine!==false){
-       older=checked.cast;return
+     if(!checked||token!==serial||!valid()||!wantsCast())return false;
+     if(!completeCast(checked.cast)){
+       options.outdatedCast?.();
+       return false
      }
      gallery=checked.cast;
      options.useCast(gallery);
-     session?.device?.useCast?.(gallery);
-     if(save)data.localCast(key,checked.copy).catch(()=>{})
+     if(save)data.localCast(key,checked.copy).catch(()=>{});
+     return true
    }
    async function importCast(file){
-     if(!canPreview||!valid()||blocked()||!(file instanceof Blob)||file.size!==23944073)return false;
+     if(!wantsCast()||!valid()||blocked()||!(file instanceof Blob))return false;
+     const token=serial;
      const checked=await data.sheets(file);
-     if(!full(checked?.cast)||!valid()||blocked())return false;
+     if(blocked()||!acceptCast(checked,token))return false;
      // Only the recognised media digest is accepted. Never upload the file,
      // interpret file names, or transfer data between account namespaces.
      let saved=true;
      try{await data.localCast(key,checked.copy)}catch{saved=false}
-     if(!valid()||blocked())return false;
-     acceptCast(checked,serial);
-     return currentCast()?{saved}:false
+     return valid()&&gallery===checked.cast?{saved}:false
    }
    function requestCast(token){
-     if(!canPreview||currentCast()||castWait||!paired()||navigator.onLine===false||!valid()||document.hidden||!onscreen)return;
+     if(!wantsCast()||castWait||!paired()||navigator.onLine===false||!valid()||document.hidden||!onscreen)return;
      // On an older installation ask the signed provider only for the
      // signed movie and its wardrobe tracks. An unavailable connection must not block offline play.
      return new Promise(resolve=>{
@@ -195,18 +199,15 @@
        let sent=false;
        function finish(){
          if(castWait!==finish)return;
-         castWait=null;clearTimeout(timer);w.removeEventListener('message',receive);
+         castWait=null;clearTimeout(timer);clearTimeout(prompt);w.removeEventListener('message',receive);
          child.remove();resolve();
-         if(token===serial&&valid()&&paired()&&!currentCast()&&gallery?.movie66&&session?.ready&&!session.volatile&&!temporary){
-           status('映像を更新できず、保存版を再生中です')
-         }
        }
        async function receive(e){
          if(e.source!==child.contentWindow||e.origin!==expected||e.data?.tag!==tag)return;
          if(!valid()||serial!==token||blocked())return finish();
          if(e.data.kind==='ready'&&!sent&&e.data.edition===edition){
            sent=true;
-           child.contentWindow.postMessage({tag,kind:'film66',edition,revision:72,only:true},expected)
+           child.contentWindow.postMessage({tag,kind:'film66',edition,revision:73,only:true},expected)
          }else if(sent&&e.data.kind==='film66'){
            try{
              const got=await data.sheets(e.data.blob,e.data.counter);
@@ -215,6 +216,10 @@
          }
        }
        const timer=setTimeout(finish,46000);
+       // The public cast stays selectable on a slow or disconnected provider.
+       const prompt=setTimeout(()=>{
+         if(token===serial&&valid()&&held())options.missingCast?.()
+       },2200);
        castWait=finish;child.onerror=finish;
        w.addEventListener('message',receive);child.src=installer;
        setup.append(child)
@@ -406,10 +411,7 @@
      function begin(){
        if(session!==s)return;
        s.timer=setTimeout(()=>fail('startup'),15000);
-       s.device=data.start(frame,blob,key,receive,!s.current&&paired(),gallery,!!currentCast()&&full(gallery));stage.append(frame);
-       // A verified 066/069/070 movie plays immediately. The new takes arrive
-       // through this frame's private port, without restarting the game.
-       if(gallery?.movie66&&!currentCast())requestCast(serial);
+       s.device=data.start(frame,blob,key,receive,!s.current&&paired(),gallery,currentCast());stage.append(frame);
        s.pulse=setInterval(()=>{
          if(session!==s)return;
          if(!valid()||blocked()||!frame.isConnected||document.hidden)return stop();
@@ -436,12 +438,12 @@
      // Use the signed origin and the specific child window only.
      if(!waiting||pending||!popup||!valid()||blocked()||setup.hidden)return;
      waiting=false;connected=true;watchTransfer();
-     if(canPreview&&!currentCast()){
+     if(wantsCast()){
        let done;
        const ready=new Promise(resolve=>{done=resolve});
        const timeout=setTimeout(done,46000);
        movieReady={ready,finish(){clearTimeout(timeout);done()}};
-       post('film66',{edition,revision:72})
+       post('film66',{edition,revision:73})
      }
      post('hello',{edition,release:'040',reuse:!!previous&&previous.size===data.reusableSize});
      status('TA卍I NOTEを読み込んでいます…')
@@ -500,7 +502,7 @@
      // with a current save stay in TAXINOTE, even when playing offline.
      // A missing game must not start a different cast while a slow device
      // is still checking the local film. Keep reads scoped to this mount.
-     const cached=canPreview&&!currentCast()
+     const cached=wantsCast()
        ?data.localCast(key).then(got=>acceptCast(got,token)).catch(()=>{}):null;
      let marked=false;
      try{marked=w.localStorage.getItem(marker)===edition}catch{}
@@ -533,11 +535,10 @@
          if(!valid()||blocked())return stop();
          const original=await intro;
          if(!valid()||token!==serial)return;
-         if(canPreview&&!currentCast()){
+         if(wantsCast()){
            await restore(key,()=>valid()&&token===serial);
            if(!valid()||token!==serial)return;
-           if(!gallery?.movie66||held())await requestCast(token);
-           if(valid()&&token===serial&&!gallery&&older&&!held()){gallery=older;options.useCast(gallery)}
+           await requestCast(token);
            if(!valid()||token!==serial)return;
            if(blocked())return stop()
          }
@@ -615,7 +616,7 @@
        waiting=true;handshake();return
      }
      if(!connected)return;
-     if(kind==='film66'&&canPreview){
+     if(kind==='film66'&&wantsCast()){
        const job=movieReady,from=popup;
        data.sheets(blob,e.data.counter).then(checked=>{
          if(valid()&&popup===from&&movieReady===job&&!blocked())acceptCast(checked,serial,true)
@@ -712,6 +713,7 @@
      return resume()
    }
    return {stop,controls:update,autostart,retry,importCast,
+     castChosen(){castWait?.();movieReady?.finish()},
      cancel(){closed=true;stop('本編を閉じました。')},
      offscreen(){
      onscreen=false;
@@ -719,12 +721,13 @@
    },destroy(){
      w.removeEventListener('online',refreshFilm);
      w.removeEventListener('pageshow',restored);
-     disposed=true;gallery=older=null;wind?.destroy();temporary=null;gate.disconnect();stop();w.removeEventListener('message',onMessage);
+     disposed=true;gallery=null;wind?.destroy();temporary=null;gate.disconnect();stop();w.removeEventListener('message',onMessage);
      document.removeEventListener('visibilitychange',hidden);document.removeEventListener('keydown',escape);
      open.remove();nav.remove();note.remove();setup.remove()
    }}
  }
  w.TNCarSlot={attach,offered,guard};
+ w.TNCarSlot.completeCast=completeCast;
  w.TNCarSlot.awaiting=function(key){
    if(!key)return false;
    if(storedSource(key)||checking||installer&&(!pairedKey||pairedKey===key))return true;

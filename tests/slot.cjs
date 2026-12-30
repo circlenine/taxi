@@ -955,7 +955,12 @@ test('unpaired local opening waits for all six sheets, even when the game is abs
   let done,seen=0,missing=0;
   const library=new Promise(resolve=>{done=resolve});
   h.app.TNSlotData.localCast=()=>library;
-  const cast={movie66:{plates:Object.fromEntries([...'dskajp'].map(id=>['stride-'+id,{}]))}};
+  const register72={},plates={'counter-a':{}};
+  for(const id of 'dskajp'){
+    register72[id]={portrait:Array(2),action:Array(8)};
+    for(const take of ['identity72','stride','attack72'])plates[take+'-'+id]={}
+  }
+  const cast={movie66:{register72,plates}};
   const control=h.app.TNCarSlot.attach(h.shell,{
     key,current:()=>true,waitingForCast:()=>true,
     useCast(v){assert.equal(v,cast);seen++},missingCast(){missing++}
