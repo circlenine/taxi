@@ -66,6 +66,11 @@ function mount({missing=false,production=false,cached=null,game=null,imported=nu
     env.document.documentElement.dataset.slot='illustrated';
     env.TNRegulars=env.TNPonAccess=env.TNSlotAudio=noop;
     env.TNSlotData.illustrated=env.TNSlotData.compact=true;
+    env.TNSlotData.storage=async(key,mode,file)=>{
+      if(mode==='write')game=file;
+      else if(mode==='read')return game
+    };
+    env.TNSlotData.verify=async file=>assert(file instanceof Blob);
     env.TNSlotData.localCast=()=>assert.fail('read unrelated portraits');
     env.TNSlotData.start=(frame,blob,key,send,retry,cast,expect)=>{
       starts.push({cast,expect,send});return {close:noop,send:noop}
@@ -81,7 +86,7 @@ function mount({missing=false,production=false,cached=null,game=null,imported=nu
     const input=picker().querySelector('input');
     input.files=[new Blob(['verified by the stub'])];return input.onchange()
   }
-  return {first,open,events,starts,saved,episodes,picker,upload,
+  return {first,open,events,starts,saved,episodes,picker,upload,document:env.document,
     retry:()=>picker().querySelector('button:last-child').onclick()}
 }
 
@@ -106,6 +111,20 @@ test('offline illustrated setup requests only the original package when missing'
   assert.equal(h.starts.length,0);
   assert.match(h.picker().querySelector('span').textContent,/イラスト版-040\.dat/);
   assert(!h.picker().hidden);
+  h.first.destroy()
+});
+
+test('an iOS file change can arrive before the panel becomes visible again',async()=>{
+  const h=mount({illustrated:true,production:true});
+  await settle();
+  const input=h.picker().querySelector('input');
+  h.document.hidden=true;
+  await h.upload();
+  assert.equal(input.value,'');
+  assert.equal(h.starts.length,0);
+  h.document.hidden=false;h.first.setPaused(false);
+  await settle();assert.equal(h.starts.length,1);
+  assert.equal(h.starts[0].cast,null);
   h.first.destroy()
 });
 

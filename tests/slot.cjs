@@ -196,6 +196,105 @@ test('unpaired illustrated cabinet rejects a different edition and a damaged fil
   h.control.destroy()
 });
 
+test('a silent provider gets one reconnect while local selection stays available',async()=>{
+  for(const stage of ['waiting','reconnecting','failed']){
+    const h=mount(prior,false,false,true);
+    await h.control.autostart();
+    const timeout=()=>[...h.timers].find(([,ms])=>ms===20000)[0];
+    const late=timeout(),first=h.popups[0];
+    assert.equal(h.phases.at(-1)[0],'connecting');
+    if(stage!=='waiting'){
+      late();
+      assert.equal(h.popups.length,2);
+      assert.equal(h.phases.at(-1)[0],'connecting');
+      h.message({kind:'ready'},{source:first});
+      assert.equal(h.outgoing.length,0)
+    }
+    if(stage==='failed'){
+      timeout()();
+      assert.equal(h.phases.at(-1)[0],'failed');
+      assert.equal(h.popups.length,2);
+      assert(!h.find('.tn-inline-source'))
+    }
+    const count=h.popups.length;
+    await h.control.importIllustrated(sample);
+    late();h.message({kind:'ready'});h.message({kind:'pack',blob:prior});
+    assert.equal(h.popups.length,count);assert.equal(h.ports.length,1);
+    assert.equal(h.calls.filter(c=>c==='write').length,1);
+    assert(!h.find('.tn-inline-source'));assert(h.find('iframe'));
+    h.control.destroy()
+  }
+});
+
+test('after one missing handshake the new provider can complete 040 without user input',async()=>{
+  const h=mount(prior,false,false,true);
+  await h.control.autostart();
+  const old=h.find('.tn-inline-source');
+  old.onerror();
+  assert.equal(h.popups.length,2);
+  assert(!old.isConnected);
+  h.message({kind:'ready'});
+  assert.equal(h.outgoing[0][0].release,'040');
+  old.onerror();
+  h.message({kind:'pack',blob:sample});await h.settle();
+  assert.equal(h.ports.length,1);
+  assert.equal(h.calls.filter(c=>c==='write').length,1);
+  h.control.stop();await h.control.autostart();
+  assert.equal(h.popups.length,2);assert.equal(h.ports.length,2);
+  h.control.destroy()
+});
+
+test('a resumed connection retries an offline start but never a sign-in failure',async()=>{
+  const h=mount(prior,false,false,true);
+  h.app.navigator.onLine=false;await h.control.autostart();
+  assert.equal(h.popups.length,0);
+  h.app.navigator.onLine=true;
+  await h.app.emit('online');await h.app.emit('online');
+  assert.equal(h.popups.length,1);
+  h.message({kind:'ready'});h.message({kind:'failed',signIn:true});
+  await h.app.emit('online');await h.control.autostart();
+  assert.equal(h.popups.length,1);assert.equal(h.ports.length,0);
+  await h.control.importIllustrated(sample);assert.equal(h.ports.length,1);
+  h.control.destroy()
+});
+
+test('the selected verified file survives an interrupted storage read without trusting the bad save',async()=>{
+  for(const fault of ['missing','damaged','unavailable']){
+    const h=mount(null,false,true,true);
+    await h.control.autostart();
+    h.app.TNSlotData.storage=async(id,action)=>{
+      if(action==='write')return;
+      if(fault==='unavailable')throw Error('snapshot not available');
+      return fault==='missing'?null:new Blob(['abcde!'])
+    };
+    await h.control.importIllustrated(sample);
+    assert.equal(h.ports.length,1);assert(!h.values.has(key+'/installed'));
+    h.find('iframe').emit('load');await h.ports[0].receive({kind:'init'});
+    assert.equal(await h.ports[0].sent[0].blob.text(),'abcdef');
+    await h.ports[0].receive({kind:'draw',room:0});
+    assert.match(h.phases.at(-1)[1],/一時利用中/);
+    h.control.destroy()
+  }
+});
+
+test('a selected file never launches behind the picker or across a change of account or movement',async()=>{
+  for(const end of ['return','moving','changed','destroyed']){
+    const h=mount(null,false,false,true);
+    await h.control.autostart();h.control.offscreen();
+    h.document.hidden=true;h.document.emit('visibilitychange');
+    await h.control.importIllustrated(sample);
+    assert.equal(h.ports.length,0);
+    assert.equal(h.calls.filter(k=>k==='write').length,1);
+    if(end==='moving')h.gate.moving=true;
+    if(end==='changed')h.gate.current=false;
+    if(end==='destroyed')h.control.destroy();
+    h.changed();h.document.hidden=false;h.document.emit('visibilitychange');
+    await h.control.autostart();await h.control.autostart();
+    assert.equal(h.ports.length,end==='return'?1:0);
+    if(end!=='destroyed')h.control.destroy()
+  }
+});
+
 test('a failed illustrated transfer never starts the mixed legacy player',async()=>{
   const h=mount(prior,false,false,true);
   await h.control.autostart();

@@ -2,7 +2,7 @@
 (() => {
   const mounts=new WeakMap();
   // Never show an unrelated film or faces while the signed game is being
-  // checked. Manual selection is reserved for a missing/unreachable copy.
+  // checked. A local copy can also be selected during the remote handshake.
   function illustratedGate(host,getCabinet,allowed,unavailable){
     const root=document.createElement('div');
     root.className='tn-cast-select';
@@ -12,16 +12,20 @@
     host.append(root);
     let reading=false,held=false;
     function status(state,text){
-      const ready=state==='idle'||state==='failed'||unavailable;
+      const connecting=state==='connecting';
+      const ready=state==='idle'||state==='failed'||unavailable||connecting;
       const closed=text==='本編を閉じました。';
-      title.textContent=unavailable?'本編を読み込めませんでした':closed?'本編を一時終了しました':ready?'イラスト版の本編':'本編を準備中';
+      title.textContent=unavailable?'本編を読み込めませんでした':closed?'本編を一時終了しました':connecting?'本編に接続中':ready?'イラスト版の本編':'本編を準備中';
       actions.hidden=!ready;actions.style.display=ready?'flex':'none';
       load.hidden=unavailable||closed;
       load.style.display=load.hidden?'none':'';
+      retry.hidden=connecting;
+      retry.style.display=connecting?'none':'';
       retry.textContent=closed?'再開':'再読み込み';
       message.textContent=unavailable?'通信を確認して再読み込みしてください。':
-        closed?'続きから再開できます。':ready?((state==='failed'&&text?text+' ':'')+
-        '自動で開かない場合は「イラスト版-040.dat」で終わるファイルを選んでください。'):
+        closed?'続きから再開できます。':connecting?text:
+        ready?((state==='failed'&&text?text+' ':'')+
+        '「ファイル」から、末尾が「イラスト版-040.dat」の本編（約97MB）を選んでください。'):
         (text||'イラスト版を確認しています…')
     }
     if(unavailable)status('failed');
@@ -33,7 +37,10 @@
     };
     input.onchange=async()=>{
       const file=input.files?.[0];
-      if(!file||reading||!allowed())return;
+      // The Files sheet can return a File before Safari becomes visible.
+      // The cabinet checks the current account and driving lock again and
+      // defers playback until the same panel is visible.
+      if(!file||reading||unavailable)return;
       reading=load.disabled=retry.disabled=true;
       try{await getCabinet()?.importIllustrated(file)}
       finally{reading=load.disabled=retry.disabled=false;input.value=''}

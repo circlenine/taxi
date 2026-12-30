@@ -148,6 +148,7 @@
    let temporary=volatileGame?.key===key?volatileGame.blob:null,session=null,disposed=false,popup=null,pending=false,serial=0;
    const pack=key+'/game';
    let resumeBlob=null,previous=null,deferred=null,connected=false,waiting=false,loader=null,deadline;
+   let reconnectOnline=false;
    const marker=key+'/installed';
    let explicitUpdate=false,auto=false,onscreen=true,wanted=false,suspended=false,closed=false;
    function phase(state,text=''){
@@ -284,6 +285,7 @@
      open.setAttribute('aria-expanded',String(!setup.hidden))
    }
    function stop(msg='',focus=false,state='idle'){
+     reconnectOnline=false;
      if(focus){closed=true;msg='本編を閉じました。'}
      if(state==='failed')closed=true;
      if(wanted&&!closed&&!disposed&&(document.hidden||!onscreen||blocked()))suspended=true;
@@ -475,7 +477,9 @@
      if(previous&&!illustrated&&(!paired()||navigator.onLine===false))return fallback();
      if(illustrated&&(!paired()||navigator.onLine===false)){
        closed=true;
-       return stop('イラスト版本編のデータを選んでください。',false,'idle')
+       stop('イラスト版本編のデータを選んでください。',false,'idle');
+       reconnectOnline=paired()&&navigator.onLine===false;
+       return
      }
      if(!paired()){
        // Only the user can start the local game when linking is unavailable.
@@ -491,10 +495,17 @@
      // A verified local game must not wait through a network timeout.
      // An intentional retry allows the provider its full connection window.
      const wait=previous&&!illustrated&&!retrying?1250:20000;
-     status('この画面でゲームデータを確認しています…');
+     if(illustrated)status((retrying?'再接続しています。':'自動で読み込んでいます。')+
+       '保存済みの「イラスト版-040.dat」があれば、今すぐ選べます。','connecting');
+     else status('この画面でゲームデータを確認しています…');
      const abort=()=>{
        if(child!==loader||connected||fallback())return;
-       release(false);status('本編に接続できません','failed')
+       release(false);
+       // Retry only a missing handshake, never an authentication failure
+       // or a download in progress. Local import cancels the remote attempt.
+       if(illustrated&&!retrying&&valid()&&!blocked()&&!document.hidden&&onscreen)return connect(true);
+       reconnectOnline=illustrated&&navigator.onLine===false;
+       status(illustrated?'配信元から応答がありません。':'本編に接続できません','failed')
      };
      child.onerror=abort;
      if(!popup)abort();else deadline=setTimeout(abort,wait);
@@ -596,10 +607,18 @@
        // Replacing a file can invalidate the OPFS snapshot underlying a patch.
        // Reopen and verify the committed file before creating frame Blob URLs.
        if((patch||illustrated&&!from)&&!temporary){
-         const committed=await data.storage(pack,'read');
-         await data.verify(committed);
-         if(!valid()||blocked()||token!==serial)return;
-         blob=committed
+         try{
+           const committed=await data.storage(pack,'read');
+           await data.verify(committed);
+           if(!valid()||blocked()||token!==serial)return;
+           blob=committed
+         }catch(error){
+           // A full verified file remains usable when Safari cannot
+           // reopen the save. A patch may depend on a replaced snapshot.
+           if(patch)throw error;
+           if(!valid()||blocked()||token!==serial)return;
+           temporary=blob
+         }
        }
        // A delta may finish before the film on a cold device. Wait for
        // the matching verified media before committing this screen.
@@ -701,6 +720,7 @@
    }
    function refreshFilm(){
      if(disposed||!valid()||blocked()||document.hidden||!onscreen||options.importing?.())return;
+     if(reconnectOnline&&navigator.onLine!==false&&!session&&!pending&&paired())return retry();
      if(session?.ready||held()&&paired())requestCast(serial)
    }
    w.addEventListener('online',refreshFilm);
@@ -711,6 +731,7 @@
    async function resume(){
      suspended=false;
      await ready;
+     if(reconnectOnline&&navigator.onLine!==false&&valid()&&wanted&&onscreen&&!document.hidden&&!blocked()&&!session&&!pending&&paired())return retry();
      if(closed||!valid()||!wanted||session)return;
      if(!onscreen||document.hidden||blocked()){suspended=true;return}
      if(deferred)return hidden();
@@ -731,8 +752,10 @@
    // The offline file and signed installer share the same whole-package
    // verification, account-scoped storage and single-tab launch lock.
    async function importIllustrated(file){
-     if(!illustrated||!(file instanceof Blob)||!valid()||blocked()||pending||session||!onscreen||document.hidden)return;
+     if(!illustrated||!(file instanceof Blob)||!valid()||blocked()||pending||session)return;
+     reconnectOnline=false;
      release();closed=false;wanted=true;auto=true;setup.hidden=false;
+     status('選んだ本編を確認しています…');
      await add(file,null)
    }
    return {stop,controls:update,autostart,retry,importCast,importIllustrated,
