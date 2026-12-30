@@ -165,10 +165,16 @@
    const canPreview=typeof options.useCast==='function'&&!!data.sheets;
    const wantsCast=()=>canPreview&&!currentCast()&&options.waitingForCast?.()!==false;
    const held=()=>wantsCast()&&!!options.waitingForCast;
-   function acceptCast(checked,token,save=false){
+   function acceptCast(checked,token,save=false,keep=false){
      if(!checked||token!==serial||!valid()||!wantsCast())return false;
      if(!completeCast(checked.cast)){
        options.outdatedCast?.();
+       return false
+     }
+     if(!keep&&options.storyUpdate&&!checked.cast.movie66.plates.rescue74){
+       // A previously verified cast remains playable while its owner
+       // obtains the new guest footage. It can never start with other faces.
+       options.storyUpdate(()=>acceptCast(checked,token,false,true));
        return false
      }
      gallery=checked.cast;
@@ -685,7 +691,8 @@
      if(e.persisted&&wanted&&!closed&&onscreen)resume()
    }
    function refreshFilm(){
-     if(!disposed&&session?.ready&&valid()&&!blocked())requestCast(serial)
+     if(disposed||!valid()||blocked()||document.hidden||!onscreen||options.importing?.())return;
+     if(session?.ready||held()&&paired())requestCast(serial)
    }
    w.addEventListener('online',refreshFilm);
    w.addEventListener('pageshow',restored);

@@ -70,6 +70,7 @@ window.TNEnsemble=function ensemble(){
  ];
  let guestArt;
  function guests(root){
+   if(root.TNCut66&&'rescue' in root.TNCut66)return root.TNCut66.rescue;
    if(!root.Image||!root.TNCabArt?.actions)return null;
    if(!guestArt){
      guestArt=new root.Image();
@@ -322,7 +323,8 @@ window.TNEnsemble=function ensemble(){
        const [,,speaker,words]=visits[q.guest];
        const scale=Math.max(1200/(w0-4),h/(h0-4));
        const w1=(w0-4)*scale,h1=(h0-4)*scale;
-       c.drawImage(im,frame*w0+2,q.guest*h0+2,w0-4,h0-4,(1200-w1)/2,(h-h1)/2,w1,h1);
+       if(!screen?.helper?.(c,im,1200,h,q.guest,u))
+         c.drawImage(im,frame*w0+2,q.guest*h0+2,w0-4,h0-4,(1200-w1)/2,(h-h1)/2,w1,h1);
        a.label(c,h,words,speaker);
        c.restore();
        return {score23:'drive',key:'teamRadio',id:'guest'+q.guest,duration:2.7,progress:u,osaka:true,dialogue:null}

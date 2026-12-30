@@ -68,7 +68,7 @@ test('activation retries only while requested and on a real, eligible gesture',(
 test('bridge playback inherits the sound choice even when the paused cabinet is silent',()=>{
  const nodes=[];
  const make=()=>{
-   const node={dataset:{},style:{},classList:{contains:()=>false,toggle(){},add(){}},
+   const node={isConnected:true,dataset:{},style:{},classList:{contains:()=>false,toggle(){},add(){}},
      setAttribute(k,v){this[k]=String(v)},getAttribute(k){return this[k]},
      append(){},prepend(){},focus(){},querySelectorAll:()=>[],replaceChildren(){},
      getContext:()=>null,paused:true,currentTime:0,play(){this.played=true;return Promise.resolve()}};
@@ -76,7 +76,7 @@ test('bridge playback inherits the sound choice even when the paused cabinet is 
  };
  const window={},document={createElement:make,createElementNS:make,addEventListener(){}};
  vm.runInNewContext(readFileSync(join(__dirname,'../web/slot-controls.js'),'utf8'),
-   {window,document,URL:{createObjectURL:()=>''}});
+   {window,document,performance,URL:{createObjectURL:()=>''}});
  const sound=make(),sync=vm.runInNewContext(adapt(`(wantsSound,paused,muted)=>{
    const b=sound;
    const waiting=wantsSound&&(muted||(!paused&&!audio.running()));

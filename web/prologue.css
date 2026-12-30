@@ -119,3 +119,38 @@
 #tnRace .tn-cast-select button{min-height:44px;cursor:pointer;color:#ffedc1;border-radius:10px;border:1px solid #8f7045;background:linear-gradient(#403128,#211a17);padding:6px 12px;font:700 clamp(12px,3.5cqw,15px)/1.3 system-ui,sans-serif}
 #tnRace .tn-cast-select button+button{color:#e0e3eb;background:#181e2a;border-color:#434b61}
 #tnRace .tn-cast-select button:disabled{opacity:.58}
+
+/* The wardrobe lives in the same player and keeps the size switch available. */
+#tnRace .np .np-closet{
+  position:absolute;inset:0 0 var(--tn-cab-note,44px);z-index:12;
+  color:#f9f6ec;background:radial-gradient(ellipse at 18% 5%,#332334,#11111e 70%);
+  overflow:auto;overscroll-behavior:contain;scroll-padding:55px 0 8px;
+  box-sizing:border-box;padding:0 10px 12px;touch-action:pan-y pinch-zoom
+}
+#tnRace .np .np-closet button{min-height:44px;border-radius:10px;font-size:clamp(11px,3.5cqw,14px)}
+#tnRace .np .np-tailor-head{display:flex;align-items:center;gap:10px;position:sticky;top:0;z-index:1;background:#17131ff7;padding:4px 0}
+.np .np-tailor-head b{font-size:clamp(14px,4.7cqw,20px);letter-spacing:.04em}
+.np .np-tailor-head strong{margin-left:auto;letter-spacing:.02em;color:var(--gold);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.np .np-shop{display:flex;gap:7px;align-items:center;margin:6px 0 8px}
+#tnRace .np .np-shop .np-draw{flex:none;background:linear-gradient(150deg,#e13352,#950e34);border-color:#f7547b;padding-inline:10px}
+#tnRace .np .np-shop .np-draw:disabled{background:#251c29;border-color:#533749;color:#e0c2c5;cursor:default}
+.np .np-won{color:var(--gold);font-size:clamp(11px,3.5cqw,14px);flex:1;text-wrap:balance}
+.np .np-members,.np .np-jackets{display:grid;gap:5px;grid-template-columns:repeat(3,minmax(0,1fr))}
+#tnRace .np .np-members button{position:relative;isolation:isolate;overflow:hidden;display:grid;align-items:end;
+  padding:0;background:#110e15;min-height:54px;aspect-ratio:16/9;width:100%;border:2px solid #443746}
+.np .np-members canvas{width:100%;height:100%;inset:0;position:absolute;object-fit:cover;z-index:-1}
+.np .np-members span{display:block;background:linear-gradient(transparent,#08070ce6);text-shadow:0 1px 3px #000;padding:5px 0 3px}
+#tnRace .np .np-members [aria-pressed=true]{border-color:var(--gold);color:var(--gold);box-shadow:0 0 8px #ffbe4d47}
+.np .np-jackets{margin-top:8px;grid-template-columns:repeat(2,minmax(0,1fr))}
+#tnRace .np .np-jackets button{display:flex;align-items:center;justify-content:center;gap:6px;padding:0 3px}
+#tnRace .np .np-jackets button:disabled{order:1;background:#12121b;border-color:#392e3f;color:#ad9dad;cursor:default}
+#tnRace .np .np-jackets button.np-new{border-color:#ffd77b;color:#ffd77b}
+.np .np-fabric:before{content:"";flex:none;width:14px;height:14px;border:1px solid #ffffff70;
+  border-radius:4px;background:repeating-linear-gradient(125deg,#fff2,#fff2 1px,#0001 1px,#0001 3px),var(--swatch,#2c2e39)}
+.np .np-fabric[data-jacket="1"]{--swatch:#2c5989}
+.np .np-fabric[data-jacket="2"]{--swatch:#a52b43}
+.np .np-fabric[data-jacket="3"]{--swatch:#76864b}
+.np .np-fabric[data-jacket="4"]{--swatch:#4a505e}
+.np .np-fabric[data-jacket="5"]{--swatch:#c88748}
+.np .np-fabric[data-jacket="6"]{--swatch:#becbdc}
+.np .np-hint{font:500 12px/1.55 system-ui,sans-serif;margin:8px 0 0;color:#d5cad6}

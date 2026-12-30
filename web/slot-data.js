@@ -171,6 +171,8 @@
  ];
  const strideSize=23372039;
  const castSize=6213891;
+ const storySize=castSize+476854;
+ const storyTag='a24e544a0f911dc7b2dc608f5a20046e4eced5f829aa1c24cd440f39357529b3';
  const castTag='d1e45e7f9b5732e7c68ea4fca87c5a8e04553fe77f40e20b22230c3550d670ee';
  const counterSize=23944073;
  const counterTag='8729b1dc1bb1c6d19b59c7fc8d4bfbd19bf62ee456b669db8b03f20a644cffe1';
@@ -207,6 +209,16 @@
  const galleryTag='c9b897f68c11636291237469c4ab010e8f2b387f01f17bbb704bfccb92e94506';
  async function sheets(blob,counter){
    if(!(blob instanceof Blob))return null;
+   // A single, local-only update. Verify both the complete film and its
+   // unchanged cast before making any part visible to either projector.
+   if(blob.size===storySize){
+     const bytes=await blob.arrayBuffer();
+     if(hex(await crypto.subtle.digest('SHA-256',bytes))!==storyTag)return null;
+     const copy=new Blob([bytes]),base=await dispatch(copy.slice(0,castSize));
+     if(!base)return null;
+     base.cast.movie66.plates.rescue74=copy.slice(castSize,storySize,'image/webp');
+     return {cast:base.cast,copy}
+   }
    if(blob.size===castSize||blob.size===counterSize)return dispatch(blob);
    if(blob.size===strideSize&&counter instanceof Blob&&counter.size===counterSize-strideSize){
      const combined=await dispatch(new Blob([blob,counter]));
@@ -230,11 +242,12 @@
  }
  async function localCast(key,blob){
    if(blob){
+     if(blob.size===storySize)return indexed(key+'/cast74','write',blob);
      if(blob.size===castSize)return indexed(key+'/cast73','write',blob);
      const path=blob.size===counterSize?'/film72':blob.size===strideSize?'/film71':blob.size===leadSize?'/film70':blob.size===actionSize?'/film69':blob.size===filmSize?'/film66':'/sheets45';
      await indexed(key+path,'write',blob);return
    }
-   for(const path of ['/cast73','/film72','/film71','/film70','/film69','/film66','/sheets45']){
+   for(const path of ['/cast74','/cast73','/film72','/film71','/film70','/film69','/film66','/sheets45']){
      const saved=await sheets(await indexed(key+path,'read'));
      if(saved)return saved
    }
@@ -541,10 +554,11 @@
        };
        next=requestAnimationFrame(checkReady)
      }
-     async function boot({blob,values,canRetry,portraits45,expectMotion=false}){
+     async function boot({blob,values,canRetry,portraits45,expectMotion=false,earned}){
        reconnect=canRetry===true;
        if(foil)window.TNReelFoil=foil;
        window.TNWear=wardrobe?.(window);
+       if(earned)window.TNWear?.outfits?.(earned);
        movie=portraits45?.movie66;
        window.TNCut66=cinema?.(window,movie,window.TNWear,()=>send({kind:'night66'}),name=>send({kind:'action67',name}),expectMotion);
        if((expectMotion||movie?.plates?.['stride-d'])&&!window.TNCut66)throw Error('motion');
@@ -900,7 +914,7 @@
            }
          }
        }catch{sessionOnly()}
-       send({kind:'boot',blob,values:[...progress],canRetry,...(portraits45?{portraits45}:{}),...(expectMotion?{expectMotion:true}:{})})
+       send({kind:'boot',blob,values:[...progress],canRetry,...(portraits45?{portraits45}:{}),...(expectMotion?{expectMotion:true,earned:w.TNPrologue?.equipment?.(key)}:{})})
      }
      if(begun&&m.kind==='action67'&&typeof m.name==='string'&&Object.hasOwn(actionFiles,m.name)){
        const clip=await action67(m.name);

@@ -16,10 +16,10 @@ window.TNWardrobe66=function wardrobe66(root){
  }
  function look(id){
    if(!known(id))return null;
-   if(guest)return guest.get(id)?.suit||street.get(id)||null;
+   if(guest)return guest.get(id)?.suit||earned.get(id)||null;
    const saved=readWallet?.()?.wardrobe33?.looks;
    const worn=saved?.[id];
-   const next=worn?.hero===id&&signature(worn)?worn:root.Movie33?.find(id),last=memo.get(id);
+   const next=worn?.hero===id&&signature(worn)?worn:saved?null:root.Movie33?.find(id),last=memo.get(id);
    if(!next||next.hero!==id){memo.delete(id);return null}
    if(last?.raw===next&&items.every(p=>last.suit[p]===next[p]&&
      last.suit.colors[p]===next.colors?.[p]))return last.suit;
@@ -32,10 +32,9 @@ window.TNWardrobe66=function wardrobe66(root){
    memo.set(id,{raw:next,tag,suit});return suit
  }
  function costume(next){
-   const base=root.Closet33.look({},next.hero);
    return {...next,colors:{...next.colors},
-     fabric:!!next.coat||next.colors.coat.toLowerCase()!==base.colors.coat.toLowerCase(),
-     effect:!!next.kagune||next.colors.kagune.toLowerCase()!==base.colors.kagune.toLowerCase()};
+     fabric:!!next.coat,
+     effect:!!next.kagune};
  }
  const visible=v=>!!(v&&(v.hat||v.eyes||v.mask||v.fabric||v.effect));
  // Transparent garment tiles, never the original drawings or face photos.
@@ -431,7 +430,7 @@ window.TNWardrobe66=function wardrobe66(root){
      entry={sheet,frames:[]};layers.set(v,entry)
    }
    let layer=entry.frames[frame];
-   const cap=id==='j'&&v.hat===1;
+   const cap=id==='j'&&v.hat>0;
    if(!layer){
      const pieces=[];
      function cut(poly,hat){
@@ -447,7 +446,7 @@ window.TNWardrobe66=function wardrobe66(root){
      const x=Math.min(...xs),y=Math.min(...ys),w=Math.max(...xs)-x,h=Math.max(...ys)-y;
      const node=document.createElement('canvas');node.width=w;node.height=h;
      const g=node.getContext('2d',{willReadFrequently:true});
-     if(!g?.getImageData||!g.putImageData)return false;
+     if(!g?.getImageData||!g.putImageData)throw Error('cloth sampling unavailable');
      const d=opt.cel.density||1;
      g.drawImage(sheet,((frame%4)*400+x)*d,((frame>>2)*225+y)*d,w*d,h*d,0,0,w,h);
      const light=g.getImageData(0,0,w,h);
@@ -484,7 +483,21 @@ window.TNWardrobe66=function wardrobe66(root){
        let glint=0,panel=1;
        if(!hat){
          const seam=abs(u+.035*max(0,v0)*(opt.facing||0)+.00021*(l-50));
-         if(frequency){
+         if(v.textile){
+           // Work in moving shoulder coordinates, with specularity from
+           // the actual exposure. Keep fine yarn below the pixel Nyquist limit.
+           const bright=limit((l-(white?115:44))/(white?125:90));
+           const grain=limit(span/125)*Math.cos((u+v0*.57)*Math.min(86,span*1.6));
+           const edge=limit(1-abs(seam-.31)*56);
+           switch(v.textile){
+             case 1:glint=(3.4*grain+edge*18)*limit(l/39);panel=.89;break;
+             case 2:glint=bright*bright*34;panel=.82+.30*bright;break;
+             case 3:glint=grain*3;panel=seam>.33?.82:1;break;
+             case 4:glint=(grain+1)*1.8;panel=.95-.13*bright;break;
+             case 5:glint=2*grain;panel=.98-.19*bright;break;
+             case 6:glint=bright*bright*25;panel=.71+.30*bright;break
+           }
+         }else if(frequency){
            const line=abs(seam*frequency-round(seam*frequency));
            glint=limit(1-line*8)*(coat===8?17:10)*limit(l/39);
            if(coat===1&&v0<.13&&seam>.23&&seam<.41)glint+=10;
@@ -523,7 +536,7 @@ window.TNWardrobe66=function wardrobe66(root){
  // foreshortening, temple and reflection. Re-use the native metal frame
  // in Jinkichi's square spectacles instead of drawing one over it.
  function glass(c,v,yaw){
-   const kind=v.eyes,C=v.colors.eyes,sun=kind===3||kind===4;
+   const kind=v.eyes,C=v.colors.eyes,sun=[3,4,5,7,9,11].includes(kind);
    const native=v.hero==='j'&&kind===2;
    c.save();c.lineJoin=c.lineCap='round';
    if(!native){
@@ -542,8 +555,12 @@ window.TNWardrobe66=function wardrobe66(root){
        c.strokeStyle=C+'99';c.lineWidth=.8;c.stroke()
      }
      if(native)c.translate(0,2);
+     if(kind>4&&kind!==8){
+       c.translate(20,0);c.rotate((kind%3-1)*.105);
+       c.scale(kind%2?1.08:.94,.75+(kind%4)*.105);c.translate(-20,0)
+     }
      c.beginPath();
-     if(kind===1)c.ellipse(21,1,16.5,16,0,0,Math.PI*2);
+     if(kind===1||kind===6||kind===9)c.ellipse(21,1,16.5,16,0,0,Math.PI*2);
      else if(kind===4){
        c.moveTo(5,-5);c.bezierCurveTo(7,-12,37,-14,40,-7);
        c.bezierCurveTo(42,1,37,17,24,17);c.quadraticCurveTo(10,16,5,-5)
@@ -587,7 +604,7 @@ window.TNWardrobe66=function wardrobe66(root){
    c.restore()
  }
  function veil(c,v,yaw){
-   const C=v.colors.mask,band=v.mask===2,ninja=v.mask===4;
+   const C=v.colors.mask,band=[2,5,8,11].includes(v.mask),ninja=[4,7,10].includes(v.mask);
    c.save();if(yaw<0)c.scale(-1,1);
    const turn=Math.abs(yaw),l=-40-turn*32,r=39-turn*32,nose=turn*19;
    c.lineCap=c.lineJoin='round';
@@ -664,9 +681,13 @@ window.TNWardrobe66=function wardrobe66(root){
      if(fitting?.tag!==tag||fitting.suit.hero!==id)fitting={tag,suit:costume(draft)};
      v=fitting.suit
    }else v=look(id);
-   if(!visible(v)||opt.occluded||!(b>0)||![cx,cy,b].every(Number.isFinite))return false;
-   const im=draft!=null?(fitting.art??=tilesFor(v)):image(v);
-   if(!im&&!(opt.cel&&v===street.get(id)))return false;
+   // An installed, equipped coat takes precedence. A different slot
+   // (glasses or mask, for example) must not make the earned jacket vanish.
+   const jacket=opt.cel&&!draft&&!v?.fabric?earned.get(id):null;
+   if((!visible(v)&&!jacket)||opt.occluded||!(b>0)||![cx,cy,b].every(Number.isFinite))return false;
+   if(!v)v=jacket;
+   const im=v.textile?null:draft!=null?(fitting.art??=tilesFor(v)):image(v);
+   if(!im&&!(opt.cel&&v.textile))return false;
    const yaw=Math.max(-1,Math.min(1,opt.facing??side[opt.shot]?.[opt.frame]??0)),theta=opt.angle||0;
    const sx=opt.shoulderX??cx-.215*b*yaw,sy=opt.shoulderY??cy+.83*b;
    const unit=opt.shoulderWidth>0?opt.shoulderWidth/2.22:b;
@@ -697,25 +718,28 @@ window.TNWardrobe66=function wardrobe66(root){
      else tile(c,im,'power',0,0,100);
      c.restore()
    }
-   let dyedFilm=false;
-   if(opt.cel&&(v.fabric||id==='j'&&v.hat===1)){
-     try{dyedFilm=textile(c,v,opt)}catch{/* Protected canvases retain the legacy wardrobe layer. */}
-   }
-   if(im&&!dyedFilm&&v.fabric&&!opt.headOnly&&!fitted(c,im,cx,cy,opt)){
-     c.save();
-     // A browser can prohibit pixel sampling. Even then clip the tint
-     // to both sides of the open jacket, including the extended sleeve.
-     if(opt.cel){
-       const {left,top,scale}=opt.cel;
-       c.beginPath();
-       for(const part of garment(id,opt).split('|')){
-         const p=part.split(' ').map(Number);
-         c.moveTo(left+p[0]*scale,top+p[1]*scale);
-         for(let i=2;i<p.length;i+=2)c.lineTo(left+p[i]*scale,top+p[i+1]*scale);
-         c.closePath()
+
+   if(opt.cel&&(jacket||v.fabric||id==='j'&&v.hat>0)){
+     try{
+       textile(c,jacket||v,opt);
+       if(jacket&&id==='j'&&v.hat>0)textile(c,v,opt)
+     }catch{
+       // Even a restricted canvas must not paste the flat avatar over a film.
+       if(jacket||v.fabric){
+         const {left,top,scale}=opt.cel;
+         c.save();c.translate(left,top);c.scale(scale,scale);
+         c.globalCompositeOperation='color';c.globalAlpha=.72;c.fillStyle=(jacket||v).colors.coat;
+         for(const part of garment(id,opt).split('|')){
+           const p=part.split(' ').map(Number);c.beginPath();c.moveTo(p[0],p[1]);
+           for(let i=2;i<p.length;i+=2)c.lineTo(p[i],p[i+1]);
+           c.closePath();c.fill()
+         }
+         c.restore()
        }
-       c.clip()
      }
+   }
+   if(!opt.cel&&im&&v.fabric&&!opt.headOnly&&!fitted(c,im,cx,cy,opt)){
+     c.save();
      if(typeof opt.torsoClip==='function')opt.torsoClip(c);
      c.translate(sx,sy);c.rotate(opt.shoulderAngle||0);c.scale(unit/100,unit/100);
      if(opt.film)filmCoat(c,im,unit,opt.clothDepth??unit*1.6);
@@ -731,8 +755,10 @@ window.TNWardrobe66=function wardrobe66(root){
    if(opt.bodyOnly){c.restore();return true}
    c.translate(cx,cy);c.rotate(theta);c.scale(b/100,b/100);
    if(opt.shot)c.globalAlpha*=.77;
-   if(v.hat&&!(id==='j'&&v.hat===1&&dyedFilm))tile(c,im,'hat',-30*yaw,0,100);
-   if(opt.cel&&[0,1,2,3,4,8].includes(v.eyes)&&[0,1,2,4].includes(v.mask)){
+   if(v.hat&&!(opt.cel&&id==='j')){
+     c.save();c.scale(1-.12*Math.abs(yaw),1);tile(c,im,'hat',-30*yaw,0,100);c.restore()
+   }
+   if(opt.cel){
      if(v.mask)veil(c,v,yaw);
      if(v.eyes)glass(c,v,yaw)
    }else if(v.eyes||v.mask){
@@ -869,33 +895,26 @@ window.TNWardrobe66=function wardrobe66(root){
      im.onerror=()=>{URL.revokeObjectURL(url);fail()};im.src=url
    })
  }
- // A device with only the opening film can colour its own six costumes.
- // This never grants an item or changes an installed player's wallet.
- const street=new Map();
+ // Only the six equipment indices that survived the PT inventory check
+ // cross the player boundary. Never import colours from the old palette.
+ const earned=new Map();
+ const dyes=[null,'#2c5989','#a52b43','#76864b','#4a505e','#c88748','#becbdc'];
+ function outfits(equipped){
+   let changed=false;
+   for(const hero of ids){
+     const n=equipped?.[hero];
+     const textile=Number.isInteger(n)&&n>0&&n<dyes.length?n:0;
+     if((earned.get(hero)?.textile||0)===textile)continue;
+     changed=true;
+     if(!textile){earned.delete(hero);continue}
+     earned.set(hero,{hero,textile,coat:textile,fabric:true,eyes:0,hat:0,mask:0,kagune:0,effect:false,
+       colors:{coat:dyes[textile],hat:'#e7d9bd',eyes:'#000000',mask:'#000000',kagune:'#000000'}})
+   }
+   if(changed){if(root.onReelArtReady)root.onReelArtReady();else root.TNReels?.refresh?.()}
+ }
  function fromSave(key,refresh){
    destroy();guest=new Map();
    if(!key)return api;
-   const shirtKey=key+'/stage-colors-73';
-   const paint=(id,hex)=>{
-     if(!known(id))return;
-     if(typeof hex!=='string'||!/^#[a-f0-9]{6}$/i.test(hex)){street.delete(id);return}
-     street.set(id,{hero:id,coat:3,fabric:true,eyes:0,hat:0,mask:0,kagune:0,effect:false,
-       colors:{coat:hex,hat:'#e7d9bd',eyes:'#000000',mask:'#000000',kagune:'#000000'}})
-   };
-   try{
-     const saved=JSON.parse(localStorage.getItem(shirtKey)||'{}');
-     for(const id of ids)paint(id,saved[id])
-   }catch{}
-   api.stageColor=(id,hex)=>{
-     if(!guest||!known(id)||guest.has(id))return null;
-     if(hex!==undefined){
-       paint(id,hex);
-       try{localStorage.setItem(shirtKey,JSON.stringify(Object.fromEntries(
-         [...street].map(([k,suit])=>[k,suit.colors.coat]))))}catch{}
-       refresh?.()
-     }
-     return street.get(id)?.colors.coat||''
-   };
    // Keep only the last live layer for each of this member's six actors.
    // A matching committed colour and item signature is always required.
    const live=new Map();
@@ -938,7 +957,7 @@ window.TNWardrobe66=function wardrobe66(root){
        if(!blob)return;
        try{
          const art=await decode(blob);
-         next.set(id,{tag:saved.tag,art,suit:{...gear,fabric:!!saved.fabric,effect:!!saved.effect}})
+         next.set(id,{tag:saved.tag,art,suit:{...gear,fabric:!!gear.coat&&!!saved.fabric,effect:!!gear.kagune&&!!saved.effect}})
        }catch{}
      };
      const missing=pending.filter(id=>live.get(id)?.tag!==signature(outfits[id]));
@@ -976,7 +995,7 @@ window.TNWardrobe66=function wardrobe66(root){
    read();return api
  }
  function destroy(){
-   revision++;clearTimeout(warming);detach?.();detach=null;guest=null;street.clear();readWallet=null;cloth=null;fitting=null;
+   revision++;clearTimeout(warming);detach?.();detach=null;guest=null;earned.clear();readWallet=null;cloth=null;fitting=null;
    dyed=new WeakMap();dyedCounter=new WeakMap();dyedClose=new WeakMap();dyedAction=new WeakMap();
    memo.clear();sent.clear();api.reload=()=>{}
  }
@@ -1035,7 +1054,7 @@ window.TNWardrobe66=function wardrobe66(root){
    case 'garage33.js':
      return source.replace("saving=false;host.worn(chosen,dest==='play');",
        "saving=false;root.TNWear.sync(chosen);root.TNWear.portraits($('crew33'));host.worn(chosen,dest==='play');")
-       .replace("$('color33').oninput=", "root.TNWear.portraits($('crew33'));$&")
+       .replace("$('color33').oninput=", "root.TNWear.portraits($('crew33'));$('color33').disabled=true;$('color33').hidden=true;$&")
        .replace('root.Avatar33.draw(c,draft,',
          "root.TNWear.refreshPortraits($('crew33'));\n      if(!root.TNCut66?.portrait?.(c,draft.hero,w,h,t,draft))$&")
        .replace('root.Avatar33.draw(g,worn,',
@@ -1051,6 +1070,6 @@ window.TNWardrobe66=function wardrobe66(root){
    default:return source
    }
  }
- const api={bind,look,badge,tracked,landmark,cache,sync,warm,fromSave,portraits,refreshPortraits,patch,destroy,reload(){}};
+ const api={bind,look,outfits,badge,tracked,landmark,cache,sync,warm,fromSave,portraits,refreshPortraits,patch,destroy,reload(){}};
  return api
 };

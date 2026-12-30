@@ -19,6 +19,10 @@ window.TNCabGames=function cabGames(root,options){
  }
  const assets=['people','hazards','reach','actions'];
  for(const key of assets){
+   if(key==='actions'&&options.projector&&'rescue' in options.projector){
+     if(options.projector.rescue)images.actions=options.projector.rescue;
+     continue
+   }
    if(!art[key])continue;
    const im=images[key]=new root.Image();im.decoding='async';im.onload=()=>{if(node&&!dead)refresh()};
    im.onerror=()=>{if(node&&!dead)refresh()};im.src=art[key]
@@ -122,7 +126,7 @@ window.TNCabGames=function cabGames(root,options){
  }
  function advance(){
    switch(m.phase){
-    case 'story':select(0);break;
+    case 'story':if(options.fixed)end('cancel');else select(0);break;
     case 'approach':enter('judge',m.limit);call('judge');if(m.game===3)speak(command[m.dir+1]);break;
     case 'judge':
      if(m.game===1){
@@ -345,7 +349,8 @@ window.TNCabGames=function cabGames(root,options){
  function story(c,which,u){
    if(!ready('actions'))return false;
    const [who,say]=chapters[which],frame=u<.235?0:u<.414?1:u<.6?2:3;
-   const src=cell('actions',which*4+frame);c.drawImage(...src,0,0,W,H);
+   const src=cell('actions',which*4+frame);
+   if(!options.projector?.helper?.(c,images.actions,W,H,which,u))c.drawImage(...src,0,0,W,H);
    shade(c,440,280,'#0d102100','#040414f9');
    rect(c,44,479,244,70,7,'#130e18dc','#e3b674');line(c,who,166,512,49,'#ffe5a9',223);
    line(c,say,54,609,52,'#fff8e9',1172,{align:'left',serif:true});
@@ -403,14 +408,17 @@ window.TNCabGames=function cabGames(root,options){
      btn(tools,'中断して戻る',leave);btn(tools,'再開',resume,'gold');return
    }
    if(g===4){
-     btn(tools,'一覧に戻る',back);return
+     if(options.fixed){
+       btn(tools,'閉じる',leave);btn(tools,'もう一度',()=>select(4),'gold')
+     }else btn(tools,'一覧に戻る',back);
+     return
    }
    if(p==='intro'){
      if(!g){
        info.append(make('b','','乗務チャレンジ'));
        const list=make('div','cab74-choices');info.append(list);
        for(let i=1;i<4;i++)btn(list,'0'+i+'　'+titles[i],()=>select(i)).append(make('small','',['','見極め','反射神経','道案内'][i]+'  ›'));
-       btn(tools,'閉じる',leave);btn(tools,'物語を見る',()=>select(4),'gold');return
+       btn(tools,'閉じる',leave);if(images.actions)btn(tools,'物語を見る',()=>select(4),'gold');return
      }
      info.append(make('div','cab74-cap','挑戦 0'+g+'　／　遊び方'),make('b','',titles[g]));
      for(const row of rules[g])info.append(make('p','',row));
@@ -452,7 +460,12 @@ window.TNCabGames=function cabGames(root,options){
  function loop(now){
    raf=0;if(dead||paused||!run)return;
    try{
-     if(last)step(Math.min(.25,Math.max(0,(now-last)/1000)));last=now;
+     if(m.phase==='story'&&!ready('actions')){
+       // The first exposure must get its entire time even on a cold cache.
+       if(!images.actions||images.actions.complete||m.loadingSince&&now-m.loadingSince>12000)return end('cancel',true);
+       m.loadingSince??=now;
+     }else if(last)step(Math.min(.25,Math.max(0,(now-last)/1000)));
+     last=now;
      if(dead||!run)return;
      try{paintFrame()}
      catch{
@@ -498,7 +511,7 @@ window.TNCabGames=function cabGames(root,options){
  function open(id=0){
    if(dead||run||!host||![0,1,2,3,4].includes(id))return false;
    backFocus=doc.activeElement;options.fixed=!!id;select(id);
-   node=make('section','cab74');node.setAttribute('role','dialog');node.setAttribute('aria-modal','true');node.setAttribute('aria-label','乗務チャレンジ');node.tabIndex=-1;
+   node=make('section','cab74');node.setAttribute('role','dialog');node.setAttribute('aria-modal','true');node.setAttribute('aria-label',id===4?'救援シーン':'乗務チャレンジ');node.tabIndex=-1;
    const css=make('style','',style);view=make('div','cab74-v');canvas=make('canvas');const size=(root.innerWidth||400)<=550?864:1280;
    canvas.width=size;canvas.height=size*9/16;ctx=canvas.getContext('2d');ctx?.scale(size/W,size/W);
    if(!ctx){node=null;end('cancel',true);return false}
@@ -514,7 +527,7 @@ window.TNCabGames=function cabGames(root,options){
    if(raf)root.cancelAnimationFrame(raf);raf=0;
    releaseScene();
    if(canvas)canvas.width=canvas.height=1;
-   for(const im of Object.values(images))im.onload=im.onerror=null;
+   for(const im of Object.values(images))if(im!==options.projector?.rescue)im.onload=im.onerror=null;
    if(node){
      doc.removeEventListener('visibilitychange',visibility);root.removeEventListener('keydown',onKey,true);
      root.removeEventListener('blur',blur);root.removeEventListener('focus',focus);

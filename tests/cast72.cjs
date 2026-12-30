@@ -20,7 +20,7 @@ function film(){
 }
 // Exercise the real picker, cache and player handoff. No network, accounts,
 // private art or data are needed: the media verifier returns inert fixtures.
-function mount({cached=null,game=null,imported=null,quota=false}={}){
+function mount({missing=false,production=false,cached=null,game=null,imported=null,quota=false}={}){
   const nodes=[],events=[],starts=[],saved=[],episodes=[];
   function element(){
     const parts=new Map(),classes=new Set();
@@ -42,7 +42,7 @@ function mount({cached=null,game=null,imported=null,quota=false}={}){
       setItem:key=>{if(key!=='demo/installed')events.push('wrote '+key)},removeItem:noop},
     MutationObserver:class{observe(){} disconnect(){}},
     setTimeout:noop,setInterval:noop,clearTimeout:noop,clearInterval:noop,
-    TNCinema66:noop,
+    TNCinema66:noop,TNControls:noop,TNWardrobe66:noop,TNReelArt:noop,TNFilm:missing?null:{mount:noop},
     TNSlotData:{
       localCast:async(key,copy)=>{
         if(!copy)return cached;
@@ -65,7 +65,7 @@ function mount({cached=null,game=null,imported=null,quota=false}={}){
   env.window=env;
   const context=vm.createContext(env);
   for(const file of ['slot.js','race.js'])vm.runInContext(source(file),context);
-  const open=()=>env.TNFreeDrive.mount(host,{slot:{key:'demo',current:()=>true}});
+  const open=()=>env.TNFreeDrive.mount(host,{requireCast:missing||production,slot:{key:'demo',current:()=>true}});
   const first=open();
   const picker=()=>nodes.filter(n=>n.className==='tn-cast-select').at(-1);
   function upload(){
@@ -73,7 +73,7 @@ function mount({cached=null,game=null,imported=null,quota=false}={}){
     input.files=[new Blob(['verified by the stub'])];return input.onchange()
   }
   return {first,open,events,starts,saved,episodes,picker,upload,
-    public:()=>picker().querySelector('button:last-child').onclick()}
+    retry:()=>picker().querySelector('button:last-child').onclick()}
 }
 
 test('an old public preference never skips the account lookup or paints a temporary face',async()=>{
@@ -99,26 +99,28 @@ test('missing counter, stride or identity never enters the opening or the saved 
     assert.match(h.picker().querySelector('span').textContent,/最新版/);
     await h.upload();
     assert.deepEqual(h.saved,[],key);assert.deepEqual(h.events,[],key);
-    h.public();await settle();
-    assert.deepEqual(h.events,['public']);
-    assert.deepEqual(h.starts,[{cast:null,expect:false}]);
+    assert.doesNotMatch(h.picker().innerHTML,/公開版|別の顔|専用版/);
+    h.retry();await settle();
+    assert.deepEqual(h.events,[]);
+    assert.deepEqual(h.starts,[]);
+    assert.equal(h.episodes.at(-1).inert,true);
     h.first.destroy()
   }
 });
 
-test('the public choice lasts one mount and cancels an in-flight private import',async()=>{
+test('a retry cannot bypass the cast requirement or race with file verification',async()=>{
   let finish;
   const h=mount({imported:new Promise(resolve=>{finish=resolve})});
   await settle();
   const pending=h.upload();
-  h.public();finish(film());await pending;
-  assert.deepEqual(h.events,['public']);
-  assert.deepEqual(h.saved,[]);
+  h.retry();const verified=film();finish(verified);await pending;
+  assert.deepEqual(h.events,[verified.cast]);
+  assert.deepEqual(h.saved,[verified.copy]);
   assert.equal(h.picker().hidden,true);
   const second=h.open();await settle();
   assert.equal(h.picker().hidden,false);
   assert.equal(h.episodes.at(-1).inert,true);
-  assert.deepEqual(h.events,['public']);
+  assert.deepEqual(h.events,[verified.cast]);
   second.destroy()
 });
 
@@ -135,21 +137,32 @@ test('a complete import is shared by both screens, even if the tab cannot save i
   }
 });
 
-test('colour edits on a film-only device persist per account and never write to the game wallet',async()=>{
-  const memory=new Map(),window={addEventListener:noop,removeEventListener:noop};
-  const localStorage={getItem:key=>memory.get(key),setItem:(key,value)=>memory.set(key,value)};
+test('legacy free colours cannot load or override PT-issued garments',async()=>{
+  const reads=[],window={addEventListener:noop,removeEventListener:noop};
+  const localStorage={getItem:key=>{reads.push(key);return '{"k":"#ff0000"}'}};
   vm.runInNewContext(source('wardrobe66.js'),{window,localStorage,setTimeout,clearTimeout});
   const wear=window.TNWardrobe66({});
   wear.fromSave('first',noop);
-  for(const [i,id] of [...'dskajp'].entries())wear.stageColor(id,'#ebab1'+i);
-  assert.deepEqual([...memory.keys()],['first/stage-colors-73']);
-  wear.fromSave('other',noop);
+  assert.equal(wear.stageColor,undefined);
+  assert.equal(wear.look('k'),null);
+  assert(!reads.some(s=>s.includes('stage-colors')));
+  const worn=Object.fromEntries([...'dskajp'].map((id,i)=>[id,i+1]));
+  wear.outfits(worn);
+  for(const id of 'dskajp')assert.equal(wear.look(id).textile,worn[id]);
+  wear.outfits({...worn,k:'#ffa999',a:10,p:0});
+  assert.equal(wear.look('k'),null);assert.equal(wear.look('p'),null);assert.equal(wear.look('a'),null);
+  assert.equal(wear.look('s').textile,2);
+  wear.fromSave('other',noop);await settle();
   for(const id of 'dskajp')assert.equal(wear.look(id),null);
-  wear.fromSave('first',noop);await settle();
-  for(const [i,id] of [...'dskajp'].entries())assert.equal(wear.look(id).colors.coat,'#ebab1'+i);
-  wear.stageColor('k','');
-  assert.equal(wear.look('k'),null);assert.equal(wear.look('p').colors.coat,'#ebab15');
   wear.destroy()
+});
+
+test('production stays closed if a player script is missing', async()=>{
+  const h=mount({missing:true,cached:film()});await settle();
+  assert.deepEqual(h.events,[]);assert.deepEqual(h.episodes,[]);
+  assert.equal(h.picker().hidden,false);
+  assert.equal(h.picker().querySelector('button:first-child').hidden,true);
+  h.first.destroy()
 });
 
 test('a transient decoder failure retries the same verified sheet and cannot substitute public art',async()=>{
@@ -176,4 +189,42 @@ test('a transient decoder failure retries the same verified sheet and cannot sub
   assert.equal(player.registeredCast,true);assert.equal(calls.size,19);
   for(const [key,count] of calls)assert.equal(count,key==='counter-a'?2:1);
   player.destroy()
+});
+
+test('an existing six-person film can add the new scenes without changing the actor or resetting a spin',async()=>{
+  const old=film(),next=film();
+  next.cast.movie66.plates.rescue74={};
+  const h=mount({production:true,cached:old,game:new Blob(['game']),imported:next});
+  await settle();
+  assert.equal(h.picker().hidden,false);
+  assert.equal(h.episodes[0].inert,true);
+  assert.equal(h.starts.length,0);
+  await h.upload();await settle();
+  assert.deepEqual(h.starts,[{cast:next.cast,expect:true}]);
+  assert.deepEqual(h.events,[next.cast]);
+  assert.deepEqual(h.saved,[next.copy]);
+  h.first.destroy();
+  const later=mount({production:true,cached:old,game:new Blob(['game'])});
+  await settle();later.retry();await settle();
+  assert.deepEqual(later.starts,[{cast:old.cast,expect:true}]);
+  assert.deepEqual(later.saved,[]);
+  later.first.destroy()
+});
+
+test('the local story is restored before showing any picker or alternate artwork',async()=>{
+  const next=film();next.cast.movie66.plates.rescue74={};
+  const h=mount({production:true,cached:next});
+  await settle();
+  assert.equal(h.picker().hidden,true);
+  assert.equal(h.episodes[0].inert,false);
+  assert.deepEqual(h.events,[next.cast]);
+  h.first.destroy();
+  assert.doesNotMatch(source('index.html'),/cab-actions\.js|\.dat[?"]/);
+  assert.doesNotMatch(source('slot-controls.js'),/公開版|専用版|衣装の色/)
+});
+
+test('a damaged story archive is rejected before any face or helper can be decoded',async()=>{
+  const window={};
+  vm.runInNewContext(source('slot-data.js'),{window,Blob,crypto:require('node:crypto').webcrypto});
+  assert.equal(await window.TNSlotData.sheets(new Blob([new Uint8Array(6690745)])),null)
 });

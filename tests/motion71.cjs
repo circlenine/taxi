@@ -56,7 +56,7 @@ function projector(t,expectMotion=false,time=performance){
     assert(!o.headOnly&&pose.width>0&&o.shoulderWidth>0&&o.clothDepth>0,msg);
     return pose;
   }
-  return {player,link,exposure,blob,c,draws,poses};
+  return {player,link,exposure,blob,c,draws,poses,root};
 }
 
 test('motion 71 rejects missing and malformed sheets without ever drawing edition 70',t=>{
@@ -123,14 +123,15 @@ test('an expected film stays private past its deadline and can still recover',t=
   assert.deepEqual(draws.map(d=>d.key),drivers.map(id=>'stride-'+id));
 });
 
-test('an unlinked viewer can explicitly choose the public cast',t=>{
+test('a stale public-cast command cannot end pairing or change the waiting faces',t=>{
   const {player,blob}=projector(t,true);
   player.preparing(true);
   assert(player.pendingMotion);
-  assert(player.allowPublic());
-  assert.equal(player.pendingMotion,false);
+  assert.equal(player.allowPublic(),false);
+  assert.equal(player.pendingMotion,true);
   for(const id of drivers)player.receive('lead-'+id,blob('lead-'+id));
-  assert.equal(player.castEdition,'public');
+  assert.equal(player.castEdition,'');
+  assert.equal(player.faceKey,'waiting');
 });
 
 test('the sandbox only reveals the redrawn opening when the six actual sheets are ready',()=>{
@@ -207,8 +208,8 @@ test('both the cast-only refresh and regular install request film revision 73',(
   assert.match(slot,/post\('film66',\{edition,revision:73\}\)/);
 });
 
-test('registered private portraits, reels and all action routes use the same six leads',t=>{
-  const {player,link,blob,c,draws,poses}=projector(t,true);
+function registeredProjector(t){
+  const setup=projector(t,true),{player,link,blob,c}=setup;
   const plates={'counter-a':blob('counter-a')},register72={},sizes={'counter-a':[1600,900]};
   Object.assign(c,{translate(){},createLinearGradient:()=>({addColorStop(){}})});
   for(const id of drivers){
@@ -221,6 +222,11 @@ test('registered private portraits, reels and all action routes use the same six
   link(drivers,sizes);
   player.attach({plates,register72});
   assert.equal(player.registeredCast,true);
+  return {...setup,plates,register72,sizes}
+}
+
+test('registered private portraits, reels and all action routes use the same six leads',t=>{
+  const {player,blob,c,draws,poses,plates,register72,sizes}=registeredProjector(t);
   assert(player.group(c,960,540,.2));
   assert.deepEqual(draws.splice(0).map(item=>item.key),drivers.map(id=>'identity72-'+id));
   for(const [idx,id] of drivers.entries()){
@@ -260,6 +266,63 @@ test('registered private portraits, reels and all action routes use the same six
     sizes[key]=size;player.attach({register72,plates});
     assert.equal(player.registeredCast,true)
   }
+});
+
+for(const video of [false,true])test('registered speakers stay dressed with loaded '+(video?'movies':'action strips'),t=>{
+  const {player,blob,c,draws,poses,root}=registeredProjector(t);
+  if(video){
+    const create=root.document.createElement;
+    root.document.createElement=()=>Object.assign(create(),{
+      key:'movie',error:null,currentTime:0,readyState:4,videoWidth:960,videoHeight:540
+    })
+  }
+  for(const name of 'breach grab double door key flare cab radio guard lunge claw dive clash riposte encounter bridge'.split(' ')){
+    player.receive(name,blob(name))
+  }
+  // Prove the legacy inserts are actually decodable for an unbilled prop.
+  assert(player.play(c,960,540,{caseIndex:0,turn:4,part:0,age:1.1}));
+  assert.equal(draws.pop().key,video?'movie':'key');
+  const seen=new Set();
+  const check=(id,run)=>{
+    draws.length=poses.length=0;
+    assert(run());
+    assert.deepEqual(poses.map(p=>p.id),[id]);
+    assert.equal(draws.length,1);
+    const key=draws[0].key;
+    assert(['identity72-'+id,'stride-'+id,'attack72-'+id,...(id==='a'?['counter-a']:[])].includes(key),key);
+    seen.add(key)
+  };
+  const box={};vm.runInNewContext(source('ensemble.js'),{window:box});
+  let total=0;
+  for(const [caseIndex,[,rows]] of box.TNEnsemble().cases.entries())for(const [turn,[,cast]] of rows.entries()){
+    for(const [part,actor] of [...cast].entries()){
+      total++;
+      for(const route of [0,1])for(const age of [.12,1.1,2.73,2.94]){
+        const q={caseIndex,turn,part,actor,route,age,length:2.75,t:age};
+        check(actor,()=>player.play(c,960,540,q));
+        check(actor,()=>player.play(c,960,540,{...q,hot:true,hold:1.12}))
+      }
+    }
+  }
+  assert.equal(total,72);
+  for(let chapter=0;chapter<36;chapter++){
+    const actor='pksajd'[chapter%6];
+    for(const route of [0,1])for(const age of [1.1,3.4]){
+      check(actor,()=>player.play(c,960,540,{preview:true,chapter,caseIndex:Math.floor(chapter/12),actor,route,age}))
+    }
+  }
+  for(const actor of drivers){
+    for(const age of [.9,2.9,4.5])check(actor,()=>player.play(c,960,540,{solo:true,actor,age}));
+    for(const contact of [true,false])for(const b of [{id:actor,intro:true},{id:actor,key24:true},{id:'w',opponent:actor}]){
+      check(actor,()=>player.duel(c,960,540,{...b,t:1,duration:2},contact))
+    }
+    assert(seen.has('stride-'+actor));
+    assert(seen.has(actor==='a'?'counter-a':'attack72-'+actor))
+  }
+  draws.length=poses.length=0;
+  assert(player.battle(c,960,540,1));
+  assert.deepEqual(draws.map(d=>d.key),drivers.map(id=>'identity72-'+id));
+  assert.deepEqual(poses.map(p=>p.id),drivers)
 });
 
 test('one cast from standby through the last stop, a costume preview, and both battle angles',t=>{

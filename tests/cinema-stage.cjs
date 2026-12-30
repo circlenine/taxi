@@ -6,7 +6,7 @@ const read=name=>fs.readFileSync(path.join(__dirname,'../web',name),'utf8');
 const source=read('slot-controls.js'),css=read('cabinet52.css');
 
 function stage({video=false,installed=false,ready=true}={}){
-  const queue=new Map(),nodes=[],listeners=new Map(),shots=[],paused=[],observers=new Set();
+  const queue=new Map(),nodes=[],listeners=new Map(),shots=[],clears=[],paused=[],observers=new Set();
   let next=0,locked=false,focus,timeout=null;
   function create(tag){
     const classes=new Set();
@@ -19,7 +19,7 @@ function stage({video=false,installed=false,ready=true}={}){
       prepend(...items){this.children.unshift(...items)},replaceChildren(){this.children=[]},
       after(n){this.sibling=n},showPopover(){this.opened=true},remove(){this.isConnected=false},
       querySelector(){return locked?{}:null},querySelectorAll(){return []},click(){this.onclick()},
-      focus(){focus=this},getContext(){return {}},currentTime:0,paused:true,ended:false,
+      focus(){focus=this},getContext(){return {clearRect(...rect){clears.push(rect)}}},currentTime:0,paused:true,ended:false,
       play(){this.paused=this.ended=false;this.onplay?.();return Promise.resolve()},
       pause(){this.paused=true;this.onpause?.()},load(){}
     };
@@ -29,19 +29,20 @@ function stage({video=false,installed=false,ready=true}={}){
     addEventListener(k,v){listeners.set(k,v)},removeEventListener(k){listeners.delete(k)},querySelector:()=>null};
   const host=create('div'),root=create('div'),window={};
   host.id='tnRace';host.append(root);document.body.classList.add('mini');
-  const context=vm.createContext({window,document,URL:{createObjectURL:()=>'blob:test',revokeObjectURL(){}},
+  const context=vm.createContext({window,document,performance,URL:{createObjectURL:()=>'blob:test',revokeObjectURL(){}},
     setTimeout(fn){timeout=fn;return 1},clearTimeout(){timeout=null},
     requestAnimationFrame(fn){queue.set(++next,fn);return next},cancelAnimationFrame(id){queue.delete(id)},
     MutationObserver:class{constructor(fn){this.fn=fn}observe(){observers.add(this.fn)}disconnect(){observers.delete(this.fn)}}});
   vm.runInContext(source,context);
   const factory=installed?vm.runInContext('('+window.TNControls.toString()+')',context):window.TNControls;
-  const TNCut66={crew69:video&&{},firstUnit:()=>video,fullMotion:()=>!video&&ready,
+  const TNCut66={crew69:video&&{},firstUnit:()=>ready,fullMotion:()=>ready,
+    get registeredCast(){return ready},get pendingMotion(){return !ready},
     reviewLead(ctx,w,h,id,t,pass){shots.push([id,pass,t,w,h]);return true},
     radio(){assert.fail('review cannot reduce an actor to a side window')}};
   const controls=factory({root,installed,play:create('button'),sound:create('button'),items:()=>[],
     menuChange:b=>paused.push(b),projection:{TNCut66}});
   const node=cls=>nodes.find(n=>n.className==='tnc-'+cls);
-  return {host,controls,node,nodes,shots,paused,listeners,queue,focus:()=>focus,
+  return {host,controls,node,nodes,shots,clears,paused,listeners,queue,focus:()=>focus,
     load(){ready=true;timeout?.()},
     lock(){locked=true;for(const observe of [...observers])observe()},
     tick(t){const callbacks=[...queue.values()];queue.clear();for(const fn of callbacks)fn(t)}}
@@ -86,26 +87,34 @@ test('an early tap starts on decode, and a dismissed request never reopens the s
     assert.equal(s.controls.sheet.hidden,cancel)
   }
 });
-test('an MP4 decoder failure switches to the local wardrobe render without advancing the game',()=>{
+test('a cached crew MP4 never starts a decoder or advances the game during registered review',()=>{
   const s=stage({video:true});
-  s.node('six').click();s.node('screen').onerror();
+  s.node('six').click();
+  assert(s.node('lead').isConnected);
+  assert(!s.nodes.some(n=>n.tag==='video'));
   assert.deepEqual(s.paused,[true]);assert.equal(s.queue.size,1);
   s.tick(0);s.tick(2600);assert.equal(s.shots.at(-1)[0],'s');
+  assert.equal(s.clears.length,s.shots.length);
+  assert.deepEqual(s.clears.at(-1),[0,0,960,540]);
   s.controls.dismiss();assert.deepEqual(s.paused,[true,false]);assert.equal(s.queue.size,0)
 });
-test('the verified player uses its own projector on both MP4 passes, with no second expansion switch',()=>{
+test('the installed player shows both registered passes on its own clock with no second expansion switch',()=>{
   const s=stage({video:true,installed:true});
   assert(!s.nodes.some(n=>n.className==='tn-cinema-toggle'));
   s.node('six').click();
-  const v=s.node('screen');
+  const canvas=s.node('lead');
   for(const pass of [0,1]){
+    s.tick(pass*12000);
     for(let i=0;i<6;i++){
-      v.currentTime=i*2+.5;v.ontimeupdate();s.tick(i*2000);
+      s.tick(pass*12000+i*2000+500);
       assert.deepEqual(s.shots.at(-1),['dskajp'[i],pass,.5,960,540]);
-      assert.equal(s.node('lead').style.visibility,'visible');
+      assert(canvas.isConnected);assert.notEqual(canvas.style.visibility,'hidden');
+      assert.deepEqual(s.paused,[true]);
     }
-    v.ended=v.paused=true;v.currentTime=12;v.onended()
+    s.tick((pass+1)*12000)
   }
+  assert(!s.nodes.some(n=>n.tag==='video'));
+  assert.equal(s.clears.length,s.shots.length);
   assert.equal(s.queue.size,0);assert.deepEqual(s.paused,[true,false])
 });
 test('the parent keeps its frame in place and closes the expanded view on movement, hide, or Escape',()=>{

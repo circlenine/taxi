@@ -221,13 +221,13 @@
     signal?.addEventListener('abort',disconnect,{once:true});
     const current=()=>host===node && node.isConnected && active() &&
       ME.accountSignal===signal && owner===accountKey_('tn.slot');
-    const settings={key:owner,current,events:false,slot:null};
+    const settings={key:owner,current,events:false,slot:null,requireCast:true};
     try{
       if(window.TNCarSlot){
         window.TNCarSlot.offered(owner);
         settings.slot={key:owner,current};
       }
-    }catch(_){/* Local play remains available when device storage is denied. */}
+    }catch(_){/* Keep the cast gate even if storage is unavailable. */}
     try{
       drive=window.TNFreeDrive.mount(node,settings);
     }catch(_){

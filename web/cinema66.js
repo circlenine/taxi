@@ -156,6 +156,7 @@ function render(c,raw){`)
  function destroy(){alive=false;clearTimeout(hold);clear();clearAction();release(road);road=null}
  const pendingPixels=new WeakSet(),retrySheets=new Map(),attempts=new Map();
  function sheetSize(key){
+   if(key==='rescue74')return [1672,941];
    if(key.startsWith('identity72-'))return [1280,360];
    if(key.startsWith('attack72-'))return [1600,450];
    if(key.startsWith('stride-')||key==='counter-a')return [1600,900];
@@ -230,6 +231,7 @@ function render(c,raw){`)
    // Never mix an arriving local performance with an in-flight public
    // negative. Only the owner's verified archive contains these frames.
    if(motion&&pack.plates['counter-a'])plate('counter-a');
+   if(pack.plates?.rescue74)plate('rescue74');
    if(pack.crew69){
      release(crew);crew=null;
      buffers.crew69=pack.crew69;
@@ -307,16 +309,14 @@ function render(c,raw){`)
  // The public radio reel contains only original fictional performances.
  // Individual dashboard takes stay attached to the account's local player.
  const team='dskajp',names=['ダイスケ','シュン','カイト','アナル','ジンキチ','ポンコツ'];
+ const isLead=id=>typeof id==='string'&&id.length===1&&team.includes(id);
  let dispatch=null,crew=null;
  function pendingMotion(){return !!(linkedMotion||expectLocal)&&!fullMotion()}
  function motionFailed(){return pendingMotion()&&(brokenMotion||performance.now()>=deadline)}
  function waitingForFaces(){return linkedMotion||expectLocal?pendingMotion():waiting}
- function allowPublic(){
-   if(!alive||linkedMotion)return false;
-   expectLocal=false;waiting=false;opening=true;retryTime=0;
-   prime();root.TNReels?.refresh?.();ready?.();
-   return true
- }
+ // Older cabinets can still send this command during pairing. It cannot
+ // cancel the pending cast or release the previous reel faces.
+ function allowPublic(){return false}
  function available(){return !linkedMotion&&!waitingForFaces()&&dispatch?.naturalWidth===768&&dispatch.naturalHeight===2304}
  function channel(c,id,w,h,t,badge=false){
    const ix=team.indexOf(id);
@@ -451,7 +451,7 @@ function render(c,raw){`)
  }
  function prime(){
    const now=performance.now();
-   if(!alive||now<retryTime)return;
+   if(!alive||pack?.register72||now<retryTime)return;
    retryTime=now+30000;
    if(!pack&&(expectLocal||waiting)){
      retryTime=now+300;
@@ -533,11 +533,14 @@ function render(c,raw){`)
    if(!alive||u<0||u>=15)return false;
    if(pendingMotion())return night(c,w,h,u);
    prime();clearTimeout(hold);hold=setTimeout(stop,380);
-   // Establish the bridge, then cut to six full-body replies on the
-   // existing 15-second clock. No outfit-free doubles in the replies.
+   // Keep the three-second introduction and six two-second replies on
+   // the same clock. The old bridge movie contains its own performers.
    if(pack?.register72&&fullMotion()){
-     if(u<3&&action(c,w,h,fight[0],u,sound))return true;
-     if(u<3)return group(c,w,h,u);
+     if(u<3){
+       scene='cast';stopAction();pause(actors);pause(road);
+       (sound||root.TNImpact67)?.('claw',u);
+       return group(c,w,h,u)
+     }
      const age=u-3,id=team[Math.floor(age/2)];
      return stride(c,w,h,id,age%2,sound,false,true,true)
    }
@@ -548,14 +551,20 @@ function render(c,raw){`)
  // Individual exhibitions and glass confrontations use the same
  // camera negatives. Keep the old voices, payoff, impact and stop HUD.
  function duel(c,w,h,b,contact){
-   if(!alive||!b||b.key24)return false;
+   if(!alive||!b)return false;
+   const hero=isLead(b.id)?b.id:b.opponent;
+   const registered=pack?.register72&&isLead(hero);
+   if(b.key24&&!registered)return false;
    if(waitingForFaces())return night(c,w,h,b.t||0);
    prime();clearTimeout(hold);hold=setTimeout(stop,380);
-   const hero='dskajp'.includes(b.id)?b.id:b.opponent;
+   const age=Math.max(0,b.t||0);
+   if(registered){
+     const u=Math.min(1.999,age*2/Math.max(.25,b.duration||2));
+     return stride(c,w,h,hero,u,null,contact,!b.intro)
+   }
    const reply=({d:'parry',s:'umbrella',k:'strike',a:'guard',j:'dive',p:'grab'})[hero];
    const attack=({f:'lunge',w:'claw',i:'breach'})[b.id]||reply||'parry';
    const finish=({d:'clash',s:'strike',k:'riposte',a:'parry',j:'guard',p:'grab'})[hero]||'clash';
-   const age=Math.max(0,b.t||0);
    if(b.intro){
      strip(attack);strip(finish);
      return action(c,w,h,'claw',.49+age)
@@ -991,6 +1000,7 @@ function render(c,raw){`)
  function fullMotion(){
    if(!pack?.plates?.['stride-d']||brokenMotion)return false;
    if(pack.register72&&!counterReady())return false;
+   if(pack.plates.rescue74&&!loaded('rescue74',plate('rescue74')))return false;
    return [...team].every(id=>loaded('stride-'+id,plate('stride-'+id))&&
      (!pack.register72||loaded('identity72-'+id,plate('identity72-'+id))&&
       loaded('attack72-'+id,plate('attack72-'+id))))
@@ -1004,6 +1014,54 @@ function render(c,raw){`)
      c.moveTo(left,v);c.lineTo(left-.43*s,v+7*s)
    }
    c.stroke();c.restore()
+ }
+ // The same lens, stage lighting and shot boundaries are used when a
+ // dispatch is played inside the story, during an encore or in the menu.
+ // Only light, rain and airborne debris move between real exposures.
+ function lens(c){
+   if(!c.createRadialGradient)return;
+   const falloff=c.createRadialGradient(198,93,54,200,103,226);
+   falloff.addColorStop(0,'#050b1600');
+   falloff.addColorStop(.66,'#050b1612');
+   falloff.addColorStop(1,'#06081454');
+   c.fillStyle=falloff;c.fillRect(0,0,400,225)
+ }
+ function helper(c,im,w,h,row,u){
+   if(!alive||!im?.naturalWidth||!im.naturalHeight||!(w>0&&h>0)||row<0||row>3)return false;
+   const col=u<.235?0:u<.414?1:u<.6?2:3;
+   const sw=im.naturalWidth/4,sh=im.naturalHeight/4;
+   const scale=Math.max(w/(sw-6),h/(sh-6)),dx=(w-(sw-6)*scale)/2,dy=(h-(sh-6)*scale)/2;
+   c.save();
+   try{
+     c.beginPath();c.rect(0,0,w,h);c.clip();
+     c.drawImage(im,col*sw+3,row*sh+3,sw-6,sh-6,dx,dy,w-2*dx,h-2*dy);
+     c.scale(w/400,h/225);
+     lens(c);
+     if(root.matchMedia?.('(prefers-reduced-motion: reduce)').matches)return true;
+     const t=u*2.7;
+     rain(c,t);
+     c.globalCompositeOperation='screen';
+     // A practical headlamp passes the alley, then the searchlight opens.
+     if(c.createRadialGradient&&(row===0||row===2&&col===3)){
+       const x=row===0?445-192*t:382,y=row===0?151:123;
+       const lamp=c.createRadialGradient(x,y,4,x,y,row===0?111:177);
+       lamp.addColorStop(0,row===0?'#edc19528':'#ffce7954');
+       lamp.addColorStop(1,'#ffaf4c00');
+       c.globalAlpha=row===0?1:.36+.58*Math.exp(-6*(t-1.62));
+       c.fillStyle=lamp;c.fillRect(0,0,400,225)
+     }
+     if(row===3&&col>0){
+       // Rain shaken loose by the moving shutter. Use elapsed time, not
+       // the frame counter, so a pause never changes a drop's trajectory.
+       for(const [x,y,s] of drops){
+         const a=(t+.006*y)%1;
+         if(x>128&&x<276)continue;
+         c.globalAlpha=(1-a)*.44;c.fillStyle='#ffe0b9';
+         c.fillRect(x+a*(s-1.4)*22,4+182*a*a,.6*s,s*(1+2*a))
+       }
+     }
+   }finally{c.restore()}
+   return true
  }
  // Glass follows the actual point of contact on the wide camera. Each
  // fragment starts at the impact, then spins and falls under gravity.
@@ -1119,7 +1177,7 @@ function render(c,raw){`)
      frame71(c,id,n,u,sx,sy,sw,sh,left,top,z*scale,undefined,counter&&!intro,take);
      if(!root.matchMedia?.('(prefers-reduced-motion: reduce)').matches&&c.scale&&c.rect){
        c.translate(left,top);c.scale(z,z);
-       c.beginPath();c.rect(0,0,400,225);c.clip();rain(c,u)
+       c.beginPath();c.rect(0,0,400,225);c.clip();lens(c);rain(c,u)
        if(take==='action')spray(c,id,u)
      }
    }finally{c.restore()}
@@ -1188,6 +1246,27 @@ function render(c,raw){`)
    return false
  }
  function direct(c,w,h,q){
+   // A decoded encounter strip or MP4 must not take over a speaker's
+   // line. The strip has no cast or costume information. Keep prop-only
+   // cuts without a billed lead on the existing story path.
+   if(pack?.register72&&fullMotion()&&!q.all&&!q.choice&&!q.result){
+     const age=Math.max(0,q.age||0);
+     const id=q.actor||(q.ordinary&&q.hot?team[Math.floor((q.t||0)/2)%6]:null);
+     if(isLead(id)){
+       if(q.hot)return stride(c,w,h,id,Math.max(0,q.hold??age)%2,q.impact,false,true);
+       if(q.solo){
+         const action=!!q.turn!==(Math.floor(age/2)%2===1);
+         return stride(c,w,h,id,age%2,q.impact,false,action)
+       }
+       if(!q.ordinary){
+         const span=Math.max(2,q.length||2.65);
+         const pass=q.preview?Math.floor(age/span):0;
+         const u=Math.min(1.999,2*(age-pass*span)/span);
+         const action=(stunt(q)===id)!==(pass%2===1);
+         return stride(c,w,h,id,u,q.impact,false,action)
+       }
+     }
+   }
    if(physical(c,w,h,q))return true;
    // Stunts and dialogue must not enter a different lead or perform film
    // in the middle of the scene. Keep the environmental countershots.
@@ -1374,7 +1453,7 @@ function render(c,raw){`)
  }
  let ready=null;
  attach(source);
- return {get art(){return !waitingForFaces()&&(!!pack||available()||firstUnit())},available,allowPublic,
+ return {get art(){return !waitingForFaces()&&(!!pack||available()||firstUnit())},available,allowPublic,helper,
    firstUnit:()=>!waitingForFaces()&&(fullMotion()||firstUnit()),badge,
    portrait(c,id,w,h,t=0,previewLook){
      if(!marks71[id])return false;
@@ -1383,6 +1462,7 @@ function render(c,raw){`)
    },
    preparing(on){opening=true;if(waiting!==on){waiting=on;retryTime=0}},
    get faceKey(){return waitingForFaces()?'waiting':fullMotion()?'motion'+edition:firstUnit()?'lead'+edition:'other'+edition},
+   get rescue(){return alive&&pack?.plates?.rescue74?plate('rescue74'):null},
    get registeredCast(){return !!pack?.register72&&fullMotion()},
    retryCast(){
      if(!alive||!pack?.register72||!motionFailed())return false;

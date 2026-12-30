@@ -112,11 +112,6 @@ window.TNControls=function controls({root,play,sound,items,menuChange,bridge,pro
    flex-direction:column;height:clamp(53px,15.7cqw,66px);font-size:clamp(12px,3.5cqw,14px);gap:4px;
  }
  :is(#tnRace .np,#game).tnc .tnc-choices svg{color:#f7d396}
- #tnRace .np.tnc .tnc-sheet .tnc-choices .tnc-colour{
-   display:grid;grid-template-rows:minmax(0,1fr) auto;place-items:center;height:clamp(70px,21cqw,112px);
-   padding:0 0 4px;gap:2px;overflow:hidden;font-size:clamp(10px,3.1cqw,13px);border-bottom:3px solid var(--swatch)
- }
- #tnRace .np.tnc .tnc-colour canvas{width:100%;height:100%;object-fit:cover;position:static;min-height:0}
  :is(#tnRace .np,#game).tnc .tnc-choices button[data-fn=games]{
    color:#fff1d0;border-color:#eca349;background:linear-gradient(135deg,#842a23,#461d2b)
  }
@@ -480,7 +475,7 @@ window.TNControls=function controls({root,play,sound,items,menuChange,bridge,pro
    }
  }
  function launch(id){
-   if(session||reel||document.hidden||!root.isConnected||!canGame())return false;
+   if(session||reel||document.hidden||!root.isConnected||!(id===4?availableGame():canGame()))return false;
    clearOffer();
    // Switch directly from the open menu without resuming the payout clock.
    if(!sheet.hidden){sheet.hidden=true;more.setAttribute('aria-expanded','false')}
@@ -489,7 +484,7 @@ window.TNControls=function controls({root,play,sound,items,menuChange,bridge,pro
    bar.inert=true;
    try{
      ticket.instance=window.TNCabGames(window,{
-       host:root,finish:answer=>release(ticket,answer),
+       host:root,projector,finish:answer=>release(ticket,answer),
        sound:()=>sound.dataset.soundIntent==null?sound.getAttribute('aria-pressed')==='true':sound.dataset.soundIntent==='1'
      });
      if(ticket.instance.open(id)!==false)return true
@@ -506,64 +501,31 @@ window.TNControls=function controls({root,play,sound,items,menuChange,bridge,pro
    menuChange?.(false);
    if(focus)invoker.focus({preventScroll:true})
  }
- function fitting(){
-   if(!projector?.registeredCast||!projection.TNWear?.stageColor)return;
-   head.querySelectorAll('.tnc-option').forEach(item=>item.remove());
-   if(head.firstChild?.nodeType===3)head.firstChild.nodeValue='タップで衣装の色を変更';
-   grid.replaceChildren();
-   const palette=['','#f23950','#2fcbed','#376ff6','#f69223','#ab68fc','#0ed59f','#ffca52'];
-   const labels=['標準','紅','水色','青','橙','紫','緑','金'];
-   const names=['ダイスケ','シュン','カイト','アナル','ジンキチ','ポンコツ'];
-   for(const [i,id] of [...'dskajp'].entries()){
-     const b=make('button','tnc-colour'),canvas=make('canvas',''),label=make('span','');
-     canvas.width=352;canvas.height=198;
-     const ctx=canvas.getContext('2d');
-     const paint=()=>{
-       const value=projection.TNWear.stageColor(id);
-       b.disabled=value===null;
-       const colour=value===null?'本編':labels[Math.max(0,palette.indexOf(value))];
-       b.style.setProperty('--swatch',value||'#776e65');
-       label.textContent=names[i]+'　'+colour;
-       if(ctx)projector.portrait(ctx,id,canvas.width,canvas.height,0)
-     };
-     b.onclick=()=>{
-       const at=palette.indexOf(projection.TNWear.stageColor(id));
-       projection.TNWear.stageColor(id,palette[(at+1)%palette.length]);paint()
-     };
-     b.append(canvas,label);grid.append(b);paint()
-   }
-   const back=make('button','','戻る'),apply=make('button','','映像に戻る');
-   apply.style.gridColumn='span 2';back.onclick=show;apply.onclick=()=>dismiss();
-   grid.append(back,apply);sheet.scrollTop=0
- }
  function show(){
    if(session||disposed)return;
    cancelWait();
    clearOffer();
    grid.replaceChildren();head.querySelectorAll('.tnc-option').forEach(item=>item.remove());
    const choices=items().filter(([key])=>!host||key!=='size');
-   const edition=projection?.TNCut66?.castEdition;
-   if(head.firstChild?.nodeType===3)head.firstChild.nodeValue=projector?.registeredCast?'6人専用版 73':projector?.fullMotion?.()?'本人限定版　全身アクション':
-     ({private:'本人限定版',public:'公開版',stored:'保存版'})[edition]||'スロットメニュー';
+   if(head.firstChild?.nodeType===3)head.firstChild.nodeValue='スロットメニュー';
    const intent=sound.dataset.soundIntent;
    canHear=intent==null?sound.getAttribute('aria-pressed')==='true':intent==='1';
    if(projector?.registeredCast||bridge?.())choices.unshift(['bridge','橋上決戦',review]);
-   if(!installed&&projector?.registeredCast&&projection.TNWear?.stageColor&&
-      [...'dskajp'].some(id=>projection.TNWear.stageColor(id)!==null))
-     choices.unshift(['shirt','衣装の色',fitting]);
    if(six)choices.unshift(['crew','六人共闘',()=>review(true)]);
    if(availableGame())choices.unshift(['games','ミニゲーム',()=>launch()]);
+   if(availableGame()&&projector?.registeredCast&&projector.rescue)
+     choices.unshift(['rescue','救援シーン',()=>launch(4)]);
    for(const [key,label,run,selected] of choices){
      const item=make('button','tnc-option',label);
      item.dataset.fn=key;
      if(key==='games'&&!canGame()){
        item.disabled=true;
        item.append(make('small','',challenge.status?.()||'待機中'))
-     }else item.prepend(mark(key));
+     }else item.prepend(mark(key==='rescue'?'film':key));
      if(typeof selected==='boolean')item.setAttribute('aria-pressed',String(selected));
      item.onclick=()=>{
        cancelWait();
-       const open=()=>{if(run!==fitting&&key!=='bridge'&&key!=='crew'&&key!=='games')dismiss();run()};
+       const open=()=>{if(!['bridge','crew','games','rescue'].includes(key))dismiss();run()};
        if(['crew','bridge','shirt','film','story','normal'].includes(key))afterCast(key,open);
        else open()
      };

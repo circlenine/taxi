@@ -71,7 +71,7 @@ test('映像には衣装だけを重ね、目と肩の別々の姿勢に追従�
    assert(!calls.some(row=>row[0]==='portrait'||row[0]==='avatar'))
  }
  looks.k=outfit('k');looks.k.colors.coat='#ffbb22';
- assert.equal(api.look('k').fabric,true);
+ assert.equal(api.look('k').fabric,false,'no unlocked coat, no custom dye');
  looks.k=outfit('k',75);
  assert.equal(api.look('k'),null);
  assert.equal(api.look('x'),null)

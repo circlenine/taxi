@@ -89,7 +89,7 @@ function mount(root,foley,key,impact,waitForCast){
      return
    }
    // A late legacy cache lookup must not undo an already accepted film.
-   if(moviePlayer?.pendingMotion||moviePlayer?.fullMotion?.())return;
+   if(waitForCast||moviePlayer?.pendingMotion||moviePlayer?.fullMotion?.())return;
    const result=Object.create(null);
    try{
      await Promise.all([...roster].map(async id=>{
@@ -171,7 +171,7 @@ function mount(root,foley,key,impact,waitForCast){
    return true
  }
  const marks=art.TNReels.marks;
- let talk=-1,route=null,reachAt=null,held=null;
+ let talk=-1,route=null,reachAt=null,held=null,visitor=null;
  function paint(){
    if(!alive)return;
    picture();
@@ -184,6 +184,11 @@ function mount(root,foley,key,impact,waitForCast){
    prepareCast();
    art.TNReels.opening?.(root,now);
    if(at<0)return;
+   if(visitor&&!preview&&moviePlayer?.registeredCast){
+     visitor(c,W,H);
+     if(screen.dataset){screen.dataset.source=mode='dispatch';screen.dataset.cast=''}
+     return
+   }
    const motion=moviePlayer?.fullMotion?.();
    if(moviePlayer?.faceKey==='waiting'&&moviePlayer.play(c,W,H,{all:true,t:now,age:0})){
      if(screen.dataset)screen.dataset.source=mode='street';
@@ -260,6 +265,7 @@ function mount(root,foley,key,impact,waitForCast){
  }
  function step(dt){
    now+=dt;
+   if(visitor&&!preview)return;
    if(phase!=='lineup'||moviePlayer?.faceKey!=='waiting')t+=dt;
    if(phase==='bonus'||phase==='finale')b+=dt
  }
@@ -276,13 +282,18 @@ function mount(root,foley,key,impact,waitForCast){
  root.addEventListener?.('pointerdown',wake,{passive:true});
  return {
    projection:art,bridge:()=>moviePlayer?.bridge,
-   rewindLineup(){if(alive&&phase==='lineup'){t=0;stamp=0;paint()}},
-   allowPublic(){
-     if(!alive||moviePlayer?.fullMotion?.())return;
-     moviePlayer?.allowPublic?.();
-     if(phase==='lineup')t=0;
-     art.TNReels.legend(root);paint()
+   // The same compositor owns the guest insert and the driver's reply.
+   // Repaints during decoding cannot flash the underlying driver early.
+   visit(draw){
+     if(!alive||draw&&!moviePlayer?.registeredCast)return false;
+     visitor=draw;
+     if(!visitor){
+       t=0;stamp=0;lastFrame=-1;
+       if(screen.dataset)screen.dataset.cast=cast[talk]||''
+     }
+     paint();return true
    },
+   rewindLineup(){if(alive&&phase==='lineup'){t=0;stamp=0;paint()}},
    useCast,resumeWear(){art.TNWear?.reload?.()},
    preview(on){
      if(preview===on)return;

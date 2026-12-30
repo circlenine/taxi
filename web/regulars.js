@@ -178,8 +178,26 @@ window.TNRegulars=function regulars(){
      }
    });
  }
- // P uses the same six-pose performance and compositing path as his special.
+ // Choice cards and the solo player can bypass the main film renderer.
+ // Resolve the current cast at draw time, including after a local retry.
+ const faces={P5:'p',70:'k',71:'k',72:'k',d0:'d',f0:'d',c0:'s',c1:'s',h0:'s',
+   a0:'a',a1:'a',e0:'a',e1:'a',b0:'j',b1:'j',g1:'j'};
+ function project(root,c,id,w,h,t){
+   const film=root.TNCut66;
+   if(!film||typeof id!=='string'||id.length!==1||!ids.includes(id))return false;
+   // The projector paints the night street while the cast is decoding.
+   if(film.portrait?.(c,id,w,h,t))return true;
+   if(!film.pendingMotion&&!film.motionFailed&&film.faceKey!=='waiting'&&!film.registeredCast&&!film.fullMotion?.())return false;
+   // A missed frame must not expose an old drawing beneath this take.
+   c.save();c.fillStyle='#080912';c.fillRect(0,0,w,h);c.restore();
+   return true
+ }
+ function previewFace(root,c,key,w,h,t){
+   if(key==='P5')return portrait(root,c,w,h,t);
+   return project(root,c,faces[key],w,h,t)
+ }
  function portrait(root,c,w,h,t,part=0,talking=false,mood='calm'){
+   if(project(root,c,'p',w,h,t))return true;
    const a=root.Gold37.art,place=part<2?'cafe':part<8?'osaka':part===8?'river':'bank';
    c.save();c.beginPath();c.rect(0,0,w,h);c.clip();
    const z=Math.max(w/1200,h/530);
@@ -254,8 +272,8 @@ window.TNRegulars=function regulars(){
    case 'sheets.js':
      return s.replace("if(s.page==='K0'){request", "if(s.page==='P5'){root.Cast39.warm('p');return}\n   if(s.page==='K0'){request")
        .replace("if(s.page==='K0')return", "if(s.page==='K0'||s.page==='P5')return")
-       .replace('const row=castRows[actor];', "if(actor==='p')return root.TNSix.portrait(root,c,w,h,t);const row=castRows[actor];")
-       .replace('const img=request(preview(id));', "if(id==='P5')return root.TNSix.portrait(root,c,w,h,pose*.4);const img=request(preview(id));");
+       .replace('const row=castRows[actor];', "if(actor==='p')return root.TNSix.portrait(root,c,w,h,t);if(root.TNSix.project(root,c,actor,w,h,t))return true;$&")
+       .replace('const img=request(preview(id));', "if(root.TNSix.previewFace(root,c,id,w,h,pose*.4))return true;$&");
    case 'photography.js':
      return s.replace("if(k==='K0'){",`if(k==='P5'){
    const part=m.plan.part||0;
@@ -277,8 +295,10 @@ window.TNRegulars=function regulars(){
      return s.replace('if(!find(id)||s.repeat', "if(!id||s.repeat")
        .replace('if(cast[key]?.[0]===id', "if(key==='P5'||cast[key]?.[0]===id")
        .replace('c.strokeStyle=find(id).colors.kagune','c.strokeStyle=(find(id)||C.look({},id)).colors.kagune')
-       .replace("const look=find(id)||(id==='k'&&driverLook);",`if(id==='p'){
-   c.save();c.translate(x,y);root.TNSix.portrait(root,c,w,h,t,0,talking);c.restore();return true
+       .replace("const look=find(id)||(id==='k'&&driverLook);",`if(id==='p'||root.TNCut66){
+   c.save();c.translate(x,y);
+   const shown=id==='p'?root.TNSix.portrait(root,c,w,h,t,0,talking):root.TNSix.project(root,c,id,w,h,t);
+   c.restore();if(shown)return true
  }
  const look=find(id)||(id==='k'&&driverLook)||(power===.94?C.look({},id):null);`);
    case 'night23.js':
@@ -290,7 +310,7 @@ window.TNRegulars=function regulars(){
        .replace('function warm(p){',"function warm(p){if(actorsFor(p)[0]==='p'){root.Gold37.warm('p');return}")
        .replace('eyeDigit:p.eyeDigit||faces.indexOf(lead)||1',"eyeDigit:lead==='p'?9:p.eyeDigit||faces.indexOf(lead)||1");
    case 'venue27.js':
-     return s.replace('if(key){\n    const star=owner;', "if(id==='p')root.Gold37.art.actor(c,id,790,h*.47,h*.395,t,'calm',false);else if(key){\n    const star=owner;");
+     return s.replace('if(key){\n    const star=owner;', "if(id==='p'){if(!root.TNSix.project(root,c,id,1200,h,t))root.Gold37.art.actor(c,id,790,h*.47,h*.395,t,'calm',false)}else $&");
    case 'screen23.js':
      return s.replace('function battle(c,m,h,b){',`function battle(c,m,h,b){
  if(b.signal56){
@@ -309,5 +329,5 @@ window.TNRegulars=function regulars(){
    default:return s;
    }
  }
- return {prepare,create,addRoute,program,portrait};
+ return {prepare,create,addRoute,program,portrait,project,previewFace};
 };

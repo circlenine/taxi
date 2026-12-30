@@ -20,7 +20,7 @@ test('the opening settles the displayed line once and the horn affects reach onl
  }
 });
 
-function control(installed){
+function control(installed,rescue=false){
  const elements=[],callbacks=[],results=[],changes=[],destroyed=[];
  const build=tag=>{
    const tokens=new Set();
@@ -32,7 +32,7 @@ function control(installed){
    elements.push(element);return element
  };
  const document={body:build(),createElement:build,createElementNS:(s,t)=>build(t)};
- const window={TNCabStreet(){},TNCabGames(w,{host,finish,sound}){
+ const window={TNCabArt:{actions:'art'},TNCabStreet(){},TNCabGames(w,{host,finish,sound}){
    assert.equal(w,window);
    assert.equal(host,root);
    assert.equal(sound(),true);
@@ -43,10 +43,10 @@ function control(installed){
  const root=build('section'),sound=build('button');
  sound.dataset.soundIntent='1';
  const panel=window.TNControls({root,play:build('button'),sound,items:()=>[],installed,
-   menuChange:on=>changes.push(on),challenge:{ready:()=>true,finish:o=>results.push(o.result)}});
+   projection:rescue?{TNCut66:{registeredCast:true,rescue:{}}}:undefined,menuChange:on=>changes.push(on),challenge:{ready:()=>!rescue,finish:o=>results.push(o.result)}});
  return {open(){
    panel.more.onclick();
-   elements.find(el=>el.dataset.fn==='games').onclick();
+   elements.find(el=>el.dataset.fn===(rescue?'rescue':'games')).onclick();
  },offer(){
    panel.offer(2,'継続挑戦');
    elements.find(el=>el.className==='tnc-chance').onclick();
@@ -238,4 +238,17 @@ test('an optional game on jackpot entry cannot interrupt or remove any of the 30
  assert.equal(saved[32].bonus,0);
  assert.equal(api.challenge.ready(),true);
  episode.destroy()
+});
+
+test('the rescue review is accessible even with a pending result, and can never award a spin',()=>{
+ for(const installed of [true,false]){
+   const s=control(installed,true);
+   s.open();assert.equal(s.callbacks.length,1);
+   assert.equal(s.callbacks[0].id,4);
+   assert.deepEqual(s.changes,[true]);
+   s.callbacks[0].finish({game:4,result:'cancel'});
+   assert.deepEqual(s.changes,[true,false]);assert.deepEqual(s.results,[]);
+   assert.equal(s.panel.active,false);
+   s.panel.destroy()
+ }
 });

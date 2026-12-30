@@ -114,3 +114,14 @@ test('Lenses and cloth masks use the live eye line, with no second gear tile',t=
   assert.equal(stamps.length,20);
   assert(stamps.every(stamp=>stamp.length===5))
 });
+
+test('all equipped glasses and masks keep separate depth and never flatten together on a film frame',t=>{
+  const {wears,stamps,tracked}=fixture(t);
+  for(let i=1;i<=12;i++){
+    Object.assign(wears.j,{eyes:i,mask:13-i,hat:i});
+    stamps.length=0;
+    assert(tracked('j',3));
+    assert.equal(stamps.length,1,'one fabric surface for the jacket and native cap');
+    assert.equal(stamps[0].length,5)
+  }
+});
