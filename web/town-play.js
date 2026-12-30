@@ -42,8 +42,16 @@
    shade.hidden=controls.hidden=true;
    pop.setAttribute('role','dialog');shade.append(pop);
    top.append(where,timer,score);
+   let questOwner=-1,labels=[];
+   const quest=button('wcQuest','',()=>{
+     if(page||game||quest.hidden||questOwner<0||!available(questOwner)||!T.required(s.people[questOwner],'toilet'))return;
+     serve(questOwner,'toilet')
+   });
+   const title=node('span','quest-title'),go=node('b','','連れていく ›');
+   quest.hidden=true;quest.className='tc-quest';quest.setAttribute('aria-live','polite');
+   quest.append(node('i','','WC'),title,node('strong','','トイレに行こう！'),go);
    const pin=button('pin','',()=>house.open('board'));pin.className='tc-pin';pin.hidden=true;
-   screen.append(canvas,pin);panel.append(top,screen,info,links,actions,controls,shade);
+   screen.append(canvas,pin);panel.append(top,screen,info,quest,links,actions,controls,shade);
    host.classList.add('tn-neighborhood','town-visible');host.append(panel,nav);nav.hidden=true;
    function resetTail(){
      const p=hero();
@@ -62,7 +70,7 @@
      dirty=true;save(true);next=0
    }
    function select(value){
-     if(dead||!enabled||town===value||!value&&shadow.locked())return;
+     if(dead||!enabled||town===value||!value&&(shadow.locked()||street.locked()))return;
      town=value;nav.hidden=value;panel.hidden=!value;
      host.classList.toggle('town-visible',value);
      save();onSwitch(value);sync()
@@ -70,10 +78,12 @@
    back.onclick=()=>select(true);
    // Only call select(false) from the confirmation button below.
    function close(){
+     if(street.locked())return street.jail();
      if(shadow.locked())return shadow.open('work');
+     street.cancel();
      match.cancel();house.cancel();dialog++;
      page='';shade.hidden=true;pop.replaceChildren();
-     screen.inert=links.inert=actions.inert=controls.inert=info.inert=false;
+     screen.inert=links.inert=actions.inert=controls.inert=quest.inert=info.inert=false;
      last=0;next=0
    }
    const text=x=>node('p','',x);
@@ -81,9 +91,9 @@
    function modal(title,...children){
      if(dead)return;
      dialog++;page='panel';shade.hidden=false;
-     screen.inert=links.inert=actions.inert=controls.inert=info.inert=true;
+     screen.inert=links.inert=actions.inert=controls.inert=quest.inert=info.inert=true;
      const hd=node('div','hd'),x=button('close','×',close);
-     x.setAttribute('aria-label','閉じる');x.hidden=shadow.locked();
+     x.setAttribute('aria-label','閉じる');x.hidden=shadow.locked()||street.locked();
      hd.append(node('strong','',title),x);
      pop.replaceChildren(hd,...children.filter(Boolean));
      pop.setAttribute('aria-label',title);pop.scrollTop=0
@@ -94,10 +104,10 @@
      dirty=true;save(true);next=0
    }
    const ui={modal,button,row,picture,text,persist,close,board:link.board,
-     free:()=>ok()&&!page&&!game&&s.area==='home',
+     free:()=>ok()&&!document.hidden&&!page&&!game&&s.area==='home',
      alive:()=>!dead,live:i=>!!link.peers[i],liveReady:link.available,shop:()=>show('shop')};
    const house=w.TNHouse.create(s,ui),shadow=w.TNShadow.create({s,ui,random:Math.random}),
-     income=w.TNIncome.create(s,ui),match=w.TNMatch.create({hero:s.selected,ui,peers:()=>link.peers,
+     street=w.TNStreet.create(s,ui,shadow),income=w.TNIncome.create(s,ui),match=w.TNMatch.create({hero:s.selected,ui,peers:()=>link.peers,
        start:options=>{close();return start('table',options)},
        stop:msg=>{if(mode==='table'){stopMatch?.();say(msg,6)}}});
    function online(){
@@ -140,6 +150,7 @@
      const place=(k,name,fn)=>button(k,name,fn||(()=>shadow.open(k)));
      const details=shadow.status();
      modal('街メニュー',text(T.names[s.selected]+'　Lv.'+T.level(s)+'　街コイン '+s.coins+'枚'),
+       button('people','広場の人たち　'+street.line()+'　›',()=>{if(s.area!=='home')enter('home');street.list()}),
        details&&text(details),
        row(place('income','売上・乗務報酬',income.open),place('salary','給料・実績',()=>house.open('daily'))),
        row(place('salon','美容室',()=>w.TNSalon.open(s,ui)),place('furniture','自室・乗り物',()=>house.open('room'))),
@@ -151,6 +162,30 @@
        link.operator&&button('members','新規メンバーの承認',members),
        link.issue()&&text(link.issue()),button('sync','最新の街を開く',()=>w.location.reload()))
    }
+   function available(i){
+     const p=s.people[i];
+     return p&&!p.below&&!p.service&&!p.action&&!link.peers[i]&&!s.remote[i]
+   }
+   function priority(){
+     let wc=-1,other=-1;
+     s.people.forEach((p,i)=>{
+       if(!available(i))return;
+       if(T.required(p,'toilet')&&(wc<0||p.toilet>s.people[wc].toilet))wc=i;
+       if(p.need&&(other<0||Math.min(p.food,p.water)<Math.min(s.people[other].food,s.people[other].water)))other=i
+     });
+     return {wc,who:wc>=0?wc:other}
+   }
+   function serve(i,k){
+     if(!available(i)||game||shadow.locked()||street.locked())return;
+     const p=s.people[i];
+     if(s.area!=='home')enter('home');
+     const useful=k==='toilet'?p[k]>=45:p[k]<=60;
+     if(!T.help(p,k))return;
+     p.reward=useful;p.treat=true;
+     if(page)close();
+     questOwner=-1;quest.hidden=true;info.hidden=false;
+     say(T.names[i]+'　'+T.labels[k]+(k==='toilet'?'へ出発！':'の時間！'))
+   }
    function care(i=s.selected){
      if(link.peers[i])return online();
      if(s.people[i].below)return shadow.open('friends',i);
@@ -159,7 +194,7 @@
    function show(kind){
      if(!ok())return;
      dialog++;page=kind;shade.hidden=false;
-     screen.inert=links.inert=actions.inert=controls.inert=info.inert=true;
+     screen.inert=links.inert=actions.inert=controls.inert=quest.inert=info.inert=true;
      const titles={care:'街のお世話',slot:'遊技場　７７７',book:'仲間図鑑',fish:'釣り手帳',daily:'街の手帳',shop:'夜店',radio:'館内放送'};
      const hd=node('div','hd'),x=button('close','×',close);x.setAttribute('aria-label','閉じる');
      hd.append(node('strong','',titles[kind]),x);
@@ -173,27 +208,33 @@
        T.names.forEach((name,i)=>{
          const person=s.people[i];
          const b=button('cast'+i,'',()=>care(i));
-         b.append(picture(22,22,c=>art.icon(c,i)),node('span','',name),node('small','',person.need?T.labels[person.need]+'！':''));
+         const kind=available(i)?T.required(person,'toilet')?'toilet':person.need:'';
+         b.dataset.need=kind;
+         b.append(picture(22,22,c=>art.icon(c,i)),node('span','',name),node('small','',kind?T.labels[kind]+'！':person.below?'地下':link.peers[i]?'通信中':person.action||person.service?'お世話中':''));
          b.setAttribute('aria-pressed',String(i===careFor));list.append(b)
        });
        const p=s.people[careFor],buttons=node('div','row'),gauges=node('div','meters');
        for(const [k,label] of Object.entries(T.labels)){
          const out=node('div'),bar=node('i'),a=Math.round(p[k]);
          bar.style.setProperty('--ratio',a+'%');
-         if(k==='toilet'?a>=77:a<=25)bar.className='tc-low';
+         const vital=careFor===s.selected&&(k==='food'?s.street.hp<100:k==='water'&&s.street.mp<100);
+         const attention=T.required(p,k)||vital;
+         const tone=attention?k:'';
+         bar.dataset.need=tone;
+         if(attention)bar.className='tc-low';
          out.append(node('span','',({food:'満腹',water:'水分',toilet:'便意'})[k]+' '+a+'%'),bar);
          gauges.append(out);
-         const b=button(k,label,()=>{
-           if(link.peers[careFor])return online();
-           if(s.area!=='home')enter('home');
-           const useful=k==='toilet'?p[k]>=45:p[k]<=60;
-           if(!T.help(p,k))return;
-           p.reward=useful;close();say(T.names[careFor]+'　'+label+(k==='toilet'?'へ出発！':'の時間！'))
+         const target=careFor;
+         const b=button(k,label+(attention?'！':''),()=>{
+           if(page!=='care'||target!==careFor)return;
+           if(link.peers[target])return online();
+           serve(target,k)
          });
-         b.disabled=!!(p.action||p.service);if(k===p.need)b.className='tc-special';
+         b.disabled=!available(target);b.dataset.need=tone;
+         b.setAttribute('aria-label',T.names[target]+'　'+label+(attention?'　必要です':''));
          buttons.append(b)
        }
-       pop.append(list,gauges,buttons,button('walk',T.names[s.selected]+'に戻る',close))
+       pop.append(list,node('p','health',T.names[s.selected]+'　'+street.line()+'　ごはんでHP・お水でMP回復'),gauges,buttons,button('walk',T.names[s.selected]+'に戻る',close))
      }
      if(kind==='book'||kind==='fish'){
        const aqua=kind==='fish',catalog=aqua?fish.species:wild.roster,records=aqua?s.fish:s.book;
@@ -272,14 +313,15 @@
      persist(s.auto?'自動操作に切り替えました':'手動操作です。行きたい場所をタップ')
    });
    links.append(mover);
-   const player=button('care','',()=>care()),book=button('book','',()=>show('book')),
+   const player=button('care','',()=>{const {who}=priority();care(who<0?s.selected:who)}),book=button('book','',()=>show('book')),
      daily=button('daily','街メニュー',menu),board=button('board','掲示板',()=>house.open('board')),broom=button('sweep','掃除',()=>{
-       if(!s.mess)return;
-       s.mess=0;dirty=true;save();chime(524,659,784);say('街じゅう ぴかぴか！')
+       if(game||page||!T.sweep(s))return;
+       persist('掃除完了！　３分間は汚れません');chime(524,659,784)
      });
    daily.prepend(icon('book'));broom.prepend(icon('broom'));actions.append(player,book,daily,board,broom);
    function updateCrew(){
-     const need=s.people.some(p=>!!p.need);
+     const {who,wc}=priority();
+     const need=wc>=0?'toilet':who>=0?s.people[who].need:s.street.hp<100?'food':s.street.mp<100?'water':'';
      write(mover,s.auto?'自動 ⇄ 手動':'手動 ⇄ 自動');
      mover.setAttribute('aria-pressed',String(!s.auto));
      daily.toggleAttribute('data-alarm',!!s.shadow.active||!!link.issue());
@@ -287,7 +329,9 @@
        player.dataset.i=s.style.join(',');
        player.replaceChildren(picture(22,22,c=>art.icon(c,s.selected,0,0,1,hero())),node('span','','お世話'))
      }
-     player.toggleAttribute('data-alarm',need);
+     player.toggleAttribute('data-alarm',!!need);
+     player.dataset.need=need;
+     player.setAttribute('aria-label',need?'お世話　'+T.names[who<0?s.selected:who]+'の'+T.labels[need]:'お世話');
      const pet=s.buddy;
      if(book.dataset.i!==(pet?wild.name(pet):'-')){
        book.dataset.i=pet?wild.name(pet):'-';
@@ -295,6 +339,7 @@
        book.replaceChildren(ico,node('span','','図鑑'))
      }
      broom.disabled=!s.mess;
+     broom.dataset.need=s.mess?'sweep':'';
      broom.toggleAttribute('data-alarm',!!s.mess)
    }
    function travel(where){
@@ -312,7 +357,7 @@
      if(p.action||p.service)return;
      s.arrived=null;p.goal=p.destination=null;p.walking=false;p.wait=1.4;
      if(where==='pier'){start('pier');return}
-     s.area=where;p.x=192;p.y=196;
+     labels=[];s.area=where;p.x=192;p.y=196;
      if(where==='home'){p.x=39+s.selected%6*61;p.y=s.selected%2?192:170}
      resetTail();wipe=.28;until=0;next=0;chime(440,554)
    }
@@ -354,7 +399,7 @@
          if(r.coins){say('勝利！ ＋'+r.coins+'枚');award('table',0,8,r.coins)}
        }})
      }else if(which==='wild'){
-       game=wild.encounter({...common,buddy:s.buddy,charm:s.charm,done:r=>{
+       game=wild.encounter({...common,stats:street.stats,buddy:s.buddy,charm:s.charm,done:r=>{
          if(!finish())return;
          s.buddy=r.buddy;
          for(const pet of r.seen)s.book[pet.id]|=pet.rare?2:1;
@@ -399,6 +444,8 @@
      if(!ok()||page)return;
      if(game){game.tap?.(x,y);pad();return}
      if(s.area==='home'){
+       const tag=labels.find(a=>x>=a.x&&x<a.x+a.w&&y>=a.y&&y<a.y+a.h);
+       if(tag)return care(tag.i);
        if(y<112){
          const id=Object.keys(map.gates).find(k=>Math.abs(map.gates[k]-x)<=48);
          if(id)return travel(id)
@@ -406,6 +453,7 @@
        let i=-1,best=21;
        map.residents(s).forEach((p,k)=>{if(!p)return;const d=Math.hypot(x-p.x,y-p.y+14);if(d<best){i=k;best=d}});
        if(i>=0)return care(i);
+       if(street.tap(x,y))return;
        if(hero().weak)return care();
        s.auto=false;
        T.walk(hero(),x,Math.max(161,y));return
@@ -440,13 +488,21 @@
        for(const [id,b] of Object.entries(buttons))b.setAttribute('aria-pressed',String(id===s.area));
        updateCrew()
      }
-     const waiting=s.people.findIndex(p=>p.weak||p.need==='toilet');
+     const {wc,who:waiting}=priority();
+     questOwner=!game&&!page&&!broadcast&&!offline&&!link.issue()&&elapsed>=until&&wc>=0?wc:-1;
+     const showQuest=questOwner>=0;
+     if(quest.hidden===showQuest)quest.hidden=!showQuest;
+     if(info.hidden!==showQuest)info.hidden=showQuest;
+     if(showQuest){
+       write(title,'クエスト　'+T.names[wc]);
+       quest.setAttribute('aria-label',T.names[wc]+'　トイレに行こう！　連れていく')
+     }
      const line1=mode?({wild:'草むら',pier:'釣り場',drive:'ドライブ',table:'カジノ'})[mode]:
-       T.names[s.selected]+(s.buddy?' ＋ '+wild.name(s.buddy):'');
+       T.names[s.selected]+'　'+street.line()+(s.buddy?' ＋ '+wild.name(s.buddy):'');
      const line2=offline?'保存できないため、今回はこの画面で遊べます':
        elapsed<until?tip:mode?({wild:'弱らせて、ほたる玉で捕まえよう',pier:'引きが強いときは糸を緩めよう',drive:'左右をタップしてコインを集めよう',table:match.playing()?'友達と対局中':'CPUと対局中'})[mode]:
        link.issue()?link.issue():s.area==='room'?'部屋をタップして改装・乗り物選び':s.area==='casino'?'好きな卓をタップして対局しよう':
-       s.mess?'街じゅうにうんち！　掃除しよう':s.area==='hall'?'遊びたい台をタップしよう':s.area==='garage'?'車をタップしてドライブへ':s.area==='grass'?'草むらをタップして探そう':
+       s.mess?'ペンキまみれ！　右下の「掃除」でピカピカに':s.area==='hall'?'遊びたい台をタップしよう':s.area==='garage'?'車をタップしてドライブへ':s.area==='grass'?'草むらをタップして探そう':
        shadow.status()?shadow.status():waiting!==-1?T.names[waiting]+'が'+T.labels[s.people[waiting].need]+'を待っています':'看板をタップして出かけよう';
      pin.hidden=!s.pin||!!game;
      if(!pin.hidden)write(pin,s.pin);
@@ -464,13 +520,20 @@
      last=time;
      if(now-lastRead>=1000||now<lastRead){lastRead=now;announce(now);next=0;T.rollover(s,now);income.refresh(now)}
      link.tick(s,match,game?'away':s.area,dt,{vote:i=>shadow.vote(i),wave:i=>{shadow.visit(i);say(T.names[i]+'からあいさつが届きました')}});match.tick();
+     if(!page&&street.locked())street.jail();
      if(!page&&shadow.locked())shadow.open('work');
+     if(page)street.paint(time/1000);
      if(!page){
        elapsed+=dt;
        if(!game){
-         T.advance(s,dt);shadow.advance(dt);house.tick(dt);dirty=true;
-         for(const p of s.people)if(p.action&&p.reward){
-           p.reward=false;say('ありがとう！　+3枚');award('care',1,3,3)
+         T.advance(s,dt);shadow.advance(dt);house.tick(dt);street.advance(dt);dirty=true;
+         for(const [i,p] of s.people.entries())if(p.action&&p.treat){
+           p.treat=false;
+           const gain=i===s.selected?street.heal(p.action):'';
+           const msg=p.action==='toilet'&&p.reward?'トイレ完了！　'+T.names[i]+'もすっきり':gain||'ありがとう！';
+           say(msg+(p.reward?'　＋3枚':''));
+           if(p.reward){p.reward=false;award('care',1,3,3)}
+           else persist()
          }
          if(s.arrived&&!page)arrived();
          T.follow(hero(),tail,dt);
@@ -478,7 +541,7 @@
          if(elapsed-savedAt>10){save();savedAt=elapsed}
        }else game.step(dt);
        if(game){game.draw(ctx,elapsed*1000);pad()}
-       else map.draw(ctx,s,elapsed*1000,T.clock(now).hour,tail,wipe/.28)
+       else labels=map.draw(ctx,s,elapsed*1000,T.clock(now).hour,tail,wipe/.28,street.draw)
      }
      if(time>=next){status(now);next=time+220}
    }

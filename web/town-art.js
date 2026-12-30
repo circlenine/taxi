@@ -595,6 +595,7 @@
     }
     c.restore();
     if(riding)riding(c,p.vehicle,x,p.y,p.dir,p.walking?t*1000:0);
+    if(p.labelled)return;
     if(p.online){
       const lv='Lv.'+Math.max(1,Math.min(999,Math.floor(Number(p.level)||1)));
       c.save();
@@ -661,7 +662,7 @@
     return s.getContext('2d');
   }
   let cache;
-  function draw(c,{people,now,hour,selected}) {
+  function draw(c,{people,now,hour,selected,behind}) {
     const h=floor(hour*12)/12,t=now/1000;
     if(!cache||cache.h!==h) {
       const back=surface(c),front=surface(c),frame=surface(c);
@@ -676,6 +677,7 @@
     moving(canvas,t,h);
     if(cache.front)canvas.drawImage(cache.front.canvas,0,0);else promenade(canvas,h);
     sparkle(canvas,t,h);
+    behind?.(canvas,t);
     people.map((p,i)=>({p,i})).filter(({p})=>p).sort((a,b)=>a.p.y-b.p.y)
       .forEach(({p,i})=>driver(canvas,p,i,t,i===selected));
     foreground(canvas,t,h);

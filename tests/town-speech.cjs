@@ -53,3 +53,38 @@ test('Room and casino have distinct scenery and icons without replacing promenad
    c.count=0;map.icon(c,id);assert.ok(c.count>=14)
  }
 });
+test('Plaza plates identify only crew, without a speech bubble, in crowds, on vehicles and at both edges',()=>{
+ w.TNTown={names:['ダイスケ','シュン','カイト','アナル','ジンキチ','ポンコツ']};
+ const labels=[],paints=[];
+ const c={save(){},restore(){},fillText(name,x,y,width){labels.push({name,x,y,width})},
+   fillRect(){paints.push(this.fillStyle)}};
+ let visitors=0;
+ w.TNInteriors={draw(){}};w.TNTownArt={driver(){},draw(c,{people,behind}){
+   assert.ok(people.every(p=>!p||p.labelled));behind?.(c,1)
+ }};
+ const s=make();s.selected=5;s.people[0].x=19;s.people[5].x=365;
+ s.people[0].need='water';s.people[1].need='food';s.people[2].need='toilet';
+ s.remote={3:{area:'home',x:209,y:181,level:12},4:{area:'home',x:240,y:181,level:14}};
+ const before=JSON.stringify(s);
+ for(const crowd of [false,true]){
+   if(crowd)Object.assign(s.people[1],{x:22,y:172});
+   labels.length=paints.length=0;
+   const tags=map.draw(c,s,4199,20,null,0,()=>visitors++);
+   if(!crowd)assert.equal(JSON.stringify(s),before);
+   assert.equal(tags.length,6);assert.equal(tags[0].i,5);
+   assert.ok(paints.includes('#ffe073'));
+   for(const t of tags){
+     assert.ok(t.x>0&&t.x+t.w<384&&t.y>=83&&t.y+t.h<216);
+     const [label]=labels.filter(l=>l.name===w.TNTown.names[t.i]);
+     assert.ok(label.x>=t.x&&label.x<t.x+t.w&&label.y>=t.y&&label.y<t.y+t.h);
+     for(const o of tags)if(t.i!==o.i)assert.ok(t.x+t.w<=o.x||t.x>=o.x+o.w||t.y+t.h<=o.y||t.y>=o.y+o.h)
+   }
+   for(const name of [...w.TNTown.names,'水','飯','WC','Lv.12','Lv.14'])
+     assert.equal(labels.filter(l=>l.name===name).length,1,name);
+ }
+ assert.equal(visitors,2);
+ s.people[2].below=true;s.remote[4].area='hall';
+ assert.equal(map.draw(c,s,4199,20,null,0).length,4);
+ s.area='room';
+ assert.equal(map.draw(c,s,4199,20,null,0).length,1)
+});

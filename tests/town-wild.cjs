@@ -108,3 +108,54 @@ test('戦闘と連れ歩きは乱数を消費せず、昼夜・全種の描画�
   }
   assert.ok(pixels>1000)
 });
+
+function readFrame(g){
+  const labels=[],pixels=new Set();
+  const ctx={save(){},restore(){},scale(){},translate(){},
+    fillRect(...args){assert.ok(args.every(Number.isFinite));pixels.add(this.fillStyle)},
+    fillText(s){labels.push(s)}};
+  g.draw(ctx);
+  return {labels,pixels}
+}
+test('雷撃は発動時に15MPだけ消費。連打と再描画は無効で、ためた魔法で倒しても仲間を選べる',()=>{
+  let casts=0,rolls=0;
+  const stats={hp:50,mp:15,cast(){casts++;this.mp-=15;return true}};
+  const {g,tap,results}=start({stats,random:()=>{rolls++;return .33}});
+  assert.deepEqual(idList(g),['hit','block','magic','orb','leave']);
+  assert.equal(g.choices()[2].label,'雷撃 15MP');
+  const initial=readFrame(g);
+  assert.ok(initial.labels.includes('12/24'));assert.ok(initial.labels.includes('MP 15'));
+  tap('block');
+  assert.equal(g.choose('magic'),true);assert.equal(g.choose('magic'),false);
+  assert.equal(casts,1);assert.equal(stats.mp,0);
+  const before=rolls;
+  g.step(.52);const strike=readFrame(g);assert.ok(strike.pixels.has('#9456fe'));
+  assert.ok(strike.labels.includes('MP 0'));assert.ok(strike.labels.some(t=>t.includes('24 ダメージ')));
+  g.step(.24);readFrame(g);g.step(.4);assert.equal(rolls,before);
+  assert.deepEqual(idList(g),['adopt','stay']);assert.equal(g.choose('magic'),false);
+  tap('adopt');tap('exit');assert.equal(results[0].won,true);assert.equal(results[0].caught,true);
+  assert.equal(casts,1);assert.equal(stats.hp,50)
+});
+test('MP不足・詠唱失敗時は消費も反撃もなく、水の案内が出る。体力0でも最低1から始まる',()=>{
+  for(const mp of [14,15]){
+    let calls=0;
+    const stats={hp:0,mp,cast(){calls++;return false}};
+    const {g,tap,results}=start({stats});
+    tap('block');
+    assert.equal(g.choose('magic'),false);assert.equal(calls,mp===14?0:1);
+    assert.equal(stats.mp,mp);assert.equal(g.choices()[0].label,'反撃 ×2');
+    const {labels}=readFrame(g);assert.ok(labels.includes('1/24'));
+    assert.ok(labels.some(t=>t.includes('お水')));
+    tap('leave');assert.equal(results[0].won,false)
+  }
+  assert.equal(start().g.choose('magic'),false)
+});
+test('雷撃が効いた後はほたる玉の確率が上がり、敵の反撃は街の体力を減らさない',()=>{
+  const stats={hp:100,mp:73,cast(){this.mp-=15;return true}};
+  const {g,tap}=start({stats});
+  const chance=()=>parseInt(g.choices().find(c=>c.id==='orb').label.match(/\d+/)[0],10);
+  const before=chance();tap('magic');assert.ok(chance()>before);
+  const {labels}=readFrame(g);
+  assert.ok(labels.includes('19/24'));assert.ok(labels.includes('MP 58'));
+  assert.equal(stats.hp,100);assert.equal(stats.mp,58)
+});

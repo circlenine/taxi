@@ -90,7 +90,7 @@ function setup({missing,defer=false,uninstalled=false}={}){
  };
  for(const name of ['TNRegulars','TNPonAccess','TNSlotAudio','TNTownArt','TNCommunity','TNTownRadio',
    'TNTownMap','TNAreas','TNDriveArcade','TNWild','TNFishing','TNCityLink','TNHouse','TNSalon',
-   'TNShadow','TNIncome','TNInteriors','TNCasino','TNMatch'])env[name]={};
+   'TNShadow','TNIncome','TNInteriors','TNCasino','TNMatch','TNLocals','TNStreet'])env[name]={};
  if(missing)delete env[missing];
  env.window=env;vm.createContext(env);scripts.forEach(script=>script.runInContext(env));
  const attach=env.TNCarSlot.attach;
@@ -182,7 +182,7 @@ test('offscreen or movement tears down the game. Town still prevents automatic r
  h.api.destroy()
 });
 test('unavailable town cannot fall through to slot, and a missing slot cannot trap the town',async()=>{
- const modules=['TNHouse','TNCityLink','TNTown','TNMatch'];
+ const modules=['TNHouse','TNCityLink','TNTown','TNMatch','TNLocals','TNStreet'];
  for(const missing of modules){
    const h=setup({missing});h.env.fire('pageshow');await settle();
    assert.equal(h.mounts.length,0);assert.equal(h.cabinets.length,0);

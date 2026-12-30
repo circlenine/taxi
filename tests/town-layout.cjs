@@ -50,3 +50,12 @@ test('Town masks mounted slot, clamps the pin and uses a full panel for notes',(
   assert.deepEqual([board.width,board.height,rule(' .tc-pop').overflow],['100%','100%','auto']);
   assert.equal(rule(' .tc-join input')['font-size'],'16px');
 });
+test('The quest shares the announcement row and action warnings are distinct even while selected',()=>{
+ const quest=rule(' .town-panel button.tc-quest');
+ assert.equal(quest.display,'grid');assert.equal(quest['grid-template-columns'],'32px minmax(0,1fr) max-content');
+ assert.ok(dims(quest['grid-template-rows']).reduce((a,b)=>a+b)+1<=45);
+ const colors=['water','food','toilet','sweep'].map(k=>rule(' .town-panel [data-need='+k+']')['--need']);
+ assert.equal(new Set(colors).size,4);
+ assert.match(css,/button\[data-need\].*?\[aria-pressed=true\].*?background:var\(--need\)/);
+ assert.match(css,/:has\(\[data-act=happy\]\)/);assert.match(css,/prefers-reduced-motion:no-preference/)
+});

@@ -13,7 +13,7 @@
    const {room,vehicle,owned,paid,turns,seconds,claimed}=data.house||{};
    const {selected,mess,auto,style,closet,shadow,xp,coins,best,fish,book,buddy,daily,lures,charm,voice,people}=data;
    const income=w.TNIncome.clean(data.income);
-   return {selected,mess,auto,style,closet,shadow,income,xp,coins,best,fish,book,buddy,daily,lures,charm,voice,
+   return {selected,mess,street:w.TNStreet?.clean(data.street),cleanTime:w.TNTown.cleanSeconds(data.cleanTime),auto,style,closet,shadow,income,xp,coins,best,fish,book,buddy,daily,lures,charm,voice,
      people:Array.isArray(people)?people.map(({x,y,food,water,toilet})=>({x,y,food,water,toilet})):[],
      house:{room,vehicle,owned,paid,turns,seconds,claimed}}
  }

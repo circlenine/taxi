@@ -24,7 +24,8 @@ function setup(prior={},random=()=>0){
     assert.ok(!btn.disabled);btn.run();return btn.run
   }
   function stop(ms=0){now+=ms;frame();return press('stop')}
-  return {x,s,q:s.shadow,online,saves,has,press,stop,title:()=>title,close:ui.close}
+  return {x,s,q:s.shadow,online,saves,has,press,stop,title:()=>title,close:ui.close,
+    content:()=>panel.map(n=>typeof n==='string'?n:n.label||'').join(' ')}
 }
 test('前のセーブの移行・不正値への対処。現実の時計で体調や借金は変化しない',()=>{
   const {x,q,s}=setup({shadow:{members:[{injury:27,bond:-4},null,{},'bad'],debt:-1,shift:Infinity,votes:[1,1,-3]}});
@@ -97,12 +98,49 @@ test('許しは別人２名。自己申告・未接続・重複・仲良し度�
   y.online.add(2);assert.ok(y.x.vote(2));assert.ok(!y.x.locked())
 });
 test('身代わりには確認が必要。通信開始時に再検証し、NPCは一定時間後に復帰する',()=>{
-  const {x,q,s,online,press,has}=setup();
+  const {x,q,s,online,press,has,content}=setup();
   x.open('dark');press('start');press('stop');press('replace');press('npc1');
+  assert.match(content(),/15 → -65。検問で捕まります/);
   assert.equal(s.people[1].below,false);online.add(1);press('confirm');
   assert.ok(x.locked());assert.ok(!has('npc1'));press('npc2');press('confirm');
-  assert.ok(!x.locked());assert.equal(q.members[2].bond,0);assert.ok(s.people[2].below);
-  x.advance(181);assert.ok(!s.people[2].below)
+  assert.ok(!x.locked());assert.equal(q.members[2].bond,-65);assert.ok(s.people[2].below);
+  assert.equal(q.members[1].bond,15);assert.deepEqual(clone(x.lowest()),{i:2,bond:-65});
+  x.open('friends');assert.match(content(),/-65 不仲　地下/);
+  press('friend2');assert.match(content(),/仲良し度 -65　不仲/);
+  x.advance(181);assert.ok(!s.people[2].below);assert.equal(q.members[2].bond,-65)
+});
+test('検問は自分以外の最低値。通信中・地下の不仲も反映し、0は安全。セーブ復元後も保持',()=>{
+  const {x,q,online,saves}=setup({selected:3,shadow:{members:[
+    {bond:80},{bond:-1},{bond:-9,exile:120},{bond:-100},{bond:0},{bond:99}
+  ]}});
+  online.add(1);
+  const check=x.lowest();assert.deepEqual(clone(check),{i:2,bond:-9});
+  check.bond=100;assert.equal(x.lowest().bond,-9);
+  const other=setup({selected:3,shadow:clone(q)});
+  assert.deepEqual(clone(other.x.lowest()),{i:2,bond:-9});
+  x.boost(9);assert.deepEqual(clone(x.lowest()),{i:2,bond:0});
+  x.boost(-10);assert.equal(x.lowest().bond,-10);assert.equal(q.members[1].bond,-2);
+  x.fixBonds();x.fixBonds();
+  assert.deepEqual(clone(q.members.map(m=>m.bond)),[79,0,0,-100,0,90]);
+  assert.equal(q.members[2].exile,120);assert.equal(saves.length,0);
+  const only=setup({people:[{food:80,water:80}]});
+  assert.deepEqual(clone(only.x.lowest()),{i:-1,bond:0});
+  only.x.boost(-180);assert.equal(only.q.members[0].bond,100)
+});
+test('仲良し度は -100 から 100 まで。負から会話や贈り物で回復し、親友の投票は条件を再検査',()=>{
+  const {x,q,press,content}=setup({shadow:{members:[
+    {},{bond:-999},{bond:110},{bond:Infinity},{bond:'-9'},{bond:-10}
+  ]}});
+  assert.deepEqual(clone(q.members.map(m=>m.bond)),[100,-100,100,0,0,-10]);
+  for(const n of [NaN,Infinity,-Infinity,null,'10',.9,-.9])x.boost(n);
+  assert.deepEqual(clone(q.members.map(m=>m.bond)),[100,-100,100,0,0,-10]);
+  x.open('friends',5);assert.match(content(),/-10　不仲/);
+  press('talk');assert.equal(q.members[5].bond,0);assert.doesNotMatch(content(),/不仲/);
+  press('gift');assert.equal(q.members[5].bond,20);
+  x.boost(300);assert.ok(q.members.every(m=>m.bond===100));
+  x.boost(-300);assert.equal(q.members[0].bond,100);assert.ok(q.members.slice(1).every(m=>m.bond===-100));
+  const b=setup({shadow:{trapped:true,members:[{}, {bond:60}],votes:[1]}});
+  b.x.boost(-1);assert.equal(b.x.isFriend(1),false);assert.equal(b.q.votes.length,0)
 });
 test('怪談は出現期間限定。失敗後に解き直せて報酬は一度だけ',()=>{
   const {x,q,s,press,has}=setup();

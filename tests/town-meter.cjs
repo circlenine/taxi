@@ -91,14 +91,70 @@ test('WC escort avoids an accident. An unattended accident covers the whole scen
  assert.equal(t.help(b,'clean'),false);
  assert.equal(t.restore({people:p.map(x=>({...x,dirty:true}))},Date.now()).mess,12)
 });
+test('Six residents start staggered and have about half the previous WC accidents per active hour',()=>{
+ const t=load().TNTown,people=t.create(),old=Array.from(people,p=>p.toilet);
+ assert.deepEqual(old,[14,39,65,26,52,5]);
+ let previous=0,actual=0,first=0;
+ for(let n=1;n<=36000;n++){
+   const before=people.map(p=>p.toilet);
+   t.step(people,.1);
+   for(const [i,p] of people.entries()){
+     old[i]+=.1*(.173+.008*i);
+     if(old[i]>=100){old[i]=0;previous++}
+     if(p.toilet<before[i]){actual++;first||=n/10}
+   }
+ }
+ assert.ok(first>360&&first<420);
+ assert.ok(actual>=previous*.4&&actual<=previous*.55);
+ t.names.push(...Array(12).fill('住人'));
+ const full=t.create(),starts=new Set(full.map(p=>p.toilet));
+ assert.equal(starts.size,18);assert.ok(full.every(p=>!t.required(p,'toilet')));
+ full.forEach(p=>p.toilet=0);t.step(full,1);
+ assert.ok(Math.abs(full.reduce((n,p)=>n+p.toilet,0)-.537)<1e-6)
+});
+test('Each need has its own threshold. Replenishing food or water adds only the portion consumed',()=>{
+ const t=load().TNTown,p=t.create()[0];
+ Object.assign(p,{food:25,water:25,toilet:77});
+ for(const k of ['food','water','toilet'])assert.ok(t.required(p,k));
+ Object.assign(p,{food:25.01,water:25.01,toilet:76.99});
+ for(const k of ['food','water','toilet','unknown'])assert.ok(!t.required(p,k));
+ for(const [k,limit] of [['food',4],['water',5]]){
+   for(const [amount,at] of [[0,0],[50,0],[100,0],[0,98],[0,99.98]]){
+     const a=t.create()[0];
+     Object.assign(a,{[k]:amount,toilet:at});
+     t.help(a,k);a.x=a.goal.x;a.y=a.goal.y;t.step([a],0);
+     assert.equal(a[k],100);
+     assert.equal(a.toilet,Math.max(at,Math.min(99,at+limit*(1-amount/100))))
+   }
+ }
+});
+test('Sweeping protects the whole town for three active minutes, including across a saved game',()=>{
+ const t=load().TNTown,now=jt('18:00:00'),s=t.restore({},now);
+ assert.equal(t.sweep(s),false);assert.equal(s.cleanTime,0);
+ s.mess=120;s.people.forEach(p=>p.toilet=99.99);
+ assert.equal(t.sweep(s),true);assert.equal(s.mess,0);assert.equal(s.cleanTime,180);
+ for(let i=0;i<632;i++)t.advance(s,.1);
+ assert.equal(t.sweep(s),false);
+ const back=t.restore(t.serialize(s),now+86400000);
+ assert.ok(Math.abs(back.cleanTime-116.8)<1e-6);
+ assert.ok(back.people.every(p=>t.required(p,'toilet')));
+ t.help(back.people[0],'toilet');
+ for(let i=0;i<1168;i++)t.advance(back,.1);
+ assert.equal(back.mess,0);assert.ok(back.people[0].toilet<11);
+ assert.ok(back.people.slice(1).every(p=>p.toilet===99.99));
+ t.advance(back,.3);assert.ok(back.mess>0);assert.equal(back.cleanTime,0);
+ assert.equal(t.restore({cleanTime:-100},now).cleanTime,0);
+ assert.equal(t.restore({cleanTime:500},now).cleanTime,180)
+});
 test('Production loads every new dependency before its caller and pins the exact contents',()=>{
  const html=read('index.html');
  assert.match(read('town.css'),/:is\(\.tnrx\.tn-slot-host,\.tnrx,\.tn-cast-select\)\{\s*height:calc\(100% - var\(--town-tabs\)\)/);
- for(const file of ['illustrated-fit.js','slot-program.js','slot-meter.js','town.css','town.js','town-art.js','town-areas.js','town-drive.js','town-fishing.js','town-wild.js','town-play.js','town-map.js','town-radio.js','slot-data.js','slot.js','cab-games.js','slot-controls.js','race.js']){
+ for(const file of ['illustrated-fit.js','slot-program.js','slot-meter.js','town.css','town.js','town-art.js','town-areas.js','town-drive.js','town-fishing.js','town-wild.js','town-link.js','town-shadow.js','town-locals.js','town-street.js','town-play.js','town-map.js','town-radio.js','slot-data.js','slot.js','cab-games.js','slot-controls.js','race.js']){
    const pin=crypto.createHash('sha256').update(read(file)).digest('hex').slice(0,12);
    assert.ok(html.includes('"'+file+'?v='+pin+'"'),file)
  }
  for(const file of ['illustrated-fit.js','slot-program.js','slot-meter.js'])assert.ok(html.indexOf(file+'?')<html.indexOf('slot-data.js?'));
+ assert.ok(html.indexOf('town-locals.js?')<html.indexOf('town-street.js?')&&html.indexOf('town-street.js?')<html.indexOf('town-play.js?'));
  assert.ok(html.indexOf('town-art.js?')<html.indexOf('town.js?')&&html.indexOf('town.js?')<html.indexOf('race.js?'))
 });
 

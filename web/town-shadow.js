@@ -16,7 +16,8 @@
  ];
  const GOLD='#ffdb82',ICE='#85fce2',INK='#11132a';
  const number=(v,limit=1e6)=>Number.isFinite(v)?max(0,min(v,limit)):0;
- const threshold=60,cost=40,goal=60;
+ const threshold=60,cost=40,goal=60,substitutePenalty=80;
+ const bondValue=n=>Number.isFinite(n)?max(-100,min(100,Math.trunc(n)))||0:0;
  const clock=t=>floor(ceil(t)/60)+'分'+String(ceil(t)%60).padStart(2,'0')+'秒';
  // Pixel dioramas. All figures and props are drawn here, using the town palette.
  function art(c,kind,{actor=0,hero=0,lamps=[],chosen=-1,meter=null}={}){
@@ -88,7 +89,7 @@
    const rand=n=>min(n-1,max(0,floor(random()*n)));
    function makeMember(i){
      const m=source(i),t=floor(number(m?.stolen,3)),amount=t===1?floor(number(m?.amount,10)):t?1:0;
-     return {bond:floor(number(m?.bond??(i===me?100:15),100)),injury:floor(number(m?.injury??people[i].injury,3)),
+     return {bond:bondValue(m?.bond??(i===me?100:15)),injury:floor(number(m?.injury??people[i].injury,3)),
        exile:i===me?0:number(m?.exile,180),stolen:amount?t:0,amount,
        hunger:number(m?.hunger,40),chat:number(m?.chat,25),talk:floor(number(m?.talk,999999))}
    }
@@ -204,7 +205,25 @@
      if(ui.free()&&q.debt&&!q.due&&eventAt<=0){eventAt=45;open('bank')}
      eventAt=max(0,eventAt-dt)
    }
-   function raise(i,n){members[i].bond=min(100,members[i].bond+n)}
+   function raise(i,n){members[i].bond=bondValue(members[i].bond+n)}
+   // The checkpoint covers every other member, including those currently
+   // online or below ground. A zero score is neutral. Never expose a live ref.
+   function lowest(){
+     let i=-1;
+     for(let k=0;k<members.length;k++)if(k!==me&&(i===-1||members[k].bond<members[i].bond))i=k;
+     return {i,bond:i===-1?0:members[i].bond}
+   }
+   // The calling event persists its outcome and relationship changes together.
+   function boost(delta){
+     if(!Number.isFinite(delta))return;
+     for(const i of indices())if(i!==me)raise(i,Math.trunc(delta));
+     if(q.votes.length)q.votes=q.votes.filter(isFriend);
+     sync()
+   }
+   function fixBonds(){
+     for(const i of indices())if(i!==me&&members[i].bond<0)members[i].bond=0;
+     sync()
+   }
    function visit(i){
      if(!valid(i)||i===me||!live(i)||members[i].chat)return false;
      members[i].chat=15;raise(i,10);save(names[i]+'にあいさつ！ 仲良し度 ＋10');return true
@@ -240,16 +259,20 @@
    function friends(i,speech=''){
      if(!valid(i)||i===me){
        const peers=indices().filter(k=>k!==me);
-       return panel('みんなと交流',text('仲良し度60で親友。困ったときに助けてくれるよ。'),
+       return panel('みんなと交流',text('仲良し度60以上で親友。検問は全員が0以上なら通れます。'),
          ...peers.map(k=>{
            const m=members[k];
-           const state=live(k)?'通信中':m.exile?'地下':m.stolen?'持ち去り中':isFriend(k)?'親友':'ご近所';
-           return button('friend'+k,names[k]+'　'+m.bond+' / 100　'+state,()=>friends(k))
+           const state=live(k)?'通信中':m.exile?'地下':m.stolen?'持ち去り中':isFriend(k)?'親友':m.bond<0?'':'ご近所';
+           const label=names[k]+'　'+m.bond+(m.bond<0?' 不仲':'')+(state?'　'+state:'');
+           const item=button('friend'+k,label,()=>friends(k));
+           if(m.bond<0&&item.style){item.style.color='#ffd1c9';item.style.borderColor='#ed886c';item.style.background='#512536'}
+           return item
          }))
      }
      const m=members[i],friend=isFriend(i);
-     if(live(i))return panel(names[i]+'　通信中',text('仲良し度 '+m.bond+'。あいさつで仲良くなろう。端末内の代役はお休み中。'),back('friends'));
-     if(m.exile)return panel(names[i]+'は地下帝国にいます',text('あと'+clock(m.exile)+'で自動的に戻ります。'),back('friends'));
+     const score='仲良し度 '+m.bond+(m.bond<0?'　不仲・検問に注意！':friend?'　親友':'');
+     if(live(i))return panel(names[i]+'　通信中',text(score),text('あいさつで仲良くなろう。端末内の代役はお休み中。'),back('friends'));
+     if(m.exile)return panel(names[i]+'　地下帝国',text(score),text('あと'+clock(m.exile)+'で自動的に戻ります。'),back('friends'));
      const ask=()=>{if(!available(i))return friends(i);if(isFriend(i))return returnLoot(i);duel(i)};
      function bond(isGift){
        if(!available(i)||isGift&&s.coins<8||!isGift&&m.chat)return friends(i);
@@ -263,7 +286,7 @@
      const talk=button('talk',m.chat?'話したばかり':'話す ＋10',()=>bond(false));
      talk.disabled=!!m.chat;
      const gift=button('gift','贈る ８枚 ＋20',()=>bond(true));gift.disabled=s.coins<8;
-     panel(names[i]+'　仲良し度 '+m.bond,picture('friend',{actor:i}),
+     panel(names[i]+'と交流',text(score),picture('friend',{actor:i}),
        text(speech|| (m.stolen?finds[m.stolen]+'を持っている。'+(friend?'お願いして返してもらおう。':'勝負で取り返すか、仲良し度60で返してもらおう。'):
          (friend?'親友だよ！':'お話は15秒おき。贈り物は街コインを使います。'))),
        m.stolen&&button('recover',friend?'返してもらう':'勝負で取り戻す',ask),row(talk,gift),back('friends'))
@@ -401,14 +424,16 @@
    }
    function substitute(){
      const pool=indices().filter(available);
-     panel('身代わりを選ぶ',text('街の住人だけが対象。仲良し度は０になります。'),
+     panel('身代わりを選ぶ',text('街の住人だけが対象。仲良し度が'+substitutePenalty+'下がります（下限 -100）。'),
        ...pool.map(i=>button('npc'+i,names[i]+'　仲良し度 '+members[i].bond,()=>{
          if(!available(i))return substitute();
-         panel('本当に身代わりにする？',text(names[i]+'が代わりに３分間地下へ行きます。仲良し度は交流で再び上げられます。'),
+         const after=bondValue(members[i].bond-substitutePenalty);
+         panel('本当に身代わりにする？',text(names[i]+'が代わりに３分間地下へ行きます。'),
+           text('仲良し度 '+members[i].bond+' → '+after+(after<0?'。検問で捕まります。':'。')),
            row(back('work'),button('confirm','身代わりにする',()=>{
              if(!q.trapped||!available(i))return substitute();
-             members[i].bond=0;members[i].exile=180;
-             release(names[i]+'が身代わりに…。仲良し度０')
+             raise(i,-substitutePenalty);members[i].exile=180;
+             release(names[i]+'が身代わりに…。仲良し度 '+members[i].bond)
            })))
        })),!pool.length?text('今は代われる住人がいません。'):null,back('work'))
    }
@@ -466,7 +491,7 @@
      }
      return true
    }
-   return {open,advance,status,locked,isFriend,visit,vote:i=>vote(i,false)}
+   return {open,advance,status,locked,isFriend,visit,lowest,boost,fixBonds,vote:i=>vote(i,false)}
  }
  w.TNShadow=Object.freeze({create})
 })(window);

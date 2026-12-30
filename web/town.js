@@ -4,15 +4,20 @@
  const names=['ダイスケ','シュン','カイト','アナル','ジンキチ','ポンコツ'];
  const labels={food:'ごはん',water:'お水',toilet:'トイレ'};
  const clamp=(v,l,h)=>Math.max(l,Math.min(h,v));
+ const wcStart=[14,39,65,26,52,5];
+ const cleanSeconds=value=>Number.isFinite(value)?clamp(value,0,180):0;
  const rand=(a,b)=>a+Math.random()*(b-a);
  function clock(time){
    const d=new Date(time+32400000),h=d.getUTCHours(),m=d.getUTCMinutes();
    return {hour:h+m/60,text:(h<5?'深夜':h<9?'朝':h<16?'昼':h<19?'夕方':'夜')+' '+String(h).padStart(2,'0')+':'+String(m).padStart(2,'0')}
  }
+ function required(p,k){
+   return k==='toilet'?p.toilet>=77:(k==='food'||k==='water')&&p[k]<=25
+ }
  function needs(p){
    p.weak=p.food<=0||p.water<=0;
-   p.need=p.weak?(p.water<=0?'water':'food'):p.toilet>=77?'toilet':
-      Math.min(p.food,p.water)<=25?(p.water<p.food?'water':'food'):''
+   p.need=p.weak?(p.water<=0?'water':'food'):required(p,'toilet')?'toilet':
+      required(p,'food')||required(p,'water')?(p.water<p.food?'water':'food'):''
  }
  function create(saved){
    const valid=Array.isArray(saved)&&saved.length>=6;
@@ -21,7 +26,7 @@
      const get=(k,f,l=0,h=100)=>Number.isFinite(v?.[k])?clamp(v[k],l,h):f;
      const p={x:get('x',32+(i%6)*61+(i>=6?9:0),19,365),y:get('y',i>=6?(i>11?162:183):i%2?192:170,161,200),
        food:get('food',i===0?28:rand(55,96)),water:get('water',i===3?19:rand(51,99)),
-       toilet:get('toilet',i===2?79:rand(10,55)),
+       toilet:get('toilet',wcStart[i%6]+4*Math.floor(i/6)),
        dir:i<3?1:-1,wait:rand(.2,3),walking:false,action:'',goal:null,service:'',time:0};
      needs(p);return p
    })
@@ -40,7 +45,9 @@
  function arrive(p){
    p.action=p.service;p.service='';p.time=2.1;
    if(p.action==='food'||p.action==='water'){
-     p[p.action]=100;p.toilet=Math.min(99,p.toilet+(p.action==='food'?9:13))
+     const extra=(1-p[p.action]/100)*(p.action==='food'?4:5);
+     p[p.action]=100;
+     if(p.toilet<99)p.toilet=Math.min(99,p.toilet+extra)
    }
    if(p.action==='toilet')p.toilet=0;
    needs(p)
@@ -57,13 +64,20 @@
    return best
  }
  function step(people,dt,world){
+   // Keep the town-wide pace similar when more members join. The post-clean
+   // grace period runs only on simulation ticks, never from wall-clock time.
+   const pace=Math.min(1,6/people.length);
+   const protectedDt=Math.min(cleanSeconds(world?.cleanTime),dt);
+   if(protectedDt>0)world.cleanTime=Math.max(0,world.cleanTime-protectedDt);
    for(const [i,p] of people.entries()){
      p.walking=false;
      if(world?.remote?.[i]||p.below)continue;
      p.food=Math.max(0,p.food-dt*(.115+.011*i));
      p.water=Math.max(0,p.water-dt*(.165+.008*(5-i)));
      if(p.service!=='toilet'&&p.action!=='toilet'){
-       p.toilet+=dt*(.173+.008*i);
+       const rate=(.082+.003*(i%6))*pace;
+       if(protectedDt>0)p.toilet=Math.min(99.99,p.toilet+protectedDt*rate);
+       p.toilet+=(dt-protectedDt)*rate;
        if(p.toilet>=100){if(world)world.mess=Math.min(120,world.mess+12);p.toilet=0}
      }
      needs(p);
@@ -116,11 +130,12 @@
    const valid=Array.isArray(data.people)&&data.people.length>=6;
    const s={people:create(data.people),selected:Number.isInteger(data.selected)?clamp(data.selected,0,names.length-1):2,
      area:'home',mess:Math.max(count(data.mess,120),valid&&data.people.some(p=>p?.dirty)?12:0),
+     cleanTime:cleanSeconds(data.cleanTime),
      xp:count(data.xp),coins:count(data.coins),best:count(data.best),fish:[],book:[],buddy:null,
      daily:{date:data.daily?.date},lures:count(data.lures,3),charm:count(data.charm,3),
      voice:data.voice===true,auto:data.auto!==false,remote:[],
      style:w.TNSalon?.clean(data.style)||[],closet:w.TNSalon?.owned(data.closet)||[],
-     shadow:data.shadow,house:data.house,income:data.income};
+     street:w.TNStreet?.clean(data.street),shadow:data.shadow,house:data.house,income:data.income};
    if(data.buddy&&w.TNWild?.roster?.[data.buddy.id]&&Number.isInteger(data.buddy.id)){
      s.buddy={id:data.buddy.id,rare:data.buddy.rare===true,level:clamp(count(data.buddy.level),1,99)}
    }
@@ -132,7 +147,7 @@
  }
  function serialize(s){
    const {selected,mess,xp,coins,best,fish,book,buddy,daily,lures,charm,voice}=s;
-   return {selected,auto:s.auto,style:s.style,closet:s.closet,shadow:s.shadow,house:s.house,income:s.income,mess:Math.ceil(mess),xp,coins,best,fish,book,buddy,daily,lures,charm,voice,people:snapshot(s.people)}
+   return {selected,auto:s.auto,style:s.style,closet:s.closet,street:s.street,shadow:s.shadow,house:s.house,income:s.income,mess:Math.ceil(mess),cleanTime:cleanSeconds(s.cleanTime),xp,coins,best,fish,book,buddy,daily,lures,charm,voice,people:snapshot(s.people)}
  }
  function award(s,key,n,xp,coins,now){
    rollover(s,now);
@@ -166,10 +181,14 @@
      tail.x+=(goal-tail.x)*Math.min(1,dt*7);tail.y+=(p.y-tail.y)*Math.min(1,dt*7)
    }
  }
+ function sweep(s){
+   if(!(s.mess>0))return false;
+   s.mess=0;s.cleanTime=180;return true
+ }
  function advance(s,dt){
    step(s.people,dt,s);
    if(s.mess)s.mess=Math.min(120,s.mess+dt*1.65)
  }
- w.TNTown=Object.freeze({create,help,step,snapshot,clock,restore,serialize,level,award,rollover,advance,tasks,walk,follow,names,labels,
+ w.TNTown=Object.freeze({create,help,required,sweep,cleanSeconds,step,snapshot,clock,restore,serialize,level,award,rollover,advance,tasks,walk,follow,names,labels,
    mount(...a){return w.TNCityLink.enter(...a)}})
 })(window);

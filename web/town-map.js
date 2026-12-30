@@ -40,26 +40,143 @@
    for(let i=0;i<3;i++)box(c,x-2+i,y+24+i,5-2*i,1,gold);
    c.restore()
  }
- const pile=['.......#......','......#y#.....','.....#wyy#....','....#yyyyd#...','...#yhhddd#...','...#dddddd#...','..#wyyyyyyy#..','.#wyyhhhhddd#.','.#yhhddddddd#.','..#dddddddd#..','.#wyyyyyyyyy#.','#wyyhhhhhhddd#','#yhhddddddddd#','.############.'];
- let stain;
- function dirty(c,n,t){
-   if(!n)return;
-   if(!stain){
-     const node=w.document?.createElement('canvas');
-     if(!node)return;
-     node.width=28;node.height=28;
-     const pen=node.getContext('2d');
-     const colors={'#':'#402035',w:'#ffe09b',h:'#bc6534',y:'#de8842',d:'#85412d'};
-     pile.forEach((row,j)=>[...row].forEach((ch,i)=>{if(colors[ch])box(pen,i*2,j*2,2,2,colors[ch])}));
-     stain=node
-   }
-   c.save();c.imageSmoothingEnabled=false;
-   for(let i=0;i<Math.floor(n);i++){
-     const k=i*53%120,x=(k%15)*26-2,y=Math.floor(k/15)*27-1;
-     c.drawImage(stain,x+Math.round(2*Math.cos(k*42)),y+Math.round(1.5*Math.sin(t/380+k)));
-     if(i%4===1){
-       box(c,x+10,y-(t/170+k)%7,2,4,'#ffe999');box(c,x+14,y-(t/170+k)%7-1,2,3,'#f7da6f')
+ // Screen paint is independent of both the residents and the gameplay RNG.
+ // Each splash is a single pixel mask: round edges, running paint, gloss and
+ // halftone shadows all meet on the same outline. Cache the stamps, not frames.
+ const inks=[
+   ['#c84a24','#ff8e1b','#ffbf21','#ffe776','#fffad9'],
+   ['#a11960','#e82675','#ff4283','#ff85a1','#fff0e2'],
+   ['#1262a2','#00abc1','#0ce1d4','#64ffe0','#edfff9'],
+   ['#402278','#682ac1','#9149f4','#bd84ff','#f7eaff']
+ ];
+ // Threshold, centre, radii, ink. Leave the promenade open at the start.
+ const hits=[
+   [9,17,20,45,33,0],[12,369,203,39,27,2],
+   [21,348,12,43,27,1],[30,19,191,37,31,3],
+   [39,103,-4,46,37,2],[47,284,213,57,28,0],
+   [54,390,106,50,43,3],[61,198,10,50,38,1],
+   [68,2,104,51,50,2],[74,106,217,68,37,1],
+   [80,286,22,51,50,3],[85,181,201,46,44,2],
+   [90,309,126,73,52,1],[95,85,93,63,47,0],
+   [99,296,43,48,27,2],[103,77,181,53,37,3],
+   [107,218,143,95,64,3],[111,152,69,76,44,1],
+   [115,189,106,94,70,0]
+ ];
+ const stamps=[];
+ function paintStamp(i){
+   if(stamps[i])return stamps[i];
+   const node=w.document?.createElement('canvas');
+   if(!node)return;
+   const [,,,a,b,color]=hits[i],swatch=inks[color];
+   const half=Math.ceil(a*1.94)+4,high=Math.ceil(b*2.1)+5;
+   const W=node.width=half*2,H=node.height=high*2,mask=new Uint8Array(W*H);
+   const pen=node.getContext('2d');
+   let seed=137+761*i;
+   const roll=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+   function oval(x,y,rx,ry){
+     x+=half;y+=high;
+     for(let v=Math.max(2,Math.ceil(y-ry));v<=Math.min(H-4,y+ry);v++){
+       const r=Math.sqrt(Math.max(0,1-((v-y)/ry)**2))*rx;
+       mask.fill(1,v*W+Math.max(2,Math.round(x-r)),v*W+Math.min(W-2,Math.round(x+r)+1))
      }
+   }
+   oval(0,0,a,b);
+   for(let j=0;j<15;j++){
+     const angle=(j+roll()*.76)*Math.PI*2/15,dx=Math.cos(angle)*a,dy=Math.sin(angle)*b;
+     const length=1+(j%2!==0?.02:roll()*.48+.08),s=.13+roll()*.15;
+     for(let d=.72;d<length;d+=.055){
+       const r=s*(1.48-d);
+       oval(d*dx,d*dy,a*r,b*r)
+     }
+     oval(dx*length,dy*length,a*s*.48,b*s*.56);
+     const dot=length+.25+roll()*.26,r=1+roll()*a*.057;
+     oval(dx*dot,dy*dot,r*1.12,r)
+   }
+   for(let j=0;j<4;j++){
+     const x=(j-1.6+roll()*.47)*a/2,end=b*(1.07+roll()*.8),r=Math.max(1.5,a*(.04+roll()*.05));
+     for(let z=b*.3;z<end;z+=1)oval(x,z,r*(1+Math.max(0,1-z/b)*2),2);
+     oval(x,end,r*1.36,r*1.52)
+   }
+   // Quantised light from upper left, inked lower rim and a staggered dot screen.
+   const palette=['',ink,...swatch];
+   for(let y=2;y<H;y++){
+     let last=0,start=0;
+     for(let x=1;x<W;x++){
+       const k=y*W+x;
+       let tone=0;
+       if(mask[k]){
+         const side=(y-high)/b+(x-half)/a*.36;
+         tone=!mask[k+W*3+1]?2:!mask[k-W*2-1]?5:side>.58?3:4;
+         if(tone===4&&side>.25&&(x+(y&4))%8<2&&y%4<2)tone=3;
+         if(tone===4&&!mask[k-4*W-3]&&side<-.3&&(x+y)%31<17)tone=6
+       }else if(mask[k-1]||mask[k+1]||mask[k+W]||mask[k-2*W]||mask[k-W-1])tone=1;
+       if(tone!==last||x===W-1){
+         if(last)box(pen,start,y,x-start,1,palette[last]);
+         start=x;last=tone
+       }
+     }
+   }
+   return stamps[i]=node
+ }
+ // The mess has its own grinning, caramel-coloured mascot, never a costume.
+ const swirl=[
+   '             ###          ',
+   '            #hhb#         ',
+   '           #hwwhb#        ',
+   '          #hwhhho#        ',
+   '        ##hhhhhoob#       ',
+   '      ##hwwhhooobb#       ',
+   '     #hwwhhooobbbb#       ',
+   '    #hwhhoobbbbbbbo#      ',
+   '    #hhooobbbboohhhb#     ',
+   '    #oobbboohhwwhhhob#    ',
+   '    #bbbhhwwhhhhhoooob#   ',
+   '   ##ohhwhhhhhhoooooob#   ',
+   '  #hwhhho###hooo###obb#   ',
+   ' #hwhhhoo###oooo###oobb#  ',
+   ' #hhhoooo###oooo###ooobb# ',
+   '#hhoooppoooiiiiiiooppobb# ',
+   '#hooooppoooiwwwwiooooobb# ',
+   '#oooooooooobiiiiboooobbb# ',
+   ' #oooooobbbbbbbbbbbbbbd#  ',
+   ' #bbbbbbbbbbdddddddddd#   ',
+   '  ####################    '
+ ];
+ const toffee={'#':ink,h:'#ffb956',o:'#db7228',b:'#923537',d:'#592443',w:'#fff6da',i:'#30182c',p:'#ff8283'};
+ function emblem(c,x,y,k){
+   const pixels=[];
+   swirl.forEach((row,v)=>[...row].forEach((ch,u)=>{if(toffee[ch])pixels.push([x+(u-12)*k,y+(v-10)*k,toffee[ch]])}));
+   for(const [a,b] of pixels)box(c,a-k-1,b-k,k*3+2,k*3+3,ink);
+   for(const [a,b] of pixels)box(c,a-k,b-k,k*3,k*3,cream);
+   for(const [a,b,col] of pixels)box(c,a,b,k,k,col)
+ }
+ const badges=[];
+ function badge(c,x,y,k){
+   if(!badges[k]){
+     const node=w.document.createElement('canvas');node.width=30*k;node.height=26*k;
+     emblem(node.getContext('2d'),15*k,12*k,k);badges[k]=node
+   }
+   c.drawImage(badges[k],x-15*k,y-12*k)
+ }
+ function dirty(c,n,t){
+   if(!n||!w.document?.createElement)return;
+   c.save();c.imageSmoothingEnabled=false;
+   for(let i=0;i<hits.length;i++){
+     const [start,x,y]=hits[i];
+     if(n<start)break;
+     const mark=paintStamp(i),u=Math.min(1,(n-start)/.83);
+     const size=.34+.66*(1-(1-u)**3)+.055*Math.sin(Math.PI*u);
+     const a=Math.round(mark.width*size/2),b=Math.round(mark.height*size/2);
+     c.drawImage(mark,x-a,y-b,2*a,2*b)
+   }
+   if(n>=12&&n<68)badge(c,23,21,1);
+   if(n>=95&&n<115)badge(c,85,93,2);
+   if(n>=116)badge(c,190,105+Math.round(2*Math.sin(t*.004)),3);
+   for(const [threshold,x,y] of [[12,45,19],[22,325,23],[47,290,203],[69,39,115],[92,351,167],[96,121,86],[116,246,87],[116,142,133],[116,228,69]]){
+     if(n<threshold)break;
+     const r=Math.round(3+2*Math.sin(t*.005+x));
+     box(c,x-r,y-1,r*2+1,3,cream);box(c,x-1,y-r-2,3,r*2+5,cream);
+     box(c,x-2,y-2,5,5,cream)
    }
    c.restore()
  }
@@ -132,7 +249,7 @@
    for(const q of people)if(q&&q.x>=x-18&&q.x<=x+width+18){
      y=Math.min(y,Math.round(q.y-(q.online||q.need?74:61)-(q.vehicle?3:0)))
    }
-   if(home)y=Math.max(84,y);
+   if(home)y=Math.max(84,Math.min(86,y));
    const shade=p.zombie?'#d2e892':p.need?'#ffe3aa':'#fff7df',accent=accents[index%accents.length];
    const edge=(u,v,l,h,k)=>{
      box(c,u+3,v,l-6,h,k);box(c,u+1,v+1,l-2,h-2,k);box(c,u,v+3,l,h-6,k)
@@ -148,13 +265,83 @@
    c.fillText(line,x+tag+9+(width-tag-15)/2,y+13,width-tag-15);
    c.restore()
  }
- function draw(c,s,now,hour,tail,wipe){
+ // Resolve in screen space. The foreground visitor art never gets a player
+ // tag, and drawing labels must not mutate snapshots or online avatars.
+ function nameplates(c,people,selected,home){
+   const live=people.map((p,i)=>({p,i})).filter(e=>e.p);
+   const claimed=[],badges=[],dense=live.length>9;
+   const colors={food:'#ffc469',water:'#76deff',toilet:'#d7b1ff'};
+   const text={food:'飯',water:'水',toilet:'WC'};
+   const height=dense?13:16,unit=dense?9:11;
+   c.save();c.textBaseline='middle';c.textAlign='center';
+   live.sort((a,b)=>a.i===selected?-1:b.i===selected?1:a.p.y-b.p.y);
+   for(const {p,i} of live){
+     const mine=i===selected,x=Math.round(p.x),name=w.TNTown?.names?.[i]||'仲間'+(i+1);
+     const kind=p.online||p.action||p.service?'':w.TNTown?.required?.(p,'toilet')?'toilet':p.need;
+     const badge=p.online?'Lv.'+Math.max(1,Math.min(999,Math.floor(Number(p.level)||1))):text[kind];
+     const extra=badge?(p.online?30:16):0;
+     const size=Math.min(dense?42:78,[...name].length*unit)+6,width=size+extra;
+     const y=Math.round(p.y)-(p.vehicle?3:0)-(p.style?.[3]||p.style?.[0]?39:35)-height;
+     const bounded=u=>Math.max(2,Math.min(382-width,u));
+     const center=bounded(Math.round(x-width/2));
+     let best=Infinity,boxX=center,boxY=y;
+     for(let r=0;r<=(dense?6:4)&&best>0;r++){
+       const v=Math.max(home?83:2,y-r*(height+2));
+       for(const off of [0,-9,9,-19,19,-32,32,-51,51]){
+         const u=bounded(center+off);
+         let score=Math.abs(u-center)+r*23;
+         if(home&&!dense&&v<112)score+=42;
+         const tip=Math.max(u+4,Math.min(u+width-5,x));
+         if(score>=best)continue;
+         for(const a of claimed){
+           // Never choose a leader through a neighbour's text when a
+           // short lateral offset is available.
+           if(v+height<=a.y&&y+height>a.y&&Math.max(tip,x)>=a.x&&Math.min(tip,x)<a.x+a.w)score+=132;
+           if(v<a.y+height+1&&v+height+1>a.y){
+             const overlap=Math.min(u+width,a.x+a.w)-Math.max(u,a.x)+1;
+             if(overlap>0)score+=500+overlap*10
+           }
+         }
+         for(const {p:q} of live)if(q!==p&&u<q.x+10&&u+width>q.x-10&&v<q.y-9&&v+height>q.y-32)score+=86;
+         if(score<best){best=score;boxX=u;boxY=v}
+       }
+     }
+     const left=boxX,top=boxY,bottom=top+height;
+     claimed.push({i,x:left,y:top,w:width,h:height});
+     const tip=Math.max(left+4,Math.min(left+width-5,x));
+     const accent=mine?'#ffe073':p.online?'#6dffcb':accents[i%accents.length];
+     if(bottom<y+height-2||Math.abs(tip-x)>3){
+       const steps=Math.max(y+height+1-bottom,Math.abs(tip-x));
+       for(let j=0;j<steps;j++){
+         const a=tip+(x-tip)*j/steps,b=bottom+(y+height+1-bottom)*j/steps;
+         box(c,a-1,b,3,2,ink);box(c,a,b,1,1,accent)
+       }
+     }
+     badges.push({left,top,bottom,width,mine,accent,tip,name,size,badge,extra,kind,p})
+   }
+   // Draw all small pointers first, then the opaque plates over them.
+   for(const {left,top,bottom,width,mine,accent,tip,name,size,badge,extra,kind,p} of badges){
+     box(c,left+1,top,width-2,height,ink);box(c,left,top+2,width,height-4,ink);
+     box(c,left+2,top+1,width-4,1,accent);
+     if(mine)box(c,left+1,top+2,width-2,height-3,accent);
+     box(c,tip-3,bottom-1,7,2,ink);box(c,tip-1,bottom+1,3,2,ink);box(c,tip-1,bottom-1,3,2,accent);
+     c.font='bold '+unit+'px "Hiragino Sans","Noto Sans CJK JP",system-ui,sans-serif';
+     c.fillStyle=mine?ink:'#fffbef';c.fillText(name,left+size/2,top+height/2+1,size-5);
+     if(badge){
+       box(c,left+size-1,top+2,extra,height-3,p.online?'#74efc8':colors[kind]);
+       c.fillStyle=ink;c.font='bold 10px system-ui,"Noto Sans CJK JP",sans-serif';
+       c.fillText(badge,left+size-1+extra/2,top+height/2+1,extra-2)
+     }
+   }
+   c.restore();return claimed
+ }
+ function draw(c,s,now,hour,tail,wipe,behind){
    const {area,selected}=s,people=residents(s),t=now/1000;
    const talk=speaker(people,s,now);
-   if(talk)people[talk.index]={...talk.p,talking:true};
+   people.forEach((p,i)=>{if(p)people[i]={...p,labelled:true,talking:i===talk?.index}});
    c.save();c.imageSmoothingEnabled=false;
    if(area==='home'){
-     w.TNTownArt.draw(c,{people,now,hour,selected});
+     w.TNTownArt.draw(c,{people,now,hour,selected,behind});
      for(const [key,x] of Object.entries(gates))sign(c,x,54+Math.round(1.5*Math.sin(t*2+x)),places[key],key)
    }else{
      if(area==='room'||area==='casino'){
@@ -174,11 +361,12 @@
    }
    if(talk)speech(c,talk,people,area==='home');
    if(area!=='home')sign(c,34,181,'← 広場');
+   const tags=nameplates(c,people,selected,area==='home');
    dirty(c,s.mess,now);
    if(wipe>0){
      for(let x=0;x<384;x+=12)box(c,x,0,Math.ceil(12*wipe),216,ink)
    }
-   c.restore()
+   c.restore();return tags
  }
  w.TNTownMap=Object.freeze({draw,dirty,icon,gates,places,residents,speaker})
 })(window);

@@ -2,7 +2,7 @@
 // Offline in-memory RPC, two independent sessions, and simulated row changes.
 // No production accounts, credentials, network access or ride data.
 const fs=require('node:fs'),vm=require('node:vm'),test=require('node:test'),assert=require('node:assert/strict');
-const scripts=['town-salon','town-income','town','town-link'].map(name=>new vm.Script(fs.readFileSync(__dirname+'/../web/'+name+'.js','utf8'),{filename:name}));
+const scripts=['town-salon','town-income','town-street','town','town-link'].map(name=>new vm.Script(fs.readFileSync(__dirname+'/../web/'+name+'.js','utf8'),{filename:name}));
 const flush=()=>new Promise(r=>setImmediate(r));
 const copy=value=>JSON.parse(JSON.stringify(value));
 const hero=5,key='local',roster=Array(6).fill(null);
@@ -73,6 +73,19 @@ test('Only game progress is synchronized. Private board text, unrecognized room 
  assert.equal(a.calls.at(-1).packet.x,0);assert.equal(a.calls.at(-1).packet.y,0);
  assert.ok(!a.calls.some(c=>c.action==='post'));
  await a.link.board.post('みんなへ');assert.deepEqual(a.calls.at(-1),{action:'post',packet:{text:'みんなへ'}})
+});
+test('The cleanup timer syncs only as a bounded number and survives reopening on another device',async()=>{
+ const a=setup();a.link.setActive(true);
+ a.state.mess=45;assert.ok(a.window.TNTown.sweep(a.state));
+ a.state.cleanTime-=1.25;a.sync(true);await flush();
+ const progress=a.calls.find(c=>c.action==='save').packet.progress;
+ assert.equal(progress.cleanTime,178.75);assert.equal(progress.mess,0);
+ assert.equal(a.local().cleanTime,178.75);
+ const b=setup({saved:{revision:1,progress}});
+ assert.equal(b.state.cleanTime,178.75);
+ for(const value of ['private',{},[],true,-20,Infinity]){
+   assert.equal(a.window.TNCityLink.safeSave({cleanTime:value}).cleanTime,0)
+ }
 });
 test('Restore current account and device-only notes independently. Never import a different seat’s cache.',()=>{
  const cache={owner:5,pending:true,coins:32,revision:2,house:{room:1,notes:['自分だけ'],pin:'自分だけ'}};
@@ -184,4 +197,17 @@ test('Reload after a dropped acknowledgement retains later edits only if the exa
  const b=setup({cache:{...cache,receipt:'26-1-28'},saved});
  assert.equal(b.link.initial.coins,77);b.link.setActive(true);b.tick();await flush();
  assert.ok(!b.calls.some(c=>c.action==='save'))
+});
+test('Only the private progress packet carries street health, jail stage and visitor flags',async()=>{
+ const a=setup();a.link.setActive(true);
+ a.state.street={hp:57,mp:31,jail:2,age:120.5,seed:33,used:1,hit:4,memo:'not synchronized'};
+ a.tick();a.sync(true);await flush();
+ const progress=a.calls.find(c=>c.action==='save').packet.progress;
+ assert.deepEqual(progress.street,{hp:57,mp:31,jail:2,age:120.5,seed:33,used:1,hit:4});
+ assert.ok(!('street' in a.calls.find(c=>c.action==='frame').packet));
+ assert.ok(!JSON.stringify(a.calls).includes('not synchronized'));
+ const b=setup({saved:{revision:1,progress}});
+ assert.deepEqual(copy(b.state.street),progress.street);
+ assert.deepEqual(copy(b.window.TNCityLink.safeSave({street:{hp:111,mp:-3,jail:true,age:-3,hit:'x'}}).street),
+   {hp:100,mp:0,jail:0,age:0,seed:0,used:0,hit:0})
 });

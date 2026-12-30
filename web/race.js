@@ -197,7 +197,7 @@
       const files={TNTownArt:'-art',TNAreas:'-areas',TNWild:'-wild',TNDriveArcade:'-drive',
         TNFishing:'-fishing',TNTownMap:'-map',TNTownRadio:'-radio',TNTown:'',TNInteriors:'-interiors',
         TNCasino:'-casino',TNSalon:'-salon',TNShadow:'-shadow',TNHouse:'-house',TNIncome:'-income',
-        TNCityLink:'-link',TNMatch:'-match',TNCommunity:'-play'};
+        TNCityLink:'-link',TNMatch:'-match',TNLocals:'-locals',TNStreet:'-street',TNCommunity:'-play'};
       const missing=()=>Object.keys(files).filter(name=>!window[name]);
       const join=()=>window.TNTown.mount(host,account||settings.key,on=>{
         if(!on)prepare();

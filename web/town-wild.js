@@ -1,5 +1,5 @@
 // みんなの街 · 河原の小さなおばけたち。Draw and step are independent of wall time.
-// Encounters never mutate the town save. The host commits the final decision once.
+// The host spends MP at cast time and commits the final encounter result once.
 (function(w){
  'use strict';
  const {floor,round,sin,cos,min,max,PI}=Math,ink='#201b39',white='#fff5d4',gold='#ffcf52';
@@ -233,7 +233,47 @@
      star(x,y,sin(t*4+i)>.65?1:0,night?'#ffe779':'#fffaa8')
    }
  }
- function encounter({buddy=null,hour=12,hero=0,level=1,charm=0,random=Math.random,done=()=>{}}={}){
+ // Charge, trace an arc with branching filaments, then scatter sparks on impact.
+ // The effects use only the animation's progress, never encounter randomness.
+ function lightning(c,v){
+   const {box,star}=pen(c),cyan='#72efff',violet='#9456fe';
+   const charge=min(1,v/.29),reach=min(1,max(0,(v-.24)/.27)),burst=max(0,(v-.51)/.49);
+   const x=135,y=104,r=round((9+14*charge)*(1-burst));
+   for(let i=0;i<76&&r>1;i++){
+     const angle=i*2*PI/76+v*4;
+     if(i%19<16)box(x+cos(angle)*r,y+sin(angle)*r,2,2,i%3?cyan:white);
+     if(i%4===0)box(x+cos(-angle)*(r+6),y+sin(-angle)*(r+6),3,3,violet);
+     if(i%19===0)star(x+cos(angle)*r,y+sin(angle)*r,3,gold)
+   }
+   const points=[[x,y],[153,90],[167,96],[198,62],[190,84],[217,72],[236,83],[249,60],[245,77],[281,70]];
+   function arc(path,progress,width,color){
+     for(let i=1;i<path.length;i++){
+       const [u,h]=path[i-1],[a,b]=path[i],steps=max(Math.abs(a-u),Math.abs(b-h));
+       const limit=min(1,progress*(path.length-1)-(i-1));
+       for(let j=0;j<=steps*limit;j++){
+         box(u+(a-u)*j/steps-width,h+(b-h)*j/steps-width,2*width+1,2*width+1,color)
+       }
+     }
+   }
+   if(reach>0&&burst<.66){
+     for(const [width,color] of [[5,'#43309c'],[4,violet],[2,cyan],[1,white]]){
+       arc(points,reach,max(0,width-floor(burst*6)),color);
+       if(width<=2){
+         arc([[198,62],[211,41],[218,46],[239,25]],(reach-.33)*3,width-1,color);
+         arc([[236,83],[224,99],[231,96],[221,112]],(reach-.67)*3,width-1,color)
+       }
+     }
+   }
+   if(burst>0){
+     for(let i=0;i<18;i++){
+       const angle=i*2*PI/18,d=(24+11*(i%4))*Math.sqrt(burst);
+       const u=281+cos(angle)*d,h=70+sin(angle)*d;
+       const radius=round((i%2?6:4)*(1-burst));
+       if(radius){star(u,h,radius+1,violet);star(u,h,radius,i%3?cyan:gold);star(u,h,1,white)}
+     }
+   }
+ }
+ function encounter({buddy=null,hour=12,hero=0,level=1,charm=0,stats=null,random=Math.random,done=()=>{}}={}){
    const a=buddy&&roster[buddy.id]?{...buddy}:null,bond=p=>min(99,max(1,floor(p?.level)||1));
    const night=hour<6||hour>=18;
    const bin=night?[0,1,2,3,4,4,5,5]:[0,0,1,1,2,3,4,5];
@@ -243,7 +283,10 @@
    const maxHP=22+rank+min(8,bond(a)),adv=a?((nature[a.id]-nature[foe.id]+3)%3):0;
    // 葉 > 雫 > 火 > 葉. A guarded turn blocks the blow and charges a counter.
    const damage=5+floor(rank/3)+(adv===2?2:adv===1?-1:0)+min(3,floor(bond(a)/3));
-   let phase='fight',elapsed=0,hp=maxHP,enemy=total,charged=false,turn=0,failures=0,animation=null;
+   const magic=typeof stats?.cast==='function',cost=15;
+   const mp=()=>Number.isFinite(stats?.mp)?max(0,min(100,floor(stats.mp))):0;
+   const startHP=Number.isFinite(stats?.hp)?max(1,round(maxHP*min(100,stats.hp)/100)):maxHP;
+   let phase='fight',elapsed=0,hp=startHP,enemy=total,charged=false,turn=0,failures=0,animation=null;
    let partner=a,won=false,caught=false,fused=false,coins=0,completed=false;
    let message=foe.rare?'きらり！ 色違いの'+name(foe)+'が現れた！':name(foe)+'が 草むらから飛び出した！';
    const heavy=()=>turn%3===1;
@@ -288,15 +331,20 @@
        fuse:[['combine','２体を合体'],['back','戻る']],
        end:[['exit','草むらに戻る']]
      };
+     if(magic)rows.fight.splice(2,0,['magic','雷撃 '+cost+'MP']);
      return rows[phase].map(([id,label])=>({id,label}))
    }
    function choose(id){
      if(!choices().some(x=>x.id===id))return false;
      switch(id){
        case 'leave':case 'exit':finish();break;
-       case 'hit':{
-         const dmg=damage*(charged?2:1);charged=false;
-         anim('hit',.46,'とびこみアタック！  '+dmg+' ダメージ！',()=>{
+       case 'magic':case 'hit':{
+         const bolt=id==='magic';
+         if(bolt&&(mp()<cost||!stats.cast())){
+           message='MP不足！ 街の「お世話」でお水を飲もう。';return false
+         }
+         const dmg=(damage+(bolt?7+floor(rank/4):0))*(charged?2:1);charged=false;
+         anim(id,bolt?1.02:.46,(bolt?'雷撃！  ':'とびこみアタック！  ')+dmg+' ダメージ！',()=>{
            enemy=max(0,enemy-dmg);
            if(!enemy){win();friends()}else counter(false)
          });break
@@ -347,7 +395,8 @@
        tile(x,y,width,h,ink);tile(x+1,y+1,width-2,h-2,edge);tile(x+2,y+2,width-4,h-4,'#12182eee')
      }
      function badge(x,y,p,n,amount,cap,isHero){
-       panel(x,y,157,42,isHero?'#5be8de':p.rare?gold:'#ff9569');
+       const hasMP=isHero&&magic;
+       panel(x,y,157,hasMP?52:42,isHero?'#5be8de':p.rare?gold:'#ff9569');
        if(isHero&&!a&&w.TNTownArt)w.TNTownArt.icon(c,hero,x+5,y+3);
        else{
          const i=nature[p?.id??0];
@@ -357,13 +406,19 @@
        b(x+7,y+28,91,7,'#3d435f');
        b(x+7,y+28,round(91*amount/cap),7,amount>cap*.32?'#55deb1':sin(sec*8)>0?'#ff7351':'#ffb151');
        b(x+7,y+28,round(91*amount/cap),2,'#ffffff55');
-       label(amount+'/'+cap,x+150,y+31,12,white,'right',47)
+       label(amount+'/'+cap,x+150,y+31,12,white,'right',47);
+       if(hasMP){
+         const amount=mp(),tint=amount<cost?'#ffb667':'#7cdcff';
+         b(x+7,y+40,91,5,'#3d435f');b(x+7,y+40,round(91*amount/100),5,tint);
+         label('MP '+amount,x+150,y+43,11,tint,'right',47)
+       }
      }
      const kind=animation?.kind,v=animation?animation.age/animation.span:0,arc=sin(v*PI);
      const plus=kind==='fuse'?v:0,leap=kind==='hit'?arc:0,enemyLeap=kind==='counter'?arc:0;
+     const cast=kind==='magic',recoil=cast&&v>.51?sin(PI*(v-.51)/.49):0;
      const hereX=88+round(leap*91+plus*104-(kind==='bye'?151*v:0));
-     const hereY=156-round(leap*37+plus*22);
-     const awayX=284-round(enemyLeap*88+plus*92),awayY=108-round(enemyLeap*15-plus*26);
+     const hereY=156-round(leap*37+plus*22+(cast?arc*9:0));
+     const awayX=284-round(enemyLeap*88+plus*92-recoil*14),awayY=108-round(enemyLeap*15-plus*26+recoil*8);
      let hint='';
      if(phase==='end'&&caught){
        sprite(c,partner,192,151,4,t,1);
@@ -385,6 +440,7 @@
          }
          for(let i=0;i<4;i++)star(hereX+31-i*19,hereY-8-((i*17+sec*35)%74),2,gold)
        }
+       if(cast)lightning(c,v);
        if(kind==='orb'){
          const u=min(1,v/.57),x=105+u*179+round(4*sin(v*50)),y=121-u*43-53*sin(PI*u);
          if(u===1)o(x,y,21,21,'#ffdf6188');
@@ -401,7 +457,7 @@
          for(let j=0;j<12;j++)star(x+sin(j*11)*v*52,106+cos(j*11)*v*38,1+j%4,j%2?'#fff':gold)
        }
        badge(8,7,foe,name(foe),enemy,total,false);
-       badge(219,120,a,a?name(a)+' Lv.'+bond(a):w.TNTown?.names?.[hero]||'あなた',hp,maxHP,true);
+       badge(219,magic?110:120,a,a?name(a)+' Lv.'+bond(a):w.TNTown?.names?.[hero]||'あなた',hp,maxHP,true);
        if(phase==='fight'){
          const text=heavy()?'大技が来る！':'次は通常攻撃';
          panel(8,53,115,24,heavy()?'#ff7955':'#98d2e8');

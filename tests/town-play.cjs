@@ -5,7 +5,7 @@ const test=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs'), vm=require('node:vm');
 const sources=['town-art','town-areas','town-radio','town-drive','town-wild',
-  'town-fishing','town','town-map','town-interiors','town-casino','town-salon','town-shadow','town-house','town-income','town-link','town-match','town-play'].map(id=>{
+  'town-fishing','town','town-map','town-interiors','town-casino','town-salon','town-shadow','town-house','town-income','town-link','town-match','town-locals','town-street','town-play'].map(id=>{
     const name=id+'.js';
     return new vm.Script(fs.readFileSync(__dirname+'/../web/'+name,'utf8'),{filename:name})
   });
@@ -204,4 +204,107 @@ test('All three casino tables can be played and exited, returning to the same ro
     press('quit');tick(3);press('exit');tick(4);assert.ok(find('home'));
   }
   press('home');tick(5);assert.equal(location(),'みんなの街');assert.deepEqual(switches,[]);view.destroy()
+});
+
+function crew(){
+  return Array.from({length:6},()=>({food:90,water:90,toilet:10}))
+}
+
+test('WC quest escorts the most urgent available resident in one tap, exactly once, without switching accounts',()=>{
+  const people=crew();
+  people[1].toilet=80;people[4].toilet=97;people[5].toilet=89;
+  const {view,press,find,tick,saved,link}=setup({people},5);
+  assert.match(find('wcQuest').textContent,/ジンキチ.*トイレに行こう/);
+  assert.equal(find('care').dataset.need,'toilet');
+  // An online guest takes control between the prompt being drawn and the tap.
+  link.peers[4]={};press('wcQuest');tick(4);
+  const quest=find('wcQuest');
+  assert.match(quest.attrs['aria-label'],/ポンコツ/);
+  press('wcQuest');quest.onclick({});
+  assert.equal(find('wcQuest'),undefined);assert.equal(find('toilet'),undefined);
+  tick(45);
+  const first=saved();
+  assert.equal(first.daily.care,1);assert.equal(first.selected,5);
+  assert.equal(first.people[5].toilet,0);
+  assert.ok(first.people[4].toilet>=97&&first.people[1].toilet>=80);
+  assert.match(find('wcQuest').textContent,/シュン/);
+  press('wcQuest');tick(40);
+  const second=saved();
+  assert.equal(second.daily.care,2);assert.equal(second.selected,5);
+  assert.equal(second.people[1].toilet,0);assert.ok(second.people[4].toilet>=97);
+  assert.equal(find('wcQuest'),undefined);view.destroy()
+});
+
+test('Care switches targets without redirecting old taps. Food and water heal only the owner’s street stats',()=>{
+  const people=crew();people[0].food=12;people[0].water=16;
+  const {view,press,find,tick,saved}=setup({people,street:{hp:34,mp:68,seed:6}},5);
+  press('care');assert.equal(find('cast0').attrs['aria-pressed'],'true');
+  const oldFood=find('food');press('cast5');oldFood.onclick({});
+  assert.equal(find('cast5').attrs['aria-pressed'],'true');
+  assert.equal(find('food').dataset.need,'food');assert.equal(find('water').dataset.need,'water');
+  press('cast0');press('food');tick(40);
+  assert.equal(saved().street.hp,34);assert.ok(saved().people[0].food>99);
+  press('care');press('cast0');press('water');tick(45);
+  assert.equal(saved().street.mp,68);assert.ok(saved().people[0].water>99);
+  press('care');press('cast5');press('food');tick(55);
+  assert.equal(saved().street.hp,74);assert.equal(saved().street.mp,68);
+  press('care');press('cast5');press('water');tick(40);
+  const end=saved();assert.equal(end.street.hp,74);assert.equal(end.street.mp,100);
+  assert.equal(end.selected,5);assert.equal(end.daily.care,2);
+  press('daily');assert.match(find('people').textContent,/HP 74.*MP 100/);view.destroy()
+});
+
+test('The street menu returns to the plaza and spends the same MP pool as grass combat',()=>{
+  const {view,press,find,tick,saved,location}=setup({people:crew(),street:{seed:3,age:18,mp:30}});
+  press('hall');tick(22);assert.equal(location(),'遊技場');
+  press('daily');press('people');tick(5);
+  assert.equal(location(),'みんなの街');assert.match(find('local0').textContent,/けんか屋/);
+  press('local0');press('lightning');tick(2);
+  assert.equal(saved().street.mp,15);assert.equal(saved().coins,6);
+  press('daily');press('people');assert.ok(find('local0').disabled);press('close');
+  press('grass');tick(20);press('grass');tick(15);
+  assert.equal(location(),'草むらの対決');assert.match(find('magic').textContent,/15MP/);
+  press('magic');tick(5);assert.equal(saved().street.mp,0);
+  assert.equal(find('magic'),undefined);view.destroy()
+});
+
+test('Checkpoint respects every bond, blocks travel across a reload and releases only after all three tasks',()=>{
+  const members=[-1,0,14,-21,64,100].map(bond=>({bond}));
+  const f=setup({people:crew(),street:{seed:2,age:18},shadow:{members}},5);
+  f.press('daily');f.press('people');assert.match(f.find('local0').textContent,/おまわりさん/);
+  f.press('local0');f.tick(3);assert.equal(f.saved().street.jail,1);
+  assert.match(f.panel.textContent,/アナル.*-21/);
+  assert.equal(f.find('close'),undefined);assert.equal(f.find('hall'),undefined);
+  f.press('jail2');f.view.update(false);f.tick(50);
+  assert.equal(f.callbacks.size,0);assert.equal(f.saved().street.jail,2);
+  f.view.destroy();
+  const g=setup(f.saved(),5);
+  assert.equal(g.find('daily'),undefined);assert.equal(g.find('close'),undefined);
+  g.view.select(false);g.tap(43,65);g.tick(15);
+  assert.equal(g.location(),'みんなの街');assert.deepEqual(g.switches,[]);
+  assert.match(g.panel.textContent,/帰還クエスト 2/);
+  g.press('jail2');assert.match(g.panel.textContent,/もう一度/);
+  g.press('jail1');assert.equal(g.saved().street.jail,3);g.press('jail0');g.tick(4);
+  assert.equal(g.saved().street.jail,0);
+  assert.deepEqual(g.saved().shadow.members.map(m=>m.bond),[0,0,14,0,64,100]);
+  g.press('hall');g.tick(30);assert.equal(g.location(),'遊技場');g.view.destroy()
+});
+
+test('A checkpoint on the gate-arrival frame never replays a trip after release',()=>{
+  const f=setup({street:{seed:2,age:23.95},shadow:{members:[{bond:100},{bond:-3}]}},0);
+  // The first 100ms step reaches the grass gate as the checkpoint becomes active.
+  f.press('grass');f.tick(3);
+  if(f.find('jail2')){
+    f.press('jail2');f.press('jail1');f.press('jail0');f.tick(4);
+    assert.equal(f.location(),'みんなの街')
+  }else assert.equal(f.location(),'草むら');
+  f.view.destroy()
+});
+
+test('Tap the overhead name to open the matching care panel, and a passer-by to speak instead',()=>{
+ const v=setup({people:crew(),street:{seed:6}},5);
+ v.tap(154,125);
+ assert.equal(v.find('cast2').attrs['aria-pressed'],'true');v.press('close');v.tick(1);
+ v.tap(62,189);assert.ok(v.find('chat'));assert.match(v.panel.textContent,/路地裏の猫/);
+ v.press('close');v.view.destroy()
 });

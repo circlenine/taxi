@@ -160,3 +160,46 @@
  #tnRace .tc-row{gap:3px}
  #tnRace .tc-pop button{padding-inline:3px}
 }
+
+/* One live strip shared by announcements and the escort shortcut. */
+#tnRace .town-panel button.tc-quest{
+ display:grid;grid-template-columns:32px minmax(0,1fr) max-content;grid-template-rows:16px 20px;
+ gap:0 8px;align-content:center;justify-items:start;text-align:left;padding:0 9px;border:0;
+ border-top:1px solid #be96ff;border-radius:0;box-shadow:inset 0 -1px #906fc9;
+ background:linear-gradient(106deg,#493077 0%,#251d4b 62%,#392962);color:#fff9ed
+}
+#tnRace .tc-quest i{grid-area:1/1/3/2;width:31px;height:31px;display:grid;place-items:center;border-radius:6px;
+ background:#e2caff;box-shadow:inset 0 -3px #b889f1,0 2px #180e32;color:#251345;font:900 13px/1 system-ui}
+#tnRace .tc-quest-title{grid-area:1/2;color:#edceff;letter-spacing:.04em;font-size:11px}
+#tnRace .tc-quest strong{grid-area:2/2;font-size:clamp(13px,4cqw,16px);font-weight:900}
+#tnRace .tc-quest :is(span,strong){max-width:100%;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+#tnRace .tc-quest b{grid-area:1/3/3/4;padding:7px 8px;border:1px solid #efdaff;border-radius:6px;
+ background:#e2c7ff;color:#261444;box-shadow:0 2px #9866d8;font-size:clamp(11px,3.4cqw,14px)}
+#tnRace .town-panel [data-need=toilet]{--need:#e3c5ff;--deep:#482972}
+#tnRace .town-panel [data-need=water]{--need:#88e4ff;--deep:#0a466b}
+#tnRace .town-panel [data-need=food]{--need:#ffdb87;--deep:#633714}
+#tnRace .town-panel [data-need=sweep]{--need:#ffb0db;--deep:#69274e}
+#tnRace .town-panel button[data-need]:not([data-need=""]){
+ color:var(--need);background:var(--deep);border-color:var(--need)
+}
+#tnRace .town-panel .tc-cast button[data-need]:not([data-need=""])[aria-pressed=true],
+#tnRace .town-panel .tc-row button[data-need]:not([data-need=""]){
+ color:var(--deep);background:var(--need);border-color:white;box-shadow:inset 0 -3px #0002,0 2px #061225
+}
+#tnRace .tc-cast button[data-need]:not([data-need=""]) small{color:inherit}
+#tnRace .tc-actions button[data-alarm][data-need]::before{background:var(--need)}
+#tnRace .tc-meters i.tc-low{background:linear-gradient(90deg,var(--need) var(--ratio),#061526 var(--ratio));outline:1px solid var(--need)}
+#tnRace .tc-pop p.tc-health{padding:6px 8px;margin:6px 0;background:#081a2e;color:#cbebff;border-radius:5px;font-size:12px}
+#tnRace .town-panel button:is([data-act=lightning],[data-act=magic]){
+ color:#fcfaff;background:linear-gradient(#4843a2,#272869);border-color:#a6ceff
+}
+#tnRace .tc-shade:has([data-act=happy]){background:#590c44e6}
+#tnRace .tc-pop:has([data-act=happy]){background:#481536;border-color:#ffb6de;box-shadow:0 0 36px #ff8eda70}
+#tnRace .tc-pop:has([data-act=happy]) :is(.tc-hd,p){background:none;color:#ffe3f2;text-align:center}
+#tnRace .tc-pop button[data-act=happy]{background:#ffbfdf;color:#451337;border-color:#ffeefb}
+@media(prefers-reduced-motion:no-preference){
+ #tnRace .tc-shade:has([data-act=happy]){animation:tnHeart .8s ease-out}
+ #tnRace .tc-pop:has([data-act=happy]){animation:tnBloom .8s ease-out}
+ @keyframes tnHeart{0%{background:#250a21ed}36%{background:#fd8bc6}100%{background:#590c44e6}}
+ @keyframes tnBloom{0%,24%{opacity:0;transform:scale(.93)}100%{opacity:1;transform:scale(1)}}
+}
