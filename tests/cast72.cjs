@@ -193,7 +193,7 @@ test('a transient decoder failure retries the same verified sheet and cannot sub
 
 test('an existing six-person film can add the new scenes without changing the actor or resetting a spin',async()=>{
   const old=film(),next=film();
-  next.cast.movie66.plates.rescue74={};
+  next.cast.movie66.plates.rescue75={};
   const h=mount({production:true,cached:old,game:new Blob(['game']),imported:next});
   await settle();
   assert.equal(h.picker().hidden,false);
@@ -212,7 +212,7 @@ test('an existing six-person film can add the new scenes without changing the ac
 });
 
 test('the local story is restored before showing any picker or alternate artwork',async()=>{
-  const next=film();next.cast.movie66.plates.rescue74={};
+  const next=film();next.cast.movie66.plates.rescue75={};
   const h=mount({production:true,cached:next});
   await settle();
   assert.equal(h.picker().hidden,true);
@@ -226,5 +226,7 @@ test('the local story is restored before showing any picker or alternate artwork
 test('a damaged story archive is rejected before any face or helper can be decoded',async()=>{
   const window={};
   vm.runInNewContext(source('slot-data.js'),{window,Blob,crypto:require('node:crypto').webcrypto});
-  assert.equal(await window.TNSlotData.sheets(new Blob([new Uint8Array(6690745)])),null)
+  for(const size of [6690745,7721585]){
+    assert.equal(await window.TNSlotData.sheets(new Blob([new Uint8Array(size)])),null)
+  }
 });

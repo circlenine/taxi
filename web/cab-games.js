@@ -348,10 +348,20 @@ window.TNCabGames=function cabGames(root,options){
  ];
  function story(c,which,u){
    if(!ready('actions'))return false;
-   const [who,say]=chapters[which],frame=u<.235?0:u<.414?1:u<.6?2:3;
-   const src=cell('actions',which*4+frame);
-   if(!options.projector?.helper?.(c,images.actions,W,H,which,u))c.drawImage(...src,0,0,W,H);
-   shade(c,440,280,'#0d102100','#040414f9');
+   const [who,say]=chapters[which];
+   if(options.projector&&'rescue' in options.projector){
+     if(!options.projector.helper?.(c,images.actions,W,H,which,u))return false
+   }else{
+     const frame=u<.235?0:u<.414?1:u<.6?2:3;
+     c.drawImage(...cell('actions',which*4+frame),0,0,W,H)
+   }
+   // Keep the brass key on the ground and the girl's embrace visible
+   // below the words. The outline keeps type legible on bright clothing.
+   const backdrop=c.createLinearGradient(0,440,0,720);
+   backdrop.addColorStop(0,'#0d102100');
+   backdrop.addColorStop(.6,'#040414ae');
+   backdrop.addColorStop(1,which===1?'#0404140a':which===0?'#04041452':'#040414ef');
+   c.fillStyle=backdrop;c.fillRect(0,440,W,280);
    rect(c,44,479,244,70,7,'#130e18dc','#e3b674');line(c,who,166,512,49,'#ffe5a9',223);
    line(c,say,54,609,52,'#fff8e9',1172,{align:'left',serif:true});
    c.fillStyle='#ffc870';c.fillRect(0,712,W*u,8);
@@ -359,8 +369,15 @@ window.TNCabGames=function cabGames(root,options){
  }
  function paint(c){
    if(!m)return;c.save();
-   if(m.game===4&&story(c,Math.min(3,Math.floor(m.age/2.7)),m.age%2.7/2.7)){c.restore();return}
-   if(m.game===4){c.fillStyle='#0b101e';c.fillRect(0,0,W,H);line(c,'読込中',640,360,44,'#fff',400);c.restore();return}
+   if(m.game===4){
+     // Use one clock for the image and the subtitle, including the precise
+     // 8.1s cut (8.1 / 2.7 is just below 3 in binary floating point).
+     const chapter=Math.min(3,Math.floor((m.age+1e-7)/2.7));
+     if(!story(c,chapter,clamp((m.age-2.7*chapter)/2.7))){
+       c.fillStyle='#0b101e';c.fillRect(0,0,W,H);line(c,'読込中',640,360,44,'#fff',400)
+     }
+     c.restore();return
+   }
    const impact=m.game===2&&m.phase==='fail'&&m.age<.26&&m.subject!==4;
    if(impact)c.translate(8*Math.sin(m.age*45),6*Math.sin(m.age*76));
    street.background(c,m);subject(c);street.cockpit(c,m);

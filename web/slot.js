@@ -171,7 +171,7 @@
        options.outdatedCast?.();
        return false
      }
-     if(!keep&&options.storyUpdate&&!checked.cast.movie66.plates.rescue74){
+     if(!keep&&options.storyUpdate&&!checked.cast.movie66.plates.rescue75){
        // A previously verified cast remains playable while its owner
        // obtains the new guest footage. It can never start with other faces.
        options.storyUpdate(()=>acceptCast(checked,token,false,true));

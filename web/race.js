@@ -33,7 +33,7 @@
     });
     const picker=document.createElement('div');
     picker.className='tn-cast-select';picker.hidden=true;
-    picker.innerHTML='<strong>6人の映像を準備</strong><span role="status">初回は末尾が「-74.dat」のファイルを選んでください。保存後はこの端末で自動的に読み込みます。</span><div><button type="button">映像ファイルを選ぶ</button><button type="button">再読み込み</button></div><input type="file" hidden>';
+    picker.innerHTML='<strong>6人の映像を準備</strong><span role="status">初回は末尾が「-75.dat」のファイルを選んでください。保存後はこの端末で自動的に読み込みます。</span><div><button type="button">映像ファイルを選ぶ</button><button type="button">再読み込み</button></div><input type="file" hidden>';
     const message=picker.querySelector('span'),input=picker.querySelector('input');
     const load=picker.querySelector('button:first-child'),retry=picker.querySelector('button:last-child');
     if(unavailable){
@@ -45,14 +45,14 @@
     const storyUpdate=next=>{
       if(!waiting||dead||!current())return;
       keepCast=next;outdated=true;
-      message.textContent='6人の映像を確認しました。救援シーンの追加には「映像-74.dat」を選んでください。';
+      message.textContent='6人の映像はそのまま使えます。新しい救援シーンには「映像-75.dat」を選んでください。';
       retry.textContent='あとで追加'
     };
     const outdatedCast=()=>{
       if(!waiting||dead||!current())return;
       if(keepCast)return storyUpdate(keepCast);
       outdated=true;
-      message.textContent='6人分の映像がそろっていません。最新版の「-74.dat」を選んでください。'
+      message.textContent='6人分の映像がそろっていません。最新版の「-75.dat」を選んでください。'
     };
     const missingCast=next=>{
       if(!waiting||dead||!current())return;
@@ -81,7 +81,7 @@
       Promise.resolve(cabinet?.retry()).finally(()=>{
         if(dead||!current()||!waiting||reading)return;
         retry.disabled=false;
-        if(!outdated)message.textContent='自動で読み込めない場合は「-74.dat」を選んでください。'
+        if(!outdated)message.textContent='自動で読み込めない場合は「-75.dat」を選んでください。'
       })
     };
     input.onchange=async()=>{
@@ -94,7 +94,7 @@
       if(dead||!current())return;
       input.value='';reading=load.disabled=retry.disabled=false;
       if(!result&&waiting&&keepCast)storyUpdate(keepCast);
-      else if(!result&&waiting&&!outdated)message.textContent='確認できませんでした。末尾が「-74.dat」のファイルを選び直してください。';
+      else if(!result&&waiting&&!outdated)message.textContent='確認できませんでした。末尾が「-75.dat」のファイルを選び直してください。';
       else if(result&&!result.saved&&!active)episode.message('idle','今回はこの画面でのみ再生します。')
     };
     function paint(){

@@ -156,7 +156,7 @@ function render(c,raw){`)
  function destroy(){alive=false;clearTimeout(hold);clear();clearAction();release(road);road=null}
  const pendingPixels=new WeakSet(),retrySheets=new Map(),attempts=new Map();
  function sheetSize(key){
-   if(key==='rescue74')return [1672,941];
+   if(key==='rescue75')return [3344,1882];
    if(key.startsWith('identity72-'))return [1280,360];
    if(key.startsWith('attack72-'))return [1600,450];
    if(key.startsWith('stride-')||key==='counter-a')return [1600,900];
@@ -231,7 +231,7 @@ function render(c,raw){`)
    // Never mix an arriving local performance with an in-flight public
    // negative. Only the owner's verified archive contains these frames.
    if(motion&&pack.plates['counter-a'])plate('counter-a');
-   if(pack.plates?.rescue74)plate('rescue74');
+   if(pack.plates?.rescue75)plate('rescue75');
    if(pack.crew69){
      release(crew);crew=null;
      buffers.crew69=pack.crew69;
@@ -1000,7 +1000,7 @@ function render(c,raw){`)
  function fullMotion(){
    if(!pack?.plates?.['stride-d']||brokenMotion)return false;
    if(pack.register72&&!counterReady())return false;
-   if(pack.plates.rescue74&&!loaded('rescue74',plate('rescue74')))return false;
+   if(pack.plates.rescue75&&!loaded('rescue75',plate('rescue75')))return false;
    return [...team].every(id=>loaded('stride-'+id,plate('stride-'+id))&&
      (!pack.register72||loaded('identity72-'+id,plate('identity72-'+id))&&
       loaded('attack72-'+id,plate('attack72-'+id))))
@@ -1026,31 +1026,59 @@ function render(c,raw){`)
    falloff.addColorStop(1,'#06081454');
    c.fillStyle=falloff;c.fillRect(0,0,400,225)
  }
+ // The four 3x3 sequences occupy the four quadrants of a single local
+ // image. Time each action individually within the existing 2.7s reply.
+ const rescueCuts=[
+   [.47,.79,1.04,1.27,1.54,1.73,1.91,2.11], // hug, scent, point
+   [.31,.52,.69,.98,1.56,1.92,2.06,2.21], // lift the key, aim, throw
+   [.23,.45,.71,.99,1.22,1.52,1.74,2.13], // run, turn, light
+   [.28,.54,.80,1.09,1.33,1.61,1.90,2.23]  // lift and brace
+ ];
  function helper(c,im,w,h,row,u){
-   if(!alive||!im?.naturalWidth||!im.naturalHeight||!(w>0&&h>0)||row<0||row>3)return false;
-   const col=u<.235?0:u<.414?1:u<.6?2:3;
-   const sw=im.naturalWidth/4,sh=im.naturalHeight/4;
-   const scale=Math.max(w/(sw-6),h/(sh-6)),dx=(w-(sw-6)*scale)/2,dy=(h-(sh-6)*scale)/2;
+   if(!alive||!rescueCuts[row]||!Number.isFinite(u)||!(w>0&&h>0)||
+     !loaded('rescue75',im))return false;
+   const t=Math.max(0,Math.min(1,u))*2.7;
+   let n=0;
+   while(n<8&&t>=rescueCuts[row][n])n++;
+   const col=(row%2)*3+n%3,line=Math.floor(row/2)*3+Math.floor(n/3);
+   const sw=im.naturalWidth/6,sh=im.naturalHeight/6;
+   const scale=Math.max(w/(sw-8),h/(sh-8)),dw=(sw-8)*scale,dh=(sh-8)*scale;
+   const dx=(w-dw)/2,dy=(h-dh)*(row===3&&n===0 ? .55 : .27);
    c.save();
    try{
      c.beginPath();c.rect(0,0,w,h);c.clip();
-     c.drawImage(im,col*sw+3,row*sh+3,sw-6,sh-6,dx,dy,w-2*dx,h-2*dy);
+     c.drawImage(im,col*sw+4,line*sh+4,sw-8,sh-8,dx,dy,dw,dh);
      c.scale(w/400,h/225);
      lens(c);
      if(root.matchMedia?.('(prefers-reduced-motion: reduce)').matches)return true;
-     const t=u*2.7;
-     rain(c,t);
+     if(row!==0)rain(c,t);
      c.globalCompositeOperation='screen';
-     // A practical headlamp passes the alley, then the searchlight opens.
-     if(c.createRadialGradient&&(row===0||row===2&&col===3)){
-       const x=row===0?445-192*t:382,y=row===0?151:123;
-       const lamp=c.createRadialGradient(x,y,4,x,y,row===0?111:177);
-       lamp.addColorStop(0,row===0?'#edc19528':'#ffce7954');
+     // Headlights pass outside the window. The second light is the
+     // searchlight itself, so its hotspot follows the lens between cuts.
+     if(c.createRadialGradient&&(row===0||row===2&&n>=7)){
+       const x=row===0?536-116*t:n===7?269:337,y=row===0?133:n===7?164:139;
+       const lamp=c.createRadialGradient(x,y,4,x,y,row===0?148:119);
+       lamp.addColorStop(0,row===0?'#edc19537':'#ffce7978');
        lamp.addColorStop(1,'#ffaf4c00');
-       c.globalAlpha=row===0?1:.36+.58*Math.exp(-6*(t-1.62));
+       c.globalAlpha=row===0?1:.36+.58*Math.exp(-6*(t-1.74));
        c.fillStyle=lamp;c.fillRect(0,0,400,225)
      }
-     if(row===3&&col>0){
+     if(row===1&&n===4&&c.createRadialGradient){
+       const glint=c.createRadialGradient(119,66,0,119,66,13);
+       glint.addColorStop(0,'#fffbe0');glint.addColorStop(1,'#ffb43d00');
+       c.globalAlpha=Math.exp(-110*(t-1.25)**2);
+       c.fillStyle=glint;c.fillRect(105,52,28,28)
+     }
+     if(row===2){
+       // Small glowing fragments thrown backward by the wing, away from her eyes.
+       for(const [x,y,s] of drops){
+         const a=(x/420+t*.74*s)%1;
+         c.globalAlpha=(1-a)*.88;
+         c.fillStyle=s>1.4?'#ff4614':'#ffca46';
+         c.fillRect(242+168*a,92+y*.35-a*164*s+80*a*a,1.7*s,.8*s)
+       }
+     }
+     if(row===3&&n>0){
        // Rain shaken loose by the moving shutter. Use elapsed time, not
        // the frame counter, so a pause never changes a drop's trajectory.
        for(const [x,y,s] of drops){
@@ -1462,7 +1490,7 @@ function render(c,raw){`)
    },
    preparing(on){opening=true;if(waiting!==on){waiting=on;retryTime=0}},
    get faceKey(){return waitingForFaces()?'waiting':fullMotion()?'motion'+edition:firstUnit()?'lead'+edition:'other'+edition},
-   get rescue(){return alive&&pack?.plates?.rescue74?plate('rescue74'):null},
+   get rescue(){return alive&&pack?.plates?.rescue75?plate('rescue75'):null},
    get registeredCast(){return !!pack?.register72&&fullMotion()},
    retryCast(){
      if(!alive||!pack?.register72||!motionFailed())return false;

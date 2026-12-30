@@ -88,7 +88,8 @@
      tx.onabort=()=>{clearTimeout(timeout);reject(tx.error||Error('端末に保存できません。'))}
    });
    const count=Math.max(parts.length,...localBuilds().map(b=>b.parts.length));
-   const mediaSize=key.endsWith('/cast73')?castSize:key.endsWith('/film72')?counterSize:key.endsWith('/film71')?strideSize:key.endsWith('/film70')?leadSize:key.endsWith('/film69')?actionSize:
+   const mediaSize=key.endsWith('/cast75')?storySize:key.endsWith('/cast74')?priorStorySize:
+     key.endsWith('/cast73')?castSize:key.endsWith('/film72')?counterSize:key.endsWith('/film71')?strideSize:key.endsWith('/film70')?leadSize:key.endsWith('/film69')?actionSize:
      key.endsWith('/film66')?filmSize:key.endsWith('/sheets45')?gallerySize:0;
    const drop=async uid=>{
      for(let i=0;i<count;i++)await run([key,uid,i],'delete')
@@ -171,8 +172,10 @@
  ];
  const strideSize=23372039;
  const castSize=6213891;
- const storySize=castSize+476854;
- const storyTag='a24e544a0f911dc7b2dc608f5a20046e4eced5f829aa1c24cd440f39357529b3';
+ const priorStorySize=castSize+476854;
+ const priorStoryTag='a24e544a0f911dc7b2dc608f5a20046e4eced5f829aa1c24cd440f39357529b3';
+ const storySize=castSize+1507694;
+ const storyTag='d5580f92dbc589e0cc2c9320cae0f1d2ee8a30ab1f81e3f086c191d03142c415';
  const castTag='d1e45e7f9b5732e7c68ea4fca87c5a8e04553fe77f40e20b22230c3550d670ee';
  const counterSize=23944073;
  const counterTag='8729b1dc1bb1c6d19b59c7fc8d4bfbd19bf62ee456b669db8b03f20a644cffe1';
@@ -211,12 +214,15 @@
    if(!(blob instanceof Blob))return null;
    // A single, local-only update. Verify both the complete film and its
    // unchanged cast before making any part visible to either projector.
-   if(blob.size===storySize){
+   if(blob.size===storySize||blob.size===priorStorySize){
+     const current=blob.size===storySize;
      const bytes=await blob.arrayBuffer();
-     if(hex(await crypto.subtle.digest('SHA-256',bytes))!==storyTag)return null;
+     if(hex(await crypto.subtle.digest('SHA-256',bytes))!==(current?storyTag:priorStoryTag))return null;
      const copy=new Blob([bytes]),base=await dispatch(copy.slice(0,castSize));
-     if(!base)return null;
-     base.cast.movie66.plates.rescue74=copy.slice(castSize,storySize,'image/webp');
+     // Keep the six drivers available offline, but never hand an older
+     // rescue performance to a screen using the new characters.
+     if(!base||!current)return base;
+     base.cast.movie66.plates.rescue75=copy.slice(castSize,storySize,'image/webp');
      return {cast:base.cast,copy}
    }
    if(blob.size===castSize||blob.size===counterSize)return dispatch(blob);
@@ -242,12 +248,12 @@
  }
  async function localCast(key,blob){
    if(blob){
-     if(blob.size===storySize)return indexed(key+'/cast74','write',blob);
+     if(blob.size===storySize)return indexed(key+'/cast75','write',blob);
      if(blob.size===castSize)return indexed(key+'/cast73','write',blob);
      const path=blob.size===counterSize?'/film72':blob.size===strideSize?'/film71':blob.size===leadSize?'/film70':blob.size===actionSize?'/film69':blob.size===filmSize?'/film66':'/sheets45';
      await indexed(key+path,'write',blob);return
    }
-   for(const path of ['/cast74','/cast73','/film72','/film71','/film70','/film69','/film66','/sheets45']){
+   for(const path of ['/cast75','/cast74','/cast73','/film72','/film71','/film70','/film69','/film66','/sheets45']){
      const saved=await sheets(await indexed(key+path,'read'));
      if(saved)return saved
    }
