@@ -142,6 +142,7 @@
  function attach(shell,options,stopCar,blocked){
    const data=w.TNSlotData;
    if(!options||!data)return;
+   const illustrated=data.illustrated===true;
    const stage=shell.querySelector('.tnrx-stage'),bar=shell.querySelector('.tnrx-toolbar');
    const key=options.key;
    let temporary=volatileGame?.key===key?volatileGame.blob:null,session=null,disposed=false,popup=null,pending=false,serial=0;
@@ -162,7 +163,7 @@
    // game singleton or use one account's preview for a different account.
    let gallery=null,castWait=null,movieReady=null;
    const currentCast=()=>completeCast(gallery);
-   const canPreview=typeof options.useCast==='function'&&!!data.sheets;
+   const canPreview=!illustrated&&typeof options.useCast==='function'&&!!data.sheets;
    const wantsCast=()=>canPreview&&!currentCast()&&options.waitingForCast?.()!==false;
    const held=()=>wantsCast()&&!!options.waitingForCast;
    function acceptCast(checked,token,save=false,keep=false){
@@ -381,7 +382,9 @@
          const lead=code&&({d:'ダイスケ',s:'シュン',k:'カイト',a:'アナル',j:'ジンキチ',p:'ポンコツ'})[code[0]];
          const team=typeof m.billing==='string'&&/^t[0-3][1-6]$/.test(m.billing)?m.billing:'';
          const title=team&&['返事のない夜','仮面のおとり','七番の扉','夜明けの運賃'][team[1]];
-         const showing=team?'全員モード　'+title+'　'+team[2]+'/6':lead?'040　個人編リレー　'+code[1]+'/6　主役 '+lead:'TA卍I NOTE　スロット';
+         const chapter=illustrated&&/^(?:[1-9]|1\d|2[01])$/.test(m.billing)?Number(m.billing):0;
+         const showing=illustrated?(chapter?'本編　第'+chapter+'話 ／ 全21話':'イラスト版'):
+           team?'全員モード　'+title+'　'+team[2]+'/6':lead?'040　個人編リレー　'+code[1]+'/6　主役 '+lead:'TA卍I NOTE　スロット';
          const next=m.readyFaces===6&&m.fits?showing:s.badFit&&s.last-s.badFit>=2000?'画面の一部が枠からはみ出しています。':m.fits?'':s.check;
          if(next!==s.check){s.check=next;announce()}
        }
@@ -435,7 +438,9 @@
      }else try{begin()}catch(error){fail(error)}
    }
    function fallback(){
-     if(!previous)return false;
+     // A 045–047 installation is a potential source of matching bytes
+     // for a verified delta, never an alternative presentation of 040.
+     if(!previous||illustrated)return false;
      release(false);
      playWhenVisible(previous);
      return true
@@ -467,7 +472,11 @@
      if(!valid()||blocked()||document.hidden||!onscreen)return;
      release();
      setup.hidden=false;controls();
-     if(previous&&(!paired()||navigator.onLine===false))return fallback();
+     if(previous&&!illustrated&&(!paired()||navigator.onLine===false))return fallback();
+     if(illustrated&&(!paired()||navigator.onLine===false)){
+       closed=true;
+       return stop('イラスト版本編のデータを選んでください。',false,'idle')
+     }
      if(!paired()){
        // Only the user can start the local game when linking is unavailable.
        closed=true;
@@ -481,7 +490,7 @@
      setup.append(child);popup=child.contentWindow;
      // A verified local game must not wait through a network timeout.
      // An intentional retry allows the provider its full connection window.
-     const wait=previous&&!retrying?1250:20000;
+     const wait=previous&&!illustrated&&!retrying?1250:20000;
      status('この画面でゲームデータを確認しています…');
      const abort=()=>{
        if(child!==loader||connected||fallback())return;
@@ -586,7 +595,7 @@
        if(!valid()||token!==serial)return;
        // Replacing a file can invalidate the OPFS snapshot underlying a patch.
        // Reopen and verify the committed file before creating frame Blob URLs.
-       if(patch&&!temporary){
+       if((patch||illustrated&&!from)&&!temporary){
          const committed=await data.storage(pack,'read');
          await data.verify(committed);
          if(!valid()||blocked()||token!==serial)return;
@@ -719,7 +728,14 @@
      stop();closed=false;wanted=true;
      return resume()
    }
-   return {stop,controls:update,autostart,retry,importCast,
+   // The offline file and signed installer share the same whole-package
+   // verification, account-scoped storage and single-tab launch lock.
+   async function importIllustrated(file){
+     if(!illustrated||!(file instanceof Blob)||!valid()||blocked()||pending||session||!onscreen||document.hidden)return;
+     release();closed=false;wanted=true;auto=true;setup.hidden=false;
+     await add(file,null)
+   }
+   return {stop,controls:update,autostart,retry,importCast,importIllustrated,
      castChosen(){castWait?.();movieReady?.finish()},
      cancel(){closed=true;stop('本編を閉じました。')},
      offscreen(){
@@ -734,6 +750,7 @@
    }}
  }
  w.TNCarSlot={attach,offered,guard};
+ w.TNCarSlot.illustrated=true;
  w.TNCarSlot.completeCast=completeCast;
  w.TNCarSlot.awaiting=function(key){
    if(!key)return false;

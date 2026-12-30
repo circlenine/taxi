@@ -1,6 +1,58 @@
 // Hold one footprint and one active player through verification and handoff.
 (() => {
   const mounts=new WeakMap();
+  // Never show an unrelated film or faces while the signed game is being
+  // checked. Manual selection is reserved for a missing/unreachable copy.
+  function illustratedGate(host,getCabinet,allowed,unavailable){
+    const root=document.createElement('div');
+    root.className='tn-cast-select';
+    root.innerHTML='<strong>本編を準備中</strong><span role="status">イラスト版を確認しています…</span><div hidden><button type="button">本編ファイルを選ぶ</button><button type="button">再読み込み</button></div><input type="file" hidden>';
+    const title=root.querySelector('strong'),message=root.querySelector('span'),actions=root.querySelector('div');
+    const load=root.querySelector('button:first-child'),retry=root.querySelector('button:last-child'),input=root.querySelector('input');
+    host.append(root);
+    let reading=false,held=false;
+    function status(state,text){
+      const ready=state==='idle'||state==='failed'||unavailable;
+      const closed=text==='本編を閉じました。';
+      title.textContent=unavailable?'本編を読み込めませんでした':closed?'本編を一時終了しました':ready?'イラスト版の本編':'本編を準備中';
+      actions.hidden=!ready;actions.style.display=ready?'flex':'none';
+      load.hidden=unavailable||closed;
+      load.style.display=load.hidden?'none':'';
+      retry.textContent=closed?'再開':'再読み込み';
+      message.textContent=unavailable?'通信を確認して再読み込みしてください。':
+        closed?'続きから再開できます。':ready?((state==='failed'&&text?text+' ':'')+
+        '自動で開かない場合は「イラスト版-040.dat」で終わるファイルを選んでください。'):
+        (text||'イラスト版を確認しています…')
+    }
+    if(unavailable)status('failed');
+    load.onclick=()=>{if(!reading&&allowed()){input.value='';input.click()}};
+    retry.onclick=()=>{
+      if(reading||!allowed())return;
+      if(unavailable)return location.reload();
+      getCabinet()?.retry()
+    };
+    input.onchange=async()=>{
+      const file=input.files?.[0];
+      if(!file||reading||!allowed())return;
+      reading=load.disabled=retry.disabled=true;
+      try{await getCabinet()?.importIllustrated(file)}
+      finally{reading=load.disabled=retry.disabled=false;input.value=''}
+    };
+    // Reuse only the score supplied by the verified frame when its own
+    // output is suspended. A mute, pause or exit releases the object URL.
+    let backup=null;
+    function music(clip,level){
+      if(backup){
+        backup.pause();URL.revokeObjectURL(backup.src);backup=null
+      }
+      if(!clip||held||!allowed()||typeof Audio==='undefined')return;
+      backup=new Audio(URL.createObjectURL(clip));
+      backup.volume=level;backup.loop=true;
+      backup.play()?.catch(()=>{})
+    }
+    return {root,message:status,show(){},music,isPaused:()=>held,
+      setPaused(v){held=v;if(v)music(null)},destroy(){music(null);root.remove()}}
+  }
   function mount(host,settings){
     mounts.get(host)?.destroy();
     host.replaceChildren();
@@ -19,14 +71,18 @@
     const blocked=()=>dead||paused||!current()||moving()||
       !!document.querySelector('dialog[open],.modal:not([hidden])');
     const account=settings.slot?.key;
-    const choose=!!(account||settings.requireCast);
+    const illustrated=document.documentElement.dataset?.slot==='illustrated';
+    const choose=!illustrated&&!!(account||settings.requireCast);
     // A failed script download must not turn an installation into a guest
     // session. Keep the controls, reels and playback locked as one unit.
-    const unavailable=choose&&(!account||!window.TNCarSlot?.attach||!window.TNCarSlot?.completeCast||
+    const unavailable=illustrated?(!account||!window.TNSlotData?.illustrated||!window.TNCarSlot?.illustrated||
+      !window.TNSlotData.compact||!window.TNRegulars||!window.TNPonAccess||!window.TNSlotAudio):
+      choose&&(!account||!window.TNCarSlot?.attach||!window.TNCarSlot?.completeCast||
       !window.TNSlotData?.sheets||!window.TNCinema66||!window.TNPrologue?.mount||
       settings.requireCast&&(!window.TNFilm?.mount||!window.TNReelArt||!window.TNWardrobe66||!window.TNControls));
     let waiting=choose,continueGame=null,seen=unavailable,reading=false;
-    const episode=unavailable ? {root:shell,show(){},destroy(){}} : window.TNPrologue.mount(host,{
+    const episode=illustrated?illustratedGate(host,()=>cabinet,()=>!blocked()&&!away&&!document.hidden,unavailable):
+      unavailable ? {root:shell,show(){},destroy(){}} : window.TNPrologue.mount(host,{
       key:settings.key||settings.slot?.key,blocked,retry:()=>cabinet?.retry(),
       waitForCast:choose?true:undefined,
       unified:!!(settings.slot&&window.TNCarSlot&&window.TNSlotData),cancel:()=>cabinet?.cancel()

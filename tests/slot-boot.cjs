@@ -3,6 +3,61 @@ const test=require('node:test'), assert=require('node:assert/strict');
 const {readFileSync}=require('node:fs'), {join}=require('node:path'), vm=require('node:vm');
 const code=name=>readFileSync(join(__dirname,'../web',name+'.js'),'utf8');
 
+// The fixture below uses no game content, accounts or external resources.
+function illustrations(){
+  const script=code('slot-data');
+  const entry=script.slice(script.indexOf('function chapter040('),script.indexOf('function roadRounds74('));
+  return vm.runInNewContext(entry+';chapter040')
+}
+test('the original chapter index is separate from shuffled highlights and advances only after settlement',()=>{
+  const adapt=illustrations();
+  const context=vm.createContext({Osaka:{order:Array.from({length:21},(_,i)=>i)},save:new Map(),qs21:new URLSearchParams()});
+  const main=adapt(`
+    let seq=0,memories={},mainHero,cab23,duelLink,mix32;
+    function record(key,value){if(value===undefined)return save.get(key);save.set(key,value)}
+    function boot32(){
+      if(!mainHero&&!cab23&&!duelLink&&!qs21.has('scene')&&qs21.get('mode')!=='start')mix32=Program32.create(record);
+      return seq
+    }
+    function settle(p){if(p.serial25){seq=(p.index25+1)%Osaka.order.length}}
+  `,'game.js');
+  vm.runInContext(main,context);
+  const run=s=>vm.runInContext(s,context);
+  assert.equal(run('boot32()'),0);
+  run('memories[2]=1;settle({serial25:true,index25:3});settle({index25:12});seq=0;memories={}');
+  assert.equal(run('boot32()'),4);
+  assert.equal(run('memories[2]'),1);
+  assert.deepEqual([...context.save.keys()],['illustrated.sequence']);
+  assert.equal(run('settle({serial25:true,index25:20});boot32()'),0);
+  context.save.set('illustrated.sequence','[29,{}]');
+  assert.equal(run('boot32()'),0)
+});
+test('the two-tap prompt is valid both in the shared story and an individual route',()=>{
+  const adapt=illustrations();
+  const fn=vm.runInNewContext(adapt(`(p=>{
+    const root={Leads:{byId:id=>id?{id,color:'blue'}:undefined}};
+    const hero=root.Leads.byId(p.hero),color=hero.color;
+    const labels={s:'solo'},label=labels[hero.id];
+    return [color,label]
+  })`,'lead-art.js'));
+  assert.deepEqual([...fn({})],['#ffda88','二回、合図を返せ']);
+  assert.deepEqual([...fn({hero:'s'})],['blue','solo'])
+});
+test('the five-route deck initializes before the sixth driver and the opening has a caption instead of a logo',()=>{
+  const adapt=illustrations(),context={};
+  context.window=context;
+  context.TNSix={addRoute(){context.drivers.push(6)}};
+  const play=(name,s)=>vm.runInNewContext(adapt(s,name),context);
+  play('leads.js','window.drivers=[1,2,3,4,5]');
+  play('program32.js','window.deck=drivers.map(n=>[0,1,2,3,4,5][n].valueOf())');
+  play('prologue32.js','window.opening=drivers.length');
+  assert.equal(context.deck.length,5);assert.equal(context.opening,6);
+  const caption=adapt(`'<div class="line36" id="logo36">'+(root.Brand36?.mark||'fallback')+'</div>'+`,'prologue32.js');
+  assert.match(caption,/腐種（ブール）/);assert.doesNotMatch(caption,/logo36|Brand36/);
+  play('kaito-photo.js','throw Error("no portrait override")');
+  assert.equal(context.KaitoPhoto.face(),null)
+});
+
 // Exercise the actual sandbox adapters on a tiny synthetic cast. The test
 // carries no game assets, installer address, profile, or signed package.
 async function cabinet(native){

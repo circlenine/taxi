@@ -3,6 +3,7 @@
 ((w)=>{
  'use strict';
  const version='040';
+ const illustrated=w.document?.documentElement?.dataset?.slot==='illustrated';
  const reusableSize=108422672;
  const deltaSize=1563299;
  const size=96679632;
@@ -313,11 +314,70 @@
    return job
  }
  // The sandbox only projects blobs verified by the parent above.
- function player(art,guide,foil,layout,regulars,fitKaito,ponAccess,ensemble,sound,legacy59,controls,flight,jackpot,wardrobe,cinema,street,miniatures,cabArt){
+ function player(art,guide,foil,layout,regulars,fitKaito,ponAccess,ensemble,sound,legacy59,controls,flight,jackpot,wardrobe,cinema,street,miniatures,cabArt,illustrated){
    'use strict';
    window.TNCabArt=cabArt;
    window.TNCabStreet=street;
    window.TNCabGames=miniatures;
+   // Keep the original ordered Osaka story, its choices, shuffled highlights
+   // and jackpot. Only the optional sixth route extends the cast list.
+   function chapter040(raw,name){
+     if(name==='brand36.js')return "window.Brand36={mark:''}";
+     if(name==='kaito-photo.js')return 'window.KaitoPhoto={init(){},face:()=>null,open(){}}';
+     // In the shared bowl scene there is no individual lead. The same
+     // two-tap prompt is also used in the optional character routes.
+     if(name==='lead-art.js')raw=raw
+       .replace('color=hero.color;', "color=hero?.color||'#ffda88';")
+       .replace('label=labels[hero.id];',"label=labels[hero?.id]||'二回、合図を返せ';");
+     if(name==='actors37.js')raw=raw.replace('if(root.Cast39?.draw(', "if(id!=='k'&&root.Cast39?.draw(");
+     if(name==='gold37.js')raw=raw.replace("if(root.Cast39?.gear(","if(id!=='k'&&root.Cast39?.gear(")
+       .replaceAll("const painted=root.Cast39?.available('k')&&!root.KaitoPhoto?.face?.()","const painted=false");
+     // The original driver has a complete inked head under its optional
+     // portrait layer. Keep its own eyes and gear anchors in the same pose.
+     if(name==='kaito-driver.js')raw=raw
+       .replace('if(root.Cast39?.head(c,t,{talk,attack}))return;','')
+       .replace("const eyes=!portrait&&root.Cast39?.available?.('k')&&root.Cast39.anchor?.(t,{talk,attack});","const eyes=null;");
+     // Program32 constructs its original five-route deck at script load.
+     // Register the sixth selectable lead only after it has built the deck.
+     if(name==='prologue32.js')raw='window.TNSix.addRoute(window);\n'+raw
+       .replace(/'<div class="line36" id="logo36">'.*?'<\/div>'/,"'<p class=\"line36 call36\">腐種（ブール）</p>'")
+       .replace('その名を、大阪腐種(OSAKA BOOHOUL)','その名を、腐種（ブール）');
+     if(name==='movie33.js')raw=raw.replace(/function insert\(c,s,m,h\)\{[\s\S]*?\n\}/,'function insert(){}');
+     if(name==='screen23.js')raw=raw.replace(/const cast='dskajp',index=cast.indexOf\(lead\);const ids=.*?;/,
+       "const ids=[lead==='d'?'s':'d',lead,lead==='j'?'k':'j'];")
+       // Combat23 already applies worn gear to every pose. Do not cover
+       // that animation with a separate head shot in a winning panel.
+       .replace('if(!root.Movie33?.portrait(c,ids[i],',"if(ids[i]!=='p'||!root.Movie33?.portrait(c,ids[i],");
+     if(name==='game.html')raw=raw.replace('</head>','<style>.photoLink,[data-act=photo]{display:none!important}</style></head>');
+     if(name==='game.js')raw=raw
+       .replace('worn(id,play){','worn(id,play){if(!play)return;')
+       .replace('const narrative=plan.serial25', "body.dataset.chapter040=plan.serial25?String(plan.index25+1):'';const narrative=plan.serial25")
+       .replace("if(h)chip.style.setProperty","chip.classList.toggle('pon56',h?.id==='p');if(h)chip.style.setProperty")
+       .replace("id==='k'?'カイトモードで遊ぶ'","id==='p'?'ポンコツモードで遊ぶ':id==='k'?'カイトモードで遊ぶ'")
+       .replace('5人の物語','6人の物語')
+       .replace('if(Shinchi34.offer(draw))',"if(mainHero?.id==='p')return null;if(Shinchi34.offer(draw))")
+       .replace("if(p.stand34)Curb34.warm(p);","$&if(p.hero==='p')Gold37.warm('p');")
+       // Only a settled chapter advances this bookmark.
+       .replace('function boot32(){',`function remember040(){
+ record('illustrated.sequence',JSON.stringify([seq,memories]))
+}
+function resume040(){
+ try{
+  const [at,choices]=JSON.parse(record('illustrated.sequence'));
+  if(!Number.isInteger(at)||at<0||at>=Osaka.order.length||!choices||typeof choices!=='object')return;
+  seq=at;memories={};
+  for(const ep of Osaka.order)if(choices[ep]===0||choices[ep]===1)memories[ep]=choices[ep]
+ }catch{}
+}
+function boot32(){`)
+       .replace("if(!mainHero&&!cab23&&!duelLink&&!qs21.has('scene')&&qs21.get('mode')!=='start')mix32=Program32.create(record);",
+         "if(!mainHero&&!cab23&&!duelLink&&!qs21.has('scene')&&qs21.get('mode')!=='start')resume040();")
+       .replace('if(p.serial25){seq=(p.index25+1)%Osaka.order.length}',
+         'if(p.serial25){seq=(p.index25+1)%Osaka.order.length;remember040()}')
+       .replace('autoPool=S.base();seq=0;memories={};','autoPool=S.base();seq=0;memories={};remember040();');
+     return raw.replaceAll('大阪腐種　OSAKA BOOHOUL','').replaceAll('大阪腐種(OSAKA BOOHOUL)','腐種（ブール）')
+       .replaceAll('大阪腐種','TA卍I NOTE').replaceAll('OSAKA BOOHOUL','').replaceAll('ふしゅ','ブール')
+   }
    // Installed inside the game's own closure. The result is consumed by
    // one regular spin in the same mode. A rehearsal, guaranteed rematch
    // or saved RUSH cannot spend it. Settlement stays with the reel engine.
@@ -492,7 +552,7 @@
          const r=byId(id)?.getBoundingClientRect();
          return r?.width>0&&r.height>0&&r.top>=-1&&r.bottom<=innerHeight+1&&r.left>=-1&&r.right<=innerWidth+1
        });
-       const billing=room===0?document.body.dataset.cast56:'';
+       const billing=room===0?(illustrated?document.body.dataset.chapter040:document.body.dataset.cast56):'';
        send({kind:'draw',room,classic,readyFaces,fits,intro,billing})
      }
      function connect(){
@@ -527,7 +587,7 @@
          })
        }
        const watch=new MutationObserver(report);
-       watch.observe(document.body,{attributes:true,attributeFilter:['data-room33','data-cast56']});
+       watch.observe(document.body,{attributes:true,attributeFilter:['data-room33','data-cast56','data-chapter040']});
        // The parent heartbeat can recheck readiness if a new hidden frame
        // isn't receiving paint callbacks. Never bypass the first draw checks.
        let next=0;
@@ -562,6 +622,7 @@
      }
      async function boot({blob,values,canRetry,portraits45,expectMotion=false,earned}){
        reconnect=canRetry===true;
+       if(illustrated&&(portraits45||expectMotion||cinema||wardrobe||flight||ensemble))throw Error('edition');
        if(foil)window.TNReelFoil=foil;
        window.TNWear=wardrobe?.(window);
        if(earned)window.TNWear?.outfits?.(earned);
@@ -575,6 +636,7 @@
        });
        const head=await blob.slice(0,8).arrayBuffer();
        classic=String.fromCharCode(...new Uint8Array(head,0,4))==='TN40';
+       if(illustrated&&!classic)throw Error('edition');
        const end=8+new DataView(head).getUint32(4,true);
        let offset=end;
        const types={webp:'image/webp',mp3:'audio/mpeg',woff:'font/woff',js:'text/javascript',html:'text/html'};
@@ -595,7 +657,20 @@
          const script=await files.get('cast39.js').text();
          files.set('cast39.js',new Blob([ensemble().fit45(script)],{type:types.js}))
        }
-       if(classic&&regulars&&fitKaito&&ponAccess){
+       if(illustrated){
+         const six=window.TNSix=regulars();
+         for(const id of cast)if(!files.has('cast39/'+(id==='k'?'k40':id)+'.webp'))throw Error('cast');
+         const keep=new Set(['leads.js','game.js','program32.js','dispatch32.js']);
+         await Promise.all([...files].map(async([name,file])=>{
+           if(!/\.(js|html)$/.test(name))return;
+           const original=await file.text();
+           let fixed=ponAccess(original,name);
+           if(!keep.has(name))fixed=six.prepare(fixed,name);
+           fixed=chapter040(fixed,name);
+           if(sound)fixed=sound(fixed,name);
+           if(fixed!==original)files.set(name,new Blob([fixed],{type:file.type}))
+         }))
+       }else if(classic&&regulars&&fitKaito&&ponAccess){
          const team=window.TNTeam57=ensemble?.();
          const six=window.TNSix=regulars();
          // The pinned package is immutable. Only adapt the small display and
@@ -680,10 +755,10 @@
        if(layout&&files.has('reels.js')&&files.has('game.js')){
          window.TNReelLayout=layout;
          const source=await files.get('game.js').text();
-         const updated=guide(source);
+         const updated=illustrated?source:guide(source);
          const original=await files.get('reels.js').text();
          const native=!classic&&source.includes('TNReels.marks')&&original.includes('ht=wd*(192/464)');
-         const portraits=files.has('cast39.js')&&updated.includes('TNReels.marks');
+         const portraits=!illustrated&&files.has('cast39.js')&&updated.includes('TNReels.marks');
          if(classic||native||portraits){
            if(portraits){
              const sheet=files.get('cast39.js');
@@ -743,6 +818,7 @@
        // The restored introduction and story have a separate playback cursor.
        // Reuse wallet, clothing, audio preferences and local portrait.
        function mapped(k){
+         if(illustrated&&/^bg\.story21\.(prologue36|lead|next33\.|rotation32)/.test(k))return 'bg.story21.illustrated.'+k.slice('bg.story21.'.length);
          if(classic && /^bg\.story21\.(prologue36|lead|next33\.|rotation32)/.test(k))return 'bg.story21.classic40.'+k.slice('bg.story21.'.length);
          return k
        }
@@ -811,14 +887,15 @@
  }
  const rules="default-src 'none'; img-src blob: data:; media-src blob:; font-src blob:; script-src 'unsafe-inline' blob:; worker-src blob:; style-src 'unsafe-inline'; connect-src blob:; form-action 'none'; base-uri 'none'; frame-src 'none'";
  const skin=w.TNReelArt&&w.TNCastGuide&&w.TNReelLayout?[w.TNReelArt.toString(),w.TNCastGuide.toString(),JSON.stringify(w.TNReelFoil||''),w.TNReelLayout.toString(),
-   ...[w.TNRegulars,w.TNFitKaito,w.TNPonAccess,w.TNEnsemble,w.TNSlotAudio,w.TNLegacy59,w.TNControls,w.TNFlight61,w.TNJackpot61,w.TNWardrobe66,w.TNCinema66,w.TNCabStreet,w.TNCabGames].map(fn=>fn?fn.toString():'null'),
-   JSON.stringify(w.TNCabArt||{}).replace(/</g,'\\u003c')].join(','):'';
+   ...[w.TNRegulars,w.TNFitKaito,w.TNPonAccess,!illustrated&&w.TNEnsemble,w.TNSlotAudio,!illustrated&&w.TNLegacy59,w.TNControls,!illustrated&&w.TNFlight61,!illustrated&&w.TNJackpot61,!illustrated&&w.TNWardrobe66,!illustrated&&w.TNCinema66,w.TNCabStreet,w.TNCabGames].map(fn=>fn?fn.toString():'null'),
+   JSON.stringify(w.TNCabArt||{}).replace(/</g,'\\u003c'),String(illustrated)].join(','):'';
  const frameSource='<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="'+rules+'"><script>('+player.toString()+')('+skin+')<\/script>';
  const allowed=k=>typeof k==='string'&&/^(tn\.ng\.private\.v[69]|bg\.kaito\.head\.v1|bg\.story21\.[\w.-]{1,110})$/.test(k);
  // Keep a consistent in-memory snapshot after a storage failure. Never merge
  // a partial save with a different profile or with a newly reopened page.
  let volatile=null;
  function start(frame,blob,key,onEvent,canRetry=false,portraits45=null,expectMotion=false){
+   if(illustrated){portraits45=null;expectMotion=false}
    if(volatile?.key!==key)volatile=null;
    const progress=volatile?.progress||new Map();
    function sessionOnly(){
@@ -831,6 +908,7 @@
    // Only a verified revision can reach this private port. Keep the running
    // spin, decoder resources, and wardrobe while adding the missing takes.
    function useCast(next){
+     if(illustrated)return;
      const old=portraits45?.movie66,fresh=next?.movie66;
      if(closed||!fresh)return;
      if(fresh.register72){
@@ -914,6 +992,7 @@
        else try{
          for(let i=0;i<localStorage.length;i++){
            const path=localStorage.key(i);
+           if(illustrated&&path===prefix+'bg.kaito.head.v1')continue;
            if(path?.startsWith(prefix)&&allowed(path.slice(prefix.length))){
              const value=localStorage.getItem(path);
              if(value!==null)progress.set(path.slice(prefix.length),value)
@@ -962,5 +1041,5 @@
    frame.srcdoc=frameSource;
    return {send,useCast,close(){closed=true;road?.abort();flying?.abort();port.close();for(const id of watchers.keys())clear(id)}}
  }
- w.TNSlotData=Object.freeze({action67,version,reusableSize,deltaSize,reconstruct,storage,verify,verifyLegacy,filmSize,sheets,localCast,start,compact:!!(skin&&w.TNControls)});
+ w.TNSlotData=Object.freeze({illustrated,action67,version,reusableSize,deltaSize,reconstruct,storage,verify,verifyLegacy,filmSize,sheets,localCast,start,compact:!!(skin&&w.TNControls)});
 })(window);

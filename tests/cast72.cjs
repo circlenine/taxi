@@ -20,11 +20,11 @@ function film(){
 }
 // Exercise the real picker, cache and player handoff. No network, accounts,
 // private art or data are needed: the media verifier returns inert fixtures.
-function mount({missing=false,production=false,cached=null,game=null,imported=null,quota=false}={}){
+function mount({missing=false,production=false,cached=null,game=null,imported=null,quota=false,illustrated=false}={}){
   const nodes=[],events=[],starts=[],saved=[],episodes=[];
   function element(){
     const parts=new Map(),classes=new Set();
-    const el={isConnected:true,children:[],dataset:{},className:'',
+    const el={isConnected:true,children:[],dataset:{},className:'',style:{},
       append(...items){this.children.push(...items)},replaceChildren(){this.children=[]},
       setAttribute:noop,removeAttribute:noop,matches:()=>false,remove(){this.isConnected=false},
       classList:{add:(...c)=>c.forEach(x=>classes.add(x)),remove:(...c)=>c.forEach(x=>classes.delete(x)),
@@ -62,12 +62,21 @@ function mount({missing=false,production=false,cached=null,game=null,imported=nu
         allowPublic(){events.push('public')},useCast(cast){events.push(cast)}}
     }}
   };
+  if(illustrated){
+    env.document.documentElement.dataset.slot='illustrated';
+    env.TNRegulars=env.TNPonAccess=env.TNSlotAudio=noop;
+    env.TNSlotData.illustrated=env.TNSlotData.compact=true;
+    env.TNSlotData.localCast=()=>assert.fail('read unrelated portraits');
+    env.TNSlotData.start=(frame,blob,key,send,retry,cast,expect)=>{
+      starts.push({cast,expect,send});return {close:noop,send:noop}
+    }
+  }
   env.window=env;
   const context=vm.createContext(env);
   for(const file of ['slot.js','race.js'])vm.runInContext(source(file),context);
   const open=()=>env.TNFreeDrive.mount(host,{requireCast:missing||production,slot:{key:'demo',current:()=>true}});
   const first=open();
-  const picker=()=>nodes.filter(n=>n.className==='tn-cast-select').at(-1);
+  const picker=()=>host.children.filter(n=>n.className==='tn-cast-select').at(-1);
   function upload(){
     const input=picker().querySelector('input');
     input.files=[new Blob(['verified by the stub'])];return input.onchange()
@@ -75,6 +84,30 @@ function mount({missing=false,production=false,cached=null,game=null,imported=nu
   return {first,open,events,starts,saved,episodes,picker,upload,
     retry:()=>picker().querySelector('button:last-child').onclick()}
 }
+
+test('illustrated production boot goes straight to the original game without opening another storyline',async()=>{
+  const h=mount({illustrated:true,production:true,game:new Blob(['040'])});
+  await settle();
+  assert.equal(h.episodes.length,0);
+  assert.equal(h.starts.length,1);
+  assert.equal(h.starts[0].cast,null);
+  assert.equal(h.starts[0].expect,false);
+  h.starts[0].send({kind:'draw',intro:true,room:0,classic:true});
+  assert.equal(h.picker().hidden,true);
+  h.starts[0].send({kind:'draw',intro:false,room:0,fits:true,readyFaces:6,billing:'1',classic:true});
+  assert.equal(h.picker().hidden,true);
+  h.first.destroy()
+});
+
+test('offline illustrated setup requests only the original package when missing',async()=>{
+  const h=mount({illustrated:true,production:true});
+  await settle();
+  assert.equal(h.episodes.length,0);
+  assert.equal(h.starts.length,0);
+  assert.match(h.picker().querySelector('span').textContent,/イラスト版-040\.dat/);
+  assert(!h.picker().hidden);
+  h.first.destroy()
+});
 
 test('an old public preference never skips the account lookup or paints a temporary face',async()=>{
   let finish;

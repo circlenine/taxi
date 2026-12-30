@@ -38,7 +38,7 @@ function events() {
   };
 }
 
-function mount(cached = null, noSpace = false, unpaired = false) {
+function mount(cached = null, noSpace = false, unpaired = false, illustrated = false) {
   const phases=[];
   const timers = new Map(), observers = new Set(), watches = new Map();
   const calls = [], popups = [], outgoing = [], transfers = [], ports = [];
@@ -122,6 +122,7 @@ function mount(cached = null, noSpace = false, unpaired = false) {
     }
   });
   app.window = app;
+  if(illustrated)document.documentElement.dataset.slot='illustrated';
   vm.runInContext(dataScript, app);
   const data = app.TNSlotData;
   let checked;
@@ -163,6 +164,49 @@ function mount(cached = null, noSpace = false, unpaired = false) {
     async settle() { await new Promise(resolve => setImmediate(resolve)); await checked?.catch(noop); await new Promise(resolve => setImmediate(resolve)); }
   };
 }
+
+test('illustrated cabinet loads the pinned story directly and never asks for separate faces',async()=>{
+  assert.match(source('index.html'),/<html [^>]*data-slot="illustrated"/);
+  const h=mount(sample,false,true,true);
+  assert.equal(h.app.TNSlotData.illustrated,true);
+  await h.control.autostart();
+  assert.equal(h.popups.length,0);
+  assert.equal(h.ports.length,1);
+  assert(h.find('iframe'));
+  h.control.destroy()
+});
+
+test('unpaired illustrated cabinet rejects a different edition and a damaged file before local replacement',async()=>{
+  const h=mount(prior,false,true,true);
+  await h.control.autostart();
+  assert(!h.find('iframe'));assert.equal(h.popups.length,0);
+  for(const file of [prior,new Blob(['abcde!'])]){
+    await h.control.importIllustrated(file);
+    assert(!h.find('iframe'));assert(!h.calls.includes('write'))
+  }
+  h.gate.moving=true;
+  await h.control.importIllustrated(sample);
+  assert(!h.find('iframe'));assert(!h.calls.includes('write'));
+  h.gate.moving=false;
+  await h.control.importIllustrated(sample);
+  assert(h.find('iframe'));assert.equal(h.calls.filter(k=>k==='write').length,1);
+  assert.equal(h.ports.length,1);assert.equal(h.popups.length,0);
+  await h.control.importIllustrated(sample);
+  assert.equal(h.ports.length,1);
+  h.control.destroy()
+});
+
+test('a failed illustrated transfer never starts the mixed legacy player',async()=>{
+  const h=mount(prior,false,false,true);
+  await h.control.autostart();
+  h.message({kind:'ready'});
+  h.message({kind:'failed'});await h.settle();
+  assert(!h.find('iframe'));assert.equal(h.ports.length,0);
+  assert(!h.calls.includes('write'));
+  await h.control.retry();h.message({kind:'ready'});
+  h.message({kind:'pack',blob:sample});await h.settle();
+  assert(h.find('iframe'));assert.equal(h.ports.length,1);h.control.destroy()
+});
 
 test('no connection before a click, and blocked or inactive cabinets stay idle', async () => {
   const h = mount();

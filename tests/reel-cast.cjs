@@ -128,22 +128,29 @@ test('TN40 guide links work without the RUSH action and newer guides stay single
   assert.equal(window.TNCastGuide(native),'TNReels.draw(reels,w,h)');
 });
 
-test('classic, symbol-only and native-guide packages all use the shared renderer after verification',async()=>{
+test('illustrated releases keep the original strip while portrait releases use the shared renderer',async()=>{
   const {window}=fixture();
   const player=fs.readFileSync(path.join(__dirname,'../web/slot-data.js'),'utf8');
   const code=player.slice(player.indexOf("if(layout&&files.has('reels.js')"),player.indexOf('const compactStyle='));
-  const install=vm.runInNewContext('(async(files,classic)=>{'+code+'})',{
+  const install=vm.runInNewContext('(async(files,classic,illustrated=false)=>{'+code+'})',{
+    fitClassic:s=>'fit:'+s,
     window,Blob,types:{js:'text/javascript'},sizeDrums:s=>s,
     art:window.TNReelArt,layout:window.TNReelLayout,guide:window.TNCastGuide
   });
-  for(const [classic,native] of [[true,false],[false,false],[false,true]]){
+  for(const [classic,native,illustrated] of [[true,false,true],[true,false],[false,false],[false,true]]){
     const game=native?'const name=TNReels.marks[0].name;':"const names=[['赤7','紅眼','彼岸花','仮面','ベル','水晶']];";
     const files=new Map([
       ['game.js',new Blob([game])],
       ['reels.js',new Blob([native?'ht=wd*(192/464)':'original'])],
       ['cast39.js',new Blob(['try{entry.art=matte(im)}catch{}'])]
     ]);
-    await install(files,classic);
+    await install(files,classic,illustrated);
+    if(illustrated){
+      assert.equal(await files.get('reels.js').text(),'fit:original');
+      assert.equal(await files.get('game.js').text(),game);
+      assert.doesNotMatch(await files.get('cast39.js').text(),/TNReels/);
+      continue
+    }
     assert.equal(await files.get('reels.js').text(),'('+window.TNReelArt.toString()+')(window);');
     assert.match(await files.get('game.js').text(),/TNReels\.marks/);
     assert.match(await files.get('cast39.js').text(),/TNReels\?\.refresh/);
