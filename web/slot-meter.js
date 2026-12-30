@@ -3,15 +3,25 @@
 (function(w){
  'use strict';
  const clean=v=>typeof v==='string'&&!/https?:\/\//i.test(v)?v.replace(/\s+/g,' ').trim().slice(0,100):'';
- function upcoming(feed,now,title=x=>x.t){
-   if(feed?.snapshot||!Array.isArray(feed?.days)||!Number.isFinite(now))return [];
+ function fresh(feed,now){
+   if(feed?.snapshot||!Array.isArray(feed?.days)||!Number.isFinite(now))return false;
    const stamp=/^(\d{4}-\d\d-\d\d) (\d\d:\d\d)$/.exec(feed.at);
-   if(!stamp)return [];
-   const age=now-Date.parse(stamp[1]+'T'+stamp[2]+':00+09:00');
-   if(!Number.isFinite(age)||age<0||age>48*3600000)return [];
+   if(!stamp)return false;
+   const source=Date.parse(stamp[1]+'T'+stamp[2]+':00+09:00');
+   return Number.isFinite(source)&&now>=source&&now-source<=48*3600000&&
+     new Date(source+32400000).toISOString().slice(0,16).replace('T',' ')===feed.at
+ }
+ function available(){
+   const now=Date.now();
+   if(typeof evData==='undefined'||typeof evReadFailed!=='undefined'&&evReadFailed||!fresh(evData,now))return false;
+   const night=new Date(now+7200000).toISOString().slice(0,10);
+   return evData.days.some(d=>d?.d===night&&!d.last&&Array.isArray(d.list))
+ }
+ function upcoming(feed,now,title=x=>x.t){
+   if(!fresh(feed,now))return [];
    const events=new Map();
    for(const day of feed.days){
-     if(!/^\d{4}-\d\d-\d\d$/.test(day?.d)||!Array.isArray(day.list))continue;
+     if(day?.last||!/^\d{4}-\d\d-\d\d$/.test(day?.d)||!Array.isArray(day.list))continue;
      const base=Date.parse(day.d+'T00:00:00+09:00');
      if(!Number.isFinite(base)||new Date(base+32400000).toISOString().slice(0,10)!==day.d)continue;
      for(const x of day.list){
@@ -44,7 +54,7 @@
    const names=['ダイスケ','シュン','カイト','アナル','ジンキチ','ポンコツ'];
    box.id='tnEventMeter';box.hidden=true;box.setAttribute('aria-label','イベント予告');
    box.innerHTML='<div class="em-face"><canvas width="250" height="380"></canvas><b></b></div>'+
-    '<div class="em-case"><div class="em-top"><i>予告</i><span></span><small></small></div>'+
+    '<div class="em-case"><div class="em-top"><i>館内放送です</i><span></span><small></small></div>'+
     '<div class="em-read"><strong></strong><p></p><div class="em-dial"><b>あと</b><canvas width="184" height="146"></canvas><b>分</b><em>急げ！</em></div></div></div>'+
     '<button type="button" aria-label="予告を閉じる">×</button>';
    style.textContent=[
@@ -139,5 +149,5 @@
      display(Math.ceil((live.at-now)/60000))
    }
  }
- w.TNEventMeter=Object.freeze({upcoming,current,install})
+ w.TNEventMeter=Object.freeze({upcoming,current,available,install})
 })(window);

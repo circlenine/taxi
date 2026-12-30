@@ -24,7 +24,7 @@ test('TA卍I NOTE keeps only the app brand, including in cached editions',()=>{
  assert.doesNotMatch(src('prologue.js'),/<h2>TA<span>卍/);
  assert.doesNotMatch(src('slot.css'),/content:\s*"TA卍I NOTE"/);
  assert.match(src('slot-data.js'),/#title36,#logo36\{display:none!important\}/);
- assert.match(src('index.html'),/class="dn"[^>]*><span class="l1">TA<span class="xg">卍<\/span>I<\/span> <span class="l2">NOTE<\/span>/);
+ assert.match(src('index.html'),/<h1 class="dn" aria-label="TA卍I NOTE"><span class="xg">卍<\/span><\/h1>/);
  assert.doesNotMatch(player.title("const lines=['古い説明'];",'prologue32.js'),/古い説明/);
  player.destroy()
 });

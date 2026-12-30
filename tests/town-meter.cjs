@@ -80,22 +80,40 @@ test('Thirst and hunger stop a walker where they stand. Bringing both supplies r
  for(let i=0;i<35;i++)t.step(p,.1);
  assert.equal(a.weak,false);assert.notEqual(a.x,original)
 });
-test('WC escort prevents an accident and a wash clears soiling after neglect',()=>{
+test('WC escort avoids an accident. An unattended accident covers the whole scene, never the person',()=>{
  const t=load().TNTown,p=t.create(),a=p[4],b=p[5];
+ const s={area:'home',people:p,mess:0};
  a.toilet=b.toilet=99.99;t.help(a,'toilet');
- for(let i=0;i<55;i++)t.step(p,.1);
- assert.equal(a.dirty,false);assert.ok(a.toilet<1);
- assert.equal(b.dirty,true);assert.equal(b.need,'clean');
- assert.ok(t.help(b,'clean'));for(let i=0;i<52;i++)t.step(p,.1);
- assert.equal(b.dirty,false);assert.equal(t.help(b,'other'),false)
+ for(let i=0;i<55;i++)t.advance(s,.1);
+ assert.ok(a.toilet<1);assert.ok(s.mess>=12&&s.mess<24);
+ for(let i=0;i<700;i++)t.advance(s,.1);
+ assert.equal(s.mess,120);assert.ok(!p.some(character=>'dirty' in character));
+ assert.equal(t.help(b,'clean'),false);
+ assert.equal(t.restore({people:p.map(x=>({...x,dirty:true}))},Date.now()).mess,12)
 });
 test('Production loads every new dependency before its caller and pins the exact contents',()=>{
  const html=read('index.html');
  assert.match(read('town.css'),/:is\(\.tnrx\.tn-slot-host,\.tnrx,\.tn-cast-select\)\{\s*height:calc\(100% - var\(--town-tabs\)\)/);
- for(const file of ['illustrated-fit.js','slot-program.js','slot-meter.js','town.css','town.js','town-art.js','slot-data.js','slot.js','cab-games.js','slot-controls.js','race.js']){
+ for(const file of ['illustrated-fit.js','slot-program.js','slot-meter.js','town.css','town.js','town-art.js','town-areas.js','town-drive.js','town-fishing.js','town-wild.js','town-play.js','town-map.js','town-radio.js','slot-data.js','slot.js','cab-games.js','slot-controls.js','race.js']){
    const pin=crypto.createHash('sha256').update(read(file)).digest('hex').slice(0,12);
    assert.ok(html.includes('"'+file+'?v='+pin+'"'),file)
  }
  for(const file of ['illustrated-fit.js','slot-program.js','slot-meter.js'])assert.ok(html.indexOf(file+'?')<html.indexOf('slot-data.js?'));
  assert.ok(html.indexOf('town-art.js?')<html.indexOf('town.js?')&&html.indexOf('town.js?')<html.indexOf('race.js?'))
+});
+
+test('Public-address countdown is live, limited to 30, 15, 5 and 1 minutes and cleared upon cancellation',()=>{
+ const w=load();vm.runInContext(read('town-radio.js'),w);
+ const announce=w.TNTownRadio.station(),at=jt('18:30:00');
+ const items=w.TNEventMeter.upcoming(schedule([{v:'港ホール',s:'18:30',t:'音楽会',sk:'開場'}]),jt('18:00:00'));
+ assert.equal(announce(items,at-1800001),null);
+ for(const n of [30,15,5,1]){
+  const now=at-n*60000,cue=announce(items,now);
+  assert.match(cue.title,/館内放送です.*18:30/);assert.match(cue.detail,/港ホール.*音楽会/);
+  assert.equal(cue.left,'あと'+n+'分！');assert.equal(announce(items,now+12000),null);
+  assert.equal(announce(items,now+28000),null)
+ }
+ assert.equal(announce(items,at),null);
+ const live=w.TNTownRadio.station();assert.ok(live(items,at-61000));assert.equal(live(items,at-59999).left,'あと1分！');
+ assert.equal(live([],at-58000),null)
 });

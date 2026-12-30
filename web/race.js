@@ -75,6 +75,7 @@
       !!document.querySelector('dialog[open],.modal:not([hidden])');
     const account=settings.slot?.key;
     const illustrated=document.documentElement.dataset?.slot==='illustrated';
+    const cityFirst=illustrated&&document.documentElement.dataset?.town==='main';
     const choose=!illustrated&&!!(account||settings.requireCast);
     // A failed script download must not turn an installation into a guest
     // session. Keep the controls, reels and playback locked as one unit.
@@ -177,7 +178,8 @@
       active=state==='active';
       episode.message(state,text);paint()
     }
-    if(settings.slot&&!unavailable){
+    function prepare(){
+      if(cabinet||!settings.slot||unavailable)return;
       cabinet=window.TNCarSlot?.attach(shell,{current,...settings.slot,phase,missingCast,outdatedCast,storyUpdate:settings.requireCast?storyUpdate:null,waitingForCast:()=>waiting,importing:()=>reading,
         onTown:()=>views?.select(true),
         useCast(sheets){
@@ -186,19 +188,74 @@
           releaseCast()
         },isPaused:()=>episode.isPaused?.(),setPaused:on=>episode.setPaused?.(on),music:(clip,level)=>episode.music(clip,level)},()=>{},blocked)
     }
-    if(illustrated&&account&&window.TNTownArt&&window.TNTown){
-      views=window.TNTown.mount(host,account,on=>{cabinet?.setTown(on);paint()});
-      lock.textContent='移動中はスロットと街を休止します'
+    function startSlot(){
+      if(cityFirst&&views?.town!==false)return;
+      prepare();
+      cabinet?.autostart()
     }
+    if(cityFirst){
+      const files={TNTownArt:'-art',TNAreas:'-areas',TNWild:'-wild',TNDriveArcade:'-drive',
+        TNFishing:'-fishing',TNTownMap:'-map',TNTownRadio:'-radio',TNTown:'',TNInteriors:'-interiors',
+        TNCasino:'-casino',TNSalon:'-salon',TNShadow:'-shadow',TNHouse:'-house',TNIncome:'-income',
+        TNCityLink:'-link',TNMatch:'-match',TNCommunity:'-play'};
+      const missing=()=>Object.keys(files).filter(name=>!window[name]);
+      const join=()=>window.TNTown.mount(host,account||settings.key,on=>{
+        if(!on)prepare();
+        cabinet?.setTown(on);paint();
+        if(!on)startSlot()
+      });
+      if(!missing().length&&(account||settings.key))views=join();
+      else {
+        // Keep the dashboard and unsaved inputs mounted. Never open a game
+        // while reconnecting or fetch a file outside this release's manifest.
+        const issue=document.createElement('div'),reload=document.createElement('button'),note=document.createElement('span');
+        issue.className='tn-cast-select';note.setAttribute('role','status');
+        note.textContent='みんなの街を再接続中…';
+        reload.type='button';reload.textContent='街を再読み込み';
+        issue.append(note,reload);host.append(issue);
+        let timer,attempt=0,busy=false,closed=false;
+        const stop=()=>{
+          closed=true;clearTimeout(timer);window.removeEventListener('online',again);issue.remove()
+        };
+        const loadPart=name=>new Promise(resolve=>{
+          const prefix='town'+files[name]+'.js?v=';
+          const path=Array.from(document.scripts||[],s=>s.getAttribute('src')||'')
+            .find(p=>p.startsWith(prefix)&&/^[a-f0-9]{12}$/.test(p.slice(prefix.length)));
+          if(!path||!document.head)return resolve();
+          const part=document.createElement('script');
+          let wait;
+          const finish=()=>{clearTimeout(wait);part.onload=part.onerror=null;part.remove();resolve()};
+          part.onload=part.onerror=finish;part.src=path;part.async=false;
+          wait=setTimeout(finish,12000);document.head.append(part)
+        });
+        async function retryParts(){
+          clearTimeout(timer);
+          if(closed||dead||!current()||busy||!(account||settings.key))return;
+          busy=reload.disabled=true;
+          note.textContent='みんなの街を再接続中…';
+          try{await Promise.all(missing().map(loadPart))}catch{}
+          if(closed||dead||!current())return;
+          if(!missing().length){stop();views=join();paint();return}
+          busy=reload.disabled=false;
+          note.textContent='街の一部を読み込めませんでした。通信が戻ると再試行します。';
+          if(attempt<3)timer=setTimeout(retryParts,[3000,9000,27000][attempt++])
+        }
+        function again(){if(!busy&&!closed){attempt=0;retryParts()}}
+        reload.onclick=again;window.addEventListener('online',again);
+        views={town:true,update(on){if(issue.hidden===on)issue.hidden=!on},destroy:stop};
+        timer=setTimeout(retryParts,900)
+      }
+      lock.textContent='移動中はスロットと街を休止します'
+    }else prepare();
     const unsubscribe=log?.subscribe(change=>{
       if(log.moving||change==='external'){
         cabinet?.stop();
-        if(!log.moving&&!away&&!document.hidden)cabinet?.autostart()
+        if(!log.moving&&!away&&!document.hidden)startSlot()
       }
       cabinet?.controls();paint()
     });
     const leave=()=>{away=true;cabinet?.offscreen();paint()};
-    const resume=()=>{if(dead)return;away=false;paint();cabinet?.autostart()};
+    const resume=()=>{if(dead)return;away=false;paint();startSlot()};
     const visibility=()=>{if(document.hidden)leave();else resume()};
     const gate=new MutationObserver(paint);
     gate.observe(document.documentElement,{attributes:true,attributeFilter:['class']});
@@ -225,7 +282,7 @@
     };
     mounts.set(host,api);
     if(cabinet)episode.message("loading","");
-    paint();cabinet?.autostart();
+    paint();startSlot();
     return api
   }
   window.TNFreeDrive={mount};

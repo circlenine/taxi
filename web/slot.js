@@ -813,6 +813,7 @@
    async function resume(){
      suspended=false;
      await ready;
+     if(town)return;
      if((due||reconnectOnline&&!backoff&&navigator.onLine!==false)&&valid()&&wanted&&onscreen&&!document.hidden&&!blocked()&&!session&&!pending)return retry(true);
      if(closed||!valid()||!wanted||session)return;
      if(!onscreen||document.hidden||blocked()){suspended=true;return}
@@ -844,7 +845,10 @@
    return {stop,controls:update,autostart,retry,importCast,importIllustrated,
      setTown(on){
        town=!!on;
-       if(town)options.music?.();
+       if(town){
+         options.music?.();
+         if(!session?.ready){wanted=false;stop();return}
+       }else closed=false;
        if(session?.ready)session.device.send({kind:'town',active:town})
      },
      castChosen(){castWait?.();movieReady?.finish()},

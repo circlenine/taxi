@@ -1,0 +1,52 @@
+'use strict';
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const css=require('node:fs').readFileSync(__dirname+'/../web/town.css','utf8')
+  .replace(/\/\*[\s\S]*?\*\//g,'').replace(/\s+/g,' ');
+function rule(selector) {
+  const block=css.split('#tnRace'+selector+'{')[1];
+  assert.ok(block,selector);
+  return Object.fromEntries(block.split('}')[0].trim().split(';').filter(Boolean).map(p=>p.trim().split(':')));
+}
+const dims=s=>s.split(' ').map(v=>parseFloat(v));
+test('Town uses the game canvas aspect and fits touch controls on phone widths',()=>{
+  const panel=rule('>.town-panel'),links=rule(' .tc-links'),actions=rule(' .tc-actions');
+  assert.equal(rule(' .tc-screen')['aspect-ratio'],'16/9');
+  assert.equal(panel['grid-template-rows'].split(' ')[1],'auto');
+  const [,,radio,nav,tools]=dims(panel['grid-template-rows']);
+  const layout=rule(' :is(.tc-links,.tc-actions,.tc-pad,.tc-cast)');
+  const [top,side,bottom]=dims(layout.padding);
+  assert.equal(links['grid-template-columns'],'repeat(4,minmax(0,1fr))');
+  assert.equal(links['grid-template-rows'],'repeat(2,minmax(0,1fr))');
+  assert.ok((nav-top-bottom-parseFloat(layout.gap))/2>=44);
+  assert.ok(radio>=44 && tools-parseFloat(actions['padding-top'])-parseFloat(actions['padding-bottom'])>=44);
+  const cols=dims(actions['grid-template-columns']),weight=cols.reduce((a,b)=>a+b);
+  assert.equal(cols.length,5);
+  for(const width of [280,300,350,367,390,420,421,540]){
+    const unit=(width-2*side-4*parseFloat(actions.gap))/weight;
+    assert.ok(unit*Math.min(...cols)>=44,'action width at '+width);
+    assert.ok(unit*cols[2]>=5*Math.min(13,Math.max(11,width*.0312))+4+(width>420?22:0),'街メニュー at '+width);
+  }
+});
+test('Up to five controls including online leave fit the reserved two rows',()=>{
+  const pad=rule(' .tc-pad');
+  assert.equal(pad['grid-row'],'4/6');
+  assert.equal(pad['grid-template-columns'],'repeat(2,minmax(0,1fr))');
+  assert.equal(pad['grid-auto-rows'],'minmax(0,1fr)');
+  const [top,,bottom]=dims(pad.padding);
+  const [,,,nav,tools]=dims(rule('>.town-panel')['grid-template-rows']);
+  assert.ok((nav+tools-top-bottom-2*parseFloat(pad.gap))/3>=44);
+  assert.equal(rule(' .tc-pad:is([data-size="3"],[data-size="5"]) button:last-child')['grid-column'],'1/3');
+});
+test('Town masks mounted slot, clamps the pin and uses a full panel for notes',()=>{
+  const host=rule('.town-visible>.tnrx');
+  assert.equal(host.opacity,'0');
+  assert.equal(host['pointer-events'],'none');
+  assert.equal(rule('.town-visible>.tn-cinema-toggle').display,'none');
+  assert.equal(rule('.tn-neighborhood.town-visible:not(.tn-cinema-open)').height,'auto');
+  assert.equal(rule('.tn-neighborhood:not(.tn-cinema-open)').height,'var(--town-height)');
+  assert.equal(rule(' .tc-screen button.tc-pin')['-webkit-line-clamp'],'2');
+  const board=rule(' .tc-pop:is([aria-label*="掲示板"],[aria-label*="メモ"])');
+  assert.deepEqual([board.width,board.height,rule(' .tc-pop').overflow],['100%','100%','auto']);
+  assert.equal(rule(' .tc-join input')['font-size'],'16px');
+});

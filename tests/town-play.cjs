@@ -1,0 +1,207 @@
+'use strict';
+// Run the real scripts together in one browser-like realm. No installed film,
+// account, device storage, location, outside clock or remote services needed.
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs'), vm=require('node:vm');
+const sources=['town-art','town-areas','town-radio','town-drive','town-wild',
+  'town-fishing','town','town-map','town-interiors','town-casino','town-salon','town-shadow','town-house','town-income','town-link','town-match','town-play'].map(id=>{
+    const name=id+'.js';
+    return new vm.Script(fs.readFileSync(__dirname+'/../web/'+name,'utf8'),{filename:name})
+  });
+function setup(initial={},me=2){
+  const callbacks=new Map(),switches=[],storage=new Map();
+  const store='local-game/town.v1';
+  storage.set(store,JSON.stringify(initial));
+  const epoch=Date.parse('2026-12-30T20:15:00+09:00');
+  let now=0,token=0,draws=0;
+  const noop=()=>{},gradient=()=>({addColorStop:noop});
+  function context(canvas){
+    const base={canvas,createLinearGradient:gradient,createRadialGradient:gradient,
+      drawImage(image){assert.ok(image?.tag==='canvas');draws++},
+      fillRect:noop,fillText:noop,save:noop,restore:noop,scale:noop,translate:noop};
+    return new Proxy(base,{get:(o,k)=>o[k]??noop})
+  }
+  class Element{
+    constructor(tag){
+      this.tag=tag;this.children=[];this.attrs={};this.dataset={};this.className='';
+      this.style={setProperty(k,v){this[k]=v}};
+      this.classList={
+        contains:k=>this.className.split(/\s+/).includes(k),
+        add:(...xs)=>{this.className+=' '+xs.join(' ')},
+        remove:(...xs)=>{this.className=this.className.split(/\s+/).filter(k=>!xs.includes(k)).join(' ')},
+        toggle:(k,on)=>on?this.classList.add(k):this.classList.remove(k)
+      }
+    }
+    append(...items){for(const i of items){i.parent=this;this.children.push(i)}}
+    prepend(...items){for(const i of items.reverse()){i.parent=this;this.children.unshift(i)}}
+    remove(){
+      if(!this.parent)return;
+      this.parent.children.splice(this.parent.children.indexOf(this),1);
+      this.parent=null
+    }
+    replaceChildren(...xs){this.children.slice().forEach(n=>n.remove());this.append(...xs)}
+    get textContent(){return (this.label||'')+this.children.map(i=>i.textContent).join('')}
+    set textContent(v){this.label=v;this.replaceChildren()}
+    setAttribute(k,v){this.attrs[k]=String(v)}
+    toggleAttribute(k,v){if(v)this.attrs[k]='';else delete this.attrs[k]}
+    getContext(){return this.ctx??=context(this)}
+    getBoundingClientRect(){return {width:336,height:189,left:14,top:30}}
+    *descendants(active=false){
+      if(active&&(this.hidden||this.inert))return;
+      yield this;
+      for(const n of this.children)yield* n.descendants(active)
+    }
+    querySelector(name){return [...this.descendants()].find(i=>i.classList.contains(name.slice(1)))}
+  }
+  const doc={createElement:tag=>new Element(tag)};
+  const w={document:doc,Date:class extends Date{static now(){return epoch+now}},
+    localStorage:{getItem:key=>storage.get(key),setItem(k,v){assert.equal(k,store);storage.set(k,v)}},
+    requestAnimationFrame(f){callbacks.set(++token,f);return token},
+    cancelAnimationFrame(i){callbacks.delete(i)}};
+  w.window=w;vm.createContext(w);
+  vm.runInContext('let seed=88;Math.random=()=>((seed=seed*16807%2147483647)/2147483647)',w);
+  for(const script of sources)script.runInContext(w);
+  const link={initial,me,operator:true,peers:{},issue:()=>'',available:()=>true,
+    board:{available:()=>false},save(data){w.localStorage.setItem(store,JSON.stringify(data));return true},
+    setActive(){},tick(){},wave(){},pardon(){}};
+  const host=new Element('main'),view=w.TNCommunity.mount(host,'local-game',on=>switches.push(on),link);
+  const panel=host.querySelector('.town-panel'),nav=host.querySelector('.town-tabs');
+  const screen=panel.querySelector('.tc-screen').children[0];
+  function tick(frames=1){
+    for(let i=0;i<frames;i++){
+      now+=100;
+      assert.ok(callbacks.size<=1,'Only one clock may run');
+      for(const [key,fn] of [...callbacks]){callbacks.delete(key);fn(now)}
+    }
+  }
+  const find=id=>[...host.descendants(true)].find(el=>el.dataset.act===id);
+  function press(id){
+    const b=find(id);
+    assert.ok(b,'Missing active button '+id+' in '+[...host.descendants(true)].map(n=>n.dataset.act).filter(Boolean));
+    assert.ok(!b.disabled,id+' is disabled');b.onclick({})
+  }
+  function tap(x,y){
+    const b=screen.getBoundingClientRect();
+    screen.onclick({clientX:b.left+x*b.width/384,clientY:b.top+y*b.height/216})
+  }
+  function saved(){return JSON.parse(storage.get(store))}
+  function location(){return panel.querySelector('.tc-top').children[0].textContent}
+  view.update(true);tick();
+  return {link,view,panel,nav,host,press,find,tap,tick,switches,callbacks,location,saved,screen,
+    draws:()=>draws,steady:()=>vm.runInContext('Math.random=()=>.015',w)}
+}
+
+test('Town starts at the plaza. Only a confirmed machine starts a slot, and returning never doubles the clock',()=>{
+  const {view,press,tick,find,tap,location,panel,nav,switches,callbacks,host,draws}=setup();
+  assert.equal(location(),'みんなの街');assert.ok(view.town&&nav.hidden&&draws()>0);
+  assert.equal(find('yes'),undefined);
+  press('hall');tick(14);assert.equal(location(),'遊技場');assert.deepEqual(switches,[]);
+  tap(192,98);tick(8);
+  assert.ok(panel.textContent.includes('スロットで遊びますか？'));
+  assert.equal(find('home'),undefined);
+  press('no');tick(8);assert.deepEqual(switches,[]);assert.ok(view.town);
+  press('hall');tick(10);press('yes');
+  assert.deepEqual(switches,[false]);assert.equal(callbacks.size,0);
+  assert.ok(panel.hidden&&!nav.hidden&&!view.town);
+  const last=draws();tick(5);assert.equal(draws(),last);
+  view.update(false);nav.children[0].onclick();assert.deepEqual(switches,[false]);
+  view.update(true);nav.children[0].onclick();tick(3);
+  assert.equal(location(),'遊技場');assert.deepEqual(switches,[false,true]);
+  assert.equal(callbacks.size,1);assert.equal(nav.hidden,true);
+  press('home');tick(5);assert.equal(location(),'みんなの街');
+  view.destroy();assert.equal(host.children.length,0);assert.equal(callbacks.size,0);
+  view.update(true);tick(5);assert.equal(callbacks.size,0)
+});
+
+test('Drive pauses while off screen and returns a completed run to the same town wallet',()=>{
+  const {view,press,tick,tap,location,find,callbacks,screen,draws,saved,switches}=setup();
+  press('garage');tick(15);assert.equal(location(),'ドライブ');
+  press('garage');tick(10);assert.equal(location(),'水都ライン');
+  press('start');tap(52,148);tick(10);
+  const current=draws(),pause=find('pause');
+  view.update(false);tick(600);assert.equal(callbacks.size,0);assert.equal(draws(),current);
+  assert.equal(find('pause'),undefined);pause.onclick({});
+  view.update(true);tick(2);assert.ok(find('resume'));
+  press('resume');screen.onkeydown({key:'ArrowRight',preventDefault(){}});
+  tick(451);press('exit');tick(2);
+  assert.equal(location(),'みんなの街');
+  const state=saved();assert.ok(state.best>0);assert.equal(state.best,state.daily.drive);
+  assert.ok(state.coins>=state.best);assert.deepEqual(switches,[]);
+  view.destroy()
+});
+
+test('Cast and land a fish, persist its length, enter the book and return to the plaza',()=>{
+  const {view,press,tick,tap,location,saved,find,steady}=setup();
+  steady();press('pier');tick(22);assert.equal(location(),'川辺の釣り場');
+  press('cast');tick(32);press('strike');
+  for(let i=0;i<250&&!find('again');i++){assert.ok(find('reel'));tap(190,130);tick()}
+  assert.ok(find('again'));assert.equal(saved().daily.fish,1);
+  assert.equal(saved().fish.filter(Boolean).length,1);
+  press('exit');tick(3);assert.equal(location(),'みんなの街');
+  press('book');press('fish');assert.ok(view.town);press('close');view.destroy()
+});
+
+test('A catch, a fusion and a return walk keep just one partner and update the book',()=>{
+  const {view,press,tick,tap,location,saved,steady,find}=setup();
+  tap(43,65);tick(20);assert.equal(location(),'草むら');
+  steady();tap(180,115);tick(12);assert.equal(location(),'草むらの対決');
+  press('orb');tick(16);press('exit');tick(2);
+  assert.equal(location(),'草むら');assert.ok(saved().buddy.rare);
+  assert.equal(saved().book.filter(Boolean).length,1);
+  press('grass');tick(12);press('orb');tick(16);press('fuse');
+  assert.ok(find('combine'));press('back');press('fuse');press('combine');tick(16);
+  press('exit');tick(3);assert.ok(saved().buddy.id>=6);assert.ok(saved().buddy.rare);
+  assert.equal(saved().book.filter(Boolean).length,2);assert.equal(saved().daily.wins,2);
+  tap(32,192);tick(5);assert.equal(location(),'みんなの街');
+  press('book');press('close');view.destroy()
+});
+
+test('Blocked and destroyed screens ignore actions. Mess and care persist with upgrades and radio settings',()=>{
+  const people=Array.from({length:6},()=>({food:52,water:75,toilet:15}));
+  people[4].toilet=99.99;people[0].water=0;
+  const {view,press,tick,saved,find,host,callbacks,switches}=setup({people,coins:100},0);
+  tick(6);press('sweep');assert.equal(saved().mess,0);
+  press('care');press('cast0');press('water');tick(30);
+  assert.equal(saved().daily.care,1);assert.equal(saved().selected,0);assert.ok(saved().people[0].water>98);
+  press('daily');press('shop');press('lures');press('charm');press('close');
+  assert.equal(saved().lures,1);assert.equal(saved().charm,1);assert.equal(saved().coins,43);
+  press('radio');press('sound');tick(15);assert.equal(saved().voice,true);press('close');
+  const old=find('hall');view.update(false);old.onclick({});tick(20);
+  assert.equal(callbacks.size,0);view.update(true);tick(12);
+  view.destroy();old.onclick({});view.select(false);
+  assert.equal(host.children.length,0);assert.equal(callbacks.size,0);assert.deepEqual(switches,[])
+});
+
+test('Account owns movement and purchases even when caring for a different resident',()=>{
+  const {view,press,tick,tap,saved}=setup({selected:0,coins:400},5);
+  press('mode');tick(2);press('care');press('cast0');press('close');
+  assert.equal(saved().selected,5);assert.equal(saved().auto,false);
+  press('daily');press('salon');press('salon-tab-2');press('salon-pick-1');press('salon-apply');
+  assert.equal(saved().style[2],1);assert.ok(saved().coins<400);
+  const before=saved().coins;
+  press('room');tick(34);tap(190,90);press('upgrade');press('buy');press('garageList');press('ride1');press('buy');
+  assert.equal(saved().coins,before-120);assert.equal(saved().house.vehicle,1);assert.equal(saved().house.room,2);
+  assert.equal(saved().selected,5);press('close');view.destroy()
+});
+
+test('Private notes can be written, pinned, opened from the plaza and unpinned without network',()=>{
+  const {view,panel,press,find,tick,saved}=setup();
+  press('board');press('write');
+  const area=[...panel.descendants(true)].find(n=>n.tag==='textarea');
+  area.value='釣り場で待ち合わせ';area.oninput();press('saveNote');press('pin0');
+  press('close');tick(4);assert.equal(find('pin').textContent,area.value);
+  press('pin');press('pin0');press('close');tick(4);assert.equal(find('pin'),undefined);
+  assert.deepEqual(saved().house.notes,[area.value]);view.destroy()
+});
+
+test('All three casino tables can be played and exited, returning to the same room',()=>{
+  const {view,press,find,tap,tick,location,switches}=setup();
+  press('casino');tick(35);
+  for(const x of [69,192,315]){
+    tap(x,109);tick(25);press('cpu');tick(5);
+    assert.equal(location(),'カジノ');assert.ok(find('quit'));
+    press('quit');tick(3);press('exit');tick(4);assert.ok(find('home'));
+  }
+  press('home');tick(5);assert.equal(location(),'みんなの街');assert.deepEqual(switches,[]);view.destroy()
+});
