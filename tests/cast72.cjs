@@ -104,12 +104,14 @@ test('illustrated production boot goes straight to the original game without ope
   h.first.destroy()
 });
 
-test('offline illustrated setup requests only the original package when missing',async()=>{
+test('offline illustrated setup never requires a file selection',async()=>{
   const h=mount({illustrated:true,production:true});
   await settle();
   assert.equal(h.episodes.length,0);
   assert.equal(h.starts.length,0);
-  assert.match(h.picker().querySelector('span').textContent,/イラスト版-040\.dat/);
+  assert.doesNotMatch(h.picker().querySelector('span').textContent,/\.dat|選んで|ファイル/);
+  assert.match(h.picker().querySelector('span').textContent,/保存データ/);
+  assert(!h.picker().querySelector('details').open);
   assert(!h.picker().hidden);
   h.first.destroy()
 });

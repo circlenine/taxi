@@ -94,6 +94,7 @@
  // An account that has already installed the game can play its local
  // package even if the original launching tab has since been closed.
  const trial=v=>v==='040'||v==='044'||v==='045'||v===edition;
+ const installed=v=>trial(v)||v==='047';
  const invite='tn.cabinet.preview.044';
  let requested=false,activeKey=null,volatileGame=null;
  try{
@@ -106,7 +107,7 @@
    if(activeKey===key)return true;
    if(activeKey!==null){volatileGame=null;activeKey=null}
    let enabled=requested;
-   try{enabled=enabled||trial(w.localStorage.getItem(key+'/installed'))}catch{}
+   try{enabled=enabled||installed(w.localStorage.getItem(key+'/installed'))}catch{}
    if(!enabled&&!storedSource(key)&&!(pairedKey===key&&(installer||checking)))return false;
    activeKey=key;requested=false;
    if(pairedKey&&pairedKey!==key){installer=source=signed=null}
@@ -148,7 +149,7 @@
    let temporary=volatileGame?.key===key?volatileGame.blob:null,session=null,disposed=false,popup=null,pending=false,serial=0;
    const pack=key+'/game';
    let resumeBlob=null,previous=null,deferred=null,connected=false,waiting=false,loader=null,deadline;
-   let reconnectOnline=false;
+   let reconnectOnline=false,awaitingSave=false,backoff=null,due=false,attempts=0,frameRetries=0,readRetries=0;
    const marker=key+'/installed';
    let explicitUpdate=false,auto=false,onscreen=true,wanted=false,suspended=false,closed=false;
    function phase(state,text=''){
@@ -269,6 +270,8 @@
      try{popup?.postMessage({tag,kind,...fields},source)}catch{}
    }
    function release(cancel=true){
+     clearTimeout(backoff);backoff=null;due=false;
+     awaitingSave=reconnectOnline=false;
      if(cancel&&(connected||waiting))post('cancel');
      movieReady?.finish();movieReady=null;
      clearTimeout(deadline);loader?.remove();loader=null;
@@ -335,6 +338,13 @@
          reason==='heartbeat'?'本編の応答が止まりました':
          reason?.name==='QuotaExceededError'?'保存領域の上限に達しました':
          s.ready?'本編を再生できなくなりました':'本編を起動できませんでした';
+       if(illustrated&&wanted&&valid()&&!blocked()&&frameRetries<2){
+         // Tear down the old port, lock and timers before opening the saved
+         // checkpoint. Never run two clocks against the same wallet.
+         stop();closed=false;
+         scheduleRecovery(text,++frameRetries*2000);
+         return
+       }
        showSetup(text)
      }
      function announce(){
@@ -371,6 +381,8 @@
        }
        if(m.kind!=='draw'||!Number.isInteger(m.room)||m.room<0||m.room>4)return;
        s.last=Date.now();
+       if(!s.started){s.started=s.last;attempts=readRetries=0}
+       if(s.last-s.started>60000)frameRetries=0;
        if(!!m.intro!==!!s.intro){
          s.intro=!!m.intro;
          for(const b of nav.children)if(b.dataset.room!=='car')b.disabled=s.intro;
@@ -467,18 +479,41 @@
        if(!connected||pending)return;
        if(fallback())return;
        release(false);
-       status('本編の通信が途切れました。','failed')
+       scheduleRecovery('本編の通信が途切れました。')
      },45000)
    }
-   function connect(retrying=false){
+   function scheduleRecovery(text,delay){
+     if(!illustrated||!wanted)return status(text,'failed');
+     if(!valid()||blocked())return stop();
+     setup.hidden=false;controls();
+     if(!delay){
+       reconnectOnline=paired();
+       if(navigator.onLine===false)return status('通信が戻り次第、本編を自動で再開します。','failed');
+       delay=[12000,45000,120000][attempts++];
+       if(!delay)return status(text+' 接続が戻ると再確認します。','failed')
+     }
+     const token=serial;
+     clearTimeout(backoff);
+     backoff=setTimeout(()=>{
+       if(token!==serial||!wanted||!valid()||closed||pending||session)return;
+       if(document.hidden||!onscreen||blocked()){due=true;return}
+       return retry(true)
+     },delay);
+     status(text+' '+Math.round(delay/1000)+'秒後に自動で再試行します。','failed')
+   }
+   function connect(retrying=false,localError=false){
      if(!valid()||blocked()||document.hidden||!onscreen)return;
      release();
      setup.hidden=false;controls();
      if(previous&&!illustrated&&(!paired()||navigator.onLine===false))return fallback();
      if(illustrated&&(!paired()||navigator.onLine===false)){
        closed=true;
-       stop('イラスト版本編のデータを選んでください。',false,'idle');
-       reconnectOnline=paired()&&navigator.onLine===false;
+       const onlineRetry=(paired()||localError)&&navigator.onLine===false;
+       stop(onlineRetry?'通信が戻り次第、本編を自動で再開します。':
+         localError?'保存データを読み込めませんでした。元のデータは保持しています。':
+         'この端末には本編の保存データと配信元の連携がありません。',false,'idle');
+       reconnectOnline=onlineRetry;
+       awaitingSave=true;
        return
      }
      if(!paired()){
@@ -495,8 +530,7 @@
      // A verified local game must not wait through a network timeout.
      // An intentional retry allows the provider its full connection window.
      const wait=previous&&!illustrated&&!retrying?1250:20000;
-     if(illustrated)status((retrying?'再接続しています。':'自動で読み込んでいます。')+
-       '保存済みの「イラスト版-040.dat」があれば、今すぐ選べます。','connecting');
+     if(illustrated)status(retrying?'配信元に再接続しています…':'本編を自動で読み込んでいます…','connecting');
      else status('この画面でゲームデータを確認しています…');
      const abort=()=>{
        if(child!==loader||connected||fallback())return;
@@ -504,8 +538,7 @@
        // Retry only a missing handshake, never an authentication failure
        // or a download in progress. Local import cancels the remote attempt.
        if(illustrated&&!retrying&&valid()&&!blocked()&&!document.hidden&&onscreen)return connect(true);
-       reconnectOnline=illustrated&&navigator.onLine===false;
-       status(illustrated?'配信元から応答がありません。':'本編に接続できません','failed')
+       scheduleRecovery(illustrated?'配信元から応答がありません。':'本編に接続できません')
      };
      child.onerror=abort;
      if(!popup)abort();else deadline=setTimeout(abort,wait);
@@ -530,7 +563,7 @@
      // is still checking the local film. Keep reads scoped to this mount.
      const cached=wantsCast()
        ?data.localCast(key).then(got=>acceptCast(got,token)).catch(()=>{}):null;
-     let marked=false;
+     let marked=false,localError=false;
      try{marked=w.localStorage.getItem(marker)===edition}catch{}
      try{
        if(cached)await cached;
@@ -540,8 +573,37 @@
          previous=current?null:blob;
          return playWhenVisible(blob)
        }
-       const blob=temporary||await data.storage(pack,'read');
+       let blob=temporary||await data.storage(pack,'read');
        if(token!==serial)return;
+       if(illustrated&&blob){
+         // Never play an older engine, even briefly. Recover the complete
+         // illustrated edition before creating the first frame or connecting.
+         for(let attempt=0;blob&&attempt<2;attempt++){
+           let game=null;
+           try{
+             try{await data.verify(blob);game=blob}
+             catch(error){
+               if(temporary||token!==serial||!valid()||blocked())throw error;
+               await data.verifyLegacy(blob);
+               if(token!==serial)return;
+               if(!valid()||blocked())return stop();
+               previous=blob;
+               status('端末の保存データから本編を復元しています…');
+               game=await data.restoreIllustrated?.(blob)
+             }
+           }catch{localError=true}
+           if(token!==serial)return;
+           if(!valid()||blocked())return stop();
+           if(game){
+             previous=null;
+             if(!temporary)try{w.localStorage.setItem(marker,edition)}catch{}
+             return playWhenVisible(game)
+           }
+           blob=attempt===0&&!temporary?await data.alternate?.(pack,blob):null;
+           if(token!==serial)return;
+           if(!valid()||blocked())return stop()
+         }
+       }
        if(blob){
          // This slice has its own digest. Show the matching opening while
          // the rest of the game is verified, without waiting for 100 MB.
@@ -577,7 +639,7 @@
            return playWhenVisible(blob)
          }
        }
-     }catch{/* An unavailable, corrupt or outdated cache gets one clean load. */}
+     }catch{localError=true}
      if(token!==serial)return;
      if(!valid()||blocked())return stop();
      temporary=volatileGame=null;
@@ -588,8 +650,12 @@
        return stop()
      }
      pending=false;controls();
-     if(marked&&!previous)try{w.localStorage.removeItem(marker)}catch{}
-     if(setup.hidden)connect(retrying)
+     if(illustrated&&localError&&readRetries<2&&(!paired()||previous||navigator.onLine===false)){
+       scheduleRecovery('保存データを再確認します。',++readRetries*2000);
+       return
+     }
+     if(marked&&!previous&&!illustrated)try{w.localStorage.removeItem(marker)}catch{}
+     if(setup.hidden)connect(retrying,localError)
    }
    async function add(blob,from,patch=false){
      if(!valid()||blocked()||pending||session||setup.hidden)return;
@@ -645,6 +711,7 @@
        if(connected||pending)return;
        if(e.data.edition!==edition){
          if(fallback())return;
+         if(illustrated)release(false);
          status('本編のバージョンを確認できませんでした。','failed');return
        }
        waiting=true;handshake();return
@@ -668,7 +735,8 @@
      }else if(kind==='failed'){
        if(fallback())return;
        release(false);
-       status(e.data.signIn?'本編の本人確認が必要です':'本編の通信が途切れました。','failed')
+       if(e.data.signIn)status('本編の本人確認が必要です','failed');
+       else scheduleRecovery('本編の通信が途切れました。')
      }else if(kind==='pack'&&blob instanceof Blob){
        if(e.data.delta!==true)return add(blob,popup);
        if(!previous||previous.size!==data.reusableSize||blob.size!==data.deltaSize){
@@ -720,9 +788,16 @@
    }
    function refreshFilm(){
      if(disposed||!valid()||blocked()||document.hidden||!onscreen||options.importing?.())return;
-     if(reconnectOnline&&navigator.onLine!==false&&!session&&!pending&&paired())return retry();
+     if(reconnectOnline&&navigator.onLine!==false&&!session&&!pending)return retry();
      if(session?.ready||held()&&paired())requestCast(serial)
    }
+   function otherTab(e){
+     if(!illustrated||!wanted||!valid()||pending||session||!e.newValue||
+        (e.key!==marker&&e.key!==remembered(key))||!awaitingSave&&!reconnectOnline)return;
+     if(document.hidden||!onscreen||blocked()){due=true;return}
+     retry()
+   }
+   w.addEventListener('storage',otherTab);
    w.addEventListener('online',refreshFilm);
    w.addEventListener('pageshow',restored);
    w.addEventListener('message',onMessage);
@@ -731,7 +806,7 @@
    async function resume(){
      suspended=false;
      await ready;
-     if(reconnectOnline&&navigator.onLine!==false&&valid()&&wanted&&onscreen&&!document.hidden&&!blocked()&&!session&&!pending&&paired())return retry();
+     if((due||reconnectOnline&&!backoff&&navigator.onLine!==false)&&valid()&&wanted&&onscreen&&!document.hidden&&!blocked()&&!session&&!pending)return retry(true);
      if(closed||!valid()||!wanted||session)return;
      if(!onscreen||document.hidden||blocked()){suspended=true;return}
      if(deferred)return hidden();
@@ -740,9 +815,10 @@
      return start()
    }
    function autostart(){wanted=onscreen=true;return resume()}
-   function retry(){
+   function retry(automatic=false){
      if(disposed||!onscreen||document.hidden||!valid()||blocked())return;
      if(session?.ready&&session.current)return;
+     if(!automatic)attempts=frameRetries=readRetries=0;
      // A failed launch has already released its session. Keep the full
      // update window for this request even when no ready frame survives.
      explicitUpdate=true;
@@ -765,6 +841,7 @@
      onscreen=false;
      if(session)stop()
    },destroy(){
+     w.removeEventListener('storage',otherTab);
      w.removeEventListener('online',refreshFilm);
      w.removeEventListener('pageshow',restored);
      disposed=true;gallery=null;wind?.destroy();temporary=null;gate.disconnect();stop();w.removeEventListener('message',onMessage);
@@ -778,6 +855,6 @@
  w.TNCarSlot.awaiting=function(key){
    if(!key)return false;
    if(storedSource(key)||checking||installer&&(!pairedKey||pairedKey===key))return true;
-   try{return trial(w.localStorage.getItem(key+'/installed'))}catch{return false}
+   try{return installed(w.localStorage.getItem(key+'/installed'))}catch{return false}
  }
 })(window);

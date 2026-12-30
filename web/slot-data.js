@@ -45,7 +45,84 @@
  const hex=bytes=>Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,'0')).join('');
  const verify=(blob,progress)=>check(blob,size,parts,progress);
  const localBuilds=()=>[{size:legacySize,parts:legacyParts},...olderBuilds];
- const verifyLegacy=blob=>{const pin=localBuilds().find(b=>b.size===blob?.size);return pin?check(blob,pin.size,pin.parts):Promise.reject(Error("未確認のゲームデータです。"))};
+ // A verified local installation supplies the media. Only source edits are
+ // distributed with the page. Never store a derived build over the original.
+ const checkedLegacy=new WeakSet();
+ async function verifyLegacy(blob){
+   const pin=localBuilds().find(b=>b.size===blob?.size);
+   if(!pin)throw Error('未確認のゲームデータです。');
+   await check(blob,pin.size,pin.parts);
+   checkedLegacy.add(blob);
+   return blob
+ }
+ const restoreVersions={105311658:'44',105269713:'45',105694801:'46old',105722560:'46',108422672:'47'};
+ // Pin the complete 040 file list and every executable byte independently
+ // of the edit table. The three intermediate builds need their own anchors
+ // for the six illustrated character sheets included on those devices.
+ const originalScripts='0018e886437bf8c5c9aa1f25d6daa7b37dbf7cb935df07ae99d6d63c2077b894';
+ const fitScripts={
+   '45':'935a03722f85d5cceac04515adc57a12ba0d2fd7f64efe3f5fd891a0164b92a1',
+   '46old':'f1c05e1987f00de0ac4f93de50d27279fc7cd9555449d4a9763c82fb1f54f700',
+   '46':'7fc9ccf46c8f5ddbbd0b0933d433a071658ef0d34e0b32fcb09e6c3b51b5a2ff'
+ };
+ async function fingerprint(value){
+   const bytes=await new Blob([JSON.stringify(value)]).arrayBuffer();
+   return hex(await crypto.subtle.digest('SHA-256',bytes))
+ }
+ // A dropped script request must not strand a valid installation. Retry
+ // just the versioned, same-origin repair code, never a user-supplied URL.
+ let repairLoad;
+ async function loadRepairCode(){
+   if(w.TNRestore040||navigator.onLine===false)return;
+   if(repairLoad)return repairLoad;
+   const path=w.document?.querySelector?.('script[src^="slot-restore.js?v="]')?.getAttribute('src');
+   if(!/^slot-restore\.js\?v=[a-f0-9]{12}$/.test(path))return;
+   repairLoad=new Promise(resolve=>{
+     const node=w.document.createElement('script');
+     const finish=()=>{clearTimeout(timer);node.remove();resolve()};
+     const timer=setTimeout(finish,8000);
+     node.onload=node.onerror=finish;
+     node.src=w.location.origin+'/'+path;
+     w.document.head.append(node)
+   }).finally(()=>{repairLoad=null});
+   return repairLoad
+ }
+ async function restoreIllustrated(blob){
+   if(!illustrated||!checkedLegacy.has(blob))throw Error('未確認の保存データです。');
+   const release=restoreVersions[blob.size];
+   if(!release)return null;
+   if(!w.TNRestore040)await loadRepairCode();
+   if(!w.TNRestore040)throw Error('復元用のデータを読み込めません。');
+   const edit=w.TNRestore040(release);
+   const head=await blob.slice(0,8).arrayBuffer();
+   if(String.fromCharCode(...new Uint8Array(head,0,4))!=='TN'+release.slice(0,2))throw Error('保存版が一致しません。');
+   const end=8+new DataView(head).getUint32(4,true);
+   let offset=end;
+   const files=new Map();
+   for(const [path,length] of JSON.parse(await blob.slice(8,end).text())){
+     const start=offset;offset+=length;
+     if(/^(?:_046_|cine41\/|dub\/mir44|cast39\/cabin46|(?:windshield|rush41|context45|side45|continuation45|cue45)\.js$)/.test(path))continue;
+     const name=path==='mix/skyline41.mp3'?'mix/fanfare25.mp3':
+       path.replace(/^cast39\/([dsaj])4[56]\.webp$/,'cast39/$1.webp').replace('cast39/k45.webp','cast39/k40.webp');
+     if(files.has(name))throw Error('素材名が重複しています。');
+     files.set(name,blob.slice(start,offset))
+   }
+   const paths=[...files.keys()].sort();
+   if(offset!==blob.size||await fingerprint(paths)!=='32c3c80987d05df85945f0032c37b07d11cb4adc977bf2d4609d2dbfac3a9a19')
+     throw Error('本編の素材を確認できません。');
+   const scripts=await Promise.all(paths.filter(name=>/\.(js|html)$/.test(name)).map(async name=>{
+     const source=await files.get(name).text();
+     let script=edit(name,source);
+     if(name==='cast39.js'&&fitScripts[release])script=source.replace(/function fileFor[^\n]+/,script.match(/function fileFor[^\n]+/)[0]);
+     files.set(name,new Blob([script]));
+     return [name,script]
+   }));
+   if(await fingerprint(scripts)!==(fitScripts[release]||originalScripts))throw Error('復元した本編を確認できません。');
+   const index=new Blob([JSON.stringify(paths.map(name=>[name,files.get(name).size]))]);
+   const signature=new Uint8Array([84,78,52,48,0,0,0,0]);
+   new DataView(signature.buffer).setUint32(4,index.size,true);
+   return new Blob([signature,index,...paths.map(name=>files.get(name))])
+ }
  async function check(blob,size,parts,progress=()=>{}){
    if(!(blob instanceof Blob)||blob.size!==size)throw Error('TA卍I NOTE 040 のデータを最後まで読み込めませんでした。');
    for(let i=0;i<parts.length;i++){
@@ -127,24 +204,47 @@
  }
  // Prefer a single file and an atomic write. This avoids putting the whole
  // package into memory on launch and avoids large IndexedDB clones on iOS.
+ const otherCopy=new WeakMap();
+ async function alternate(key,failed){
+   const found=otherCopy.get(failed);
+   if(!found||found.key!==key)return null;
+   otherCopy.delete(failed);
+   return found.saved||indexed(key,'read')
+ }
  async function storage(key,mode,blob){
    let root,handle,opfsError;
+   // A backgrounded mobile file handle can remain pending. Only race
+   // read-only operations. Never let a late write replace the fallback.
+   async function reading(job){
+     if(!illustrated||mode!=='read')return job;
+     let timer;
+     try{
+       return await Promise.race([job,new Promise((_,reject)=>{
+         timer=setTimeout(()=>reject(Error('保存領域の応答がありません。')),6000)
+       })])
+     }finally{clearTimeout(timer)}
+   }
    try{
      if(!navigator.storage?.getDirectory)return indexed(key,mode,blob);
-     root=await navigator.storage.getDirectory();
+     root=await reading(navigator.storage.getDirectory());
      const name=hex(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(key)))+'.tnslot';
      if(mode==='remove'){
        await root.removeEntry(name).catch(()=>{});
        return indexed(key,mode)
      }
-     handle=await root.getFileHandle(name,{create:mode==='write'});
+     handle=await reading(root.getFileHandle(name,{create:mode==='write'}));
      if(mode==='read'||mode==='probe'){
-       const file=await handle.getFile();
+       const file=await reading(handle.getFile());
+       if(illustrated&&mode==='read'&&file.size===size)otherCopy.set(file,{key});
        if(file.size===size)return mode==='probe'?true:file;
        if(localBuilds().some(b=>b.size===file.size)){
          if(mode==='probe')return true;
          // An OPFS write can fail while IndexedDB successfully saved the upgrade.
          const newer=await indexed(key,'read').catch(()=>null);
+         if(illustrated&&newer){
+           if(newer.size===size)otherCopy.set(newer,{key,saved:file});
+           else otherCopy.set(file,{key,saved:newer})
+         }
          return newer?.size===size?newer:file
        }
      }
@@ -1041,5 +1141,5 @@ function boot32(){`)
    frame.srcdoc=frameSource;
    return {send,useCast,close(){closed=true;road?.abort();flying?.abort();port.close();for(const id of watchers.keys())clear(id)}}
  }
- w.TNSlotData=Object.freeze({illustrated,action67,version,reusableSize,deltaSize,reconstruct,storage,verify,verifyLegacy,filmSize,sheets,localCast,start,compact:!!(skin&&w.TNControls)});
+ w.TNSlotData=Object.freeze({illustrated,action67,version,reusableSize,deltaSize,reconstruct,storage,alternate,verify,verifyLegacy,restoreIllustrated,filmSize,sheets,localCast,start,compact:!!(skin&&w.TNControls)});
 })(window);

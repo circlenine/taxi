@@ -509,6 +509,9 @@ test('invitation survives a login redirect, then is scoped to the installing acc
   assert(page('?slot=046').offered(key));
   assert(page('?slot=040').offered(key));
   assert(!page('?slot=047').offered(key));
+  store.setItem(key+'/installed','047');
+  assert(page('').offered(key));assert(page('').awaiting(key));
+  assert(!page('').offered('other'));
   store.setItem(key+'/installed','044');
   assert(page('').offered(key));
   assert(!page('').offered('other'));
@@ -1127,4 +1130,238 @@ test('an older preview cannot take over on a new device and unrelated files do n
   assert.equal(seen,0);assert.equal(missing,1);
   assert.equal(await control.importCast(new Blob(['wrong file'])),false);
   assert.equal(seen,0);assert.equal(h.calls.includes('network'),false);control.destroy()
+});
+
+test('illustrated startup converts a verified local installation before pairing, without rewriting the file',async()=>{
+  for(const unpaired of [true,false]){
+    const h=mount(prior,false,unpaired,true);
+    h.values.delete(key+'/installed');
+    h.app.navigator.onLine=!unpaired;
+    let converted=0;
+    h.app.TNSlotData.restoreIllustrated=async input=>{
+      assert.equal(input,prior);converted++;
+      return sample
+    };
+    await h.control.autostart();
+    assert.equal(h.popups.length,0);assert(!h.calls.includes('write'));
+    assert.equal(h.ports.length,1);
+    h.find('iframe').emit('load');await h.ports[0].receive({kind:'init'});
+    const first=h.ports[0].sent.find(m=>m.kind==='boot');
+    assert.equal(await first.blob.text(),'abcdef');assert.equal(first.canRetry,false);
+    await h.ports[0].receive({kind:'draw',room:0});
+    h.control.offscreen();
+    await h.control.autostart();
+    assert.equal(h.ports.length,2);
+    assert.equal(converted,1);assert.equal(h.popups.length,0);
+    h.control.destroy()
+  }
+});
+
+test('the recovery path cannot run damaged or different-account bytes or bypass a movement lock',async()=>{
+  const bad=new Blob(['wxyZzyxwx']),h=mount(bad,false,true,true);
+  h.app.TNSlotData.restoreIllustrated=async()=>assert.fail('attempted unverified conversion');
+  await assert.rejects(h.app.TNSlotData.verifyLegacy(bad));
+  const w={document:h.document};
+  vm.runInNewContext(dataScript,{window:w,Blob,crypto:webcrypto});
+  await assert.rejects(w.TNSlotData.restoreIllustrated(prior));
+  await h.control.autostart();
+  assert.equal(h.ports.length,0);assert(!h.calls.includes('write'));
+  h.control.destroy();
+  for(const outcome of ['destroy','account','moving','offscreen']){
+    const k=mount(prior,false,false,true);
+    let finish,ready;
+    const seen=new Promise(resolve=>{ready=resolve});
+    k.app.TNSlotData.restoreIllustrated=()=>new Promise(resolve=>{finish=resolve;ready()});
+    const job=k.control.autostart();
+    await seen;
+    if(outcome==='destroy')k.control.destroy();
+    if(outcome==='account')k.gate.current=false;
+    if(outcome==='moving')k.gate.moving=true;
+    if(outcome==='offscreen')k.control.offscreen();
+    finish(sample);await job;
+    assert.equal(k.ports.length+k.popups.length,0);
+    if(outcome==='offscreen'){await k.control.autostart();assert.equal(k.ports.length,1)}
+    k.control.destroy()
+  }
+});
+
+test('damaged first store yields to a verified separate save before any remote request',async()=>{
+  for(const backup of [sample,prior]){
+    const corrupt=new Blob(['abcde!']),h=mount(corrupt,false,false,true);
+    let checked=0;
+    h.app.TNSlotData.alternate=async(id,failed)=>{
+      assert.equal(id,key+'/game');assert.equal(failed,corrupt);
+      checked++;return backup
+    };
+    h.app.TNSlotData.restoreIllustrated=async input=>{assert.equal(input,prior);return sample};
+    await h.control.autostart();
+    assert.equal(checked,1);assert.equal(h.ports.length,1);
+    assert.equal(h.popups.length,0);assert(!h.calls.includes('write'));
+    h.control.destroy()
+  }
+});
+
+test('lost provider and transfer resume automatically once, without retries on account errors or cancellation',async()=>{
+  for(const ending of ['ready','signIn','wrongVersion','destroy','cancel','offline']){
+    const h=mount(null,false,false,true);
+    const at=ms=>[...h.timers].find(([,n])=>n===ms)?.[0];
+    await h.control.autostart();
+    if(ending==='wrongVersion')h.message({kind:'ready',edition:'044'});
+    else if(ending==='signIn'){
+      h.message({kind:'ready'});h.message({kind:'failed',signIn:true})
+    }else{
+      if(ending==='ready'){at(20000)();at(20000)()}
+      else{h.message({kind:'ready'});at(45000)()}
+      const retry=at(12000);assert(retry);
+      if(ending==='cancel')h.control.cancel();
+      if(ending==='destroy')h.control.destroy();
+      if(ending==='offline')h.app.navigator.onLine=false;
+      await retry();
+      if(ending==='ready'||ending==='offline'){
+        if(ending==='offline'){h.app.navigator.onLine=true;await h.app.emit('online')}
+        h.message({kind:'ready'});h.message({kind:'pack',blob:sample});await h.settle();
+        assert.equal(h.ports.length,1);assert.equal(h.calls.filter(v=>v==='write').length,1)
+      }else assert.equal(h.popups.length,1)
+    }
+    assert(!at(12000));
+    if(ending==='signIn'||ending==='wrongVersion'){
+      await h.app.emit('online');await h.control.autostart();
+      assert.equal(h.popups.length,1);assert.equal(h.timers.size,0)
+    }
+    h.control.destroy();assert.equal(h.timers.size,0)
+  }
+});
+
+test('a stalled illustrated cabinet releases the old session and automatically resumes with one wallet',async()=>{
+  for(const phase of ['boot','running']){
+    const h=mount(sample,false,true,true);
+    const at=ms=>[...h.timers].find(([,n])=>n===ms)?.[0];
+    h.app.Date={now:()=>1};
+    await h.control.autostart();
+    if(phase==='boot')at(15000)();
+    else{
+      await h.ports[0].receive({kind:'draw',room:0});
+      h.app.Date.now=()=>9100;at(1000)()
+    }
+    assert(h.ports[0].closed);assert.equal(h.ports.length,1);
+    await at(2000)();
+    assert.equal(h.ports.length,2);assert.equal(h.popups.length,0);
+    assert.equal(h.calls.includes('write'),false);
+    at(15000)();await at(4000)();at(15000)();
+    assert.equal(h.timers.size,0);assert.equal(h.ports.length,3);
+    h.control.destroy()
+  }
+});
+
+test('recovery refuses a modified script or missing media even when the old input is intact',async()=>{
+  const html=source('index.html');
+  assert(html.indexOf('src="slot-restore.js?')>0);
+  assert(html.indexOf('src="slot-restore.js?')<html.indexOf('src="slot-data.js?'));
+  const w={document:{documentElement:{dataset:{slot:'illustrated'}}}};
+  vm.runInNewContext(source('slot-restore.js'),{window:w});
+  for(const release of ['44','45','46old','46','47']){
+    const edit=w.TNRestore040(release);
+    assert.throws(()=>edit('game.html',''));
+    assert.equal(edit('unchanged.js','keep'),'keep')
+  }
+  assert.throws(()=>w.TNRestore040('unknown'));
+  const hash=s=>createHash('sha256').update(s).digest('hex');
+  const input={'game.html':'old','mix/skyline41.mp3':'music','cast39/k45.webp':'face','side45.js':'omit'};
+  const meta=JSON.stringify(Object.entries(input).map(([k,v])=>[k,v.length]));
+  const head=Buffer.alloc(8);head.write('TN45');head.writeUInt32LE(meta.length,4);
+  const blob=new Blob([head,meta,...Object.values(input)]);
+  const pin=hash(Buffer.from(await blob.arrayBuffer()));
+  const catalog=hash(JSON.stringify(['cast39/k40.webp','game.html','mix/fanfare25.mp3']));
+  const scripts=hash(JSON.stringify([['game.html','restored']]));
+  const fixture=source('slot-data.js')
+    .replace(/const olderBuilds=\[[^;]+;/,'const olderBuilds=[{size:'+blob.size+',parts:["'+pin+'"]}];')
+    .replace("105269713:'45'",blob.size+":'45'")
+    .replace(/fingerprint\(paths\)!=='[a-f0-9]+'/,"fingerprint(paths)!=='"+catalog+"'")
+    .replace(/'45':'[a-f0-9]{64}'/,"'45':'"+scripts+"'");
+  vm.runInNewContext(fixture,{window:w,Blob,crypto:webcrypto});
+  const data=w.TNSlotData;
+  await data.verifyLegacy(blob);
+  w.TNRestore040=()=>()=>'changed';
+  await assert.rejects(data.restoreIllustrated(blob),/本編を確認/);
+  w.TNRestore040=()=>()=>'restored';
+  const result=await data.restoreIllustrated(blob);
+  assert.equal(await result.slice(0,4).text(),'TN40');
+  assert.equal(await result.slice(-17).text(),'facerestoredmusic');
+  assert.equal(await blob.slice(-4).text(),'omit');
+  const other={document:w.document,TNRestore040:w.TNRestore040};
+  vm.runInNewContext(fixture.replace(catalog,hash('missing')),{window:other,Blob,crypto:webcrypto});
+  await other.TNSlotData.verifyLegacy(blob);
+  await assert.rejects(other.TNSlotData.restoreIllustrated(blob),/素材/)
+});
+
+test('briefly unavailable storage and a sleeping tab recover on their own without opening a file picker',async()=>{
+  const h=mount(null,false,true,true);
+  let reads=0;
+  h.app.TNSlotData.storage=async(id,action)=>{
+    assert.equal(id,key+'/game');assert.equal(action,'read');
+    if(++reads===1)throw Error('temporary storage error');
+    return sample
+  };
+  await h.control.autostart();
+  const again=[...h.timers].find(([,ms])=>ms===2000)[0];
+  h.control.offscreen();h.document.hidden=true;
+  await again();assert.equal(reads,1);assert.equal(h.ports.length,0);
+  h.document.hidden=false;await h.control.autostart();
+  assert.equal(reads,2);assert.equal(h.ports.length,1);
+  assert.equal(h.popups.length,0);
+  h.control.destroy()
+});
+
+test('a late local installation wakes only the current waiting account',async()=>{
+  const h=mount(null,false,true,true);
+  await h.control.autostart();
+  h.app.TNSlotData.storage=async()=>sample;
+  h.app.emit('storage',{key:'different/installed',newValue:'046'});await h.settle();
+  assert.equal(h.ports.length,0);
+  h.app.emit('storage',{key:key+'/installed',newValue:'046'});
+  await h.settle();assert.equal(h.ports.length,1);
+  h.app.emit('storage',{key:key+'/installed',newValue:'046'});
+  await h.settle();assert.equal(h.ports.length,1);h.control.destroy()
+});
+
+test('a hung device file API gives way to an intact secondary store, and late results stay inert',async()=>{
+  const timers=new Map(),bytes=new Map([[JSON.stringify(key),'v1']]);
+  pieces.forEach((s,i)=>bytes.set(JSON.stringify([key,'v1',i]),Buffer.from(s)));
+  let unblock;
+  const w={document:{documentElement:{dataset:{slot:'illustrated'}}}};
+  const ctx={window:w,crypto:webcrypto,Blob,TextEncoder,
+    setTimeout(fn,ms){timers.set(fn,ms);return fn},clearTimeout(fn){timers.delete(fn)},
+    navigator:{storage:{getDirectory:()=>new Promise(done=>{unblock=done})}},
+    indexedDB:{open(){
+      const r={result:{transaction(){
+        const tx={objectStore(){return {get(id){return {result:bytes.get(JSON.stringify(id))}}}}};
+        setImmediate(()=>tx.oncomplete());return tx
+      },close(){}}};
+      setImmediate(()=>r.onsuccess());return r
+    }}
+  };
+  vm.runInNewContext(dataScript,ctx);
+  const task=w.TNSlotData.storage(key,'read');
+  const alarm=[...timers].find(([,ms])=>ms===6000)[0];
+  alarm();const game=await task;
+  await w.TNSlotData.verify(game);
+  unblock({getFileHandle:()=>assert.fail('late file handle was used')});
+  assert.equal(await game.text(),'abcdef');
+  assert.equal(timers.size,0)
+});
+
+test('a disconnected local installation retries a missing repair module even without pairing',async()=>{
+  const h=mount(prior,false,true,true);
+  h.app.navigator.onLine=false;
+  h.app.TNSlotData.restoreIllustrated=async()=>{
+    if(!h.app.navigator.onLine)throw Error('script offline');
+    return sample
+  };
+  await h.control.autostart();
+  for(const delay of [2000,4000])await [...h.timers].find(([,ms])=>ms===delay)[0]();
+  assert.equal(h.popups.length+h.ports.length,0);
+  h.app.navigator.onLine=true;await h.app.emit('online');
+  assert.equal(h.ports.length,1);assert.equal(h.popups.length,0);
+  assert(!h.calls.includes('write'));
+  h.control.destroy()
 });

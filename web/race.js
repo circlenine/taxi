@@ -1,31 +1,27 @@
 // Hold one footprint and one active player through verification and handoff.
 (() => {
   const mounts=new WeakMap();
-  // Never show an unrelated film or faces while the signed game is being
-  // checked. A local copy can also be selected during the remote handshake.
+  // Automatic repair is the primary path. Keep a user-owned backup optional
+  // and collapsed, and never present a missing file as a required step.
   function illustratedGate(host,getCabinet,allowed,unavailable){
     const root=document.createElement('div');
     root.className='tn-cast-select';
-    root.innerHTML='<strong>本編を準備中</strong><span role="status">イラスト版を確認しています…</span><div hidden><button type="button">本編ファイルを選ぶ</button><button type="button">再読み込み</button></div><input type="file" hidden>';
+    root.innerHTML='<strong>本編を準備中</strong><span role="status">イラスト版を確認しています…</span><div hidden><details><summary>その他の復元方法</summary><button type="button">保存済みの本編を使う</button></details><button type="button">再読み込み</button></div><input type="file" hidden>';
     const title=root.querySelector('strong'),message=root.querySelector('span'),actions=root.querySelector('div');
-    const load=root.querySelector('button:first-child'),retry=root.querySelector('button:last-child'),input=root.querySelector('input');
+    const extra=root.querySelector('details'),load=root.querySelector('details button'),retry=root.querySelector('div > button'),input=root.querySelector('input');
     host.append(root);
     let reading=false,held=false;
     function status(state,text){
       const connecting=state==='connecting';
-      const ready=state==='idle'||state==='failed'||unavailable||connecting;
+      const ready=state==='idle'||state==='failed'||unavailable;
       const closed=text==='本編を閉じました。';
       title.textContent=unavailable?'本編を読み込めませんでした':closed?'本編を一時終了しました':connecting?'本編に接続中':ready?'イラスト版の本編':'本編を準備中';
       actions.hidden=!ready;actions.style.display=ready?'flex':'none';
-      load.hidden=unavailable||closed;
-      load.style.display=load.hidden?'none':'';
-      retry.hidden=connecting;
-      retry.style.display=connecting?'none':'';
-      retry.textContent=closed?'再開':'再読み込み';
+      extra.hidden=!ready||unavailable||closed||text.includes('自動で');
+      if(extra.hidden)extra.open=false;
+      retry.textContent=closed?'再開':unavailable?'再読み込み':'今すぐ再確認';
       message.textContent=unavailable?'通信を確認して再読み込みしてください。':
-        closed?'続きから再開できます。':connecting?text:
-        ready?((state==='failed'&&text?text+' ':'')+
-        '「ファイル」から、末尾が「イラスト版-040.dat」の本編（約97MB）を選んでください。'):
+        closed?'続きから再開できます。':
         (text||'イラスト版を確認しています…')
     }
     if(unavailable)status('failed');
