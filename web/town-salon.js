@@ -79,12 +79,12 @@
    function refresh(){
      if(closed)return;
      const {price,have,add}=receipt(),changed=draft.some((n,i)=>n!==base[i]);
-     const tabs=grid(3,groups.map(([label],g)=>choice('salon-tab-'+g,label+(draft[g]!==base[g]?' •':''),32,g===focus,()=>{focus=g;refresh()})));
+     const tabs=grid(3,groups.map(([label],g)=>choice('salon-tab-'+g,label+(draft[g]!==base[g]?' •':''),44,g===focus,()=>{focus=g;refresh()})));
      const image=ui.picture(92,114,c=>preview(c,id,draft,person));
      image.style.cssText='display:block;width:min(31%,100px);height:auto;image-rendering:pixelated';
      const options=grid(2,groups[focus].slice(1).map((label,n)=>{
        const cost=n&&!have.has(focus+':'+n)?costs[focus][n]:0;
-       return choice('salon-pick-'+n,label+'\n'+(cost?cost+'枚':base[focus]===n?'装着中':'無料'),41,n===draft[focus],()=>{draft[focus]=n;refresh()})
+       return choice('salon-pick-'+n,label+'\n'+(cost?cost+'枚':base[focus]===n?'装着中':'無料'),44,n===draft[focus],()=>{draft[focus]=n;refresh()})
      }));
      const line=ui.text(name+'　所持 '+s.coins+'枚　'+(price?'新規 '+add.length+'点 '+price+'枚':'購入済みは何度でも無料'));
      line.style.cssText='font-size:12px;text-align:center;margin:3px 0;padding:0';

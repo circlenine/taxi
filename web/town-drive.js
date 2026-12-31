@@ -13,7 +13,7 @@
    const road=tint('#566279','#584b68','#393961');
    let mode='title',elapsed=0,distance=0,coins=0,combo=0,longest=0,gas=0,boost=0,crash=0;
    let lane=0,x=0,nextLane=0,count=0,left=0,from=0,next=60,lastTime=0;
-   let rows=[],particles=[],feedback='',display=0;
+   let rows=[],particles=[],feedback='',display=0,signal=0;
    function feed(){
      while(next-distance<330){
        if(!left){
@@ -37,16 +37,33 @@
      mode='closed';done({coins:complete?coins:0,won:complete&&coins>=goal})
    }
    function steer(dir){
-     if(mode==='play'&&Number.isFinite(dir))lane=clamp(lane+Math.sign(dir),-1,1);
+     if(mode==='play'&&Number.isFinite(dir)){
+       lane=clamp(lane+Math.sign(dir),-1,1);signal=.25
+     }
    }
    function tap(tx,ty){
-     if(mode==='play'&&Number.isFinite(tx)&&Number.isFinite(ty))steer(tx<192?-1:1)
+     if(!Number.isFinite(tx)||!Number.isFinite(ty)||tx<0||tx>=WIDTH||ty<0||ty>=216)return;
+     if(mode==='title'&&tx>=100&&tx<=284&&ty>=7&&ty<97){start();return}
+     if(mode!=='play')return;
+     // The two HUD chips are deliberately outside the road controls.
+     if(ty<49){
+       if(tx>269)choose('boost');
+       else if(tx>=130&&tx<=254)choose('pause');
+       return
+     }
+     if(ty>=166&&tx>=142&&tx<=242){lane=0;signal=.25;return}
+     steer(tx<192?-1:1)
    }
    function choices(){
      const buttons=(...pairs)=>pairs.map(([id,label])=>({id,label}));
      switch(mode){
-       case 'title':return buttons(['start','スタート'],['exit','街へ戻る']);
-       case 'play':return buttons(['left','◀ 左へ'],['boost',gas===5?'加速！':boost>0?'加速中':'加速 '+gas+'/5'],['right','右へ ▶'],['pause','休憩']);
+       case 'title':return [{id:'start',label:'スタート',hint:true},{id:'exit',label:'街へ戻る'}];
+       case 'play':{
+         const dir=rows[0]?.lane-lane;
+         const pad=buttons(['left','◀ 左へ'],['boost',gas===5?'加速！':boost>0?'加速中':'加速 '+gas+'/5'],['right','右へ ▶'],['pause','一時停止']);
+         pad[0].hint=dir<0;pad[2].hint=dir>0;pad[1].hint=gas===5;
+         return pad
+       }
        case 'pause':return buttons(['resume','つづける'],['exit','リタイア']);
        case 'finish':return buttons(['exit','街へ戻る']);
        default:return []
@@ -89,7 +106,7 @@
    }
    function advance(dt){
      elapsed+=dt;
-     boost=max(0,boost-dt);display=max(0,display-dt);crash=max(0,crash-dt);
+     boost=max(0,boost-dt);display=max(0,display-dt);crash=max(0,crash-dt);signal=max(0,signal-dt);
      x+=clamp(lane-x,-5.8*dt,5.8*dt);
      distance+=dt*(36+elapsed*.21)*(boost?1.36:crash?.55:1);
      for(const p of particles){p.x+=dt*p.vx;p.y+=dt*p.vy;p.vy+=230*dt;p.t+=dt}
@@ -335,25 +352,38 @@
      taxi();
      for(const p of particles)sparkle(p.x,p.y,p.color,p.t<.22?2:1);
      if(mode==='title'){
-       panel(101,6,182,65,gold);
-       label('水 都 ラ イ ン',192,25,22,cream);
-       label('45秒で '+goal+' 枚集めよう',192,51,15,gold);
+       panel(101,6,182,84,gold);
+       label('水 都 ラ イ ン',192,24,21,cream);
+       label('45秒で '+goal+' 枚集めよう',192,47,15,gold);
+       box(126,60,132,21,'#165657');label('▶ スタート',192,71,15,mint);
        panel(12,131,132,72,mint);panel(240,131,132,72,gold);
-       label('タップで移動',78,151,15);label('◀ 左　　右 ▶',78,179,15,mint);
+       label('左右をタップ',78,151,15);label('車線を移動',78,179,15,mint);
        label('5枚で磁石ターボ',306,151,14);label('ベスト '+best+' 枚',306,179,14,gold)
      }else if(mode==='play'){
        panel(5,5,103,28,gold);token(20,19,7,false,0);
        label(coins+' / '+goal,34,19,16,coins>=goal?mint:cream,'left');
-       panel(144,5,96,28,SECONDS-elapsed<=10?'#ff7676':mint);
-       label('残り '+Math.ceil(SECONDS-elapsed)+'秒',192,19,15,SECONDS-elapsed<=10?'#ff9793':cream);
-       panel(278,5,101,28,mint);
-       label(boost?'磁石 '+boost.toFixed(1)+'秒':gas===5?'加速 OK':combo+' 連続',328,19,15,boost||gas===5?mint:cream);
+       panel(136,5,112,33,SECONDS-elapsed<=10?'#ff7676':mint);
+       box(147,15,4,12,cream);box(154,15,4,12,cream);
+       label('残り '+Math.ceil(SECONDS-elapsed)+'秒',201,21,15,SECONDS-elapsed<=10?'#ff9793':cream);
+       panel(271,5,108,40,gas===5?gold:mint);
+       label(boost?'磁石 '+boost.toFixed(1)+'秒':gas===5?'加速タップ！':'加速 '+gas+' / 5',325,19,14,gas===5?gold:cream);
        if(display>0){panel(126,42,132,27,crash?'#ff6767':gold);label(feedback,192,55,15)}
+       if(combo>1)label(combo+' 連続',54,45,14,gold);
        for(let i=0;i<5;i++){
-         box(140+i*21,201,20,9,ink);
-         box(142+i*21,203,16,5,(i<gas||boost)?mint:'#4a4970')
+         box(281+i*18,31,16,6,i<gas||boost>i*.7?mint:'#4a4970')
        }
-       if(gas===5&&glint>0)sparkle(251,205,cream,3);
+       if(gas===5&&glint>0)sparkle(370,31,cream,3);
+       // Show the lane the driver has requested immediately, before the
+       // car has completed the move, alongside the next coin's actual lane.
+       for(let i=-1;i<=1;i++){
+         const u=192+i*LANE,active=i===lane,aim=i===rows[0]?.lane;
+         const accent=aim?gold:active?mint:'#8088a0';
+         box(u-42,194,84,21,ink);
+         box(u-41,195,82,19,active?(signal?'#2f8f8e':'#165657'):'#25294b');
+         box(u-42,194,84,2,accent);
+         if(aim)token(u-30,205,5,rows[0].rare,0);
+         label(['◀ 左','中央','右 ▶'][i+1],u,205,13,active?mint:cream)
+       }
      }else{
        box(0,0,384,216,'#0d102657');
        if(mode==='pause'){

@@ -52,7 +52,23 @@ function setup(initial={},me=2){
       yield this;
       for(const n of this.children)yield* n.descendants(active)
     }
-    querySelector(name){return [...this.descendants()].find(i=>i.classList.contains(name.slice(1)))}
+    querySelector(name){
+      return [...this.descendants()].find(i=>name.startsWith('.')?i.classList.contains(name.slice(1)):
+        name.startsWith('[data-act=')?name==='[data-act="'+i.dataset.act+'"]':i.tag===name)
+    }
+    getAttribute(name){return this.attrs[name]??null}
+    removeAttribute(name){delete this.attrs[name]}
+    showPopover(){this.open=true}
+    hidePopover(){this.open=false}
+    matches(q){return q===':popover-open'&&this.open}
+    contains(el){return [...this.descendants()].includes(el)}
+    closest(q){
+      for(let el=this;el;el=el.parent)if((q.includes('[hidden]')&&el.hidden)||(q.includes('[inert]')&&el.inert))return el;
+      return null
+    }
+    focus(){doc.activeElement=this}
+    click(){this.onclick?.({})}
+    get isConnected(){return host.contains(this)}
   }
   const doc={createElement:tag=>new Element(tag)};
   const w={document:doc,Date:class extends Date{static now(){return epoch+now}},
@@ -88,7 +104,7 @@ function setup(initial={},me=2){
   function saved(){return JSON.parse(storage.get(store))}
   function location(){return panel.querySelector('.tc-top').children[0].textContent}
   view.update(true);tick();
-  return {link,view,panel,nav,host,press,find,tap,tick,switches,callbacks,location,saved,screen,
+  return {link,view,panel,w,doc,nav,host,press,find,tap,tick,switches,callbacks,location,saved,screen,
     draws:()=>draws,steady:()=>vm.runInContext('Math.random=()=>.015',w)}
 }
 
@@ -200,8 +216,14 @@ test('All three casino tables can be played and exited, returning to the same ro
   press('casino');tick(35);
   for(const x of [69,192,315]){
     tap(x,109);tick(25);press('cpu');tick(5);
-    assert.equal(location(),'カジノ');assert.ok(find('quit'));
-    press('quit');tick(3);press('exit');tick(4);assert.ok(find('home'));
+    assert.equal(location(),'カジノ');assert.ok(find('return'));assert.ok(find('guide'));
+    assert.equal(find('quit'),undefined);assert.equal(find('help'),undefined);
+    assert.equal(!!find('zoomHand'),x!==69);
+    if(x===315&& !find('zoomHand').disabled){
+      press('zoomHand');assert.equal(find('zoomHand').textContent,'卓に戻る');
+      press('zoomHand');assert.equal(find('zoomHand').textContent,'手札を拡大')
+    }
+    press('return');tick(3);press('yes');tick(4);assert.ok(find('home'));
   }
   press('home');tick(5);assert.equal(location(),'みんなの街');assert.deepEqual(switches,[]);view.destroy()
 });
@@ -307,4 +329,138 @@ test('Tap the overhead name to open the matching care panel, and a passer-by to 
  assert.equal(v.find('cast2').attrs['aria-pressed'],'true');v.press('close');v.tick(1);
  v.tap(62,189);assert.ok(v.find('chat'));assert.match(v.panel.textContent,/路地裏の猫/);
  v.press('close');v.view.destroy()
+});
+
+function gesture(v,x,y,id=1){
+  const b=v.screen.getBoundingClientRect();
+  return {pointerId:id,button:0,isPrimary:true,clientX:b.left+x*b.width/384,clientY:b.top+y*b.height/216}
+}
+const key=key=>({key,preventDefault(){}});
+
+test('Enlarging, opening a menu and returning keeps one live canvas and the same player',()=>{
+  const v=setup({people:crew(),street:{hp:86,mp:50}},5);
+  const {view,panel,press,find,screen,host,tick}=v;
+  assert.match(find('self').textContent,/ポンコツHP86MP50/);
+  assert.equal(panel.querySelector('.tc-hp').children[1].children[0].style['--fill'],'86%');
+  press('expand');tick(2);assert.ok(host.classList.contains('tc-wide'));
+  assert.equal(find('expand').attrs['aria-pressed'],'true');
+  assert.ok(panel.open);assert.equal(panel.attrs.popover,'manual');
+  press('daily');const pop=panel.querySelector('.tc-pop');
+  assert.equal(find('expand'),undefined);
+  assert.equal(pop.attrs['aria-label'],'街メニュー');
+  assert.equal([...pop.descendants()].filter(i=>i.className==='tc-group').length,5);
+  pop.scrollTop=87;press('shop');assert.equal(pop.attrs['aria-label'],'夜店');
+  panel.onkeydown(key('Escape'));assert.equal(pop.attrs['aria-label'],'街メニュー');
+  assert.equal(pop.scrollTop,87);assert.equal(v.doc.activeElement,find('shop'));
+  press('close');panel.onkeydown(key('Escape'));
+  assert.equal(host.classList.contains('tc-wide'),false);assert.ok(!panel.open);
+  assert.equal(panel.querySelector('.tc-screen').children[0],screen);
+  assert.equal(v.callbacks.size,1);
+  press('expand');view.update(false);assert.ok(!host.classList.contains('tc-wide'));assert.equal(v.callbacks.size,0);
+  view.update(true);tick();assert.equal(v.callbacks.size,1);
+  panel.showPopover=undefined;press('expand');assert.ok(host.classList.contains('tc-wide'));
+  view.destroy();assert.ok(!host.classList.contains('tc-wide'))
+});
+
+test('Only a released tap travels. Page scroll, canceled pointer, duplicate click, multitouch and sky are inert',()=>{
+  const v=setup({people:crew(),street:{seed:6}},5);
+  const {screen,press,find,location,tick}=v;
+  const gate=gesture(v,43,65),finger=gesture(v,43,105);
+  screen.onpointerdown(gate);assert.equal(find('grass').attrs['data-moving'],undefined);
+  screen.onpointermove(finger);screen.onpointerup(finger);screen.onclick({...finger,detail:1});
+  tick(30);assert.equal(location(),'みんなの街');
+  screen.onpointerdown(gate);screen.onpointercancel(gate);screen.onpointerup(gate);screen.onclick({...gate,detail:1});
+  screen.onpointerdown(gate);screen.onpointerdown({...finger,pointerId:2,isPrimary:false});screen.onpointerup(gate);
+  tick(30);assert.equal(location(),'みんなの街');
+  const sky=gesture(v,80,6);screen.onpointerdown(sky);screen.onpointerup(sky);tick(30);
+  assert.equal(location(),'みんなの街');assert.ok(find('home'));
+  screen.onpointerdown(gate);press('daily');press('close');screen.onpointerup(gate);tick(30);
+  assert.equal(location(),'みんなの街');
+  screen.onpointerdown(gate);screen.onpointerup(gate);screen.onclick({...gate,detail:1});
+  tick(3);assert.equal(find('grass').attrs['data-moving'],'');
+  tick(28);assert.equal(location(),'草むら');assert.equal(find('grass').textContent,'探す');
+  v.view.destroy()
+});
+
+test('Dragging on a clear walkway switches to manual, and a canceled swipe over a name never walks',()=>{
+  const v=setup({people:crew(),street:{seed:6},auto:true},5);
+  const a=gesture(v,154,125),b=gesture(v,215,191);
+  v.screen.onpointerdown(a);v.screen.onpointermove(b);v.screen.onpointerup(b);
+  assert.equal(v.find('mode').textContent,'自動');
+  const ground=gesture(v,132,210),goal=gesture(v,250,204);
+  v.screen.onpointerdown(ground);v.screen.onpointermove(goal);v.screen.onpointerup(goal);v.tick(10);
+  assert.equal(v.find('mode').textContent,'手動');
+  v.press('mode');assert.equal(v.find('mode').textContent,'自動');v.view.destroy()
+});
+
+test('Wild retreat asks first, accepts cancellation and returns to the grass without a match dialog',()=>{
+  const {view,press,screen,tick,find,location,doc}=setup({people:crew()});
+  press('grass');tick(23);press('prompt');tick(12);
+  assert.equal(location(),'草むらの対決');
+  assert.ok(find('guide'));assert.ok(!find('salon'));
+  const old=find('hit');old.focus();press('hit');assert.equal(doc.activeElement,screen);
+  tick(18);press('leave');assert.ok(find('no'));press('no');
+  assert.ok(find('hit'));old.onclick({});assert.ok(find('hit'));
+  press('leave');press('yes');tick(4);
+  assert.equal(location(),'草むら');assert.ok(find('home'));assert.equal(find('return'),undefined);
+  assert.ok(!find('quit'));view.destroy()
+});
+
+test('Fishing hint, early strike lockout, guide pause and mid-cast exit confirmation',()=>{
+  const {view,press,screen,tick,find,location,steady}=setup();
+  steady();press('pier');tick(25);screen.onkeydown(key('Enter'));tick(9);
+  assert.ok(find('strike').disabled);
+  press('guide');tick(100);assert.ok(find('continue'));assert.ok(!find('exit'));
+  press('continue');tick(1);assert.ok(find('strike').disabled);
+  press('exit');press('no');tick(22);assert.equal(find('strike').disabled,false);
+  assert.equal(find('strike').dataset.hint,'true');
+  press('strike');press('return');press('yes');tick(3);
+  assert.equal(location(),'みんなの街');assert.equal(find('reel'),undefined);view.destroy()
+});
+
+test('Drive exit and cancellation do not restart the run or award unearned coins',()=>{
+  const {view,press,tick,find,location,screen,saved}=setup({coins:105});
+  press('garage');tick(20);press('prompt');tick(10);screen.onkeydown(key('Enter'));tick(5);
+  press('guide');tick(480);press('continue');assert.ok(find('pause'));
+  press('pause');press('exit');press('no');assert.ok(find('resume'));
+  press('resume');press('return');press('yes');tick(4);
+  assert.equal(location(),'みんなの街');assert.equal(saved().coins,105);view.destroy()
+});
+
+test('Casino keyboard entry chooses a table, shows its actual rules and leaves in the same room',()=>{
+  const {view,press,tick,find,screen,location,panel}=setup();
+  press('casino');tick(32);screen.onkeydown(key('Enter'));assert.equal(find('table2').textContent,'大富豪');
+  press('table2');tick(23);press('cpu');tick(2);press('guide');assert.match(panel.textContent,/８切り/);
+  press('continue');press('return');press('yes');tick(3);
+  assert.equal(location(),'カジノ');assert.ok(find('home'));view.destroy()
+});
+
+test('All three back paths respect unsaved memo edits, and failed local saving blocks a reload',()=>{
+  const {view,press,tick,find,panel,w,link}=setup();
+  let count=0,reloads=0;
+  w.location={reload(){reloads++}};w.confirm=()=>{count++;return false};
+  press('daily');press('board');press('write');
+  const field=panel.querySelector('textarea');field.value='テスト';field.oninput();
+  for(const id of ['close','cancel','menuBack']){press(id);assert.equal(panel.querySelector('textarea'),field)}
+  assert.equal(count,3);field.value='';field.oninput();press('menuBack');assert.equal(count,3);
+  link.save=()=>false;press('sync');press('yes');assert.equal(reloads,0);assert.ok(find('retrySave'));
+  press('close');tick(4);press('prompt');assert.ok(find('retrySave'));
+  link.save=()=>true;press('retrySave');tick(3);assert.ok(find('self'));view.destroy()
+});
+
+test('Tapping the route prompt cancels a pending trip; another target replaces it without a detour',()=>{
+  const {view,press,tick,find,location}=setup({people:crew(),street:{seed:6}},5);
+  press('grass');assert.match(find('prompt').textContent,/草むらへ移動中.*取り消す/);
+  press('prompt');tick(28);assert.equal(location(),'みんなの街');assert.ok(!find('close'));
+  press('grass');press('garage');tick(20);assert.equal(location(),'ドライブ');
+  assert.equal(find('garage').textContent,'走る');view.destroy()
+});
+
+test('A finger held on cancel until arrival cannot launch an activity on release',()=>{
+  const v=setup({people:crew(),street:{seed:6}},5);
+  v.press('grass');const b=v.find('prompt');b.onpointerdown();
+  v.tick(30);assert.equal(v.location(),'草むら');
+  b.onclick({detail:1});v.tick(20);assert.equal(v.location(),'草むら');
+  v.press('prompt');v.tick(13);assert.equal(v.location(),'草むらの対決');
+  v.view.destroy()
 });

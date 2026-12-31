@@ -290,6 +290,7 @@
    let partner=a,won=false,caught=false,fused=false,coins=0,completed=false;
    let message=foe.rare?'きらり！ 色違いの'+name(foe)+'が現れた！':name(foe)+'が 草むらから飛び出した！';
    const heavy=()=>turn%3===1;
+   const threat=()=>(heavy()?13:5)+floor(rank/5);
    const rate=()=>min(100,18+round((1-enemy/total)*86)+failures*22);
    function fusion(){
      let id=6+((a.id*5+foe.id+1)%4);
@@ -314,11 +315,12 @@
      animation={kind,span,age:0,after}
    }
    function counter(guarded){
-     const dmg=guarded?0:(heavy()?13:5)+floor(rank/5);
+     const dmg=guarded?0:threat();
      anim('counter',.55,guarded?'守りきった！ 次は２倍の反撃！':name(foe)+'の攻撃！  体力 −'+dmg,()=>{
        hp=max(0,hp-dmg);turn++;
        if(!hp)stage('end','力尽きた…　少し休んでから再挑戦しよう。');
-       else message=guarded?'力がみなぎる！ 今なら２倍の攻撃！':enemy<=total*.45?'弱ってきた！ ほたる玉を投げるチャンス！':'次の動きを よく見てみよう。'
+       else message=guarded?'守りきった！　反撃の準備完了！':
+         heavy()?'敵が大技を狙っている！':enemy<=total*.45?'弱ってきた！ ほたる玉を投げるチャンス！':'ほたる玉の成功率が上がった！'
      })
    }
    function choices(){
@@ -332,7 +334,19 @@
        end:[['exit','草むらに戻る']]
      };
      if(magic)rows.fight.splice(2,0,['magic','雷撃 '+cost+'MP']);
-     return rows[phase].map(([id,label])=>({id,label}))
+     const best=heavy()||hp<=threat()&&!charged?'block':rate()>=75?'orb':'hit';
+     return rows[phase].map(([id,label])=>{
+       const disabled=id==='magic'&&mp()<cost;
+       return {id,label:disabled?'雷撃　MP不足':label,disabled,hint:phase==='fight'?id===best:id==='exit'}
+     })
+   }
+   // Only the two combatants are actionable. In particular a second tap
+   // after a finishing blow can never confirm a swap, fusion or farewell.
+   function tap(x,y){
+     if(completed||animation||phase!=='fight'||!Number.isFinite(x)||!Number.isFinite(y))return false;
+     if(x>=237&&x<=339&&y>=3&&y<110)return choose('hit');
+     if(x>=41&&x<=136&&y>=79&&y<165)return choose('block');
+     return false
    }
    function choose(id){
      if(!choices().some(x=>x.id===id))return false;
@@ -403,9 +417,10 @@
          tile(x+6,y+6,19,18,colour[i]);label(type[i],x+15,y+15,13,ink,'center')
        }
        label(n,x+29,y+15,14,p?.rare?gold:white,'left',119);
-       b(x+7,y+28,91,7,'#3d435f');
-       b(x+7,y+28,round(91*amount/cap),7,amount>cap*.32?'#55deb1':sin(sec*8)>0?'#ff7351':'#ffb151');
-       b(x+7,y+28,round(91*amount/cap),2,'#ffffff55');
+       label('HP',x+7,y+31,11,white,'left',18);
+       b(x+28,y+28,70,7,'#3d435f');
+       b(x+28,y+28,round(70*amount/cap),7,amount>cap*.32?'#55deb1':'#ff8757');
+       b(x+28,y+28,round(70*amount/cap),2,'#ffffff55');
        label(amount+'/'+cap,x+150,y+31,12,white,'right',47);
        if(hasMP){
          const amount=mp(),tint=amount<cost?'#ffb667':'#7cdcff';
@@ -458,23 +473,42 @@
        }
        badge(8,7,foe,name(foe),enemy,total,false);
        badge(219,magic?110:120,a,a?name(a)+' Lv.'+bond(a):w.TNTown?.names?.[hero]||'あなた',hp,maxHP,true);
-       if(phase==='fight'){
-         const text=heavy()?'大技が来る！':'次は通常攻撃';
-         panel(8,53,115,24,heavy()?'#ff7955':'#98d2e8');
-         label(text,65,65,14,heavy()?'#ff9a69':white,'center')
+       if(phase==='fight'&&!kind){
+         const danger=heavy()||threat()>=hp;
+         const text=(heavy()?'大技':'次の攻撃')+'　−'+threat()+' HP';
+         panel(8,53,137,24,danger?'#ff7955':'#98d2e8');
+         label(text,76,65,14,danger?'#ffae81':white,'center',127);
+         // These corner cues stay outside both the opponent and the
+         // player's silhouette. Matching colours link the cues to the UI.
+         const mark=(x,y,accent)=>{
+           for(const s of [-1,1])for(const z of [-1,1]){
+             const u=x+s*40,v=y+z*36;
+             b(u-(s===1?8:0),v,10,2,ink);b(u,v-(z===1?8:0),2,10,ink);
+             b(u-(s===1?8:0),v+1,9,2,accent);b(u+1,v-(z===1?8:0),2,9,accent)
+           }
+         };
+         mark(88,121,danger?gold:'#87dec7');mark(284,65,charged?gold:'#fff1bd')
        }
      }
      if(phase==='fight'){
-       hint=(adv===2?'相性有利　':adv===1?'相性不利　':'')+(heavy()?'「守ってためる」で大技を防ごう':'弱らせるほど ほたる玉の成功率アップ')
+       const advantage=adv===2?'相性有利　':adv===1?'相性不利　':'';
+       hint=kind?'':charged?'敵をタップで反撃！　威力２倍':
+         heavy()||hp<=threat()?'自分をタップ！ 攻撃を防いで次の威力２倍':
+         rate()>=75?'今がチャンス！　ほたる玉で仲間にしよう':
+         advantage+'敵タップで攻撃　自分タップで防御'
      }else if(phase==='fuse')hint='合体後　'+name(fusion())+'  Lv.'+bond(fusion());
      else if(phase==='replace')hint='新しい相棒　'+name(foe);
      else if(phase==='end')hint=won?'勝利！　街コイン ＋'+coins:'次は大技を防いで反撃してみよう。';
      else hint=a?'連れて歩ける相棒は１体まで。':'仲間にすると うしろをついてくるよ。';
      panel(5,166,374,48,foe.rare?gold:'#8ad2bf');
-     label(message,192,180,15,white,'center',354);label(hint,192,200,13,gold,'center',354);
+     label(message,192,hint?180:186,15,white,'center',354);
+     if(hint)label(hint,192,200,13,gold,'center',354);
+     else if(animation){
+       b(19,201,346,4,'#414768');b(19,201,round(346*v),4,'#6cd5d4')
+     }
      c.restore()
    }
-   return {draw,step,choices,choose}
+   return {draw,step,choices,choose,tap}
  }
  w.TNWild=Object.freeze({roster,name,sprite,encounter})
 })(window);

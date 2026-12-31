@@ -128,13 +128,23 @@
    let distance=0,tension=0,burst=0,hold=0,slack=0,beat=0,elapsed=0,back;
    const clamp=x=>max(0,min(1,x));
    const meter=()=>.5-.5*C(age*2.6);
+   const zone=n=>n<.34?0:n<.67?1:2;
+   const zones=['手前','中ほど','沖'];
+   const targets=zones.map((_,i)=>{
+     const n=(i+.5)/3;
+     return {n,x:195+n*140,y:160-n*65}
+   });
+   const biteWindow=1.8+gear*.13;
+   // The canvas shortcut, the highlighted button and the angler's cue
+   // must agree, even when a previous surge left the line under tension.
+   const ease=()=>beat===2||tension>.65;
    function reset(next){phase=next;age=0}
    function miss(txt){fail=txt;reset('miss')}
    function pick(){
-     const zone=cast<.34?0:cast<.67?1:2;
+     const target=zone(cast);
      const weights=fish.map((f,i)=>{
        const preferred=(f[5]===(night?2:1));
-       const location=f[3]===zone?1:.13;
+       const location=f[3]===target?1:.13;
        return i===9?.05+min(.05,level*.002):[1,.6,.21][f[4]]*location*(preferred?1.6:1)
      });
      let r=random()*weights.reduce((a,k)=>a+k,0);
@@ -147,10 +157,11 @@
      reset('fight');burst=0;beat=0;tension=.18;hold=0;slack=0;elapsed=0;
      distance=9+cast*5+fish[id][4]*2
    }
+   function launch(n){cast=n;pick();reset('cast')}
    function choose(k){
      if(phase==='done')return;
      if(k==='exit'){reset('done');done();return}
-     if(phase==='ready'&&k==='cast'){cast=meter();pick();reset('cast');return}
+     if(phase==='ready'&&k==='cast'){launch(meter());return}
      if(k==='strike'&&(phase==='wait'||phase==='bite')){
        if(phase==='bite')fight();else miss('少し早かった！ ウキが沈んでから合わせよう');
        return
@@ -161,19 +172,27 @@
      }
      if(k==='again'&&['miss','catch'].includes(phase))reset('ready')
    }
-   function tap(){
-     if(phase==='ready')choose('cast');
-     else if(phase==='wait'||phase==='bite')choose('strike');
-     else if(phase==='fight')choose(beat===2?'relax':'reel')
+   function tap(x,y){
+     if(x!==undefined&&(!Number.isFinite(x)||!Number.isFinite(y)||x<0||x>=384||y<0||y>=216))return;
+     if(phase==='ready'){
+       // The three landing rings and corresponding lower buttons use
+       // the same distances. A tap elsewhere times the moving meter.
+       if(y>=168)launch(targets[F(x/128)].n);
+       else{
+         const ring=targets.find(o=>Math.hypot(x-o.x,y-o.y)<=25);
+         if(ring)launch(ring.n);else choose('cast')
+       }
+     }else if(phase==='bite')choose('strike');
+     else if(phase==='fight')choose(ease()?'relax':'reel')
    }
    function choices(){
      const out={id:'exit',label:'街へ戻る'};
      switch(phase){
-     case 'ready':return [{id:'cast',label:'投げる'},out];
-     case 'cast':return [out];
-     case 'wait':case 'bite':return [{id:'strike',label:'合わせる'},out];
-     case 'fight':return [{id:'reel',label:'巻く'}, {id:'relax',label:'ゆるめる'},out];
-     case 'catch':case 'miss':return [{id:'again',label:'もう一度'},out];
+     case 'ready':return [{id:'cast',label:'投げる',hint:true},out];
+     case 'cast':case 'wait':return [{id:'strike',label:'沈むまで待つ',disabled:true},out];
+     case 'bite':return [{id:'strike',label:'今！ 合わせる',hint:true},out];
+     case 'fight':return [{id:'reel',label:'巻く',hint:!ease()}, {id:'relax',label:'ゆるめる',hint:ease()},out];
+     case 'catch':case 'miss':return [{id:'again',label:'もう一度',hint:true},out];
      default:return []
      }
    }
@@ -182,7 +201,7 @@
      age+=dt;
      if(phase==='cast'&&age>=.72){reset('wait');delay=2.1+random()*2.1;near=.7+random()*.25}
      if(phase==='wait'&&age>=delay)reset('bite');
-     if(phase==='bite'&&age>1.8+gear*.13)miss('逃げた！ ウキが沈んだらすぐに合わせよう');
+     if(phase==='bite'&&age>biteWindow)miss('逃げた！ 「！」が出たら画面をタップ');
      if(phase!=='fight')return;
      elapsed+=dt;burst+=dt;
      if(burst>=3.8)burst=0;
@@ -283,25 +302,34 @@
      b(277,6,100,23,'#10152fea');text('釣り竿  Lv.'+(gear+1),327,18,ice);
      b(6,173,372,39,'#0d1830ee');b(7,173,370,1,'#68abbd');
      if(phase==='ready'){
-       text('手前',43,183,cream,12);text('中ほど',192,183,cream,12);text('沖',343,183,cream,12);
-       b(28,195,110,8,ice);b(138,195,108,8,gold);b(246,195,110,8,hot);
-       const x=28+328*meter();b(x-3,191,7,17,ink);b(x-2,192,5,15,cream);
-       b(157,83,205,28,'#132039de');text('狙う距離で「投げる」！',259,98,gold,15)
+       const d=meter(),focus=zone(d),colors=[ice,gold,'#ffa3a3'];
+       b(162,37,214,26,'#132039f2');text('輪か下の距離をタップ！',269,50,cream,15);
+       for(let i=0;i<3;i++){
+         const {x,y}=targets[i];
+         const active=focus===i,k=colors[i],left=8+i*123;
+         b(left,175,121,35,active?'#304963':'#16273e');
+         b(left,175,121,2,k);b(left+7,199,107,6,active?k:'#4a637b');
+         text(zones[i],left+60,188,active?k:cream,14);
+         o(x,y,17,7,ink);o(x,y,15,6,k);o(x,y,12,4,'#285770');
+         if(active){spark(x,y,4);ripple(x,y,(t*1.2)%1)}
+       }
+       const x=10+362*d;b(x-3,195,7,15,ink);b(x-2,196,5,13,cream)
      }else if(castIn||floating){
-       const tag=cast<.34?'手前':cast<.67?'中ほど':'沖';
+       const tag=zones[zone(cast)];
        text(tag+'　'+R(5+cast*30)+' m　・　'+(castIn?'キャスト！':nib?'つついている…':'ウキに注目'),192,185,gold,14);
-       text('まだ待とう。ウキが沈んだら「合わせる」',192,202,cream,12)
+       text('「！」が出るまで待とう',192,202,cream,14)
      }else if(biting){
        b(bx-14,fy-50,28,32,ink);b(bx-12,fy-48,24,28,hot);text('!',bx,fy-34,cream,23);
-       text('今だ！ 合わせよう！',192,187,gold,18);
-       bar(70,200,244,7,1-age/(1.8+gear*.13),hot)
+       text('今だ！ 画面をタップ！',192,187,gold,18);
+       bar(44,200,296,8,1-age/biteWindow,hot)
      }else if(fightOn){
-       const warning=beat===2?'暴れてる！ ゆるめて！':beat===1?'もうすぐ暴れる！':tension>.65?'一度ゆるめよう！':'何度も巻こう！';
-       const color=beat===2||tension>.65?hot:beat===1?gold:ice;
-       b(159,39,204,29,'#10162fdc');text(warning,261,54,color,15);
-       text('糸の張り',49,185,cream);bar(88,179,174,11,tension,tension>.67?hot:ice);
-       b(227,178,1,13,hot);text('残り '+Math.ceil(distance)+'m',318,185,gold,14);
-       text('赤でゆるめ、青で巻く。糸の張りすぎに注意！',192,202,color,12)
+       const warning=ease()?'ゆるめる！':beat===1?'もうすぐ暴れる！':'巻く！';
+       const color=ease()?'#ff9184':beat===1?gold:ice;
+       b(168,38,195,36,'#10162ff0');b(168,38,4,36,color);text(warning,264,52,color,17);
+       bar(179,65,172,6,beat===2?(3.8-burst)/1.1:(2.7-burst)/2.7,color);
+       text('糸の張り',49,185,cream);bar(88,179,174,11,tension,tension>.65?hot:ice);
+       b(201,178,2,13,hot);text('残り '+Math.ceil(distance)+'m',318,185,gold,14);
+       text('画面を連打すると、合図に合わせて操作',192,202,cream,13)
      }else if(phase==='miss'){
        text('惜しい！',192,185,hot,15);text(fail,192,202)
      }else if(phase==='catch'){

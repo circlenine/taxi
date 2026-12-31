@@ -65,3 +65,26 @@ test('Pier, fish and town backdrops paint within valid pixel coordinates without
  }
  for(const area of ['hall','garage','grass'])for(const hour of [0,6,12,18])areas.draw(c,{area,hour,now:3456})
 });
+
+test('Landing rings and touch strips target the same distance; stray taps in flight and while waiting are safe',()=>{
+ for(const [i,tag] of ['手前','中ほど','沖'].entries()){
+   for(const [x,y] of [[64+128*i,199],[195+(i+.5)*140/3,160-(i+.5)*65/3]]){
+     const {g}=game(.2);
+     g.tap(-1,154);g.tap(NaN,144);g.tap(120,216);assert.equal(g.state,'ready');
+     g.tap(x,y);assert.equal(g.state,'cast');
+     assert.equal(g.choices()[0].disabled,true);assert.equal(g.choices()[1].id,'exit');
+     until(g,'wait');g.tap(x,y);assert.equal(g.state,'wait');assert.ok(g.choices()[0].disabled);
+     const labels=[];
+     g.draw({save(){},restore(){},fillRect(){},fillText(s){labels.push(s)},createLinearGradient(){return {addColorStop(){}}},createRadialGradient(){return this.createLinearGradient()}},810);
+     assert.ok(labels.some(s=>s.startsWith(tag+'　')));
+     until(g,'bite');assert.ok(g.choices()[0].hint&&!g.choices()[0].disabled);
+     g.tap(180,120);const hints=new Set();
+     for(let j=0;g.state==='fight'&&j<200;j++){
+       const actions=g.choices().filter(x=>x.hint);
+       assert.equal(actions.length,1);hints.add(actions[0].id);
+       g.tap(178,123);g.step(.1)
+     }
+     assert.equal(g.state,'catch');assert.equal(hints.size,2)
+   }
+ }
+});

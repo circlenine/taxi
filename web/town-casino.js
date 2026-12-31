@@ -251,12 +251,16 @@
  }
  // A move's shape, actor, serial and legality must all agree before mutating.
  // Never accept a remote deal, hand, turn number correction, winner or reward.
- function create({id=0,hero=0,opponent=null,random=Math.random,done=()=>{}}={}){
+ function create({id=0,hero=0,embedded=false,opponent=null,random=Math.random,done=()=>{}}={}){
    if(!Number.isInteger(id)||!games[id])throw Error('ゲームがありません');
    const game=[chess,mahjong,cards][id](random),online=!!opponent,seat=online&&!opponent.first?1:0;
    const reward=online?0:[35,18,15][id],fields=[['from','to'],['discard'],['cards']][id];
    const actors=[hero,online?opponent.hero:(hero+3)%6];
    let n=0,turn=0,winner=null,reason='',quit=false,send=null,age=0,page='',hint='',selected=[],target=null;
+   // The picker and the physical copy of a duplicate tile are local UI
+   // state only. The protocol still sends exactly one legal move.
+   let enlarged=false,chosen=-1;
+   function resetSelection(){chosen=-1;selected=[];target=null;hint=''}
    const playing=()=>!quit&&winner===null,mine=()=>playing()&&turn===seat;
    function snapshot(){
      return {turn,seat,n,winner,reason,online,...game.view(seat,turn,winner!==null),
@@ -281,7 +285,7 @@
    function commit(m){
      const result=game.apply(m,turn);
      [winner,reason]=result;turn=result[2]??(1-turn);n++;age=0;
-     selected=[];target=null;hint='';page=''
+     resetSelection();enlarged=false;page=''
    }
    function finish(){
      if(quit)return;
@@ -304,33 +308,51 @@
    function choices(){
      if(quit)return [];
      let options=[];
-     if(winner!==null)options=[['exit','遊技場に戻る']];
+     if(winner!==null)options=[['exit','カジノに戻る']];
      else if(page==='help')options=[['back','対局に戻る']];
      else if(page==='quit')options=[['back','続ける'],['exit','対局をやめる']];
+     else if(page==='pass')options=[['back','選び直す'],['confirmPass','パスする']];
      else{
-       if(mine()){
-         if(id===0)options.push(['hint','ヒント']);
-         else if(id===1){
-           const ready=game.view(seat,turn,false).ready;
-           options.push([ready?'win':'discard',ready?'ツモ！':'捨てる'],['hint','ヒント'])
-         }else{
-           options.push(['play','出す']);
-           if(game.view(seat,turn,false).pile.length)options.push(['pass','パス']);
-           else options.push(['hint','ヒント'])
-         }
+       // Keep the same button grid on the opponent's turn so that a
+       // second tap cannot land on the quit control.
+       if(id===0){
+         options.push(['hint','ヒント',!mine()],['clear','選択を解除',!selected.length])
+       }else if(id===1){
+         const ready=mine()&&game.view(seat,turn,false).ready;
+         if(ready)options.push(['win','ツモ！']);
+         else options.push(['discard',selected.length?tileName(selected[0])+'を捨てる':'牌を選択',!selected.length]);
+         options.push(selected.length?['clear','選択を解除']:['hint','ヒント',!mine()||ready])
+       }else{
+         const pile=game.view(seat,turn,false).pile;
+         const missing=pile.length-selected.length;
+         const action=selected.length?missing>0?'あと'+missing+'枚選択':rankName[rank(selected[0])]+'を'+selected.length+'枚出す':'手札を選択';
+         options.push(['play',action,!selected.length||missing>0]);
+         if(pile.length)options.push(['pass','パス',!mine()]);
+         else options.push(selected.length?['clear','選択を解除']:['hint','ヒント',!mine()])
        }
-       options.push(['help','遊び方']);
-       if(!online)options.push(['quit','やめる'])
+       // The town shell already provides help and a guarded exit above
+       // the pad. Keep the same hand toggle position on either player's turn.
+       if(embedded){
+         if(id)options.push(['zoomHand',enlarged?'卓に戻る':id===1?'手牌を拡大':'手札を拡大',
+           !mine()||id===1&&!!game.view(seat,turn,false).ready])
+       }else{
+         options.push(['help','遊び方']);
+         if(!online)options.push(['quit','やめる'])
+       }
      }
-     return options.map(([id,label])=>({id,label}))
+     return options.map(([id,label,disabled])=>disabled?{id,label,disabled:true}:{id,label})
    }
    function choose(key){
-     if(!choices().some(x=>x.id===key))return false;
+     if(!choices().some(x=>x.id===key&&!x.disabled))return false;
      switch(key){
        case 'exit':finish();return true;
+       case 'zoomHand':enlarged=!enlarged;return true;
        case 'help':case 'quit':page=key;return true;
        case 'back':page='';return true;
-       case 'pass':return submit({cards:''});
+       case 'clear':resetSelection();return true;
+       case 'pass':if(selected.length){page='pass';return true}
+         return submit({cards:''});
+       case 'confirmPass':return submit({cards:''});
        case 'win':return submit({discard:-1});
        case 'play':
          if(selected.length&&submit({cards:selected.join(',')}))return true;
@@ -341,55 +363,83 @@
        case 'hint':{
          const m=game.suggest(seat);
          if(id===0){target=m.to;selected=[m.from];hint=square(m.from)+' → '+square(m.to)}
-         else if(id===1){selected=m.discard===-1?[]:[m.discard];hint=selected.length?'この牌を捨ててみよう':'あがれるよ！'}
+         else if(id===1){const {hand}=game.view(seat,turn,false);selectTile(hand,hand.lastIndexOf(m.discard))}
          else if(m.cards){selected=m.cards.split(',').map(Number);hint='この組み合わせはどう？'}
          return true
        }
      }
    }
+   function selectTile(hand,index){
+     resetSelection();
+     if(index<0)return;
+     chosen=index;
+     const t=hand[index],list=waits(without(hand,t));
+     selected=[t];
+     hint=list.length?'待ち　'+list.map(tileName).join('・'):tileName(t)+' を選択中　もう一度タップで解除'
+   }
    function tap(x,y){
-     if(!mine()||page||!Number.isFinite(x)||!Number.isFinite(y))return false;
-     hint='';target=null;
+     if(!mine()||page||!Number.isFinite(x)||!Number.isFinite(y)||x<0||x>=384||y<0||y>=216)return false;
      const s=game.view(seat,turn,false);
      if(id===0){
        const a=floor((x-9)/33),b=floor((y-9)/33);
        if(!inside(a,b))return false;
        const at=seat?35-a-b*6:a+b*6;
        if(seatOf(s.board[at])===seat){
-         selected=selected[0]===at?[]:[at];
-         if(selected.length&&!game.list(seat).some(m=>m.from===at))hint='今は動かせない駒';
+         if(!game.list(seat).some(m=>m.from===at)){
+           hint='その駒は動けません';return false
+         }
+         const reset=selected[0]===at;
+         resetSelection();
+         if(!reset)selected=[at];
          return true
        }
        if(selected.length&&submit({from:selected[0],to:at}))return true;
-       hint=selected.length?'光るマスに移動':'自分の駒を選ぼう';return false
+       hint=selected.length?'光るマスを選ぼう':'自分の駒を選ぼう';return false
      }
-     if(y<127||y>=210)return false;
-     if(id===1){
-       const i=floor((x-(384-s.hand.length*43)/2)/43);
-       if(i<0||i>=s.hand.length||s.ready)return false;
-       selected=selected[0]===s.hand[i]?[]:[s.hand[i]];
-       if(selected.length){
-         const list=waits(without(s.hand,selected[0]));
-         if(list.length)hint='待ち　'+list.map(t=>tileName(t)).join('・')
+     if(s.ready)return false;
+     if(!enlarged&&x>=110&&x<274&&y<41){enlarged=true;return true}
+     let i=-1;
+     if(enlarged){
+       if(y<51){
+         if(x>=280){enlarged=false;return true}
+         if(x<94&&selected.length){resetSelection();return true}
+         return false
        }
+       i=s.hand.findIndex((_,at)=>{
+         const a=cell(s.hand.length,at);
+         return x>=a.x&&x<a.x+a.w&&y>=a.y&&y<a.y+78
+       })
      }else{
-       const {left,gap}=spread(s.hand.length);
-       if(x<left||x>=left+(s.hand.length-1)*gap+38)return false;
-       const i=min(s.hand.length-1,floor((x-left)/gap)),t=s.hand[i];
+       if(y<135)return false;
+       if(id===1)i=floor((x-(384-s.hand.length*46)/2)/46);
+       else{
+         const {left,gap}=spread(s.hand.length);
+         if(x<left-4||x>=left+(s.hand.length-1)*gap+42)return false;
+         i=min(s.hand.length-1,max(0,floor((x-left)/gap)))
+       }
+     }
+     if(i<0||i>=s.hand.length)return false;
+     if(id===1)selectTile(s.hand,chosen===i?-1:i);
+     else{
+       const t=s.hand[i];
+       if(!canPlay(s,t)){hint='暗い札は出せません';return false}
+       hint='';
        if(selected.includes(t))selected=selected.filter(a=>a!==t);
        else if(!selected.length||rank(selected[0])!==rank(t))selected=[t];
+       else if(s.pile.length&&selected.length===s.pile.length)selected=[...selected.slice(1),t].sort(eq);
        else selected=selected.concat(t).sort(eq)
      }
      return true
    }
    function draw(c,t=0){
      const s=game.view(seat,turn,winner!==null);
-     const state={...s,seat,actors,online,turn,n,selected,target,hint,mine:mine(),t,age,finished:winner!==null,
+     const state={...s,seat,actors,online,turn,n,selected,chosen,target,hint,mine:mine(),t,age,finished:winner!==null,
        legal:id===0&&mine()?game.list(seat):[]};
      c.save();
      const p=paint(c);
      felt(p,t,id);
-     if(id===0)chessTable(c,p,state);
+     if(enlarged)picker(p,state,id);
+     else if(id===0)chessTable(c,p,state);
      else if(id===1)mahjongTable(c,p,state);
      else cardTable(c,p,state);
      if(winner!==null){
@@ -415,15 +465,24 @@
          p.text(sub,x,y+72,14,paper)
        }
      }else if(page){
-       const help=page==='help';
+       const help=page==='help',pass=page==='pass';
        p.box(0,0,384,216,'#080918a6');p.frame(14,help?10:51,356,help?196:114,gold);
-       p.text(help?games[id]:'対局をやめますか？',192,help?31:90,18,gold);
+       p.text(help?games[id]:pass?'パスしますか？':'対局をやめますか？',192,help?31:90,18,gold);
        if(help)game.rules.forEach((line,i)=>p.text(line,192,64+i*29,15,paper,326));
-       else p.text('今回の勝敗はつきません',192,126,14,paper)
+       else p.text(pass?'選んだ札は出さず、相手の番になります':'今回の勝敗はつきません',192,126,14,paper)
      }
      c.restore()
    }
-   return {tap,draw,step,choices,choose,remote:m=>submit(m,true),setSender(fn){send=typeof fn==='function'?fn:null},state:snapshot}
+   function tip(){
+     if(winner!==null)return '対局終了。カジノに戻ろう';
+     if(page==='help')return '対局に戻るとプレイを続けられます';
+     if(page)return '次の操作を選んでください';
+     if(!mine())return '相手の番です';
+     if(!id)return selected.length?'光っている移動先をタップ':'動かす駒を選んでください';
+     if(enlarged)return '選択を確認してから決定';
+     return id===1?'「自分の番」で手牌を拡大':'「自分の番」で手札を拡大'
+   }
+   return {tap,draw,step,choices,choose,tip,rules:game.rules.slice(),remote:m=>submit(m,true),setSender(fn){send=typeof fn==='function'?fn:null},state:snapshot}
  }
  const paper='#fff3d7',mint='#87ffe1',gold='#ffd577',ink='#151930',rose='#ff9f93',ice='#9dd9ff';
  const tileName=t=>(t%9+1)+(t<9?'萬':'筒');
@@ -504,6 +563,7 @@
  function chessTable(c,p,s){
    const {slab,box,diamond,text,frame}=p,from=s.selected[0];
    frame(6,6,204,204,'#ffc882','#20182b');
+   const sources=new Set(s.legal.map(m=>m.from));
    const destinations=new Set(s.legal.filter(m=>m.from===from).map(m=>m.to));
    for(let i=0;i<36;i++){
      const at=s.seat?35-i:i,pieceId=s.board[at],x=9+33*file(i),y=9+33*row(i),dark=(file(i)+row(i))%2;
@@ -511,8 +571,11 @@
      box(x,y,33,33,king?'#ed6f59':at===from?'#ffd664':previous?'#b4ce8b':dark?'#70939a':'#f8d9a7');
      box(x,y,33,1,'#fffff034');box(x,y+32,33,1,'#26112733');
      if(pieceId)piece(p,pieceId,x+16,y+16);
+     if(from===undefined&&sources.has(at)){
+       diamond(x+27,y+5,4,'#135449');diamond(x+27,y+5,2,mint)
+     }
      if(destinations.has(at)){
-       const col=s.target===at?'#f13958':'#105444';
+       const col=s.target===at?'#be204b':pieceId?'#af162c':'#105444';
        if(!pieceId){diamond(x+16,y+16,6,col);diamond(x+16,y+16,3,mint)}
        for(const dx of [0,1])for(const dy of [0,1]){
          box(x+dx*25,y+dy*30,8,3,col);box(x+dx*30,y+dy*25,3,8,col)
@@ -522,9 +585,9 @@
    player(c,p,s,218,9,false,155);
    text('６×６ チェス',296,57,17,gold);
    frame(220,75,151,68,s.check?rose:'#a28a71');
-   text(s.check?'王手！':s.mine?'あなたの番':'相手の番',295,91,15,s.check?rose:mint);
-   text(s.hint||(from!==undefined?FACE[abs(s.board[from])]:s.mine?'自分の駒を選ぼう':'次の手を待っています'),295,112,13,paper,141);
-   text(from!==undefined?'光るマスへ移動':s.last?'前の手　'+square(s.last.from)+'→'+square(s.last.to):'先に王を詰めよう',295,130,12,gold,138);
+   text((s.check?'王手　':'')+(s.mine?'あなたの番':'相手の番'),295,91,15,s.check?rose:mint,141);
+   text(s.hint||(from!==undefined?FACE[abs(s.board[from])]+'　'+square(from):s.mine?'◆ の駒を選ぶ':'次の手を待っています'),295,112,13,from===undefined&&s.mine&&!s.hint?mint:paper,141);
+   text(from!==undefined?'移動先　'+destinations.size+'か所':s.last?'前の手　'+square(s.last.from)+'→'+square(s.last.to):'先に王を詰めよう',295,130,12,gold,138);
    text((s.seat?'黒　後手':'白　先手')+'　／　'+(s.finished?s.n+'手':(s.n+1)+'手目'),295,161,13,paper,154);
    player(c,p,s,218,177,true,155)
  }
@@ -541,7 +604,14 @@
  }
  function top(c,p,s){
    player(c,p,s,10,9,true,100);player(c,p,s,274,9,false,100);
-   p.text(s.finished?'対局終了':s.mine?'あなたの番':'相手の番',192,23,15,s.mine?mint:paper);
+   if(!s.mine||s.ready){
+     p.text(s.finished?'対局終了':s.mine?'あなたの番':'相手の番',192,23,15,s.mine?mint:paper)
+   }else{
+     p.frame(115,8,154,31,mint,'#083434');
+     p.text('自分の番',152,23,14,mint);
+     p.box(188,14,1,18,'#57b99e');
+     p.text('＋ 拡大',229,23,14,paper)
+   }
  }
  function note(p,msg,y=116){
    p.frame(13,y-13,358,25,'#5a9c90','#142733');p.text(msg,192,y,14,paper,345)
@@ -563,10 +633,10 @@
      box(334,44,1,52,'#75b7ad');text('残り',353,55,12,paper);text(s.wall,353,82,17,gold);
      if(!s.n)text('捨てた牌がここに並びます',191,68,13,'#99d7c9')
    }
-   note(p,s.hint||(s.ready?'そろった！「ツモ！」を押そう':s.mine?'どれを捨てる？　３枚組×２ ＋ ペア':'相手の手番　同じ色の連番か同じ牌を３枚'));
-   const left=(384-s.hand.length*43)/2,chosen=s.hand.indexOf(s.selected[0]);
+   note(p,s.hint||(s.ready?'そろった！「ツモ！」を押そう':s.mine?'捨てる牌を選択　３枚組×２ ＋ ペア':'相手の手番　同じ色の連番か同じ牌を３枚'));
+   const left=(384-s.hand.length*46)/2,chosen=s.chosen;
    for(let i=0;i<s.hand.length;i++){
-     const x=left+i*43+2,y=150-(i===chosen?13:0);
+     const x=left+i*46+3,y=150-(i===chosen?13:0);
      tile(p,x,y,s.hand[i],39,i===chosen);
      if(s.draw!==null&&s.hand.lastIndexOf(s.draw)===i&&s.mine)box(x+7,y+48,25,3,'#eb7647')
    }
@@ -580,6 +650,49 @@
    text(rankName[rank(t)],x+12,y+13,16,col,22);
    text(suits[t%4],x+12,y+35,18,col,20);
    if(selected)box(x+4,y+49,18,3,'#e38d1c')
+ }
+ function canPlay(s,t){
+   if(!s.pile.length)return true;
+   const r=rank(t),base=rank(s.pile[0]);
+   if(s.reverse?r>=base:r<=base)return false;
+   return s.hand.filter(a=>rank(a)===r).length>=s.pile.length
+ }
+ function cardTip(s){
+   const k=s.selected.length,n=s.pile.length;
+   if(k){
+     const left=n-k;
+     return rankName[rank(s.selected[0])]+' を '+k+'枚選択　'+(left>0?'同じ数字をあと'+left+'枚':'再タップで解除')
+   }
+   if(n&&!s.hand.some(t=>canPlay(s,t)))return '出せる札がありません　パスしよう';
+   return n?rankName[rank(s.pile[0])]+' より'+(s.reverse?'小さい':'強い')+'札を '+n+'枚、またはパス':'同じ数字を１〜４枚選んで出そう'
+ }
+ // Larger, non-overlapping hand targets for narrow phones. This is an
+ // optional view on the same hand, never a second set of hidden choices.
+ function cell(n,i){
+   const cols=Math.ceil(n/2),count=i<cols?cols:n-cols,w=min(72,floor(372/cols));
+   return {x:floor((384-count*w)/2)+(i%cols)*w,y:i<cols?51:129,w}
+ }
+ function picker(p,s,id){
+   const {frame,text,slab,box}=p;
+   frame(9,8,81,38,s.selected.length?gold:'#74878a');
+   text('選択解除',49,27,14,s.selected.length?gold:'#9daeb3');
+   frame(284,8,91,38,mint,'#144344');
+   text('卓に戻る',330,27,14,mint);
+   text(id===1?'捨てる牌を選択':s.pile.length?'場　'+rankName[rank(s.pile[0])]+' × '+s.pile.length:'出す札を選択',187,17,14,paper,180);
+   const tip=id===1?(s.chosen<0?'タップして１枚選ぶ':tileName(s.hand[s.chosen])+' を選択中'):cardTip(s);
+   text(s.hint||tip,187,37,13,gold,182);
+   s.hand.forEach((t,i)=>{
+     const {x,y,w}=cell(s.hand.length,i);
+     const on=id===1?s.chosen===i:s.selected.includes(t);
+     const center=x+floor(w/2),a=x+2,b=y+3,size=w-4;
+     frame(a,b,size,70,on?gold:'#879b9a',on?'#f7b53b':'#60807a');
+     slab(a+2,b+2,size-4,64,on?'#fff0be':'#fff9e4');
+     const red=id===1?t<9:t%2;
+     text(id===1?t%9+1:rankName[rank(t)],center,b+18,22,ink,size-5);
+     text(id===1?t<9?'萬':'筒':suits[t%4],center,b+45,21,red?'#ba3045':id===1?'#155092':ink);
+     if(on){box(center-12,b+60,24,4,'#bf6923');p.diamond(a+size-7,b+7,4,'#c16416')}
+     if(id===2&&!canPlay(s,t))slab(a,b,size,71,'#102933a4')
+   })
  }
  function cardTable(c,p,s){
    top(c,p,s);
@@ -598,12 +711,14 @@
    }
    const lift=round(13*max(0,1-s.age*5)**2);
    for(let i=0;i<s.pile.length;i++)card(p,173-(s.pile.length-1)*15+i*30,45+(s.mine?-lift:lift),s.pile[i]);
-   const hint=s.pile.length?s.pile.length+'枚組で '+rankName[rank(s.pile[0])]+' より強い札かパス':'同じ数字を１〜４枚選んで出そう';
+   const hint=cardTip(s);
    note(p,s.hint||(s.notice&&s.age<2?s.notice:s.mine?hint:'相手が出すのを待っています'),120);
    const {left,gap}=spread(s.hand.length);
    s.hand.forEach((t,i)=>{
      const selected=s.selected.includes(t);
-     card(p,left+i*gap,151-(selected?13:0),t,selected)
+     const x=left+i*gap;
+     card(p,x,151-(selected?13:0),t,selected);
+     if(s.mine&&!canPlay(s,t))slab(x,151,38,56,'#102933a4')
    })
  }
  w.TNCasino=Object.freeze({games,create})

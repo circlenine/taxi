@@ -245,9 +245,12 @@
      c.restore()
    }
    function draw(c,t){
+     const markers=[];
      for(const v of visitors){
        w.TNLocals.draw(c,v,t);
-       if(!waiting(v))continue;
+       const open=waiting(v);
+       markers.push({id:v.id,x:Math.round(v.x),y:Math.round(v.y),open});
+       if(!open)continue;
        const x=Math.round(v.x),y=Math.round(v.y)-39;
        const rareOne=rare(v.kind),warn=(enemy(v.kind)||v.kind==='cop')&&!has(v,'hit');
        c.fillStyle='#181d32';c.fillRect(x-6,y-5,13,10);c.fillRect(x-4,y+5,3,2);
@@ -256,14 +259,21 @@
        else if(rareOne){c.fillRect(x-1,y-4,3,9);c.fillRect(x-4,y-1,9,3);c.fillRect(x-2,y-2,5,5)}
        else for(let i=-1;i<=1;i++)c.fillRect(x-1+i*4,y-1,2,2)
      }
-     if(flair)thunder(c,flair.v,1-flair.span)
+     if(flair)thunder(c,flair.v,1-flair.span);
+     return markers
+   }
+   // The resident shown on the tapped frame can change while a finger
+   // is down. Never start a conversation with a replacement sharing a slot.
+   function talk(id){
+     const v=visitors.find(v=>v.id===id);
+     if(!v||!waiting(v)||!ui.free()||locked())return false;
+     interact(v);return true
    }
    function tap(x,y){
      const v=visitors.find(v=>waiting(v)&&Math.abs(v.x-x)<=14&&y>=v.y-45&&y<=v.y+3);
-     if(!v)return false;
-     interact(v);return true
+     return !!v&&talk(v.id)
    }
-   return {stats,locked,jail,advance,tap,draw,cancel,list,heal,line,paint:t=>portrait?.(t)}
+   return {stats,locked,jail,advance,tap,talk,draw,cancel,list,heal,line,paint:t=>portrait?.(t)}
  }
  w.TNStreet=Object.freeze({create,clean,roster})
 })(window);

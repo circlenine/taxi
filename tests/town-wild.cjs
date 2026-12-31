@@ -159,3 +159,17 @@ test('雷撃が効いた後はほたる玉の確率が上がり、敵の反撃�
   assert.ok(labels.includes('19/24'));assert.ok(labels.includes('MP 58'));
   assert.equal(stats.hp,100);assert.equal(stats.mp,58)
 });
+
+test('Direct taps guard or attack only in battle. They never spend MP or confirm a farewell',()=>{
+ const {g,tap,results}=start({buddy:{id:0,level:3},stats:{mp:8,cast(){throw Error('unwanted cast')}}});
+ assert.equal(g.choices().find(o=>o.id==='magic').disabled,true);
+ assert.equal(g.choices().find(o=>o.hint).id,'hit');
+ for(const [x,y] of [[NaN,133],[190,132],[88,39],[288,188],[288,133]])assert.equal(g.tap(x,y),false);
+ assert.equal(g.tap(284,65),true);assert.equal(g.tap(284,65),false);
+ g.step(2);assert.equal(g.choices().find(o=>o.hint).id,'block');
+ assert.equal(g.tap(88,117),true);g.step(2);
+ for(let n=0;n<3&&idList(g).includes('hit');n++){g.tap(284,65);g.step(2)}
+ assert.deepEqual(idList(g),['replace','fuse','stay']);tap('replace');
+ assert.equal(g.tap(88,117),false);assert.equal(g.tap(284,65),false);
+ assert.deepEqual(idList(g),['adopt','back']);assert.equal(results.length,0)
+});

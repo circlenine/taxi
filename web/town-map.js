@@ -27,15 +27,36 @@
      if(colors[ch])box(c,x+i*k,y+j*k,k,k,colors[ch])
    }))
  }
- function sign(c,x,y,label,kind){
+ const gateColors={grass:'#94edac',hall:'#ffacb1',garage:'#ffd17a',pier:'#83e4ff'};
+ const gateEntries=Object.entries(gates);
+ function gate(c,kind,x,on){
+   const accent=gateColors[kind],label=places[kind],width=kind==='garage'?96:80;
+   const u=x-width/2,y=on?49:47;
+   // Keep the hit area and the text still. The selected button sinks by
+   // two pixels while moving and uses a reversed colour scheme.
+   const tile=(a,b,l,h,color)=>{
+     box(c,a+3,b,l-6,h,color);box(c,a+1,b+1,l-2,h-2,color);box(c,a,b+3,l,h-6,color)
+   };
+   tile(u,y+2,width,30,'#12162cbb');tile(u,y,width,30,ink);
+   tile(u+1,y+1,width-2,27,on?'#fffaea':accent);
+   tile(u+2,y+2,width-4,25,on?accent:'#16263d');
+   if(!on)box(c,u+4,y+2,width-8,2,'#304662');
+   tile(u+4,y+4,21,21,on?ink:'#0b172b');
+   icon(c,kind,u+5,y+5,2);
+   c.save();c.font='bold 13px "Hiragino Sans","Noto Sans CJK JP",system-ui,sans-serif';
+   c.textBaseline='middle';c.textAlign='center';c.fillStyle=on?ink:'#fffaf2';
+   c.fillText(label,x+7,y+15,width-39);
+   for(let j=-4;j<=4;j++)box(c,u+width-7-Math.abs(j),y+14+j,3,1,on?ink:accent);
+   c.restore()
+ }
+ function sign(c,x,y,label){
    c.save();
-   const width=kind?label.length*13+32:label.length*13+14,a=Math.round(x-width/2);
-   for(const [i,col] of [ink,kind?'#dac19a':'#ffe087','#172439'].entries()){
+   const width=label.length*13+14,a=Math.round(x-width/2);
+   for(const [i,col] of [ink,'#ffe087','#172439'].entries()){
      box(c,a+2+i,y+i,width-4-i*2,24-2*i,col);box(c,a+i,y+2+i,width-2*i,20-2*i,col)
    }
-   if(kind)icon(c,kind,a+5,y+3,2);
    c.font='bold 13px system-ui,"Noto Sans CJK JP",sans-serif';c.textAlign='center';
-   c.textBaseline='middle';c.fillStyle=kind?cream:gold;c.fillText(label,x+(kind?10:0),y+12,width-(kind?25:7));
+   c.textBaseline='middle';c.fillStyle=gold;c.fillText(label,x,y+12,width-7);
    for(let i=0;i<4;i++)box(c,x-3+i,y+24+i,7-2*i,1,ink);
    for(let i=0;i<3;i++)box(c,x-2+i,y+24+i,5-2*i,1,gold);
    c.restore()
@@ -116,7 +137,7 @@
        }
      }
    }
-   return stamps[i]=node
+   return stamps[i]={node,mask}
  }
  // The mess has its own grinning, caramel-coloured mascot, never a costume.
  const swirl=[
@@ -161,24 +182,29 @@
  function dirty(c,n,t){
    if(!n||!w.document?.createElement)return;
    c.save();c.imageSmoothingEnabled=false;
+   const layers=[];
    for(let i=0;i<hits.length;i++){
      const [start,x,y]=hits[i];
      if(n<start)break;
-     const mark=paintStamp(i),u=Math.min(1,(n-start)/.83);
+     const {node:mark,mask}=paintStamp(i),u=Math.min(1,(n-start)/.83);
      const size=.34+.66*(1-(1-u)**3)+.055*Math.sin(Math.PI*u);
      const a=Math.round(mark.width*size/2),b=Math.round(mark.height*size/2);
-     c.drawImage(mark,x-a,y-b,2*a,2*b)
+     c.drawImage(mark,x-a,y-b,2*a,2*b);
+     layers.push({x:x-a,y:y-b,w:2*a,h:2*b,mask,mw:mark.width,mh:mark.height})
    }
-   if(n>=12&&n<68)badge(c,23,21,1);
-   if(n>=95&&n<115)badge(c,85,93,2);
-   if(n>=116)badge(c,190,105+Math.round(2*Math.sin(t*.004)),3);
+   function sticker(x,y,k){
+     badge(c,x,y,k);layers.push({x:x-14*k,y:y-11*k,w:29*k,h:24*k})
+   }
+   if(n>=12&&n<68)sticker(23,21,1);
+   if(n>=95&&n<115)sticker(85,93,2);
+   if(n>=116)sticker(190,105+Math.round(2*Math.sin(t*.004)),3);
    for(const [threshold,x,y] of [[12,45,19],[22,325,23],[47,290,203],[69,39,115],[92,351,167],[96,121,86],[116,246,87],[116,142,133],[116,228,69]]){
      if(n<threshold)break;
      const r=Math.round(3+2*Math.sin(t*.005+x));
      box(c,x-r,y-1,r*2+1,3,cream);box(c,x-1,y-r-2,3,r*2+5,cream);
      box(c,x-2,y-2,5,5,cream)
    }
-   c.restore()
+   c.restore();return layers
  }
  // Match a visitor to their member index, never to the sprite they share.
  // Never project a hidden resident's needs or speech onto their remote player.
@@ -263,23 +289,23 @@
    c.textAlign='center';c.textBaseline='middle';c.fillStyle=accent;c.fillText(name,x+4+tag/2,y+13,tag-3);
    c.fillStyle=ink;c.font='bold 13px "Hiragino Sans","Noto Sans CJK JP",system-ui,sans-serif';
    c.fillText(line,x+tag+9+(width-tag-15)/2,y+13,width-tag-15);
-   c.restore()
+   c.restore();return {x,y,w:width,h:27}
  }
  // Resolve in screen space. The foreground visitor art never gets a player
  // tag, and drawing labels must not mutate snapshots or online avatars.
- function nameplates(c,people,selected,home){
+ function nameplates(c,people,selected,home,bubble){
    const live=people.map((p,i)=>({p,i})).filter(e=>e.p);
    const claimed=[],badges=[],dense=live.length>9;
    const colors={food:'#ffc469',water:'#76deff',toilet:'#d7b1ff'};
    const text={food:'飯',water:'水',toilet:'WC'};
-   const height=dense?13:16,unit=dense?9:11;
+   const height=dense?13:17,unit=dense?9:12;
    c.save();c.textBaseline='middle';c.textAlign='center';
    live.sort((a,b)=>a.i===selected?-1:b.i===selected?1:a.p.y-b.p.y);
    for(const {p,i} of live){
      const mine=i===selected,x=Math.round(p.x),name=w.TNTown?.names?.[i]||'仲間'+(i+1);
      const kind=p.online||p.action||p.service?'':w.TNTown?.required?.(p,'toilet')?'toilet':p.need;
      const badge=p.online?'Lv.'+Math.max(1,Math.min(999,Math.floor(Number(p.level)||1))):text[kind];
-     const extra=badge?(p.online?30:16):0;
+     const extra=badge?(p.online?30:17):0;
      const size=Math.min(dense?42:78,[...name].length*unit)+6,width=size+extra;
      const y=Math.round(p.y)-(p.vehicle?3:0)-(p.style?.[3]||p.style?.[0]?39:35)-height;
      const bounded=u=>Math.max(2,Math.min(382-width,u));
@@ -287,10 +313,10 @@
      let best=Infinity,boxX=center,boxY=y;
      for(let r=0;r<=(dense?6:4)&&best>0;r++){
        const v=Math.max(home?83:2,y-r*(height+2));
-       for(const off of [0,-9,9,-19,19,-32,32,-51,51]){
+       for(const off of [0,-5,5,-12,12,-22,22,-34,34,-49,49,-61,61]){
          const u=bounded(center+off);
          let score=Math.abs(u-center)+r*23;
-         if(home&&!dense&&v<112)score+=42;
+         if(bubble&&v<bubble.y+bubble.h&&v+height>bubble.y&&u<bubble.x+bubble.w&&u+width>bubble.x)score+=dense?100:300;
          const tip=Math.max(u+4,Math.min(u+width-5,x));
          if(score>=best)continue;
          for(const a of claimed){
@@ -323,7 +349,10 @@
    for(const {left,top,bottom,width,mine,accent,tip,name,size,badge,extra,kind,p} of badges){
      box(c,left+1,top,width-2,height,ink);box(c,left,top+2,width,height-4,ink);
      box(c,left+2,top+1,width-4,1,accent);
-     if(mine)box(c,left+1,top+2,width-2,height-3,accent);
+     if(mine){
+       box(c,left+1,top+2,width-2,height-3,accent);
+       box(c,left+3,top+1,width-6,1,'#fffbd5')
+     }
      box(c,tip-3,bottom-1,7,2,ink);box(c,tip-1,bottom+1,3,2,ink);box(c,tip-1,bottom-1,3,2,accent);
      c.font='bold '+unit+'px "Hiragino Sans","Noto Sans CJK JP",system-ui,sans-serif';
      c.fillStyle=mine?ink:'#fffbef';c.fillText(name,left+size/2,top+height/2+1,size-5);
@@ -335,14 +364,91 @@
    }
    c.restore();return claimed
  }
+ // A dotted trail and a faceted way marker show exactly where the tap landed.
+ // Draw beneath feet, so no glints or markers intercept taps on characters.
+ function route(c,p,t){
+   if(!p?.goal||(!p.destination&&!p.service))return;
+   const x=Math.round(p.goal.x),y=Math.round(p.goal.y),dx=x-p.x,dy=y-p.y;
+   const distance=Math.hypot(dx,dy);
+   if(distance<10)return;
+   const accent=gateColors[p.destination]||gold;
+   for(let n=15+(t*25)%12;n<distance-12;n+=12){
+     const u=p.x+dx*n/distance,v=p.y+dy*n/distance;
+     box(c,u-2,v-1,5,4,'#151d34ac');box(c,u-1,v-1,3,2,cream)
+   }
+   const radius=11+Math.round(2*Math.sin(t*7));
+   for(let j=-5;j<=5;j++){
+     const r=Math.round(radius*(1-Math.abs(j)/5));
+     box(c,x-r-2,y+j,5,3,ink);box(c,x+r-2,y+j,5,3,ink)
+   }
+   for(let j=-5;j<=5;j++){
+     const r=Math.round(radius*(1-Math.abs(j)/5));
+     box(c,x-r-1,y+j+1,3,1,accent);box(c,x+r-1,y+j+1,3,1,accent)
+   }
+   const top=y-16-Math.round(2*Math.sin(t*7));
+   for(let j=0;j<8;j++)box(c,x-7+j,top+j,15-j*2,2,ink);
+   for(let j=0;j<6;j++)box(c,x-5+j,top+j+1,11-j*2,1,j?accent:cream)
+ }
+ const frames=new WeakMap();
+ // A hit uses the same frame as the visible name labels. Do not derive it
+ // from the next simulation tick or from the ordering of the roster.
+ function pick(tags,x,y){
+   const frame=frames.get(tags),none={kind:'none'};
+   if(!frame||!Number.isFinite(x+y)||x<0||x>=384||y<0||y>=216)return none;
+   const {people,locals,bubble,paint}=frame;
+   const inside=a=>a&&x>=a.x&&x<a.x+a.w&&y>=a.y&&y<a.y+a.h;
+   // Use the cached local alpha mask, never synchronous canvas readback.
+   if(paint)for(const layer of paint)if(inside(layer)){
+     const {mask,mw,mh}=layer;
+     if(!mask||mask[Math.floor((x-layer.x)*mw/layer.w)+mw*Math.floor((y-layer.y)*mh/layer.h)])return {kind:'paint'}
+   }
+   for(let j=tags.length-1;j>=0;j--)if(inside(tags[j]))return {kind:'crew',i:tags[j].i};
+   if(inside(bubble))return none;
+   if(y>=39&&y<83){
+     let key='',dist=Infinity;
+     for(const [k,u] of gateEntries){
+       const dx=Math.abs(x-u);
+       if(dx<dist&&dx<=(k==='garage'?51:46)){key=k;dist=dx}
+     }
+     return key?{kind:'gate',id:key}:none
+   }
+   if(y<83)return none;
+   // Direct sprite contacts take precedence over padded hit regions. A
+   // standing person obscures a passer-by at the same point. Otherwise
+   // resolve competing tap margins by distance to the nearest visible art.
+   let hit=null,best=Infinity,depth=-Infinity;
+   function offer(candidate,dx,dy,padding,z){
+     const d=dx*dx+dy*dy;
+     if(d<=padding*padding&&(d<best||d===best&&z>=depth)){
+       best=d;depth=z;hit=candidate
+     }
+   }
+   for(const v of locals){
+     const dx=Math.abs(x-v.x),dy=v.y-y,candidate=v.open?{kind:'local',id:v.id}:none;
+     offer(candidate,Math.max(0,dx-10),Math.max(0,-dy,dy-32),11,-1);
+     if(v.open)offer(candidate,Math.max(0,dx-6),Math.max(0,Math.abs(dy-39)-5),8,-1)
+   }
+   people.forEach((p,i)=>{
+     if(!p)return;
+     const dx=Math.abs(x-p.x),dy=p.y-y;
+     offer({kind:'crew',i},Math.max(0,dx-9),Math.max(0,-dy,dy-32),12,p.y)
+   });
+   for(const a of tags)offer({kind:'crew',i:a.i},Math.max(0,a.x-x,x-a.x-a.w),Math.max(0,a.y-y,y-a.y-a.h),8,220);
+   return hit||(y>=145?{kind:'ground'}:none)
+ }
  function draw(c,s,now,hour,tail,wipe,behind){
    const {area,selected}=s,people=residents(s),t=now/1000;
    const talk=speaker(people,s,now);
    people.forEach((p,i)=>{if(p)people[i]={...p,labelled:true,talking:i===talk?.index}});
+   let locals=[];
    c.save();c.imageSmoothingEnabled=false;
    if(area==='home'){
-     w.TNTownArt.draw(c,{people,now,hour,selected,behind});
-     for(const [key,x] of Object.entries(gates))sign(c,x,54+Math.round(1.5*Math.sin(t*2+x)),places[key],key)
+     w.TNTownArt.draw(c,{people,now,hour,selected,behind:(canvas,time)=>{
+       route(canvas,people[selected],time);
+       const markers=behind?.(canvas,time);
+       if(Array.isArray(markers))locals=markers
+     }});
+     for(const [key,x] of gateEntries)gate(c,key,x,key===people[selected]?.destination)
    }else{
      if(area==='room'||area==='casino'){
        w.TNInteriors.draw(c,{area,now,hour,room:s.room,vehicle:s.vehicle})
@@ -351,6 +457,7 @@
        if(area==='grass')sign(c,192,60,'草むらを探す');
        else sign(c,192,28,area==='garage'?'コイン走行':'スロット台')
      }
+     route(c,people[selected],t);
      people.map((p,i)=>({p,i})).filter(({p})=>p).sort((a,b)=>a.p.y-b.p.y)
        .forEach(({p,i})=>w.TNTownArt.driver(c,p,i,t,i===selected))
    }
@@ -359,14 +466,15 @@
      box(c,x-9,y-1,18,3,'#1d173577');
      w.TNWild.sprite(c,s.buddy,x,y+Math.round(1.5*Math.sin(7*t)),1,now,tail.dir)
    }
-   if(talk)speech(c,talk,people,area==='home');
+   const bubble=talk&&speech(c,talk,people,area==='home');
    if(area!=='home')sign(c,34,181,'← 広場');
-   const tags=nameplates(c,people,selected,area==='home');
-   dirty(c,s.mess,now);
+   const tags=nameplates(c,people,selected,area==='home',bubble);
+   const paint=dirty(c,s.mess,now);
+   if(area==='home'&&!wipe)frames.set(tags,{people,locals,bubble,paint});
    if(wipe>0){
      for(let x=0;x<384;x+=12)box(c,x,0,Math.ceil(12*wipe),216,ink)
    }
    c.restore();return tags
  }
- w.TNTownMap=Object.freeze({draw,dirty,icon,gates,places,residents,speaker})
+ w.TNTownMap=Object.freeze({draw,dirty,icon,gates,places,residents,speaker,pick})
 })(window);

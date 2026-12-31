@@ -69,3 +69,20 @@ test('Riverside scenes fit a 384 by 216 surface in every lighting and controller
    assert.ok(rects>3000)
  }
 });
+
+test('Start, steering, lane centering, pause and turbo have distinct canvas targets',()=>{
+ const g=game();g.tap(192,72);assert.equal(g.state().mode,'play');
+ assert.equal(g.choices().find(b=>b.hint).id,'left');
+ g.tap(1,112);assert.equal(g.state().lane,-1);
+ for(const [x,y] of [[-2,77],[384,144],[146,216],[143,NaN],[8,5],[337,23]])g.tap(x,y);
+ assert.equal(g.state().lane,-1);
+ g.tap(191,195);assert.equal(g.state().lane,0);g.tap(378,177);assert.equal(g.state().lane,1);
+ g.tap(191,22);assert.equal(g.state().mode,'pause');g.tap(192,190);assert.equal(g.state().lane,1);
+ g.choose('resume');
+ for(let j=0;j<130&&g.state().gas<5;j++){
+   const {lane,next}=g.state();g.steer(next.lane-lane);g.step(.1)
+ }
+ assert.ok(g.choices().find(b=>b.id==='boost').hint);
+ const lane=g.state().lane;
+ g.tap(324,30);assert.equal(g.state().gas,0);assert.ok(g.state().boost>0);assert.equal(g.state().lane,lane)
+});

@@ -167,3 +167,77 @@ test('同じ盤の再描画・ヒント・説明表示で山や手番を進め�
     assert.equal(calls,start);assert.equal(g.state().n,0)
   }
 });
+function display(g){
+ const labels=[],rects=[];
+ g.draw({save(){},restore(){},fillText(text,x,y){labels.push({text,x,y})},
+   fillRect(x,y,w,h){rects.push({color:this.fillStyle,x,y,w,h})}},230);
+ return {labels,rects}
+}
+test('拡大表示で同じ牌が並んでいてもタップした１枚を選択。解除や卓の切り替えだけでは送信しない',()=>{
+ const g=create({id:1,random:()=>.32,opponent:{hero:1,first:true}});
+ const sent=[];g.setSender(m=>sent.push(plain(m)));
+ assert.equal(g.state().hand[0],g.state().hand[2]);
+ assert.equal(g.choices().find(o=>o.id==='discard').disabled,true);
+ assert.equal(g.choose('discard'),false);
+ assert.ok(g.tap(185,28));assert.ok(g.tap(230,90));
+ const drawn=display(g);
+ assert.ok(drawn.labels.some(o=>o.text==='卓に戻る'));
+ const stripes=drawn.rects.filter(o=>o.color==='#bf6923');
+ assert.equal(stripes.length,1);assert.equal(stripes[0].x+12,228);
+ assert.match(g.choices().find(o=>o.id==='discard').label,/6萬を捨てる/);
+ assert.ok(g.tap(85,90));assert.ok(g.state().selected.length);
+ assert.ok(g.tap(85,90));assert.ok(!g.state().selected.length);
+ assert.ok(g.tap(85,90));press(g,'clear');assert.ok(!g.state().selected.length);
+ assert.ok(g.tap(230,90));assert.ok(g.tap(329,30));
+ assert.ok(!display(g).labels.some(o=>o.text==='卓に戻る'));
+ assert.equal(sent.length,0);press(g,'discard');assert.deepEqual(sent,[{n:0,discard:5}]);
+ assert.ok(!g.tap(180,20));assert.ok(!g.choose('hint'))
+});
+test('大富豪の拡大手札で全13枚が個別に選べ、別の手札の選択や解除で手が進まない',()=>{
+ const g=create({id:2,random:seed(8)});
+ assert.ok(g.tap(210,22));
+ for(let i=0;i<13;i++){
+   const x=i<7?32+53*i:59+53*(i-7),y=i<7?89:167;
+   assert.ok(g.tap(x-17,y-21));assert.deepEqual(plain(g.state().selected),[g.state().hand[i]]);
+   assert.ok(g.tap(x+17,y+21));assert.equal(g.state().selected.length,0)
+ }
+ assert.ok(g.tap(54,69));assert.ok(g.tap(15,23));
+ assert.equal(g.state().selected.length,0);
+ assert.equal(g.state().n,0);assert.equal(g.choose('play'),false)
+});
+test('大富豪の不成立札は除外。選択中のパスは確認後にだけ確定する',()=>{
+ const f=init(2,1);
+ play(f.check(),2,f.check().state().legal[0]);
+ const g=f.check(),s=g.state(),pick=s.legal.find(o=>o.cards);
+ assert.ok(pick);assert.ok(g.tap(180,20));
+ assert.equal(g.tap(32,89),false);assert.equal(g.choose('play'),false);assert.equal(f.sent.length,1);
+ const i=s.hand.indexOf(+pick.cards),x=i<7?32+53*i:59+53*(i-7),y=i<7?89:167;
+ assert.ok(g.tap(x,y));press(g,'pass');assert.ok(!g.tap(x,y));
+ assert.deepEqual(keys(g),['back','confirmPass']);assert.equal(f.sent.length,1);
+ press(g,'back');assert.deepEqual(plain(g.state().selected),[+pick.cards]);
+ press(g,'pass');press(g,'confirmPass');assert.equal(f.sent.length,2);f.check()
+});
+test('チェスの動かせない駒や盤外の誤操作は選択を消さない。確定前は解除可能',()=>{
+ const g=create({id:0,random:seed(7)});
+ assert.ok(g.tap(58,190));assert.deepEqual(plain(g.state().selected),[31]);
+ for(const [x,y] of [[0,0],[25,191],[220,194],[NaN,0]]){
+   assert.equal(g.tap(x,y),false);
+   assert.deepEqual(plain(g.state().selected),[31])
+ }
+ press(g,'clear');assert.equal(g.state().selected.length,0);
+ assert.equal(g.state().n,0);assert.equal(g.choose('clear'),false);
+ assert.ok(display(g).labels.some(o=>String(o.text).includes('◆')))
+});
+
+test('Embedded hand toggle has the same selection as the canvas and never doubles help/quit controls',()=>{
+  for(const id of [1,2]){
+    const g=window.TNCasino.create({id,embedded:true,random:()=>.32});
+    assert.ok(!keys(g).includes('help')&&!keys(g).includes('quit'));
+    assert.ok(keys(g).includes('zoomHand'));
+    const before=g.state();
+    assert.equal(g.choose('zoomHand'),true);
+    assert.equal(g.choices().find(o=>o.id==='zoomHand').label,'卓に戻る');
+    assert.equal(g.choose('zoomHand'),true);
+    assert.deepEqual(g.state(),before)
+  }
+});

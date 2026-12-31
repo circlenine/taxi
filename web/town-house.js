@@ -274,14 +274,20 @@
        persist('メモを保存しました');board()
      });
      save.className='tc-special';
+     const starting=field.value;
+     const leaveEditor=()=>{
+       if(field.value!==starting&&typeof w.confirm==='function'&&!w.confirm('編集中のメモを保存せずに戻りますか？'))return;
+       (shared?loadShared:board)()
+     };
      field.oninput=()=>{
+       if(field.dataset)field.dataset.editing=String(field.value!==starting);
        save.disabled=!clean(field.value);
        tip.textContent=field.value.length+' / '+capacity+' 文字'
      };
      field.oninput();
      ui.modal(shared?'みんなへのメモ':i<0?'新しいメモ':'メモの編集',
        text(shared?'みんなが見られます。個人情報は書かないでください。':'自分だけが見られます。この端末に保存します。'),
-       field,tip,row(btn('cancel','戻る',shared?loadShared:board),save));
+       field,tip,row(btn('cancel','戻る',leaveEditor),save));
      field.focus?.({preventScroll:true})
    }
    return {open(kind){
