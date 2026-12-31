@@ -4,7 +4,7 @@
 .ledgerTable{container:ledger / inline-size;margin:0 -6px;isolation:isolate;font-variant-numeric:tabular-nums}
 .ledgerLine{display:grid;grid-template-columns:20px 4.05em 3.65em 3.2em 3.65em 5.5em minmax(0,1.5fr) minmax(4em,.6fr) minmax(0,1fr);align-items:stretch;font-size:14px;font-size:clamp(13px,1.7cqi,16px);line-height:1.36}
 .ledgerLine>span{display:flex;align-items:center;justify-content:center;gap:3px;border-right:1px solid #34363f;padding:5px 2px;text-align:center;min-width:0;overflow-wrap:anywhere}
-.ledgerLine>.lr-who{padding-inline:1px;letter-spacing:0;white-space:nowrap}
+.ledgerLine>.lr-who{padding-inline:0;text-align:center;justify-content:center;letter-spacing:0;white-space:nowrap}
 .ledgerLine>span:last-child{border-right:0}
 .ledgerLabels{position:sticky;top:var(--topH,0);z-index:2;background:#292b31;box-shadow:0 1px 0 #656773;font-weight:800}
 .ledgerLabels>span{border-color:#555962}
@@ -24,8 +24,12 @@
 .lr-key{display:none}
 .lr-total>div{display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px;padding:7px 6px 6px;font-size:13px;background:#283443;border-top:2px solid #779ab9}
 .lr-total strong{font-size:15px;margin-left:auto}
-a.ledgerMap{display:inline-flex;justify-content:center;align-items:center;min-height:38px;padding:0 5px;border-radius:7px;border:1px solid #425262;background:#1a2634;font-size:12px;font-weight:700;color:#d8eeff;text-decoration:none;white-space:nowrap;flex-shrink:0}
-.ledgerMap>span{font-size:12px}
+/* The pin and the entire name form a single target. Wrap beneath the name, not the pin. */
+a.ledgerMap,.standtable a.tnPin{display:inline-flex;align-items:center;justify-content:flex-start;gap:3px;min-width:0;max-width:100%;min-height:38px;vertical-align:middle;border-radius:4px;color:#ddedff;font-weight:650;text-align:left;text-decoration:none;letter-spacing:0;white-space:normal;touch-action:manipulation}
+a.ledgerMap>span:first-child,.standtable a.tnPin>span:first-child{flex:none;font-size:13px;line-height:1}
+a.ledgerMap>span+span,.standtable a.tnPin>span+span{min-width:0;overflow-wrap:anywhere;text-decoration:underline;text-decoration-color:#728ba7;text-underline-offset:3px}
+.scroll.tbl td.c-who{text-align:center;vertical-align:middle}
+.scroll.tbl:not(.fit):not(.wtbl) td.c-place,.scroll.tbl:not(.fit):not(.wtbl) th:nth-child(7){width:150px;min-width:150px}
 @container ledger (max-width:680px){
   .ledgerLine{grid-template-columns:20px 17fr 16fr 13fr 16fr 22fr;font-size:clamp(12px,3.6cqi,16px)}
   .ledgerLabels>.lr-place,.ledgerLabels>.lr-method,.ledgerLabels>.lr-memo{display:none}

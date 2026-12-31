@@ -12,6 +12,14 @@
      elapsed=0,next=0,savedAt=0,tip='',until=0,wipe=0,tail,painted='',events=[],broadcast=null,
      lastRead=0,lastFetch=0;
    const hero=()=>s.people[s.selected];
+   const fallback={district:'city',label:'みんなの街'};
+   let skyline=fallback;
+   function refreshScenery(){
+     // Read the dashboard's existing location only. Never save it to the game.
+     try {skyline=w.tnTownDistrict_?.()||fallback}
+     catch {skyline=fallback}
+     if(panel.dataset.district!==skyline.district)panel.dataset.district=skyline.district
+   }
    // A display preference only. Never put it in the shared game save.
    const foldKey='tn.town.folded';
    let folded=false;
@@ -91,9 +99,9 @@
    const flag=node('span','flag'),actionHint=node('span','hint');
    const modeText=node('span'),modeKnob=node('i');
    let wide=false,returnFocus=null,menuDepth=false,menuScroll=0,menuLast='';
-   expand.className='tc-expand';expand.setAttribute('aria-pressed','false');expand.setAttribute('aria-label','街の画面を拡大');
+   expand.className='tc-expand';expand.setAttribute('aria-pressed','false');expand.setAttribute('aria-label','みんなの街を開いて遊ぶ');
    panel.dataset.game=mode;
-   expand.append(node('i'),node('span','','拡大'));flag.hidden=actionHint.hidden=exit.hidden=help.hidden=true;
+   expand.append(node('i'),node('span','','街で遊ぶ'));flag.hidden=actionHint.hidden=exit.hidden=help.hidden=true;
    top.append(where,timer,score,expand);
    function zoom(value){
      if(wide===value)return;
@@ -110,9 +118,12 @@
        if(!opened)panel.removeAttribute('popover')
      }
      expand.setAttribute('aria-pressed',String(wide));
-     expand.setAttribute('aria-label',wide?'元の大きさに戻す':'街の画面を拡大');
-     write(expand.children[1],wide?'縮小':'拡大');
+     updateExpand();
      if(!dead)expand.focus?.({preventScroll:true})
+   }
+   function updateExpand(){
+     expand.setAttribute('aria-label',wide?'元の大きさに戻す':mode?'ゲームを拡大':'みんなの街を開いて遊ぶ');
+     write(expand.children[1],wide?'縮小':mode?'拡大':'街で遊ぶ')
    }
    let questOwner=-1,labels=[];
    const quest=button('wcQuest','',()=>{
@@ -131,8 +142,8 @@
    info.onpointercancel=()=>{touchedPrompt=null};
    strip.append(radioButton,info,quest);
    // Informational only: a single line on the sky never intercepts a map tap.
-   const summary=node('div','summary'),spot=node('span'),vitals=node('span'),wallet=node('b');
-   summary.setAttribute('aria-hidden','true');summary.append(spot,vitals,wallet);
+   const summary=node('div','summary'),spot=node('span','spot');
+   summary.append(spot);
    screen.append(canvas,summary,pin);
    panel.append(top,screen,heads,strip,links,actions,controls,shade);
    const reopen=node('button','reopen','みんなの街を開く');
@@ -153,7 +164,7 @@
      folded=value;
      try{w.localStorage.setItem(foldKey,value?'1':'0')}catch{}
      showPanel();sync();
-     (value?reopen:daily).focus?.({preventScroll:true})
+     (value?reopen:expand).focus?.({preventScroll:true})
    }
    function guide(){
      const title=game?map.places[s.area]:map.places.home;
@@ -162,7 +173,7 @@
        drive:['画面の左右を押して車線変更。道路の下中央で真ん中に戻れます。','コインを集めて加速。タイマーを押すと一時停止します。'],
        pier:['距離を選んで投げます。「！」が出たら画面をタップして合わせます。','魚と引き合っている間は画面を繰り返しタップ。自分で「巻く」「ゆるめる」を選ぶこともできます。'],
        table:mode==='table'?[...(game.rules||[]),'麻雀と大富豪では、自分の番に上部をタップすると手札を拡大できます。']:[],
-       plaza:['看板をタップするか、「行き先」から移動します。拡大すると各エリアのボタンが並びます。人や名札をタップすると会話やお世話ができます。','地面をタップすると手動で歩きます。道をなぞっても移動できます。「自動」に切り替えると自由に歩きます。','金色の名札が自分です。「行き先」から自分の状態・仲間図鑑・館内放送を確認できます。']
+       plaza:['「街で遊ぶ」を開き、看板か「行き先」から移動します。人や名札をタップすると会話やお世話ができます。','地面をタップすると手動で歩きます。道をなぞっても移動できます。「自動」に切り替えると自由に歩きます。','金色の名札が自分です。掲示板や掃除は「街メニュー」にあります。「行き先」から自分の状態・仲間図鑑・館内放送を確認できます。']
      };
      const message=mode==='table'&&match.playing()?'通信対局は進行中です。':game?'ゲームを一時停止中':'';
      modal((game?where.textContent:title)+'の遊び方',message&&text(message),...instructions[mode||'plaza'].map(text),
@@ -851,11 +862,10 @@
    function status(now){
      write(where,modes[mode]||map.places[s.area]);write(timer,T.clock(now).text);
      write(score,'Lv.'+T.level(s)+'　'+s.coins.toLocaleString('ja-JP')+' 枚');
-     write(spot,where.textContent);write(vitals,'HP '+s.street.hp+'　MP '+s.street.mp);
-     write(wallet,score.textContent);
+     write(spot,s.area==='home'?skyline.label:where.textContent);
      summary.hidden=!!mode||!!s.pin;
      if(panel.dataset.game!==mode){
-       panel.dataset.game=mode;
+       panel.dataset.game=mode;updateExpand();
        profile.hidden=mover.hidden=!!mode;flag.hidden=actionHint.hidden=exit.hidden=help.hidden=!mode;
        write(flag,({pier:'釣り',drive:'走行',wild:'対決',table:'対局'})[mode]||'');
      }
@@ -907,6 +917,7 @@
      if(broadcast){main=broadcast.left+'　'+broadcast.title;detail=broadcast.detail;tone=''}
      pin.hidden=!s.pin||!!game;
      if(!pin.hidden)write(pin,s.pin);
+     panel.toggleAttribute('data-notice',!!(broadcast||offline||link.issue()));
      info.toggleAttribute('data-on',!!broadcast);radioButton.toggleAttribute('data-on',!!broadcast);
      if(info.dataset.need!==tone)info.dataset.need=tone;
      write(line,main);write(message,detail);
@@ -920,7 +931,7 @@
      const dt=last?Math.max(0,Math.min(.12,(time-last)/1000)):0;
      const now=Date.now();
      last=time;
-     if(now-lastRead>=1000||now<lastRead){lastRead=now;announce(now);next=0;T.rollover(s,now);income.refresh(now)}
+     if(now-lastRead>=1000||now<lastRead){lastRead=now;refreshScenery();announce(now);next=0;T.rollover(s,now);income.refresh(now)}
      link.tick(s,match,game?'away':s.area,dt,{vote:i=>shadow.vote(i),wave:i=>{shadow.visit(i);say(T.names[i]+'からあいさつが届きました')}});match.tick();
      if(!page&&street.locked())street.jail();
      if(!page&&shadow.locked())shadow.open('work');
@@ -943,7 +954,7 @@
          if(elapsed-savedAt>10){save();savedAt=elapsed}
        }else game.step(dt);
        if(game){game.draw(ctx,elapsed*1000);pad()}
-       else labels=map.draw(ctx,s,elapsed*1000,T.clock(now).hour,tail,wipe/.28,street.draw)
+       else labels=map.draw(ctx,s,elapsed*1000,T.clock(now).hour,tail,wipe/.28,street.draw,{district:skyline.district,quiet:!wide})
      }
      if(time>=next){status(now);next=time+220}
    }

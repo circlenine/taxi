@@ -23,21 +23,22 @@
     const markup = list.map((item,i) => {
       const key = esc(item.key);
       const avg = pinStats_(item);
-      const register = page === 'map' ? '<button class="mini set" type="button" data-pinset="' + key +
+      const register = page === 'map' && item.missing && !item.unnamed ? '<button class="mini set" type="button" data-pinset="' + key +
         '" aria-label="' + key + 'の位置を登録">登録</button>' : '';
-      const map = item.unnamed ? '—' :
+      const map = item.unnamed ? '<span>乗り場未入力</span>' :
         '<a class="tnPin" href="' + esc(mapUrl(item.key)) + '" target="_blank" rel="noopener noreferrer" aria-label="' +
-        key + 'をGoogle マップで検索（別のページで開く）"><span aria-hidden="true">📍</span>地図</a>';
-      return '<tr><td><button type="button" class="pmore" data-tn-place-detail="' + i + '" aria-label="' +
-        key + 'の乗車記録を見る">' + key + '<i aria-hidden="true">›</i></button>' +
+        key + 'の位置を見る"><span aria-hidden="true">📍</span><span>' + key + '</span></a>';
+      const details = '<button type="button" class="pmore" data-tn-place-detail="' + i + '" aria-label="' +
+        key + 'の乗車記録を見る">詳細</button>';
+      return '<tr><td>' + map +
         (item.missing && page !== 'map' ? '<small>位置未登録</small>' : '') + '</td><td>' + item.rows.length +
-        '</td><td>' + avg.wait + '</td><td>' + avg.fare + '</td><td>' + map + register + '</td></tr>';
+        '</td><td>' + avg.wait + '</td><td>' + avg.fare + '</td><td>' + details + register + '</td></tr>';
     });
     const id = 'tn-places-' + page;
     const toggle = all ? '' : '<button type="button" class="tnShowPlaces" aria-expanded="' + expanded[page] +
       '" aria-controls="' + id + '" data-tn-total="' + list.length + '">' + toggleLabel(list.length,expanded[page]) + '</button>';
     const table = '<div class="standtable"><table aria-label="' + esc(title) + '"><thead><tr>' +
-      ['乗り場','件数','平均待ち','平均運賃',page === 'map' ? 'ピン' : '地図'].map(h => '<th scope="col">' + h + '</th>').join('') +
+      ['乗り場','件数','平均待ち','平均運賃',page === 'map' ? '操作' : '明細'].map(h => '<th scope="col">' + h + '</th>').join('') +
       '</tr></thead><tbody>' + markup.slice(0,previewSize).join('') + '</tbody>' +
       '<tbody id="' + id + '"' + (!all && !expanded[page] ? ' hidden' : '') + '>' +
       markup.slice(previewSize).join('') + '</tbody></table></div>';
@@ -97,7 +98,7 @@
       const wait = isUnk(row.wait) ? '待ち不明' : '待ち' + esc(row.wait) + '分';
       const fare = isLeave_(row) ? '離脱' : hasFare(row) ? yen(+row.fare) : '運賃不明';
       return '<li><span>' + date + '</span><b>' + esc(slot) + '</b><span>' + wait + '</span><strong>' + fare +
-        '</strong><small>' + esc(hanName_(row.who) || '—') + '　' + esc(row.rawPlace || row.place || '乗り場未入力') +
+        '</strong><small>' + esc(hanName_(row.who) || '—') + '　' + (ledgerMap_(row.rawPlace || row.place) || '乗り場未入力') +
         (row.method ? ' ・ ' + esc(row.method) : '') + '</small></li>';
     });
     popBox_(group.key + '（' + rides.length + '件）',

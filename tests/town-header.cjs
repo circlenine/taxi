@@ -50,3 +50,49 @@ test('Date and time stay in the clock track at common phone widths, even with th
    assert.ok(4.9*datePx+4.8*timePx+Math.min(7,.03*track)<=track,'fits at '+width);
  }
 });
+
+function headerClock(start) {
+ const vm=require('node:vm');
+ const app=read('app.js'),clock={innerHTML:''},listeners={},pending=new Map();
+ const from=app.indexOf('const CLK_W ='),to=app.indexOf('function hsubWire()',from);
+ assert.ok(from>=0&&to>from);
+ let now=Date.parse(start),id=0;
+ const nop=()=>{},listen=(name,f)=>{listeners[name]=f};
+ const document={hidden:false,addEventListener:listen,getElementById:key=>key==='hclock'?clock:null};
+ const sandbox={Date:class extends Date{static now(){return now}},window:{addEventListener:listen},document,
+   setTimeout:(fn,delay)=>{pending.set(++id,{fn,delay});return id},clearTimeout:token=>pending.delete(token),
+   barPad_:nop,foldLoad_:nop,bgApply_:nop,scWatch_:nop,hdrDupeWire_:nop};
+ vm.runInNewContext(app.slice(from,to)+'\nbarWire_();barWire_();',sandbox);
+ function timer(){assert.equal(pending.size,1);return [...pending.values()][0]}
+ return {read:()=>clock.innerHTML,delay:()=>timer().delay,
+   advance(ms){now+=ms;timer().fn()},
+   resume(ms){now+=ms;listeners.pageshow();listeners.visibilitychange()}};
+}
+
+test('JST header highlights seconds alone at 55–59, minutes and seconds at 00, then clears immediately',()=>{
+ const clock=headerClock('2026-12-31T23:59:54.871+09:00');
+ assert.ok(compact.includes('#hclock>i>.clock-accent{color:#ff8bc1}'));
+ assert.equal(clock.read(),'<b>12/31(木)</b><i>23:59:54</i>');
+ for(let s=55;s<60;s++){
+   clock.advance(s===55?129:1000);
+   assert.equal(clock.read(),'<b>12/31(木)</b><i>23:59:<span class="clock-accent">'+s+'</span></i>');
+ }
+ clock.advance(1000);
+ assert.equal(clock.read(),'<b>1/1(金)</b><i>00:<span class="clock-accent">00:00</span></i>');
+ clock.advance(1000);
+ assert.equal(clock.read(),'<b>1/1(金)</b><i>00:00:01</i>');
+});
+
+test('Header re-aligns with wall-clock seconds after a late frame or a return to the app',()=>{
+ const clock=headerClock('2027-01-01T03:08:59.998+09:00');
+ assert.equal(clock.delay(),2);
+ clock.advance(90);
+ assert.match(clock.read(),/>03:<span class="clock-accent">09:00<\/span>/);
+ assert.equal(clock.delay(),912);
+ clock.resume(59877);
+ assert.equal(clock.delay(),35);
+ assert.match(clock.read(),/>03:09:<span class="clock-accent">59<\/span>/);
+ clock.advance(35);
+ assert.match(clock.read(),/>03:<span class="clock-accent">10:00<\/span>/);
+ assert.equal(clock.delay(),1000);
+});

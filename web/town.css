@@ -306,7 +306,6 @@ html:has(#tnRace.tc-wide),body:has(#tnRace.tc-wide){overflow:hidden;overscroll-b
  #tnRace .town-panel[data-wide] .tc-heads{grid-row:3}
  #tnRace .town-panel[data-wide] .tc-strip{grid-row:4}
  #tnRace .town-panel[data-wide] .tc-links{grid-row:5}
- #tnRace .town-panel[data-wide] .tc-actions{grid-row:6}
  #tnRace .town-panel[data-wide] :is(.tc-actions,.tc-links) button{flex-direction:column;gap:1px;font-size:11px}
  #tnRace .town-panel[data-wide] :is(.tc-heads,.tc-strip) button{font-size:12px}
  #tnRace .town-panel[data-wide] .tc-hint{font-size:11px}
@@ -323,12 +322,28 @@ html:has(#tnRace.tc-wide),body:has(#tnRace.tc-wide){overflow:hidden;overscroll-b
 @media(orientation:landscape) and (min-width:610px) and (max-height:327px){
  #tnRace>.town-panel[data-wide]{grid-template-rows:44px 0 44px 44px 93px 44px}
  #tnRace .town-panel[data-wide] .tc-links{padding-block:1px;row-gap:3px}
- #tnRace .town-panel[data-wide] .tc-actions{padding-block:0}
  #tnRace .town-panel[data-wide] .tc-pad{padding-block:0;row-gap:2px}
 }
 
+/* On the play screen the directory replaces the two banks of area keys.
+   Keep the game pad and all of its rows intact during mini-games. */
+#tnRace>.town-panel[data-wide][data-game=""]{
+ grid-template-rows:44px auto 52px 52px 0 64px
+}
+#tnRace .town-panel[data-wide][data-game=""] .tc-screen{
+ max-width:min(100%,max(280px,calc((100dvh - 212px - var(--t) - var(--b)) * 16 / 9)))
+}
+#tnRace .town-panel[data-wide] .tc-links,
+#tnRace .town-panel[data-wide] .tc-actions :is([data-act=book],[data-act=board],[data-act=sweep]){display:none}
+#tnRace .town-panel[data-wide] .tc-actions{grid-row:6;grid-template-columns:1fr 1fr 1.18fr;padding-block:6px}
+#tnRace .town-panel[data-wide] .tc-actions [data-act=destinations]{display:flex;color:#aefae3;background:#13403f;border-color:#438a83}
+@media(orientation:landscape) and (min-width:610px) and (max-height:570px){
+ #tnRace>.town-panel[data-wide][data-game=""]{grid-template-rows:44px 0 46px 46px 0 58px}
+ #tnRace .town-panel[data-wide][data-game=""] .tc-screen{max-width:min(100%,calc((100dvh - var(--t) - var(--b)) * 16 / 9))}
+}
+
 /* Keep the existing cabinet as a ceiling for games with their own controls.
-   The normal street only needs the map and a single 44px action row. */
+   The street fits its landscape. Controls appear only when playing. */
 #tnRace .tc-summary,#tnRace .tc-actions button[data-act=destinations]{display:none}
 #tnRace.tn-neighborhood.town-visible:not(.tn-cinema-open):has(>.town-panel[data-game=""]:not([data-wide])){
  height:auto
@@ -356,7 +371,7 @@ html:has(#tnRace.tc-wide),body:has(#tnRace.tc-wide){overflow:hidden;overscroll-b
 #tnRace>.town-panel:not([data-wide]){
  --rail:50px;--rest:calc(var(--rail) + 44px);
  height:100%;max-height:100%;min-height:0;
- grid-template-columns:44px minmax(0,1fr) 46px 64px 44px;
+ grid-template-columns:minmax(0,1fr) 52px 46px 46px;
  grid-template-rows:minmax(0,1fr) 44px var(--rail)
 }
 #tnRace>.town-panel[data-double]:not([data-wide]){--rail:96px}
@@ -372,55 +387,62 @@ html:has(#tnRace.tc-wide),body:has(#tnRace.tc-wide){overflow:hidden;overscroll-b
  #tnRace .town-panel:not([data-wide]):not([data-game=""]) .tc-screen{width:min(100%,calc((100cqh - var(--rest)) * 16 / 9))}
 }
 #tnRace>.town-panel[data-game=""]:not([data-wide]){
- --rail:0px;height:auto;max-height:none;
- grid-template-rows:auto 44px
+ --rail:0px;--rest:0px;height:auto;max-height:none;
+ grid-template-columns:minmax(0,1fr);grid-template-rows:auto
 }
 #tnRace .town-panel[data-game=""]:not([data-wide]) .tc-screen{max-height:none}
-#tnRace .town-panel:not([data-wide]) .tc-summary{
- position:absolute;inset:0 0 auto;display:flex;align-items:center;justify-content:space-between;
- padding:3px 6px 4px;gap:4px;background:linear-gradient(180deg,#07152af5,#091832d9);
- font:750 clamp(10px,3.06cqw,13px)/1.24 system-ui,sans-serif;letter-spacing:0;
- font-variant-numeric:tabular-nums;pointer-events:none;color:#f1fbff
+#tnRace .town-panel[data-game=""]:not([data-wide]) .tc-summary{
+ position:absolute;inset:0 0 auto;pointer-events:none;display:flex;align-items:flex-start;
+ padding:7px 96px 14px 10px;background:linear-gradient(180deg,#08163191,transparent);
+ font:650 clamp(11px,3cqw,13px)/1.45 system-ui,sans-serif;letter-spacing:.035em;color:#fff;
+ text-shadow:0 1px 3px #071124,0 0 5px #06152a
 }
-#tnRace .tc-summary>*{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#tnRace .tc-summary span+span{color:#9eedda;flex:none}
-#tnRace .tc-summary b{color:#ffda84}
-#tnRace .town-panel:not([data-wide]) [data-act=mode]{grid-area:2/1;min-width:0;padding:0 2px;flex-direction:column;gap:2px;border-radius:0}
-#tnRace .town-panel:not([data-wide]) .tc-expand{grid-area:2/5;padding:0;flex-direction:column;gap:2px;font-size:11px}
-#tnRace .town-panel:not([data-wide]) .tc-strip :is(.tc-info,.tc-quest){grid-area:2/2;padding-inline:6px}
+#tnRace .tc-spot{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#tnRace .tc-spot::before{
+ content:"";display:inline-block;width:6px;height:6px;vertical-align:2px;margin-right:6px;
+ background:#a4ffde;box-shadow:0 0 0 2px #102b40ab,0 0 8px #70ffce;border-radius:50%
+}
+#tnRace .town-panel:not([data-wide]) .tc-expand{grid-area:2/4;padding:0;flex-direction:column;gap:2px;font-size:11px}
+#tnRace .town-panel:not([data-wide]) .tc-strip :is(.tc-info,.tc-quest){grid-area:2/1;padding-inline:6px}
 #tnRace .town-panel:not([data-wide]) .tc-quest{grid-template-columns:minmax(0,1fr) max-content;gap:0 2px}
 #tnRace .town-panel:not([data-wide]) .tc-quest i{display:none}
 #tnRace .town-panel:not([data-wide]) .tc-quest :is(strong,.tc-quest-title){grid-column:1;letter-spacing:0}
 #tnRace .town-panel:not([data-wide]) .tc-quest b{grid-column:2;padding:6px 4px}
-#tnRace .town-panel:not([data-wide]) .tc-actions{display:contents}
-#tnRace .town-panel:not([data-wide]) .tc-actions button:not([data-act=destinations],[data-act=daily]){display:none}
-#tnRace .town-panel:not([data-wide]) .tc-actions button{
- flex-direction:column;gap:1px;font-size:11px;line-height:1.25;
- border-radius:0;border-width:0 0 0 1px;box-shadow:none
+/* Keep one quiet entry point. The canvas still accepts a deliberate tap or drag.
+   Urgent prompts and a user-pinned memo must stay actionable. */
+#tnRace .town-panel[data-game=""]:not([data-wide]) :is(.tc-heads,.tc-actions,.tc-strip){display:none}
+#tnRace .town-panel[data-game=""]:not([data-wide]) .tc-top .tc-expand{
+ position:absolute;inset:0 0 auto auto;z-index:3;height:44px;padding:0 7px 7px 8px;
+ grid-area:auto;flex-direction:row;gap:0;border:0;border-radius:10px;background:none;
+ color:#fff9eb;font:650 12px/1.2 system-ui,sans-serif;box-shadow:none
 }
-#tnRace .town-panel:not([data-wide]) .tc-actions [data-act=daily]{grid-area:2/4}
-#tnRace .town-panel:not([data-wide]) .tc-actions button[data-act=destinations]{
- grid-area:2/3;display:flex;color:#c0ffe8;background:#133940;border-color:#438a83
+#tnRace .town-panel[data-game=""]:not([data-wide]) .tc-expand i{display:none}
+#tnRace .town-panel[data-game=""]:not([data-wide]) .tc-expand span{
+ display:flex;align-items:center;gap:5px;padding:5px 9px;border-radius:18px;
+ background:#0a1b35cc;border:1px solid #f4faff66;box-shadow:0 1px 4px #08152d38
 }
-#tnRace .town-panel[data-game=""]:not([data-wide]) .tc-info{grid-template-columns:minmax(0,1fr);font-size:clamp(11px,3.4cqw,14px)}
-#tnRace .town-panel[data-game=""]:not([data-wide]) .tc-info i{display:none}
-#tnRace .town-panel[data-game=""]:not([data-wide]) .tc-quest{grid-template-columns:minmax(0,1fr)}
-#tnRace .town-panel[data-game=""]:not([data-wide]) .tc-quest b{display:none}
-#tnRace .town-panel[data-game=""]:not([data-wide]) .tc-quest strong::after{content:" ›"}
-#tnRace .town-panel:not([data-wide]) .tc-actions canvas{height:20px;width:auto}
+#tnRace .town-panel[data-game=""]:not([data-wide]) .tc-expand span::after{
+ content:"";width:5px;height:5px;border:solid #9bfbd9;border-width:1.6px 1.6px 0 0;
+ transform:rotate(45deg)
+}
+#tnRace .town-panel[data-game=""]:not([data-wide]) .tc-expand:active span{background:#164b56}
+#tnRace .town-panel[data-game=""]:not([data-wide]) .tc-pin{right:95px}
+#tnRace .town-panel[data-game=""]:not([data-wide]):is([data-notice],:has(.tc-quest:not([hidden]))) .tc-strip{
+ position:absolute;z-index:3;inset:auto 6px 5px;display:flex;justify-content:center;pointer-events:none
+}
+#tnRace .town-panel[data-game=""]:not([data-wide]) .tc-strip :is(.tc-quest,.tc-info){
+ width:min(100%,330px);min-height:44px;pointer-events:auto;border:1px solid #d0dbff77;border-radius:9px;
+ box-shadow:0 2px 5px #04112575;font-size:12px
+}
 #tnRace .tc-destinations{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin-bottom:8px}
 #tnRace .tc-destinations button{
  flex-direction:column;min-height:62px;gap:2px;padding-inline:0;font-size:clamp(11px,3.24cqw,14px)
 }
 #tnRace .tc-destinations button[aria-current]{border-color:#74d7ba;background:#14433e;color:#bbffe4}
 #tnRace .tc-destinations small{font-size:10px;color:#ffdb8e}
-#tnRace .town-panel:not([data-wide]):not([data-game=""]){
- grid-template-columns:minmax(0,1fr) 52px 46px 46px
-}
 #tnRace .town-panel:not([data-wide]):not([data-game=""]) .tc-info{grid-area:2/1;font-size:12px}
 #tnRace .town-panel:not([data-wide]) [data-act=guide]{grid-area:2/2}
 #tnRace .town-panel:not([data-wide]) [data-act=return]{grid-area:2/3}
-#tnRace .town-panel:not([data-wide]):not([data-game=""]) .tc-expand{grid-area:2/4}
 #tnRace .town-panel:not([data-wide]) :is([data-act=guide],[data-act=return]){
  padding-inline:1px;border-radius:0;font-size:12px
 }

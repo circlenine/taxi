@@ -851,10 +851,13 @@ const placeAskOk = {};
 function mapUrl(place){
   const q = String(place || '').trim();
   if (!q) return '';
-  /* 「大阪」を添えます。「7番」のような短い名前だけだと、
-     まったく違う土地が出てしまうためです。 */
-  return 'https://www.google.com/maps/search/?api=1&query=' +
-         encodeURIComponent(/大阪|梅田|新地|難波|ミナミ/.test(q) ? q : '大阪 ' + q);
+  // Exact registered pins take priority. A district match alone can
+  // incorrectly collapse several numbered stands into one point.
+  const pin = placeFix[pkey(q)];
+  const point = pin && Number.isFinite(pin.lat) && Number.isFinite(pin.lon) &&
+    Math.abs(pin.lat) <= 90 && Math.abs(pin.lon) <= 180 && (pin.lat !== 0 || pin.lon !== 0);
+  const query = point ? pin.lat + ',' + pin.lon : /大阪|梅田|新地|難波|ミナミ/.test(q) ? q : '大阪 ' + q;
+  return 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(query);
 }
 /** 「この名前は、この場所でよい」と印をつけた一覧 */
 function placeOkList(){
@@ -3512,7 +3515,7 @@ const TUT_STEPS = [
     b:'何時に いくら稼げてるかを、絵にした所や。\n点の色は人ごとに分けてある。下に「色の見方」も出てる。' },
   { t:'ratio',h:'ここが【パーセント】',
     b:'ロング（¥10,000以上）が出やすい乗り場と時間帯や。\n下の時間帯を押したら、上の順位が その時間だけになる。' },
-  { t:'map',  h:'ここが【地図】',
+  { t:'map',  h:'ここが【乗り場一覧】',
     b:'乗り場にピンが立つ。とがった先が その場所や。\nピンの中の数字が件数、塗りは金額の内訳。\nオレンジとピンクが多い所ほど、高いのが出てる。' },
   /* ★トロフィーは、実際に出して見せます（ご指示・2026/12/07
        「実際にトロフィーアンロックのデモも出してください」
@@ -4148,6 +4151,19 @@ function bnPosRough_(){
 function bnDriveArea_(){
   if (!bnPos || bnPosRough_()) return { k:'street', n:'場所は未設定' };
   return bnArea(bnPos.la, bnPos.lo, bnPosAcc);
+}
+// The decorative view receives only a district theme and a public place label.
+// Do not start another position watch or retain coordinates in the game.
+function tnTownDistrict_(){
+  const area = bnDriveArea_();
+  if (area.far || area.k === 'street' || !(bnPosAt <= Date.now())) return null;
+  const landmark = area.landmark?.art;
+  const theme = {castle:'castle',tsutenkaku:'tennoji',harukas:'tennoji',
+    skybuilding:'umeda',tempozan:'bay',ebisu:'namba',nakanoshima:'umeda'}[landmark];
+  const district = theme || (area.k === 'kyobashi' && area.n.startsWith('京橋') ? 'castle'
+    : area.k === 'tenno' && area.n.startsWith('天王寺') ? 'tennoji'
+    : ({umeda:'umeda',shinchi:'umeda',minami:'namba',bay:'bay',kix:'bay'})[area.k] || 'city');
+  return {district, label:area.n};
 }
 /** 絵の中の時計（秒まで）。1秒ごとに書きかえます */
 function bnClockTxt_(){
@@ -4955,10 +4971,10 @@ function wireRideDraft_(){
     lastPlace = current;
     hint.innerHTML = placeSuggestionHTML_(current);
     const link = field.querySelector('#f_map'), newPlace = field.querySelector('#newPlaceInfo');
-    const url = current ? mapUrl(current) : '#';
-    link.href = url; link.classList.toggle('off', !current);
+    link.href = current ? mapUrl(current) : '#';
+    link.hidden = !current;
+    link.textContent = current ? '📍' + current : '';
     newPlace.hidden = !(current && !placeKnown(current));
-    newPlace.querySelector('a').href = url;
     field.querySelectorAll('[data-set="place"]').forEach(chip => chip.classList.toggle('on', chip.dataset.val === current));
   };
   for (const key of ['date','place','dep','fare','wait','method','note']) {
@@ -4999,14 +5015,12 @@ function paneInNew(){
         <div id="placeSuggestion">${placeSuggestionHTML_(f.place)}</div>
         <div class="chips">${pl.map(p => `<button class="chip ${f.place===p?'on':''}" data-set="place" data-val="${esc(p)}">${esc(p)}</button>`).join('')}</div>
         <div class="chips">
-          <a class="chip ${f.place ? '' : 'off'}" id="f_map"
-             href="${f.place ? esc(mapUrl(f.place)) : '#'}" target="_blank" rel="noopener">📍 地図</a>
+          <a class="chip" id="f_map"${f.place ? '' : ' hidden'}
+             href="${f.place ? esc(mapUrl(f.place)) : '#'}" target="_blank" rel="noopener noreferrer">📍${esc(f.place || '')}</a>
           <button class="chip rst" data-clr="place">リセット</button>
         </div>
         <div class="pnew" id="newPlaceInfo"${f.place && !placeKnown(f.place) ? '' : ' hidden'}>
-          はじめての乗り場です。<b>📍 地図</b>を開いて、場所を確かめてください。
-          <a class="chip on" id="f_mappin" href="${f.place ? esc(mapUrl(f.place)) : '#'}"
-             target="_blank" rel="noopener">📍 地図で開く</a></div>
+          はじめての乗り場です。📍の付いた乗り場名を押して、位置をご確認ください。</div>
       </div>
       <div class="f w2"><label for="f_dep">発車時間<em class="req">＊必須</em></label>
         <input id="f_dep" inputmode="numeric" placeholder="0330" value="${esc(f.dep || '')}">
@@ -5646,19 +5660,12 @@ const filterChips = (full, extra) => `<div class="filt${filtOpen ? '' : ' shut'}
   </div>
 </div>`;
 
-/*
- * 場所の名前は、押すと その乗り場の 詳しい中身が出ます
- * （ご指示・2026/12/08「データ系は対象をタップしたら
- *   具体的な詳細データが出るようになってるのか見返してください」）。
- * ★地図へは、同じ行の【📍 地図】の札から行きます。
- *   名前そのものを地図のリンクにすると、見たいだけで押した指が
- *   地図のアプリへ飛んでしまいます（CLAUDE.md の決まり）。
- */
+/** Keep the stand name and its pin in a single target, separate from details. */
 function placeLink(p){
-  const q = String(p || '');
+  const q = String(p || '').trim();
   if (!q) return '';
-  return '<button class="pmore" type="button" data-midp="' + esc(q) + '">' +
-         esc(q) + (placeOk(q) ? ' <b class="okmark">✓</b>' : '') + '<i>›</i></button>';
+  return ledgerMap_(q) + '<button class="pmore tnBreakdown" type="button" data-midp="' + esc(q) +
+    '" aria-label="' + esc(q) + 'の内訳を見る">内訳<i aria-hidden="true">›</i></button>';
 }
 
 /* ------------------------------------------------------------
@@ -5737,13 +5744,7 @@ function tableHTML(rows){
       /* ★金額は右にそろえます（ご指示・2026/11/16「金額は右揃えにしてください」）。
            桁がそろうので、高い・安いが一目で分かります。 */
       '<td class="n c-fare ' + fareCls(r.fare) + '">' + showYen(r.fare) + '</td>' +
-      /* ★名前を押すと 詳しい中身、📍 を押すと地図（CLAUDE.md の決まり）。
-           行ぜんぶを地図のリンクにはしません（見たいだけで飛んでしまうため）。 */
-      '<td class="c-place">' + (r.place
-        ? placeLink(canonPlace(r.place)) +
-          '<a class="mini pmap" href="' + esc(mapUrl(canonPlace(r.place))) +
-          '" target="_blank" rel="noopener" aria-label="地図">📍</a>'
-        : UNK) + '</td>' +
+      '<td class="c-place">' + (r.place ? placeLink(canonPlace(r.place)) : UNK) + '</td>' +
       /* ★種（乗せ方） */
       '<td class="c-meth">' + (r.method
         ? '<span class="mtag ' + mcls(r.method) + '">' + esc(normMethod(r.method)) + '</span>'
@@ -6493,8 +6494,7 @@ function buzzCard(){
     '<th class="n">1本の平均</th></tr></thead><tbody>' +
     L.slice(0, 12).map(function (o){
       const a = agg(o.rows);
-      return '<tr><td class="pcol"><button class="pmore" type="button" data-midp="' +
-        esc(o.p) + '">' + esc(o.p) + '<i>›</i></button></td>' +
+      return '<tr><td class="pcol">' + placeLink(o.p) + '</td>' +
         '<td>' + esc(fmtD(o.first)) + '</td>' +
         '<td class="n">' + o.n + '</td>' +
         '<td class="n">' + (a.fareCount ? yen(a.fare) : UNK) + '</td></tr>';
@@ -6599,13 +6599,11 @@ function nextCard(R){
   if (!L.length) return '';
   return '<div class="card"><h2>1本のあと、次に拾えた乗り場</h2>' +
     '<p class="note">次の1本を、どこで・何分後に拾えているか（' +
-    HOT_MIN_N + '件以上）。乗り場を押すと、詳しい中身が出ます。</p>' +
+    HOT_MIN_N + '件以上）。📍か乗り場名で位置を、「内訳」で明細を確認できます。</p>' +
     '<div class="scroll"><table><thead><tr><th>この乗り場のあと</th><th>次に拾えた所</th>' +
     '<th class="n">件</th><th class="n">何分後</th><th class="n">次の1本</th></tr></thead><tbody>' +
     L.slice(0, 12).map(function (o){
-      return '<tr><td>' + esc(o.from) + '</td>' +
-        '<td><button class="pmore" type="button" data-midp="' + esc(o.to) + '">' +
-        esc(o.to) + '<i>›</i></button></td>' +
+      return '<tr><td>' + ledgerMap_(o.from) + '</td><td>' + placeLink(o.to) + '</td>' +
         '<td class="n">' + o.n + '</td>' +
         '<td class="n">' + Math.round(o.min) + '分</td>' +
         '<td class="n">' + (o.fare ? yen(o.fare) : UNK) + '</td></tr>';
@@ -6725,13 +6723,14 @@ function paneMap(){
   const best=ME?.user?myTopPlace_(R):null;
   const items=hit.map(o=>{
     const a=pinStats_(o), aliases=Object.keys(o.pls).filter(n=>n!==o.key);
-    return '<tr><td><button class="pmore" type="button" data-standinfo="'+esc(o.key)+'">'+esc(o.key)+'<i>›</i></button>'+
-      (aliases.length?'<small>'+esc(aliases.join('、'))+'</small>':'')+'</td>'+
+    return '<tr><td><a class="tnPin" data-stand="'+esc(o.key)+'" href="'+esc(mapUrl(o.key))+
+      '" target="_blank" rel="noopener noreferrer" aria-label="'+esc(o.key)+'の位置を見る"><span aria-hidden="true">📍</span><span>'+esc(o.key)+'</span></a>'+
+      (aliases.length?'<small>'+aliases.map(p=>ledgerMap_(p)).join('、')+'</small>':'')+'</td>'+
       '<td>'+o.rows.length+'</td><td>'+a.wait+'</td><td>'+a.fare+'</td>'+
-      '<td><button type="button" class="mini" data-stand="'+esc(o.key)+'" aria-label="'+esc(o.key)+'を地図で見る">地図</button>'+
+      '<td><button type="button" class="pmore" data-standinfo="'+esc(o.key)+'" aria-label="'+esc(o.key)+'の内訳を見る">詳細</button>'+
       '<button type="button" class="mini set" data-standedit="'+esc(o.key)+'" aria-label="'+esc(o.key)+'のピンを修正">修正</button></td></tr>';
   }).join('');
-  const head=leadCard('map')+`<div class="card standmap"><h2>乗り場の地図</h2>
+  const head=leadCard('map')+`<div class="card standmap"><h2>乗り場一覧</h2>
     <div class="standline">
       <label>時間帯<select id="mapHourSelect" class="fsel ${mapHour===''?'':'on'}" data-mhsel="1">
         <option value="">すべて</option>
@@ -6762,14 +6761,13 @@ function paneMap(){
     </div>
     <div class="standperiod">${esc(periodLabel())} ・ ${esc(weekday)} ・ ${onlyMine?'自分のみ':'全員'}
       ${span?'<br>記録の範囲　'+esc(span):''}
-      ${best?'<br>自分の記録が最も多い乗り場　'+esc(best.p)+'（'+best.n+'件）':''}</div>
+      ${best?'<br>自分の記録が最も多い乗り場　'+ledgerMap_(best.p)+'（'+best.n+'件）':''}</div>
     ${filterChips(true)}</div>`;
   const list=items?'<div class="card standlist"><h2>乗り場別の実績</h2><div class="standtable">'+
-    '<table><thead><tr><th>乗り場</th><th>件数</th><th>平均待ち</th><th>平均運賃</th><th>ピン</th></tr></thead>'+
+    '<table><thead><tr><th>乗り場</th><th>件数</th><th>平均待ち</th><th>平均運賃</th><th>操作</th></tr></thead>'+
     '<tbody>'+items+'</tbody></table></div><p class="note">同じ位置の記録を集約。平均は離脱を除き、値が分かる記録のみで計算します。</p></div>':'';
   const missing=missNames.length?'<div class="card"><h2>位置が未登録の乗り場</h2><div class="misslist">'+
-    missNames.map(p=>'<div class="missrow"><b>'+esc(p)+'</b><i>'+G.miss[p].length+'件</i>'+
-      '<a class="mini" href="'+esc(mapUrl(p))+'" target="_blank" rel="noopener">📍 地図</a>'+
+    missNames.map(p=>'<div class="missrow"><b>'+ledgerMap_(p)+'</b><i>'+G.miss[p].length+'件</i>'+
       '<button class="mini set" data-pinset="'+esc(p)+'">位置を登録</button></div>').join('')+'</div></div>':'';
   return head+list+missing+buzzCard();
 }
@@ -7118,7 +7116,7 @@ function standDetail_(o){
     rows.slice(start,start+20).forEach(r=>{
       const t=document.createElement('div');
       const info=[r.who?kana(r.who):'',wayOf(r),spotOf(r)].filter(Boolean).join('・');
-      t.innerHTML='<b>'+esc(r.place||o.key)+'</b>　'+(r.date?esc(fmtD(r.date)):'日付不明')+' '+showT(r.dep)+
+      t.innerHTML='<b>'+ledgerMap_(r.place||o.key)+'</b>　'+(r.date?esc(fmtD(r.date)):'日付不明')+' '+showT(r.dep)+
         '<br>'+showYen(r.fare)+'　待ち '+esc(showMin(r.wait))+(info?'<small>'+esc(info)+'</small>':'');
       list.appendChild(t);
     });
@@ -7229,8 +7227,7 @@ function standWire_(m, box, hit){
     const html='<p>記録 '+o.rows.length+'件　平均運賃 '+a.fare+'　平均待ち '+a.wait+'</p>'+
       '<div class="mpband">'+bandBar(bands,true)+bandPctLine(bands)+'</div>'+
       '<p class="note">運賃不明 '+bands.unk+'件・離脱 '+bands.lv+'件は割合の計算から除外</p>'+
-      Object.entries(o.pls).map(([name,n])=>'<div class="mprow"><b>'+esc(name)+'</b><span>'+n+'件</span></div>').join('')+
-      '<div class="actions"><a class="btn sub" href="'+esc(mapUrl(o.key))+'" target="_blank" rel="noopener">📍 地図</a></div>';
+      Object.entries(o.pls).map(([name,n])=>'<div class="mprow"><b>'+ledgerMap_(name)+'</b><span>'+n+'件</span></div>').join('');
     popBox_(o.key+'周辺',html);
   });
   document.querySelectorAll('.standlist button[data-standedit]').forEach(b=>b.onclick=()=>{
@@ -7243,9 +7240,10 @@ function standWire_(m, box, hit){
       pinSetOpen(choice.dataset.standchoose);
     });
   });
-  document.querySelectorAll('.standlist button[data-stand]').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('.standlist a[data-stand]').forEach(b=>b.onclick=e=>{
+    if(e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;
     const o=byName.get(b.dataset.stand);if(!o)return;
-    query.value='';box.scrollIntoView({block:'center'});focus(o);
+    e.preventDefault();query.value='';box.scrollIntoView({block:'center'});focus(o);
   });
 }
 
@@ -7279,7 +7277,7 @@ function mapBoot(){
     if (!card) return;
     const heading = card.querySelector('h2');
     if (card.classList.contains('fold') && heading) heading.click();
-    const first = card.querySelector('button[data-standinfo]');
+    const first = card.querySelector('a[data-stand]');
     if (first) first.focus({ preventScroll: true });
     card.scrollIntoView({block:'start'});
   };
@@ -7693,11 +7691,7 @@ function wxLine(wx){
 
 /** 場所の名前で地図を探す（番地まで当てないので「探す」と書きます） */
 function hotMap(place){
-  const pin = placeFix[pkey(place)];
-  const confirmed = pin && Number.isFinite(pin.lat) && Number.isFinite(pin.lon) &&
-    Math.abs(pin.lat) <= 90 && Math.abs(pin.lon) <= 180 && (pin.lat !== 0 || pin.lon !== 0);
-  const query = confirmed ? pin.lat + ',' + pin.lon : '大阪 ' + String(place || '');
-  return 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(query);
+  return mapUrl(place);
 }
 
 /* ---- 画面 ---- */
@@ -8284,7 +8278,7 @@ function hotNowCard_(now, detailed = false){
         : unit('金額あり ' + x.fn + '件／' + x.n + '件・') + unit('待ち ' + wait) + (x.wn ? unit('（' + x.wn + '件）') : '');
       return '<a class="hotc' + (i === 0 ? ' top' : '') + '" href="' + hotMap(x.p) +
         '" target="_blank" rel="noopener">' +
-        '<small>' + (i + 1) + '位</small><b>' + esc(x.p) + '</b>' +
+        '<small>' + (i + 1) + '位</small><b>📍' + esc(x.p) + '</b>' +
         '<div class="hv"><i>' + (waitFirst ? '待ち中央値' : '1本の平均') + '</i>' +
           (waitFirst ? wait : fare) + '</div><div class="hs"><strong class="wrap-unit">並び始め ' +
           hotClock_(x.startMinute) + 'ごろ</strong> ' + unit('→ 乗車 ' + hotClock_(x.pickupMinute) + 'ごろ') + '<br>' + detail +
@@ -8292,7 +8286,7 @@ function hotNowCard_(now, detailed = false){
           (detailed ? unit('（最終 ' + x.latest.replace(/-/g, '/') + '）') : '') +
           (x.got == null ? '' : '<br>並んで乗せられた ' + unit(x.got + '%') + unit('（' +
               x.n + '／' + x.wait_n + '回）')) + '</div>' +
-        '<span class="mini">📍 地図</span></a>';
+        '</a>';
     }).join('');
     const later = slots[1];
     const next = later && hotRankRows_(later.rows, waitFirst)[0];
@@ -8300,7 +8294,7 @@ function hotNowCard_(now, detailed = false){
       '<p><b>並び始め ' + hotWindowLabel_(got) + '</b></p>' +
       order + '<div class="hot">' + cards + '</div>' +
       (next ? '<p class="note">次の候補　<b><span class="wrap-unit">' + hotWindowLabel_(later) + '</span> ' +
-        '<a class="wrap-unit" href="' + esc(hotMap(next.p)) + '" target="_blank" rel="noopener">' + esc(next.p) + '</a></b>' +
+        '<a class="wrap-unit" href="' + esc(hotMap(next.p)) + '" target="_blank" rel="noopener">📍' + esc(next.p) + '</a></b>' +
         '<span class="wrap-unit">（' + (waitFirst ? '待ち中央値 ' + Math.round(next.wmed) + '分' : '平均 ' + yen(next.avg)) +
         '／</span><span class="wrap-unit">' + (waitFirst ? next.wn + '件' : '金額あり' + next.fn + '件') + '）</span></p>' : '') +
       '<p class="note">' + esc(fmtD(c.date)) + '営業分。' + esc(day) + '・' + esc(when) +
@@ -8385,19 +8379,18 @@ function paneHot(now){
     return '<a class="hotc' + (i === 0 ? ' top' : '') + '" href="' + hotMap(x.p) +
       '" target="_blank" rel="noopener">' +
       '<small>' + (i + 1) + '位' + '</small>' +
-      '<b>' + esc(x.p) + '</b>' +
+      '<b>📍' + esc(x.p) + '</b>' +
       '<div class="hv"><i>1本の平均</i>' + (x.fn ? yen(x.avg) : UNK) + '</div>' +
       /* ★同じ「平均」を2つ並べないようにしました（2026/11/17）。
            上の数と下の数が 違っていて、どちらを見ればよいのか
            分からない形になっていました。 */
       '<div class="hs">金額あり ' + x.fn + '件／' + x.n + '件・待ち ' +
         (x.wn ? Math.round(x.wmed) + '分（' + x.wn + '件）' : UNK) + '</div>' +
-      '<span class="mini">📍 地図</span></a>';
+      '</a>';
   }).join('');
 
   const bars = got.rows.slice(0, 8).map(function (x){
-    return '<tr><td><button class="pmore" type="button" data-midp="' + esc(x.p) + '">' +
-      esc(x.p) + '<i>›</i></button></td><td class="n">' + x.fn + '</td>' +
+    return '<tr><td>' + placeLink(x.p) + '</td><td class="n">' + x.fn + '</td>' +
       '<td class="n" style="color:var(--meter)">' + (x.fn ? yen(x.avg) : UNK) + '</td>' +
       '<td><div class="bar" style="width:' + Math.max(3, x.avg / mx * 100) + '%"></div></td>' +
       '<td class="n">' + (x.wn ? Math.round(x.wmed) + '分' : UNK) + '</td></tr>';
@@ -8452,7 +8445,7 @@ function hotPlanCard(plan, early, nowH){
       const head = '<small>' + (isNow ? 'いま' : s.h + '時台') + '</small>';
       return '<a class="pl' + (isNow ? ' now' : '') + '" href="' + hotMap(s.top.p) +
         '" target="_blank" rel="noopener">' + head +
-        '<b>' + esc(s.top.p) + '</b><span>平均 ' + yen(s.top.avg) + '・金額あり' + s.top.fn + '件</span></a>';
+        '<b>📍' + esc(s.top.p) + '</b><span>平均 ' + yen(s.top.avg) + '・金額あり' + s.top.fn + '件</span></a>';
     }).join('') + '</div></div>';
 }
 
@@ -9416,7 +9409,7 @@ function bestTimeCard(D, noFilt){
 
   return '<div class="card"><h2>乗り場別のおすすめ時間帯</h2>' +
     '<div class="bsel">' + sel +
-    '<a class="mini" href="' + mapUrl(pick) + '" target="_blank" rel="noopener">📍 地図</a></div>' +
+    ledgerMap_(pick) + '</div>' +
     /* ★曜日や期間でも、この場で絞り込めます（2026/11/22）。
          平日と金土では、同じ乗り場でも狙う時間が違うためです。
          はじめは たたんであるので、表がすぐ見えます。 */
@@ -9633,9 +9626,7 @@ function midPlacePop_(p){
   H.push('<div class="mpband">' + bandBar(x.o, true) + bandPctLine(x.o) + '</div>');
   const sp = senpaiNote_(p);
   if (sp) H.push('<p class="note">' + sp + '</p>');
-  /* ★地図へは、ここから行きます（行ぜんぶをリンクにしないため） */
-  H.push('<div class="actions"><a class="btn sub" href="' + esc(mapUrl(p)) +
-    '" target="_blank" rel="noopener">📍 地図</a></div>');
+  H.push('<div class="actions">' + ledgerMap_(p) + '</div>');
   if (x.o.unk) H.push('<p class="note">金額が「不明」の記録 ' + x.o.unk +
     '件は、ロング率と平均運賃から除いています。</p>');
   popBox_(p, H.join(''));
@@ -9759,9 +9750,8 @@ function rankEntry_(x,i){
   const wait = x.wn ? Math.round(x.wmed) + '分' : '不明';
   return '<li class="rrItem">' +
     '<div class="rrTop"><span class="rrNo">' + (i+1) + '<small>位</small></span>' +
-    '<button type="button" class="rrName" data-midp="' + esc(x.p) + '" aria-label="' + esc(x.p) +
-    'の内訳を見る"><b>' + esc(x.p) + '</b><span aria-hidden="true">›</span></button>' +
-    ledgerMap_(x.p) + '</div>' +
+    ledgerMap_(x.p) + '<button type="button" class="rrName" data-midp="' + esc(x.p) + '" aria-label="' + esc(x.p) +
+    'の内訳を見る">内訳<span aria-hidden="true">›</span></button></div>' +
     '<div class="rrMetrics">' +
     '<div class="rrPrimary"><span>5,000円以上</span><strong>' + x.pct + '<small>%</small></strong>' +
     '<span>' + x.o.n + '件中' + hits + '件' + (x.o.n < MID_FEW_N ? ' ※' : '') + '</span></div>' +
@@ -9833,8 +9823,7 @@ function longRows(rank, n){
     /* ★ここも、行ぜんぶを地図のリンクにしません（同じご指摘） */
     return '<div class="lrow">' +
       '<span class="li">' + (i + 1) + '</span>' +
-      '<span class="lp">' + esc(x.p) +
-        '<a class="pgo" href="' + mapUrl(x.p) + '" target="_blank" rel="noopener">📍地図</a>' +
+      '<span class="lp">' + ledgerMap_(x.p) +
         '<i>' + esc(x.cat) + '</i></span>' +
       '<span class="lv' + (noL ? ' nov' : '') + '">' + (noL ? '—' : x.L + '%') + '</span>' +
       '<span class="ln">平均 ' + yen(x.avg) + '<i>' + x.o.n + '件</i></span></div>';
@@ -10398,8 +10387,7 @@ function whenPane(cat, title, label, lead, test, noLead){
           esc(x[1]) + '<em>' + o.dm[x[0]] + '件</em></span>';
       }).join('');
     body += '<div class="wrow">' +
-      '<div class="wh"><b>' + esc(o.p) + '</b>' +
-      '<a class="mini" href="' + mapUrl(o.p) + '" target="_blank" rel="noopener">📍 地図</a>' +
+      '<div class="wh"><b>' + ledgerMap_(o.p) + '</b>' +
       (o.nd < HOT_MIN_N ? '<i class="wfew">まだ ' + o.nd + '件</i>' : '') + '</div>' +
       /* ★【時間】と【曜日】は、横に並べます（ご指摘・2026/12/07
              「右側の空白／時間と曜日を横並びにしても良いのでは」）。
@@ -10446,7 +10434,7 @@ function whenPane(cat, title, label, lead, test, noLead){
         '<td class="c-date ' + dayCls(r.date) + '">' +
           esc(String(fmtD(r.date)).replace(/\((.)\)/, '$1')) + '</td>' +
         '<td class="n">' + showT(r.dep) + '</td>' +
-        '<td class="c-place">' + esc(r.place || '（無記入）') + '</td>' +
+        '<td class="c-place">' + (ledgerMap_(r.place) || '（無記入）') + '</td>' +
         '<td class="n c-fare ' + fareCls(r.fare) + '">' + showYen(r.fare) + '</td>' +
         '<td class="n ' + waitCls(r.wait) + '">' + (isUnk(r.wait) ? UNK : r.wait) + '</td>' +
         '</tr>';
@@ -10467,7 +10455,7 @@ function whenPane(cat, title, label, lead, test, noLead){
     const h = b.hrs.length ? (b.hrs[0] % 24) : null;
     return '<div class="card tokhit"><h2>一番 多いのは</h2>' +
       '<div class="throw">' +
-      '<span class="thp">' + esc(b.p) + '</span>' +
+      '<span class="thp">' + ledgerMap_(b.p) + '</span>' +
       (h === null ? '<span class="thh">時刻 不明</span>'
                   : '<span class="thh">' + h + '<i>時台</i></span>') +
       '</div>' +
@@ -10492,7 +10480,7 @@ function whenPane(cat, title, label, lead, test, noLead){
         const d = o.dys.length
           ? (DCLS.filter(function (x){ return x[0] === o.dys[0]; })[0] || ['', ''])[1] : '';
         return '<tr>' +
-          '<td class="c-place">' + esc(o.p) + '</td>' +
+          '<td class="c-place">' + ledgerMap_(o.p) + '</td>' +
           '<td class="n">' + o.n + '</td>' +
           '<td class="n">' + h + '</td>' +
           '<td class="n">' + (o.nf ? yen(o.avg) : UNK) + '</td>' +
@@ -10647,7 +10635,7 @@ function paneSenpai(){
   const rows = SENPAI.map(function (x, i){
     const few = x.b < SENPAI_FEW;
     return '<div class="mrow">' +
-      '<span class="mp">' + esc(x.p) + '<i>待った ' + x.w + '回・乗れた ' + x.got + '%</i></span>' +
+      '<span class="mp">' + ledgerMap_(x.p) + '<i>待った ' + x.w + '回・乗れた ' + x.got + '%</i></span>' +
       '<span class="mi">' + (i + 1) + '</span>' +
       rankPercentage('ロング率', x.L, x.a, x.b, few) +
       /* ★先輩のデータは、ロング率ひとつしか無いので、1本の帯のままです
@@ -10796,7 +10784,7 @@ function mnDetRow_(r){
     return '<div class="mndrow">' +
       '<span class="d">' + esc(fmtD(r.date)) + '</span>' +
       '<span class="t">' + esc(showT(r.dep)) + '</span>' +
-      '<span class="p">' + esc(r.place || '不明') + '</span>' +
+      '<span class="p">' + (ledgerMap_(r.place) || '不明') + '</span>' +
       '<span class="w" style="color:' + ucol(r.who) + '">' +
         esc(hanName_(r.who)) + '</span>' +
       '<span class="m">' + (hasFare(r) ? yen(r.fare) : '不明') + '</span>' +
@@ -10966,11 +10954,11 @@ function mnPlace_(R, title, pick){
     '<div class="mncond">' + condChips_() + '</div>' +
     list.map(function (x){
       const id = mnDetPut_(title + '　' + x.p, by[x.p]);
-      return '<button class="mnrow" type="button" data-mnd="' + id + '">' +
-        '<span class="p">' + esc(x.p) + '</span>' +
+      return '<div class="mnrow"><span class="p">' + ledgerMap_(x.p) + '</span>' +
+        '<button class="tnGraphDetail" type="button" data-mnd="' + id + '" aria-label="' + esc(x.p) + 'の内訳を見る">' +
         '<span class="g"><i style="width:' + Math.round(x.n / mx * 100) + '%"></i></span>' +
         '<span class="r"><b>' + x.n + '回</b>' +
-        (x.v ? '<em>' + yen(x.v) + '</em>' : '') + '</span></button>';
+        (x.v ? '<em>' + yen(x.v) + '</em>' : '') + '</span></button></div>';
     }).join('') +
     '</div>';
 }
@@ -10983,10 +10971,12 @@ const ledgerFields_ = [
 ];
 
 function ledgerMap_(p){
+  p = String(p || '').trim();
   if (!p) return '';
+  if (['—','不明','（無記入）','乗り場不明','乗り場未入力'].includes(p)) return '<span>' + esc(p) + '</span>';
   return '<a class="ledgerMap" data-stand-map="' + esc(p) + '" href="' + esc(mapUrl(p)) +
     '" aria-label="' + esc(p) + 'の地図を開く" target="_blank" rel="noopener noreferrer">' +
-    '<span aria-hidden="true">📍</span>地図</a>';
+    '<span aria-hidden="true">📍</span><span>' + esc(p) + '</span></a>';
 }
 
 function ledgerClock_(hour, offset){
@@ -11040,7 +11030,7 @@ function ledgerRide_(r, columns){
       '">' + wait + '<small>分</small></span>',
     ledgerClock_(r.dep, 0),
     '<b class="lr-' + band + (amount.length > 7 ? ' lr-wide' : '') + '">' + esc(amount) + '</b>',
-    '<span>' + esc(place || UNK) + '</span>' + ledgerMap_(place),
+    ledgerMap_(place) || '<span>' + esc(UNK) + '</span>',
     esc(r.method || '—'),
     esc(r.note || '—')
   ];
@@ -11255,7 +11245,7 @@ function repBody(){
       rows.slice(0, 40).map(function (r){
         return '<tr><td>' + esc(fmtD(r.date)) + '</td>' +
           '<td class="n">' + showT(r.dep) + '</td>' +
-          '<td>' + (r.place ? esc(canonPlace(r.place)) : UNK) + '</td>' +
+          '<td>' + (r.place ? ledgerMap_(canonPlace(r.place)) : UNK) + '</td>' +
           '<td class="n">' + showYen(r.fare) + '</td>' +
           '<td class="ja">' + esc(String(r.note || '')) + '</td></tr>';
       }).join('') + '</tbody></table></div>' +
@@ -11549,11 +11539,11 @@ function nippoRowsHTML(x){
           '<input type="checkbox" aria-label="' + esc((r.time || '') + ' ' + (r.place || '') + 'を選択') + '" data-nip="' + esc(k) + '"' +
           (nippoPick[k] ? ' checked' : '') + '>') + '</td>') : '') +
         '<td class="n">' + esc(String(r.time || '')) + '</td>' +
-        '<td>' + (r.place ? esc(String(r.place)) : UNK) + '</td>' +
+        '<td>' + (r.place ? ledgerMap_(r.place) : UNK) + '</td>' +
         '<td class="n">' + (r.fare == null ? UNK : yen(r.fare)) + '</td>' +
         '<td>' + (r.dup
           ? '<span class="nipdup">' + '登録済み' +
-            (r.dup.place ? '（' + esc(r.dup.place) + '）' : '') + '</span>'
+            (r.dup.place ? '（' + ledgerMap_(r.dup.place) + '）' : '') + '</span>'
           : (bad2 ? '<span class="nipng">時刻・金額を確認できません</span>'
                   : '<span class="nipnew">' + (x.state === 'done' ? '取込前は未登録' : '追加できます') + '</span>')) +
         '</td></tr>';
@@ -11914,7 +11904,7 @@ function importPreview(){
       <th>行</th><th>記録者</th><th>日付</th><th>場所</th><th>乗せた</th><th class="n">待ち</th><th class="n">乗車</th>
       <th class="n">金額</th></tr></thead><tbody>
       ${impOk.slice(0,25).map(r => `<tr><td style="color:var(--muted)">${r._ln}</td>
-        <td>${esc(names[r.user_id] || r.user_id)}</td><td>${fmtD(r.work_date)}</td><td>${esc(r.place)}</td><td class="n">${showT(r.dep)}</td>
+        <td>${esc(names[r.user_id] || r.user_id)}</td><td>${fmtD(r.work_date)}</td><td>${ledgerMap_(r.place)}</td><td class="n">${showT(r.dep)}</td>
         <td class="n">${showMin(r.wait_min)}</td><td class="n">${showMin(r.ride_min)}</td><td class="n">${showYen(r.fare)}</td>
         </tr>`).join('')}
     </tbody></table></div>${impOk.length > 25 ? `<p class="note" style="margin:8px 0 0">ほか ${impOk.length-25} 件（省略）</p>` : ''}` : ''}
@@ -12681,40 +12671,20 @@ function scWatch_(){
 
 /* ---- 日付・曜日・時刻・秒（ご指示・2026/11/24） ---- */
 const CLK_W = ['日', '月', '火', '水', '木', '金', '土'];
-/*
- * 上の帯の時計に、秒を出すかどうか。
- *
- * ★一度は「分まで」にしました（ご指摘・2026/12/07
- *   「しっかり時刻が見切れないように」）。細い機種で切れていたためです。
- * ★ところが分までだと、1分に1回しか変わらないので
- *   **止まって見えます**（ご指摘・2026/12/08「時間が動いてないのですが？」）。
- * ★そこで、**入るときだけ秒を出す**形にしました。
- *   入るかどうかは、決め打ちではなく その場で測ります。
- *   ・上の帯が はみ出していないこと
- *   ・時計と顔のあいだに、「ははは」の出る場所が残ること
- */
-let clkSec_ = null;
-function clkFits_(){
-  const el = document.getElementById('hclock');
-  if (!el) return false;
-  return el.scrollWidth <= el.clientWidth + 1;
-}
-function clockTick_(){
+function clockTick_(now = Date.now()){
   try {
     const el = document.getElementById('hclock');
     if (!el) return;
-    const d = new Date(Date.now()+9*3600000);
-    const z = function (n){ return ('0' + n).slice(-2); };
-    const draw = function (sec){
-      el.innerHTML = '<b>' + (d.getUTCMonth() + 1) + '/' + d.getUTCDate() +
-        '(' + CLK_W[d.getUTCDay()] + ')</b><i>' +
-        z(d.getUTCHours()) + ':' + z(d.getUTCMinutes()) +
-        /* ★55〜59秒は、薄いピンクにします（ご指示・2026/12/08）。
-             分が変わる直前が、一目で分かります。 */
-        (sec ? '<s' + (d.getUTCSeconds() >= 55 ? ' class="p5"' : '') +
-               '>:' + z(d.getUTCSeconds()) + '</s>' : '') + '</i>';
-    };
-    draw(true);
+    const d = new Date(now + 9 * 3600000);
+    const z = n => String(n).padStart(2, '0');
+    const second = d.getUTCSeconds();
+    const mm = z(d.getUTCMinutes()), ss = z(second);
+    // 55〜59秒は秒の数字だけ。毎分00秒は分と秒の間のコロンも含める。
+    const accent = digits => '<span class="clock-accent">' + digits + '</span>';
+    const tail = second === 0 ? accent(mm + ':' + ss) :
+      mm + ':' + (second >= 55 ? accent(ss) : ss);
+    el.innerHTML = '<b>' + (d.getUTCMonth() + 1) + '/' + d.getUTCDate() +
+      '(' + CLK_W[d.getUTCDay()] + ')</b><i>' + z(d.getUTCHours()) + ':' + tail + '</i>';
   } catch (e) {}
   /* ★絵の中の時刻も、秒まで動かします（ご指示・2026/12/04）。
        画面ぜんぶを描き直さず、字だけを書きかえます（軽いため）。 */
@@ -12735,11 +12705,19 @@ function barWire_(){
     window.addEventListener('scroll', scWatch_, { passive: true });
     window.addEventListener('resize', function (){
       barPad_();
-      clkSec_ = null;                 /* 幅が変わったら、秒を出せるか測り直します */
       try { clockTick_(); } catch (e) {}
     }, { passive: true });
-    clockTick_();
-    setInterval(clockTick_, 1000);
+    // 起動時のミリ秒や復帰時の遅れを次の秒に持ち越さない。
+    let clockTimer;
+    function syncClock(){
+      clearTimeout(clockTimer);
+      const now = Date.now();
+      clockTimer = setTimeout(syncClock, 1000 - now % 1000);
+      clockTick_(now);
+    }
+    window.addEventListener('pageshow', syncClock);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) syncClock(); });
+    syncClock();
   }
   scWatch_();
   barPad_();
@@ -13183,7 +13161,7 @@ function wire(){
   };
   /* ★地図を開いたら、その乗り場は「分かった」ものとして、
        次からは聞きません（ご指示・2026/11/13）。 */
-  ['#f_map', '#f_mappin'].forEach(function (sel) {
+  ['#f_map'].forEach(function (sel) {
     const a = $(sel); if (!a) return;
     a.addEventListener('click', function () {
       grab(); placeOkAdd(form.place);
@@ -14177,7 +14155,7 @@ function evArtHTML(x){
   const who = (al[0] && al[0].l === 'name') ? al[0].n : '';
   const links = al.filter(y => y && y.u);
   if (!links.length) return '';
-  /* ★行を分けず、下の【詳しく見る】【地図】と同じ1行に並べます
+  /* ★行を分けず、下の【詳しく見る】と同じ1行に並べます
        （ご指摘・2026/11/14「高さの隙間が広すぎる」）。
        1件につき1行 減るので、1画面に入る件数が増えます。 */
   return (who ? '<span class="evwho">🎤 ' + esc(who) + '</span>' : '') +
@@ -14263,7 +14241,7 @@ function evCards(list, slim){
   return list.map(x => `<div class="evrow">
     <!-- ★種類は、上の大きな見出しに出しています（ご指示・2026/11/13）。
            ここでくり返すと、字が増えるだけです。 -->
-    <div class="evhead">${esc(x.v || '')}</div>
+    <div class="evhead">${ledgerMap_(x.v)}</div>
     ${evTimeLine(x)}
     <!-- ★題の無い催し（USJなど）では、空の行を出しません
            （ご指摘・2026/12/08）。空の行でも、その分の余白は空きます。 -->
@@ -14272,7 +14250,6 @@ function evCards(list, slim){
     ${slim ? '' : evDetail(x) + `<div class="evlinks evart">
       ${evArtHTML(x)}
       ${x.u ? `<a class="mini" href="${esc(x.u)}" target="_blank" rel="noopener">詳しく見る</a>` : ''}
-      <a class="mini" href="${esc(mapUrl(x.v || ''))}" target="_blank" rel="noopener">📍 地図</a>
     </div>`}
   </div>`).join('');
 }

@@ -179,10 +179,10 @@
         '<button type="button" data-opt="' + key + '" class="chip' + (scOpt[key] ? ' on' : '') +
         '" aria-pressed="' + !!scOpt[key] + '">' + text + '</button>').join('');
       const detail = points.length ?
-        '<div class="tnGraphOptions"><b>' + points.length + '件</b>' + options + '</div>' +
+        '<div class="tnGraphOptions">' + ledgerMap_(graphPlace) + '<b>' + points.length + '件</b>' + options + '</div>' +
         '<p class="note">横軸は発車時刻、縦軸は運賃です。25時は翌1時です。点を押すと詳細が表示されます。</p>' +
         gChart(gKind, points) :
-        '<p class="tnEmpty">' + esc(name) + 'では、この条件で時刻と運賃が分かる記録がありません。</p>' +
+        '<p class="tnEmpty">' + (ledgerMap_(graphPlace) || esc(name)) + 'では、この条件で時刻と運賃が分かる記録がありません。</p>' +
         (graphPlace && chartSpots.some(x => x.n > 0) ? '<button class="chip" type="button" data-tn-stand="">すべての乗り場を見る</button>' : '');
       const head = '<section class="card tnGraph"><h2>発車時刻と運賃</h2>' + picker + filterBlock + detail + '</section>';
       mnDet_ = {};
@@ -345,7 +345,7 @@
       byPlace.get(place).push(row);
     }
     const list = [...byPlace].sort((a,b) => b[1].length-a[1].length).map(([p,items]) =>
-      '<div class="mprow"><b>' + esc(p) + '</b><span>' + items.length + '件・平均 ' + yen(bandAvg(items)) + '</span></div>').join('');
+      '<div class="mprow"><b>' + ledgerMap_(p) + '</b><span>' + items.length + '件・平均 ' + yen(bandAvg(items)) + '</span></div>').join('');
     const detail = rows.filter(known).sort((a,b) => String(b.date).localeCompare(String(a.date)) || timeKey(b)-timeKey(a));
     const waiting = rows.filter(r => !isUnk(r.wait)).map(r => +r.wait).filter(Number.isFinite);
     const stats = [

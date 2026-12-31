@@ -5,7 +5,7 @@ const test=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs'), vm=require('node:vm');
 const sources=['town-art','town-areas','town-radio','town-drive','town-wild',
-  'town-fishing','town','town-map','town-interiors','town-casino','town-salon','town-shadow','town-house','town-income','town-link','town-match','town-locals','town-street','town-play'].map(id=>{
+  'town-fishing','town','town-scenery','town-map','town-interiors','town-casino','town-salon','town-shadow','town-house','town-income','town-link','town-match','town-locals','town-street','town-play'].map(id=>{
     const name=id+'.js';
     return new vm.Script(fs.readFileSync(__dirname+'/../web/'+name,'utf8'),{filename:name})
   });
@@ -191,7 +191,7 @@ test('Cast and land a fish, persist its length, enter the book and return to the
 
 test('A catch, a fusion and a return walk keep just one partner and update the book',()=>{
   const {view,press,tick,tap,location,saved,steady,find}=setup();
-  tap(43,65);tick(20);assert.equal(location(),'草むら');
+  press('expand');tick(2);tap(43,65);tick(20);assert.equal(location(),'草むら');
   steady();tap(180,115);tick(12);assert.equal(location(),'草むらの対決');
   press('orb');tick(16);press('exit');tick(2);
   assert.equal(location(),'草むら');assert.ok(saved().buddy.rare);
@@ -356,7 +356,7 @@ test('A checkpoint on the gate-arrival frame never replays a trip after release'
 
 test('Tap the overhead name to open the matching care panel, and a passer-by to speak instead',()=>{
  const v=setup({people:crew(),street:{seed:6}},5);
- v.tap(154,125);
+ v.press('expand');v.tick(2);v.tap(154,125);
  assert.equal(v.find('cast2').attrs['aria-pressed'],'true');v.press('close');v.tick(1);
  v.tap(62,189);assert.ok(v.find('chat'));assert.match(v.panel.textContent,/路地裏の猫/);
  v.press('close');v.view.destroy()
@@ -397,6 +397,9 @@ test('Only a released tap travels. Page scroll, canceled pointer, duplicate clic
   const v=setup({people:crew(),street:{seed:6}},5);
   const {screen,press,find,location,tick}=v;
   const gate=gesture(v,43,65),finger=gesture(v,43,105);
+  screen.onpointerdown(gate);screen.onpointerup(gate);tick(30);
+  assert.equal(location(),'みんなの街','no invisible destination in scenery');
+  press('expand');tick(3);
   screen.onpointerdown(gate);assert.equal(find('grass').attrs['data-moving'],undefined);
   screen.onpointermove(finger);screen.onpointerup(finger);screen.onclick({...finger,detail:1});
   tick(30);assert.equal(location(),'みんなの街');
@@ -499,7 +502,7 @@ test('A finger held on cancel until arrival cannot launch an activity on release
 test('The single travel key opens eight locations, preserves the running world, and restores the short bar after combat',()=>{
  const {view,press,tick,find,panel,location}=setup({people:crew(),street:{seed:6}},5);
  const summary=panel.querySelector('.tc-summary');
- assert.match(summary.textContent,/HP .*MP /);assert.equal(summary.hidden,false);
+ assert.equal(summary.textContent,'みんなの街');assert.equal(find('expand').textContent,'街で遊ぶ');assert.equal(summary.hidden,false);
  press('destinations');
  for(const id of ['home','grass','pier','garage','hall','casino','room','salon'])assert.ok(find('travel-'+id));
  assert.ok(find('ownStatus')&&find('announce'));assert.ok(!find('care'));

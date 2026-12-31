@@ -12,10 +12,11 @@
     if (point) mapCenters.set(args[0],[point.lat,point.lon]);
     document.querySelectorAll('.standtable [data-standinfo]').forEach(button=>{
       if (typeof button.onclick !== 'function') return;
-      const names = button.nextElementSibling;
+      const names = button.closest('tr')?.querySelector('td:first-child small');
       if (names?.tagName === 'SMALL') {
         button.title = names.textContent;
-        names.classList.add('tn-aliases');
+        names.hidden = true;
+        names.style.display = 'none';
       }
       button.setAttribute('aria-label',button.dataset.standinfo+'の内訳を表示');
     });
@@ -40,7 +41,7 @@
       ['絞り込み','#fHead','ここを押すと、誰の記録を見るか、曜日やエリア、期間を選べるで。まず開いてみよか。',{action:'advance'}],
       ['朝7時に何が変わる？','#filter-day','朝7時に、絞り込みの営業曜日と期間、イベントの「今日」が切り替わるんや。土曜の朝8時なら、画面は土曜。日付なしでLINEを送ると、まだ金曜分やで。',{row:'.frow'}],
       ['「自動」で比べる期間','#filterFields [data-filt="period"]','毎月15日が締め日や。16日から月末までは、直前の15日で締めた1か月分を表示するで。1〜15日は、今月分に過去の同じ締め月も加えて比べるんや。',{row:'.frow'}],
-      ['乗り場別の実績','.standtable [data-tn-place-detail]','乗り場の名前を押して、待ち時間や運賃の内訳を見てみよか。地図の一覧も同じ並びやで。',{button:'内訳を見る',detail:'self'}],
+      ['乗り場別の実績','.standtable [data-tn-place-detail]','📍か乗り場名で場所が開くで。待ち時間や運賃は「詳細」を押してみよか。',{button:'内訳を見る',detail:'self'}],
       ['乗車記録一覧','.tnLedger .tnSheet','「付」は付けた時刻、「待」は待ち時間、「発」は発車時刻や。横に続く表は光ってるところを左右に動かしてみてな。',{action:'swipe',button:'右の列へ', slice:155}]
     ]],
     ['g','グラフ',[
@@ -48,13 +49,13 @@
       ['棒を押して明細を見る','.tnGraphStats .mnbar[data-mnd]','光ってる棒を押してみてな。平均運賃のもとになった記録を、1件ずつ確かめられるで。',{button:'明細を見る',detail:'self',context:'.mnplot'}]
     ]],
     ['ratio','パーセント',[
-      ['乗り場別の割合','.tnRanking .rrName[data-midp]','ここは5,000円以上の割合や。乗り場の名前を押して、何件中何件やったか確かめてみてな。',{detail:'self',button:'内訳を見る',context:'.rrArea'}],
+      ['乗り場別の割合','.tnRanking .rrName[data-midp]','ここは5,000円以上の割合や。「内訳」を押して、何件中何件やったか確かめてみてな。',{detail:'self',button:'内訳を見る',context:'.rrArea'}],
       ['時間帯別の割合','.rrHourChart [data-tn-time]','こっちは1万円以上の割合や。エリアごとに、気になる時間帯の行を押すと、平均運賃や乗り場まで分かるで。',{button:'時間の内訳',detail:'self',context:'.rrTimeGroup'}]
     ]],
-    ['map','地図',[
+    ['map','乗り場一覧',[
       ['地図を拡大する','#pinMap','地図の左上にある「＋」で拡大、「−」で縮小や。光ってる「＋」を押して、道の見え方を変えてみよか。',{action:'zoom',button:'拡大する'}],
       ['ピンの見方','#pinMap','ピンの数字は件数、円の色は運賃の内訳や。光ってるピンを押して、どの乗り場の記録か見てみてな。',{action:'pin',button:'ピンを見る'}],
-      ['乗り場別の実績','.standtable [data-standinfo]','名前を押したら内訳が出るで。場所を見たいときは同じ行の「地図」や。',{detail:'self',button:'内訳を見る',context:'.standtable'}]
+      ['乗り場別の実績','.standtable [data-standinfo]','📍か乗り場名を押すと位置を表示するで。内訳は「詳細」や。',{detail:'self',button:'内訳を見る',context:'.standtable'}]
     ]],
     ['nippo','日報',[
       ['日報の写真を選ぶ','#panes .nippick','ここで日報の写真を選んで「取込開始」や。読み取れたら営業日と金額を確かめて、追加する行だけ選んでな。']

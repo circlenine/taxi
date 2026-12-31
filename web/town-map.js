@@ -293,9 +293,9 @@
  }
  // Resolve in screen space. The foreground visitor art never gets a player
  // tag, and drawing labels must not mutate snapshots or online avatars.
- function nameplates(c,people,selected,home,bubble){
+ function nameplates(c,people,selected,home,bubble,quiet){
    const live=people.map((p,i)=>({p,i})).filter(e=>e.p);
-   const claimed=[],badges=[],dense=live.length>9;
+   const claimed=[],badges=[],dense=quiet||live.length>9;
    const colors={food:'#ffc469',water:'#76deff',toilet:'#d7b1ff'};
    const text={food:'飯',water:'水',toilet:'WC'};
    const height=dense?13:17,unit=dense?9:12;
@@ -304,6 +304,7 @@
    for(const {p,i} of live){
      const mine=i===selected,x=Math.round(p.x),name=w.TNTown?.names?.[i]||'仲間'+(i+1);
      const kind=p.online||p.action||p.service?'':w.TNTown?.required?.(p,'toilet')?'toilet':p.need;
+     if(quiet&&!mine&&!p.online&&!p.talking&&!p.weak&&kind!=='toilet')continue;
      const badge=p.online?'Lv.'+Math.max(1,Math.min(999,Math.floor(Number(p.level)||1))):text[kind];
      const extra=badge?(p.online?30:17):0;
      const size=Math.min(dense?42:78,[...name].length*unit)+6,width=size+extra;
@@ -404,7 +405,7 @@
    }
    for(let j=tags.length-1;j>=0;j--)if(inside(tags[j]))return {kind:'crew',i:tags[j].i};
    if(inside(bubble))return none;
-   if(y>=39&&y<83){
+   if(!frame.quiet&&y>=39&&y<83){
      let key='',dist=Infinity;
      for(const [k,u] of gateEntries){
        const dx=Math.abs(x-u);
@@ -436,19 +437,22 @@
    for(const a of tags)offer({kind:'crew',i:a.i},Math.max(0,a.x-x,x-a.x-a.w),Math.max(0,a.y-y,y-a.y-a.h),8,220);
    return hit||(y>=145?{kind:'ground'}:none)
  }
- function draw(c,s,now,hour,tail,wipe,behind){
+ function draw(c,s,now,hour,tail,wipe,behind,options={}){
    const {area,selected}=s,people=residents(s),t=now/1000;
-   const talk=speaker(people,s,now);
+   const quiet=area==='home'&&!!options.quiet;
+   // A short conversation every 16 seconds leaves the skyline unobstructed.
+   const phase=now%16000-11900;
+   const talk=quiet?(phase>=0&&phase<3200?speaker(people,s,Math.floor(now/16000)*4800+phase):null):speaker(people,s,now);
    people.forEach((p,i)=>{if(p)people[i]={...p,labelled:true,talking:i===talk?.index}});
    let locals=[];
    c.save();c.imageSmoothingEnabled=false;
    if(area==='home'){
-     w.TNTownArt.draw(c,{people,now,hour,selected,behind:(canvas,time)=>{
+     w.TNTownArt.draw(c,{people,now,hour,selected,quiet,district:options.district,behind:(canvas,time)=>{
        route(canvas,people[selected],time);
        const markers=behind?.(canvas,time);
        if(Array.isArray(markers))locals=markers
      }});
-     for(const [key,x] of gateEntries)gate(c,key,x,key===people[selected]?.destination)
+     if(!quiet)for(const [key,x] of gateEntries)gate(c,key,x,key===people[selected]?.destination)
    }else{
      if(area==='room'||area==='casino'){
        w.TNInteriors.draw(c,{area,now,hour,room:s.room,vehicle:s.vehicle})
@@ -468,9 +472,9 @@
    }
    const bubble=talk&&speech(c,talk,people,area==='home');
    if(area!=='home')sign(c,34,181,'← 広場');
-   const tags=nameplates(c,people,selected,area==='home',bubble);
+   const tags=nameplates(c,people,selected,area==='home',bubble,quiet);
    const paint=dirty(c,s.mess,now);
-   if(area==='home'&&!wipe)frames.set(tags,{people,locals,bubble,paint});
+   if(area==='home'&&!wipe)frames.set(tags,{people,locals,bubble,paint,quiet});
    if(wipe>0){
      for(let x=0;x<384;x+=12)box(c,x,0,Math.ceil(12*wipe),216,ink)
    }

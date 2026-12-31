@@ -184,7 +184,7 @@
     }
   }
 
-  function promenade(c,hour) {
+  function promenade(c,hour,quiet) {
     const {box,oval,line,stamp}=brush(c),{tint,mix}=lightAt(hour),rng=random(619);
     const shade=tint(0x886453,0x874d58,0x3e3450);
     box(0,137,384,79,shade);
@@ -223,7 +223,8 @@
       for(const [a,b] of [[-1,0],[1,0],[0,0],[-.7,-.7],[.7,-.7],[0,-1.3],[-.2,-.7]])
         tuft(x+a*r,y-31+b*r,r);
     }
-    tree(8,146,19);tree(377,146,19);tree(94,142,13);tree(258,142,13);
+    tree(8,146,19);tree(377,146,19);
+    if(!quiet){tree(94,142,13);tree(258,142,13)}
     function flowers(x,y,n) {
       box(x-3,y-4,n+6,7,ink);box(x-2,y-3,n+4,4,'#b8614e');box(x-2,y-4,n+4,1,'#f2995e');
       for(let i=0;i<n;i+=7)tuft(x+i,y-8,6);
@@ -254,6 +255,18 @@
       box(x-4,99,9,2,ink);box(x-1,97,3,3,ink);
       if(mix>1){glow(x,107,5);oval(x,151,20,6,'#fca6502a');oval(x,149,12,4,'#ffb5562a')}
     }
+    if(quiet){
+      // The promenade stays low in the ambient view to reveal the skyline.
+      for(const x of [52,329]){
+        flowers(x-17,146,34);
+        for(const dx of [-18,18]){
+          const u=x+dx;
+          box(u-1,123,3,24,ink);box(u-3,121,7,7,ink);box(u-2,122,5,5,paper);
+          box(u-2,125,5,2,'#ffb04a');box(u-1,120,3,1,ink);
+          if(mix>1)glow(u,124,3)
+        }
+      }
+    }else{
     // Takoyaki stand, with a tiny octopus on its red-and-cream awning.
     const red='#dd3544', orange='#fa6044',wood='#863c43', ochre='#e38340';
     oval(53,149,35,5,'#331c4355');
@@ -299,6 +312,8 @@
     box(318,102,22,14,ink);box(319,103,20,12,'#176578');
     stamp(322,106,['#...#...###.','#...#..#...#','#...#..#....','#.#.#..#....','#.#.#..#...#','.#.#....###.'],{'#':paper});
     for(const x of [302,354])box(x,116,3,2,paper);
+    if(mix>1)glow(328,109,3);
+    }
     // Stone basin.
     oval(194,150,27,5,'#331c4355');oval(194,144,23,7,ink);box(171,139,47,6,ink);
     oval(194,143,22,6,'#647084');box(172,139,45,5,'#94a3a6');
@@ -306,9 +321,8 @@
     oval(194,140,23,6,'#ffe3b3');oval(194,140,21,5,'#1b608e');oval(194,141,20,4,'#45d2e3');
     oval(194,141,6,2,'#4284ac');box(191,131,7,10,ink);box(192,131,5,10,'#b1d0cd');
     oval(194,130,10,4,'#557891');oval(194,129,10,3,'#ffefc5');oval(194,129,8,2,'#33b4ca');
-    if(mix>1)glow(328,109,3);
   }
-  function sparkle(c,t,hour) {
+  function sparkle(c,t,hour,quiet) {
     const {box,line,oval,spark}=brush(c);
     for(const side of [-1,1]){
       for(let k=0;k<15;k++){
@@ -321,7 +335,7 @@
       }
       const dx=side*(15+sin(t*5));
       box(192+dx,141,5,1,'#ffffffba');box(194+dx,139+sin(t*6),2,1,paper);
-      for(let j=0;j<4;j++){
+      if(!quiet)for(let j=0;j<4;j++){
         const y=(t*5+3*j)%11;
         box(53+side*10+sin(t*5+j),127-y,2,2,'#fff4d661');
       }
@@ -662,21 +676,24 @@
     return s.getContext('2d');
   }
   let cache;
-  function draw(c,{people,now,hour,selected,behind}) {
+  function draw(c,{people,now,hour,selected,behind,district,quiet=false}) {
     const h=floor(hour*12)/12,t=now/1000;
-    if(!cache||cache.h!==h) {
+    const scene=w.TNScenery,id=scene?.key(district);
+    if(!cache||cache.h!==h||cache.id!==id||cache.quiet!==quiet) {
       const back=surface(c),front=surface(c),frame=surface(c);
       if(back&&front&&frame){
-        sky(back,h);promenade(front,h);
-        cache={back,front,frame,h};
-      }else cache={h};
+        if(scene)scene.paint(back,id,h,lightAt(h));else sky(back,h);
+        promenade(front,h,quiet);
+        cache={back,front,frame,h,id,quiet};
+      }else cache={h,id,quiet};
     }
     const canvas=cache.frame||c;
     c.save();c.imageSmoothingEnabled=false;
-    if(cache.back)canvas.drawImage(cache.back.canvas,0,0);else sky(canvas,h);
-    moving(canvas,t,h);
-    if(cache.front)canvas.drawImage(cache.front.canvas,0,0);else promenade(canvas,h);
-    sparkle(canvas,t,h);
+    if(cache.back)canvas.drawImage(cache.back.canvas,0,0);
+    else if(scene)scene.paint(canvas,id,h,lightAt(h));else sky(canvas,h);
+    if(scene)scene.animate(canvas,t,h,id,cache.back?.canvas);else moving(canvas,t,h);
+    if(cache.front)canvas.drawImage(cache.front.canvas,0,0);else promenade(canvas,h,quiet);
+    sparkle(canvas,t,h,quiet);
     behind?.(canvas,t);
     people.map((p,i)=>({p,i})).filter(({p})=>p).sort((a,b)=>a.p.y-b.p.y)
       .forEach(({p,i})=>driver(canvas,p,i,t,i===selected));

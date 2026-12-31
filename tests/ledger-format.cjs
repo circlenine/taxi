@@ -29,6 +29,7 @@ const { render, ledgerMarkup, columnControls, updateColumns, readColumns } = vm.
   '({ render: ledgerRide_, ledgerMarkup, columnControls, updateColumns, readColumns })'
 ].join('\n'), {
   ME: {user}, localStorage: {getItem: k => stored.get(k) ?? null, setItem: (k,v) => stored.set(k,v)},
+  mapUrl: place => 'https://example.invalid/?q=' + encodeURIComponent(place),
   isLeave_: () => false, wireLedger() {}, visible: () => [], dayCls: () => 'd-wd', hasDep: () => true,
   isUnk: x => x == null, hasFare: () => false, fareBand: () => 'M', ucol: () => '#abc'
 });
@@ -48,6 +49,39 @@ test('ledger shows one half-width kana including its sound mark, retaining the a
     assert.ok(cell.includes('aria-label="' + name + '"'), who);
     assert.ok(cell.includes('title="' + name + '"'), who);
   }
+});
+
+test('the ledger links one pin and the full escaped stop name as a single target', () => {
+  const row = Object.freeze({who:'シュン', date:'2026-12-04', place:'北口 & <交差点>'});
+  const html = render(row, ['place']);
+  const links = html.match(/<a\b[^>]*>.*?<\/a>/g) || [];
+  assert.equal(links.length, 1);
+  assert.match(links[0], /class="ledgerMap"/);
+  assert.match(links[0], /data-stand-map="北口 &amp; &lt;交差点&gt;"/);
+  assert.ok(links[0].includes(encodeURIComponent(row.place)));
+  assert.match(links[0], /<span aria-hidden="true">📍<\/span><span>北口 &amp; &lt;交差点&gt;<\/span>/);
+  const visible = html.replace(/<[^>]*>/g, '');
+  assert.equal((visible.match(/北口/g) || []).length, 1);
+  assert.doesNotMatch(visible, /地図/);
+  for (const place of [undefined, '', '   ', '—', '不明', '（無記入）']) {
+    const missing = render({...row, place}, ['place']);
+    assert.doesNotMatch(missing, /<a\b|📍/);
+    assert.ok(missing.includes('<span>' + (place?.trim() || '不明') + '</span>'));
+  }
+  assert.doesNotMatch(render(row, ['who']), /<a\b|📍|北口/);
+});
+
+test('the sticky initial stays centered and the stop column reserves space at every breakpoint', () => {
+  const css = readFileSync(join(__dirname, '../web/stands.css'), 'utf8');
+  const who = css.match(/\.tnLedger \.ledgerRide>\.lr-who,[^{]+\{([^}]+)\}/)[1];
+  for (const rule of ['text-align:center', 'justify-content:center', 'padding-inline:0', 'border-inline:0']) {
+    assert.ok(who.includes(rule), rule);
+  }
+  const widths = [...css.matchAll(/--col-place:(\d+)px/g)].map(m => Number(m[1]));
+  assert.ok(widths.length > 0);
+  // Pin, gap, nine full-width characters, cell padding and divider.
+  for (const width of widths) assert.ok(width >= 13 + 3 + 9 * 13 + 6 + 1, String(width));
+  assert.doesNotMatch(css, /\.(?:ledgerMap|tnPin) span\s*\{\s*display:none/);
 });
 
 test('operating day uses aligned MM/DD and a single weekday, including after midnight', () => {

@@ -36,6 +36,7 @@
 }
 #app > header#hdr #hclock > b{color:#c1d0e3;font-size:.94em}
 #app > header#hdr #hclock > i{font-weight:800}
+#app > header#hdr #hclock > i > .clock-accent{color:#ff8bc1}
 @supports(font-size:1cqi){
   #app > header#hdr #hclock > b{font-size:min(15px,9.3cqi)}
   #app > header#hdr #hclock > i{font-size:min(16px,9.8cqi)}

@@ -1,19 +1,19 @@
 /* Match the map table across the record and graph tabs. */
 .card.standlist,.tnLedger.card {color:#fff;background:#11141a;scroll-margin-top:calc(var(--topH,62px) + 8px)}
-.card.standlist .standtable table {font-family:var(--body);--st-n:3.35em;--st-wait:5.1em;--st-fare:6em}
+.card.standlist .standtable table {font-family:var(--body);--st-n:3.35em;--st-wait:5.1em;--st-fare:6em;--st-act:54px}
 .card.standlist .standtable .pmore,.card.standlist .standtable button.mini,
 .card.standlist .standtable a.tnPin {min-height:38px;line-height:1.36;cursor:pointer}
 .card.standlist .standtable .pmore {
-  font-weight:650;display:flex;text-wrap:balance;text-decoration:underline;text-decoration-color:#8d9eb1;text-underline-offset:3px
+  font-weight:650;display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;
+  text-decoration:underline;text-decoration-color:#8d9eb1;text-underline-offset:3px
 }
 .card.standlist .standtable .pmore i {font-size:16px}
-.card.standlist .standtable .tnPin,.tnLedger .ledgerRide .ledgerMap,#panesTop .bsel .mini {
+#panesTop .bsel .mini {
   background:#1b2d41;color:#d8eeff;border:1px solid #3f5972;display:inline-flex;
   align-items:center;justify-content:center;gap:1px;padding:2px 5px;border-radius:6px;white-space:nowrap;
   text-decoration:none;font:650 13px/1.4 var(--body);letter-spacing:0
 }
-.card.standlist .standtable .tnPin {min-width:54px}
-.card.standlist .standtable .tnPin span,.tnLedger .ledgerRide .ledgerMap span {display:none}
+.card.standlist .standtable .tnPin {width:100%;padding:3px 0}
 .tnPlaces .standtable [hidden] {display:none!important}
 .tnPlaces .standtable tbody+tbody tr:nth-child(even) td {background:#131720}
 .tnPlaces .standtable tbody+tbody tr:nth-child(odd) td {background:#1b2029}
@@ -35,30 +35,27 @@
 .tnStandDetail strong {justify-self:end}
 .tnStandDetail small {grid-column:1/-1;font-size:12px}
 @media(max-width:480px) {
-  .card.standlist .standtable table {--st-n:3em;--st-wait:4.65em;--st-fare:5.6em}
-  .card.standlist .standtable .tnPin {font-size:12px}
+  /* Use the card's full inner width for data, leaving labels and controls padded. */
+  .tnLedger .tnSheet {margin-inline:-5px;border-inline:0}
+  .card.standlist .standtable table {--st-n:3em;--st-wait:4.65em;--st-fare:5.6em;--st-act:46px}
 }
 @media(max-width:374px) {
-  .card.standlist .standtable table {--st-n:2.7em;--st-wait:4.5em;--st-fare:5.15em;--st-act:70px}
-  .card.standlist .standtable .tnPin {min-width:42px}
+  .card.standlist .standtable table {--st-n:2.7em;--st-wait:4.5em;--st-fare:5.15em;--st-act:44px}
   .tnStandDetail li {font-size:12px;padding-inline:3px;gap:2px 3px}
 }
 @media(max-width:330px) {
   .tnStandDetail li {grid-template-columns:auto 1fr auto}
   .tnStandDetail li>span:first-child {grid-column:1/-1;color:#ffde9e}
-  .card.standlist .standtable table {--st-act:44px}
-  .card.standlist .standtable td button.mini {display:flex;width:100%;margin:2px 0}
 }
 @media(max-width:290px) {
   .card.standlist .standtable table {font-size:11px;--st-act:40px}
-  .card.standlist .standtable .tnPin {min-width:0}
 }
 
 /* Keep all 9 sortable fields and their order. Match table baselines, colour,
    touch targets and alignment with the stand table. */
 .tnLedger.card {
   --sheet-top:#302e2a;--sheet-line:#393f4a;
-  --col-who:20px;--col-date:62px;--col-start:44px;--col-wait:39px;--col-depart:49px;--col-fare:71px;--col-place:118px;--col-method:68px;--col-memo:140px
+  --col-who:20px;--col-date:59px;--col-start:42px;--col-wait:37px;--col-depart:46px;--col-fare:68px;--col-place:164px;--col-method:68px;--col-memo:140px
 }
 .tnLedger .tnSheet {border-color:#3d4350}
 .tnLedger .ledgerLine {font-family:var(--body);font-variant-numeric:tabular-nums}
@@ -82,13 +79,20 @@
 .tnLedger .ledgerRide:nth-child(odd) {background:#1b2029}
 .tnLedger .ledgerRide>span {min-height:40px}
 .tnLedger .ledgerRide>.lr-fare {padding-right:5px;font-weight:700}
-.tnLedger .ledgerRide>.lr-who,.tnLedger .ledgerLabels>.lr-who {background:inherit;box-shadow:1px 0 0 #525868}
+/* A shadow keeps the divider outside the centered 20px cell, even while scrolling. */
+.tnLedger .ledgerRide>.lr-who,.tnLedger .ledgerLabels>.lr-who {
+  padding-inline:0;border-inline:0;align-items:center;justify-content:center;text-align:center;
+  background:inherit;box-shadow:1px 0 0 #525868
+}
 .tnLedger .ledgerRide .lr-day,.tnLedger .lr-total b {
   display:block;white-space:nowrap;letter-spacing:0;font-variant-numeric:tabular-nums
 }
-.tnLedger .ledgerRide>.lr-place {padding-right:4px}
-.tnLedger .ledgerRide>.lr-place>span:not(.lr-key) {font-weight:650;line-height:1.36}
-.tnLedger .ledgerRide a.ledgerMap {font-size:12px;min-height:36px;min-width:36px;flex:none}
+.tnLedger .ledgerRide>.lr-place {padding:0 3px}
+.tnLedger .ledgerRide a.ledgerMap {
+  flex:1;align-self:stretch;gap:3px;padding:3px 0;min-height:40px;line-height:1.4;font-size:13px;color:#ddedff
+}
+.tnLedger .ledgerRide a.ledgerMap>span {font-size:inherit}
+.tnLedger .ledgerRide a.ledgerMap:is(:hover,:focus-visible),.standtable a.tnPin:is(:hover,:focus-visible) {background:#2c3849}
 .tnLedger .lr-total>div {background:#26303e;color:#fff;min-height:32px;line-height:1.38}
 .tnLedger .lr-total strong {font-size:15px;color:#ffdc93}
 .tnLedger .lr-total b {font-size:12px;color:#e5ecf5}
@@ -97,7 +101,7 @@
 .tnLedger .ledgerRide>.lr-method,.tnLedger .ledgerRide>.lr-memo {
   font-size:12px;font-weight:500;color:#c1ccdb
 }
-.tnLedger .ledgerRide>.lr-who b {font-size:14px;line-height:1.3;white-space:nowrap}
+.tnLedger .ledgerRide>.lr-who b {width:100%;text-align:center;font-size:14px;line-height:1.3;white-space:nowrap}
 .tnLedger .ledgerRide>.lr-depart,.tnLedger .ledgerRide>.lr-fare {
   font-size:14px;font-weight:800;color:#fafbff;white-space:nowrap
 }
@@ -106,7 +110,6 @@
 .tnLedger .ledgerRide>.lr-date {color:#cbd4e0}
 .tnLedger .ledgerRide .lr-day {font-weight:550}
 .tnLedger .ledgerRide>.lr-place>span:not(.lr-key) {font-size:13px;font-weight:650;color:#f4f7fc}
-.tnLedger .ledgerRide a.ledgerMap {font-size:12px;color:#aac9e4}
 .tnLedger .ledgerTable .ledgerDay:nth-child(-n+8) {content-visibility:visible}
 .tnLedger .tnLedgerTitle {display:flex;align-items:center;justify-content:space-between;gap:4px;margin:0 4px 6px}
 .tnLedger .tnLedgerTitle h2 {margin:0;font-size:16px;line-height:1.35;letter-spacing:.015em;border:0;padding:0}
@@ -140,16 +143,16 @@
   .tnLedger .ledgerRide>.lr-start,.tnLedger .ledgerRide>.lr-wait {font-size:13px}
 }
 @media(min-width:720px) {
-  .tnLedger.card {--col-date:66px;--col-start:51px;--col-wait:45px;--col-depart:53px;--col-fare:78px;--col-place:120px;--col-method:70px;--col-memo:142px}
+  .tnLedger.card {--col-date:66px;--col-start:51px;--col-wait:45px;--col-depart:53px;--col-fare:78px;--col-place:182px;--col-method:70px;--col-memo:142px}
   .tnLedger .ledgerLabels button {font-size:14px}
 }
 @media(max-width:419px) {
-  .tnLedger.card {--col-date:60px;--col-start:42px;--col-wait:37px;--col-depart:46px;--col-fare:67px;--col-place:111px;--col-method:64px;--col-memo:138px}
+  .tnLedger.card {--col-date:56px;--col-start:40px;--col-wait:35px;--col-depart:42px;--col-fare:64px;--col-place:156px;--col-method:64px;--col-memo:138px}
   .tnLedger .ledgerLabels button {font-size:12px}
   .tnLedger .ledgerRide>.lr-fare {padding-right:3px}
 }
 @media(max-width:359px) {
-  .tnLedger.card {--col-date:59px;--col-start:39px;--col-wait:35px;--col-depart:43px;--col-fare:65px;--col-place:108px;--col-method:62px;--col-memo:138px}
+  .tnLedger.card {--col-date:55px;--col-start:38px;--col-wait:34px;--col-depart:40px;--col-fare:62px;--col-place:146px;--col-method:62px;--col-memo:138px}
   .tnLedger .ledgerRide>.lr-fare {padding-right:2px}
 }
 #panesTop .bsel {display:grid;grid-template-columns:minmax(0,1fr) minmax(62px,24%) auto;gap:6px}
@@ -182,15 +185,16 @@ html.tn-guiding #tnSwipeGuide,body.modalon #tnSwipeGuide,body.dockOpen #tnSwipeG
   #tnSwipeGuide,#tnSwipeGuide.shown {transition:none;transform:translate(-50%,0)}
 }
 
-.card.standlist[data-tn-places=map] .standtable .tnPin {
-  margin:0 1px;padding:0;width:calc(50% - 4px);min-width:0;font-size:13px;vertical-align:middle
+/* Preserve room for the stop itself. On narrow screens, stack the optional registration action. */
+.card.standlist .standtable td button.mini {display:flex;width:calc(100% - 4px);margin:2px;vertical-align:middle}
+@media(min-width:481px) {
+  .card.standlist .standtable table:has(.mini) {--st-act:104px}
+  .card.standlist .standtable .pmore:has(+.mini),
+  .card.standlist .standtable td .pmore+button.mini {display:inline-flex;width:calc(50% - 2px)}
 }
-.card.standlist[data-tn-places=map] .standtable .mini {vertical-align:middle}
-@media(max-width:374px) {
-  .card.standlist[data-tn-places=map] .standtable .tnPin {width:calc(50% - 2px);font-size:12px}
-}
-@media(max-width:330px) {
-  .card.standlist[data-tn-places=map] .standtable .tnPin {display:flex;width:100%;margin:2px 0}
+.rrTop>a.ledgerMap {flex:1;min-height:44px;font-size:16px;line-height:1.4}
+.rrTop>button.rrName {
+  flex:none;gap:3px;min-width:44px;justify-content:center;font-size:13px;white-space:nowrap;color:#ffde9e
 }
 #panes .scroll.tbl.fit th {font-size:13px;font-weight:700;color:#ffde9e;background:#302e2a}
 #panes .scroll.tbl.fit td {font-size:13px;color:#fff;vertical-align:middle;border-color:#3d4350}
