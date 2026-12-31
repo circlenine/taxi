@@ -12,7 +12,11 @@
      elapsed=0,next=0,savedAt=0,tip='',until=0,wipe=0,tail,painted='',events=[],broadcast=null,
      lastRead=0,lastFetch=0;
    const hero=()=>s.people[s.selected];
-   const ok=()=>town&&enabled&&!dead;
+   // A display preference only. Never put it in the shared game save.
+   const foldKey='tn.town.folded';
+   let folded=false;
+   try{folded=w.localStorage.getItem(foldKey)==='1'}catch{}
+   const ok=()=>town&&enabled&&!dead&&!folded;
    const node=(tag,cls='',label='')=>{
      const n=document.createElement(tag);
      if(cls)n.className='tc-'+cls;
@@ -88,7 +92,8 @@
    const modeText=node('span'),modeKnob=node('i');
    let wide=false,returnFocus=null,menuDepth=false,menuScroll=0,menuLast='';
    expand.className='tc-expand';expand.setAttribute('aria-pressed','false');expand.setAttribute('aria-label','街の画面を拡大');
-   expand.append(node('i'),node('span','','拡大'));exit.hidden=help.hidden=true;
+   panel.dataset.game=mode;
+   expand.append(node('i'),node('span','','拡大'));flag.hidden=actionHint.hidden=exit.hidden=help.hidden=true;
    top.append(where,timer,score,expand);
    function zoom(value){
      if(wide===value)return;
@@ -130,7 +135,26 @@
    summary.setAttribute('aria-hidden','true');summary.append(spot,vitals,wallet);
    screen.append(canvas,summary,pin);
    panel.append(top,screen,heads,strip,links,actions,controls,shade);
-   host.classList.add('tn-neighborhood','town-visible');host.append(panel,nav);nav.hidden=true;
+   const reopen=node('button','reopen','みんなの街を開く');
+   reopen.type='button';reopen.dataset.act='unfoldTown';
+   reopen.onclick=()=>{if(enabled&&town&&!dead&&folded)setFolded(false)};
+   host.classList.add('tn-neighborhood','town-visible');host.append(panel,nav,reopen);nav.hidden=true;
+   function showPanel(){
+     host.classList.toggle('tc-folded',folded);
+     panel.hidden=folded||!town;reopen.hidden=!folded
+   }
+   showPanel();
+   function setFolded(value){
+     if(value){
+       if(game||!ok()||street.locked()||shadow.locked())return;
+       close();
+       if(wide)zoom(false)
+     }
+     folded=value;
+     try{w.localStorage.setItem(foldKey,value?'1':'0')}catch{}
+     showPanel();sync();
+     (value?reopen:daily).focus?.({preventScroll:true})
+   }
    function guide(){
      const title=game?map.places[s.area]:map.places.home;
      const instructions={
@@ -184,7 +208,7 @@
      dirty=true;save(true);next=0
    }
    function select(value){
-     if(dead||!enabled||town===value||!value&&(shadow.locked()||street.locked()))return;
+     if(dead||folded||!enabled||town===value||!value&&(shadow.locked()||street.locked()))return;
      if(wide)zoom(false);release(true);
      town=value;nav.hidden=value;panel.hidden=!value;
      host.classList.toggle('town-visible',value);
@@ -221,7 +245,9 @@
        back.setAttribute('aria-label','街メニューに戻る');hd.append(back)
      }
      x.setAttribute('aria-label','閉じる');x.hidden=held;
-     hd.append(node('strong','',name),x);
+     hd.append(node('strong','',name));
+     if(name==='街メニュー'&&!held&&!game)hd.append(button('foldTown','街をたたむ',()=>setFolded(true)));
+     hd.append(x);
      pop.setAttribute('aria-label',name);pop.setAttribute('aria-modal','true');
      pop.replaceChildren(hd);pop.tabIndex=-1;
      function guard(done){
@@ -306,7 +332,12 @@
        return group
      };
      const details=shadow.status();
+     const tend=button('menuCare','お世話',quickCare);
+     tend.dataset.need=player.dataset.need||'';
+     const sweep=button('menuSweep','掃除',()=>{close();cleanStreet()});
+     sweep.disabled=!s.mess;sweep.dataset.need=s.mess?'sweep':'';
      modal('街メニュー',
+       row(tend,button('board','掲示板',()=>house.open('board')),sweep),
        section('みんなと遊ぶ',
          ['people','広場の人たち',()=>{if(s.area!=='home')enter('home');street.list()},'home'],
          ['friends','仲良し度',null,'friends'],['online','通信 '+Object.keys(link.peers).length+'人',online,'radio']),
@@ -321,8 +352,8 @@
          ['dark','一発逆転',null,'casino']),
        details&&text(details),
        section('その他',
-         ['bank','街の銀行',null,'bank'],['board','掲示板',()=>house.open('board'),'board'],['radio','館内放送',()=>show('radio'),'radio']),
-       row(button('how','遊び方',guide),link.operator?button('members','参加の申請',members):button('onlineMore','街の仲間',online)),
+         ['bank','街の銀行',null,'bank'],['how','遊び方',guide,'book'],['radio','館内放送',()=>show('radio'),'radio']),
+       link.operator?button('members','参加の申請',members):button('onlineMore','街の仲間',online),
        link.issue()&&text(link.issue()),button('sync','街を再読み込み',()=>modal('街を読み直しますか？',text('アプリ全体を再読み込みします。'),
          row(button('no','戻る',()=>menu(true)),button('yes','再読み込み',()=>{save(true);if(offline)return connection();w.location.reload()})))));
      const local=pop.querySelector?.('[data-act="people"]');
@@ -491,11 +522,13 @@
      persist(s.auto?'自動で歩きます':'手動で移動　地面をタップ、またはなぞる')
    });
    mover.append(modeKnob,modeText);heads.append(profile,mover,flag,actionHint,help,exit);
-   const player=button('care','',()=>{const {who}=priority();care(who<0?s.selected:who)}),book=button('book','',()=>show('book')),
-     daily=button('daily','',menu),board=button('board','',()=>house.open('board')),broom=button('sweep','',()=>{
-       if(game||page||!T.sweep(s))return;
-       persist('掃除完了！　３分間は汚れません');chime(524,659,784)
-     });
+   function quickCare(){const {who}=priority();care(who<0?s.selected:who)}
+   function cleanStreet(){
+     if(game||page||!T.sweep(s))return;
+     persist('掃除完了！　３分間は汚れません');chime(524,659,784)
+   }
+   const player=button('care','',quickCare),book=button('book','',()=>show('book')),
+     daily=button('daily','',menu),board=button('board','',()=>house.open('board')),broom=button('sweep','',cleanStreet);
    for(const [b,pic,label] of [[daily,'menu','街メニュー'],[broom,'broom','掃除'],[board,'board','掲示板'],[player,'friends','お世話']]){
      b.append(icon(pic),node('span','',label))
    }
@@ -845,7 +878,7 @@
        quest.setAttribute('aria-label',T.names[wc]+'　トイレに行こう！　連れていく')
      }
 
-     let main='広場の人に話しかける',detail='名札でお世話・地面で移動',tone='';
+     let main=wide?'広場の人に話しかける':'広場で話す',detail=wide?'名札でお世話・地面で移動':'地面で移動',tone='';
      if(mode){
        const tips={
          pier:()=>({ready:'水面で距離を選んで投げよう',cast:'ウキが沈むまで待とう',wait:'「！」が出たらタップ',bite:'今！ 画面をタップして合わせよう',fight:'連打で巻く・赤くなったら緩める',catch:'釣り手帳に記録しました',miss:'次は違う距離も試してみよう'})[game.state],
@@ -856,21 +889,22 @@
        main=tips[mode]()||'遊び方を確認';detail='タップで遊び方を確認';
        write(actionHint,mode==='table'&&match.playing()?'通信対局中':mode==='table'?'CPU 対局中':mode==='drive'?'最高 '+s.best+' 枚':mode==='pier'?'釣りざお Lv.'+(s.lures+1):'MP '+s.street.mp)
      }else if(s.mess){
-       main='ペンキを掃除する';detail='掃除後は３分間きれいなまま';tone='sweep'
+       main='ペンキを掃除する';detail='３分間きれい';tone='sweep'
      }else if(routes[hero().destination]){
-       main=routes[hero().destination]+'へ移動中';detail='タップで移動を取り消す';tone='area'
+       main=routes[hero().destination]+'へ移動中';detail='移動を取り消す';tone='area'
      }else if(cues[s.area]){
        [main,detail]=cues[s.area];tone='area'
      }else if(who>=0||s.street.hp<100||s.street.mp<100){
        tone=player.dataset.need;
-       main=T.names[who<0?s.selected:who]+'に'+T.labels[tone]+(tone==='toilet'?'の案内':'をあげる');
-       detail=tone==='water'?'お水で水分補給・自分のMP回復':tone==='food'?'ごはんで満腹・自分のHP回復':'お世話で街コインを獲得'
+       main=T.names[who<0?s.selected:who]+'に'+T.labels[tone];
+       if(wide)main+=tone==='toilet'?'の案内':'をあげる';
+       detail=tone==='water'?'水分とMPを回復':tone==='food'?'満腹度とHPを回復':'お世話でコイン'
      }else if(s.shadow.active){
-       main='怪談が発生中！';detail='謎を解いて報酬を手に入れよう'
+       main='怪談が発生中！';detail='謎解きで報酬'
      }
      if(elapsed<until&&!routes[hero().destination])detail=tip;
      if(offline||link.issue()){main=offline?'保存できません':link.issue();detail='保存と通信の状態を確認する';tone=''}
-     if(broadcast){main=broadcast.title+'　'+broadcast.left;detail=broadcast.detail;tone=''}
+     if(broadcast){main=broadcast.left+'　'+broadcast.title;detail=broadcast.detail;tone=''}
      pin.hidden=!s.pin||!!game;
      if(!pin.hidden)write(pin,s.pin);
      info.toggleAttribute('data-on',!!broadcast);radioButton.toggleAttribute('data-on',!!broadcast);
@@ -927,10 +961,10 @@
    return {get town(){return town},select,
      update(on){
        if(dead||on===enabled)return;
-       enabled=on;nav.inert=panel.inert=!enabled;sync()
+       enabled=on;reopen.inert=nav.inert=panel.inert=!enabled;sync()
      },
      destroy(){
-       house.cancel();match.leave();dead=true;enabled=false;sync();nav.remove();panel.remove();host.classList.remove('tn-neighborhood','town-visible')
+       house.cancel();match.leave();dead=true;enabled=false;sync();nav.remove();panel.remove();reopen.remove();host.classList.remove('tn-neighborhood','town-visible','tc-folded')
      }}
  }
  w.TNCommunity=Object.freeze({mount})

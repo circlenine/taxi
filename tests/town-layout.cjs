@@ -84,7 +84,7 @@ test('Compact landscape leaves three full touch rows and keeps a dedicated thumb
   assert.ok(title+hud+strip+places+actions<=270);
 });
 
-test('Inline town and slot reserve one identical height, including quests, travel and a second row of game controls',()=>{
+test('The street uses one touch row below the map and games stay inside the slot ceiling',()=>{
  const cabinet=require('node:fs').readFileSync(__dirname+'/../web/cabinet52.css','utf8');
  const base=rule('.tn-neighborhood:not(.tn-cinema-open)');
  const size=cabinet.match(/--tn-cab-height:(clamp\((\d+)px,(\d+)vw,(\d+)px\))/);
@@ -102,7 +102,18 @@ test('Inline town and slot reserve one identical height, including quests, trave
  assert.equal(panel['--rest'],'calc(var(--rail) + 44px)');
  assert.equal(rule(compact+'.tc-screen')['aspect-ratio'],'16/9');
  assert.equal(rule(compact+'.tc-strip :is(.tc-info,.tc-quest)')['grid-area'],'2/2');
- assert.equal(rule(compact+'.tc-actions')['grid-area'],'3/1/4/-1');
+ const street=rule('>.town-panel[data-game=""]:not([data-wide])');
+ assert.equal(rule('.tn-neighborhood.town-visible:not(.tn-cinema-open):has(>.town-panel[data-game=""]:not([data-wide]))').height,'auto');
+ assert.equal(street.height,'auto');
+ assert.equal(street['--rail'],'0px');
+ assert.equal(street['grid-template-rows'],'auto 44px');
+ assert.equal(rule(compact+'.tc-actions').display,'contents');
+ assert.equal(rule(compact+'.tc-actions [data-act=daily]')['grid-area'],'2/4');
+ assert.equal(rule(compact+'.tc-actions button[data-act=destinations]')['grid-area'],'2/3');
+ assert.equal(rule('.tn-neighborhood.town-visible.tc-folded:not(.tn-cinema-open)')['--town-height'],'46px');
+ assert.equal(rule('>.tc-reopen').height,'44px');
+ const [mode,,jump,daily,expand]=dims(panel['grid-template-columns']);
+ assert.ok([mode,jump,daily,expand].every(n=>n>=44));
  assert.equal(rule(compact+'.tc-pad')['grid-area'],'3/1/4/-1');
  assert.ok(css.includes('calc((100cqh - var(--rest)) * 16 / 9)'));
  const rails=[panel['--rail'],rule('>.town-panel[data-double]:not([data-wide])')['--rail']].map(parseFloat);
@@ -111,12 +122,21 @@ test('Inline town and slot reserve one identical height, including quests, trave
    for(const sideways of [false,true]){
      const height=sideways&&w>=+landscape[1]?+landscape[2]:Math.round(Math.min(+size[4],Math.max(+size[2],w*size[3]/100)));
      const inside=Math.min(540,w-26);
+     assert.ok(inside-mode-jump-daily-expand>=96);
+     assert.ok(Math.min(inside,(height-46)*16/9)*9/16+46<=height+.01);
      for(const [n,rail] of rails.entries()){
        const canvasWidth=Math.min(inside,(height-2-44-rail)*16/9);
        assert.ok(canvasWidth*9/16+44+rail+2<=height+.01);
        assert.ok((rail-6-n*2)/(n+1)>=44);
-       assert.ok((inside-8-4*4)/5.34>=44)
      }
    }
  }
+});
+
+test('Winter leaves no snow cap on the dock while weather-driven snowfall remains available',()=>{
+ const read=file=>require('node:fs').readFileSync(__dirname+'/../web/'+file,'utf8');
+ const season=read('season.css');
+ assert.doesNotMatch(season,/#taxiDock::before/);
+ assert.match(season,/\[data-snowfall\][^{]+#taxiDock::after/);
+ assert.doesNotMatch(read('app.js'),/下部メニューの縁に雪が残り/);
 });

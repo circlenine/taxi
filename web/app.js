@@ -3423,7 +3423,7 @@ function paneSet(){
       '<i>通知を非表示にしても、獲得したトロフィーは記録されます。</i></span></label>' +
     '<label class="setrow"><input type="checkbox" id="setSnow"' +
       (window.TNSnow?.enabled ? ' checked' : '') + '>' +
-      '<span><b>雪のエフェクト</b><i>冬は下部メニューの縁に雪が残り、現在の天気が雪のときだけ小雪が舞います。</i></span></label>' +
+      '<span><b>雪のエフェクト</b><i>現在の天気が雪のときだけ小雪が舞います。</i></span></label>' +
     '<label class="setrow"><input type="checkbox" id="setToc"' +
       (hid ? ' checked' : '') + '>' +
       '<span><b>目次を非表示</b><i>ページ右上の目次ボタンを隠します。</i></span></label>' +

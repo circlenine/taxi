@@ -13,15 +13,6 @@
     --tn-accent: #f5934f;
   }
   html[data-tn-season="winter"] { --tn-decoration: none }
-  /* 残雪は下部メニューの上枠のみ。中央の開閉ボタンは空ける。 */
-  html[data-tn-season="winter"]:not(.tn-guiding,.tn-trip-open,[data-snow-off]) body:not(.hdrcl,.modalon):not(:has(dialog[open])) #taxiDock::before {
-    display: block;
-    inset: -6px 0 auto;
-    width: 100%;
-    height: 7px;
-    background: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='380' height='7' viewBox='0 0 380 7' preserveAspectRatio='none'><defs><linearGradient id='snow' x2='0' y2='1'><stop stop-color='%23c1d9ed'/><stop offset='.57' stop-color='%23f5fbff'/><stop offset='.8' stop-color='%23c4dded'/><stop offset='1' stop-color='%237596b1'/></linearGradient></defs><path fill='url(%23snow)' d='M0 7V4Q8 4.7 15 3T32 2Q41 2 45 3.4T63 4.5Q73 4 79 5.6T109 7ZM114 7q6-2 12 0ZM253 7q5-1.6 10 0ZM269 7Q280 6.6 287 5T307 5Q314 5.6 323 3Q337 0 346 2.4T365 3Q374 3.2 380 2V7Z'/><path fill='white' opacity='.8' d='M1 4Q9 4 16 2.7T40 2.6Q25 2 16 3.6T1 4M314 5Q333 -1 348 3Q336 1.6 327 3.8Z'/><path fill='%239bbbd6' opacity='.59' d='M13 6l11-1-4 1M52 6l7-.5 6 1M334 6l10-1-3 1M366 6l9-1-5 1'/></svg>") center bottom / 100% 7px no-repeat;
-    mask-image: linear-gradient(to right, black calc(50% - 67px), transparent calc(50% - 55px), transparent calc(50% + 55px), black calc(50% + 67px));
-  }
   html[data-tn-season="christmas"] {
     --tn-motif: none;
     --tn-sprig: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 144 28'><path d='M4 10Q26 25 54 14T108 16' fill='none' stroke='%23bc9258' stroke-width='.9'/><path d='M4 4L5 9L9 10L5 11L4 16L3 11L0 10L3 9ZM36 11L37 16L42 17L37 18L36 24L35 18L30 17L35 16ZM66 3L67 8L72 10L67 11L66 16L65 11L60 10L65 8Z' fill='%23ffe5a5'/><circle cx='19' cy='16' r='2.6' fill='%23ed5964'/><circle cx='51' cy='15' r='2.1' fill='%2374cfaa'/><circle cx='48' cy='6' r='1' fill='%23f8e9ce'/><circle cx='78' cy='18' r='1.4' fill='%23ffcb79'/><path d='M116 15Q103 13 98 20Q94 14 83 15Q87 11 79 6Q92 11 97 4Q103 10 107 6Z' fill='%23308963'/><path d='M112 15Q105 13 100 17Q100 23 92 24Q103 23 106 27Q110 21 117 24L121 16Z' fill='%231f6953'/><path d='M117 14Q122 11 122 4Q130 7 134 3Q135 8 143 9Q134 13 135 17Q128 14 123 20Z' fill='%2348a27b'/><path d='M86 9Q98 9 116 15L102 22M116 15L137 8' fill='none' stroke='%2397dbab' stroke-width='1.1'/><path d='M113 4L115 9L120 10L116 13L117 18L113 15L108 18L109 13L105 10L110 9Z' fill='%23ffcb69'/><g stroke='%235b202d' stroke-width='.7'><circle cx='119' cy='12' r='4.2' fill='%23ef5158'/><circle cx='114' cy='18' r='4.3' fill='%23da364c'/><circle cx='122' cy='19' r='4.4' fill='%23f7555f'/></g><g fill='%23ffcad1'><circle cx='118' cy='10.5' r='1'/><circle cx='113' cy='16.5' r='1'/><circle cx='121' cy='17.5' r='1'/></g></svg>");

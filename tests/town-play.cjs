@@ -9,10 +9,11 @@ const sources=['town-art','town-areas','town-radio','town-drive','town-wild',
     const name=id+'.js';
     return new vm.Script(fs.readFileSync(__dirname+'/../web/'+name,'utf8'),{filename:name})
   });
-function setup(initial={},me=2){
+function setup(initial={},me=2,folded=false){
   const callbacks=new Map(),switches=[],storage=new Map();
   const store='local-game/town.v1';
   storage.set(store,JSON.stringify(initial));
+  if(folded)storage.set('tn.town.folded','1');
   const epoch=Date.parse('2026-12-30T20:15:00+09:00');
   let now=0,token=0,draws=0;
   const noop=()=>{},gradient=()=>({addColorStop:noop});
@@ -72,7 +73,7 @@ function setup(initial={},me=2){
   }
   const doc={createElement:tag=>new Element(tag)};
   const w={document:doc,Date:class extends Date{static now(){return epoch+now}},
-    localStorage:{getItem:key=>storage.get(key),setItem(k,v){assert.equal(k,store);storage.set(k,v)}},
+    localStorage:{getItem:key=>storage.get(key),setItem(k,v){assert.ok(k===store||k==='tn.town.folded');storage.set(k,v)}},
     requestAnimationFrame(f){callbacks.set(++token,f);return token},
     cancelAnimationFrame(i){callbacks.delete(i)}};
   w.window=w;vm.createContext(w);
@@ -107,6 +108,36 @@ function setup(initial={},me=2){
   return {link,view,panel,w,doc,nav,host,press,find,tap,tick,switches,callbacks,location,saved,screen,
     draws:()=>draws,steady:()=>vm.runInContext('Math.random=()=>.015',w)}
 }
+
+test('Fold for records pauses the town, persists separately and resumes with just one clock',()=>{
+  const {view,press,tick,find,callbacks,switches,host,panel,w,draws}=setup();
+  press('daily');press('foldTown');
+  assert.ok(panel.hidden&&host.classList.contains('tc-folded'));
+  assert.equal(callbacks.size,0);assert.equal(find('daily'),undefined);
+  assert.equal(w.localStorage.getItem('tn.town.folded'),'1');
+  const reopen=find('unfoldTown'),count=draws();
+  assert.ok(reopen);view.select(false);assert.deepEqual(switches,[]);
+  view.update(false);reopen.click();tick(4);assert.equal(draws(),count);
+  view.update(true);tick(3);assert.equal(callbacks.size,0);
+  press('unfoldTown');reopen.click();tick(2);
+  assert.ok(draws()>count&&!panel.hidden);assert.equal(callbacks.size,1);
+  assert.equal(w.localStorage.getItem('tn.town.folded'),'0');
+  press('expand');press('daily');press('foldTown');
+  assert.ok(!host.classList.contains('tc-wide'));assert.equal(callbacks.size,0);
+  view.destroy();reopen.click();assert.equal(callbacks.size,0);
+  assert.ok(!host.classList.contains('tc-folded')&&!host.contains(reopen));
+});
+test('A folded return visit starts idle and controls still work with unavailable preference storage',()=>{
+  const {view,w,callbacks,find,press,tick,draws,saved}=setup({mess:15},2,true);
+  assert.equal(callbacks.size,0);assert.equal(draws(),0);
+  const save=w.localStorage.setItem;
+  w.localStorage.setItem=(k,v)=>{if(k==='tn.town.folded')throw Error('unavailable');save(k,v)};
+  press('unfoldTown');tick(2);assert.ok(draws()>0);
+  press('daily');assert.ok(find('board')&&find('menuCare'));press('menuSweep');tick(2);
+  assert.equal(saved().mess,0);press('daily');assert.ok(find('menuSweep').disabled);
+  press('menuCare');assert.ok(find('close'));press('close');
+  press('daily');press('foldTown');assert.equal(callbacks.size,0);view.destroy();
+});
 
 test('Town starts at the plaza. Only a confirmed machine starts a slot, and returning never doubles the clock',()=>{
   const {view,press,tick,find,tap,location,panel,nav,switches,callbacks,host,draws}=setup();
