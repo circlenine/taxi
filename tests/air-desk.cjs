@@ -78,7 +78,7 @@ test('大阪城ホール複数公演・京セラ開始時刻。中止と終了�
  Date.now=()=>now;
  const row='<div class="slider-inner-right"><span class="date">2027/01/01</span><dt class="event-ttl">テスト</dt><span>開演</span><span class="d-txt">12:30/17:00</span></ul>';
  const d='<section class="event-box " id="event2027-01-01"><h1>試合</h1>開始時間：16:00～</section>';
- global.fetch=async url=>({ok:true,headers:new Headers(),text:()=>url.includes('johall')?row+row.replace('テスト','中止'):d});
+ global.fetch=async url=>({ok:!url.includes('cat='),headers:new Headers(),text:()=>url.includes('johall')?row+row.replace('テスト','中止'):d});
  try{await require('../web/api/osaka-programme.js')({method:'GET'},{status(){return this},setHeader(){},json(x){response=x}})}
  finally{global.fetch=get;Date.now=old}
  assert.deepEqual(response.rows.map(e=>e.time),['12:30','16:00','17:00']);assert.ok(response.rows.every(e=>!e.what.includes('終演')))

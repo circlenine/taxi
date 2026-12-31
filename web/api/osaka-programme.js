@@ -28,7 +28,7 @@ function programme(text,type,now,url){
 module.exports=async function(req,res){
  if(req.method!=='GET')return res.status(405).end();
  const now=Date.now(),date=new Date(now+9*hour);
- const month=d=>dome+'?yearId='+d.getUTCFullYear()+'&monthId='+(d.getUTCMonth()+1)+'&cat=';
+ const month=d=>dome+'?yearId='+d.getUTCFullYear()+'&monthId='+(d.getUTCMonth()+1);
  const urls=new Set([hall,month(date),month(new Date(+date+24*hour))]);
  const all=await Promise.all([...urls].map(async url=>{
    try{
