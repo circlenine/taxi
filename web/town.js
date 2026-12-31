@@ -147,7 +147,7 @@
  }
  function serialize(s){
    const {selected,mess,xp,coins,best,fish,book,buddy,daily,lures,charm,voice}=s;
-   return {selected,auto:s.auto,style:s.style,closet:s.closet,street:s.street,shadow:s.shadow,house:s.house,income:s.income,mess:Math.ceil(mess),cleanTime:cleanSeconds(s.cleanTime),xp,coins,best,fish,book,buddy,daily,lures,charm,voice,people:snapshot(s.people)}
+   return {selected,garden:s.garden,auto:s.auto,style:s.style,closet:s.closet,street:s.street,shadow:s.shadow,house:s.house,income:s.income,mess:Math.ceil(mess),cleanTime:cleanSeconds(s.cleanTime),xp,coins,best,fish,book,buddy,daily,lures,charm,voice,people:snapshot(s.people)}
  }
  function award(s,key,n,xp,coins,now){
    rollover(s,now);

@@ -9,7 +9,9 @@ const sources=['town-art','town-areas','town-radio','town-drive','town-wild',
     const name=id+'.js';
     return new vm.Script(fs.readFileSync(__dirname+'/../web/'+name,'utf8'),{filename:name})
   });
-function setup(initial={},me=2,folded=false){
+const gardenScripts=['town-minis','town-garden','town-album'].map(name=>
+  new vm.Script(fs.readFileSync(__dirname+'/../web/'+name+'.js','utf8'),{filename:name+'.js'}));
+function setup(initial={},me=2,folded=false,garden=false){
   const callbacks=new Map(),switches=[],storage=new Map();
   const store='local-game/town.v1';
   storage.set(store,JSON.stringify(initial));
@@ -79,6 +81,7 @@ function setup(initial={},me=2,folded=false){
   w.window=w;vm.createContext(w);
   vm.runInContext('let seed=88;Math.random=()=>((seed=seed*16807%2147483647)/2147483647)',w);
   for(const script of sources)script.runInContext(w);
+  if(garden)for(const script of gardenScripts)script.runInContext(w);
   const link={initial,me,operator:true,peers:{},issue:()=>'',available:()=>true,
     board:{available:()=>false},save(data){w.localStorage.setItem(store,JSON.stringify(data));return true},
     setActive(){},tick(){},wave(){},pardon(){}};
@@ -393,12 +396,15 @@ test('Enlarging, opening a menu and returning keeps one live canvas and the same
   view.destroy();assert.ok(!host.classList.contains('tc-wide'))
 });
 
-test('Only a released tap travels. Page scroll, canceled pointer, duplicate click, multitouch and sky are inert',()=>{
+test('Only a released sign tap changes areas. Scroll, canceled pointer, duplicate click, multitouch and sky cannot travel',()=>{
   const v=setup({people:crew(),street:{seed:6}},5);
   const {screen,press,find,location,tick}=v;
+  let position;
+  v.link.tick=s=>{position=[s.people[s.selected].x,s.people[s.selected].y,s.auto]};
   const gate=gesture(v,43,65),finger=gesture(v,43,105);
   screen.onpointerdown(gate);screen.onpointerup(gate);tick(30);
   assert.equal(location(),'みんなの街','no invisible destination in scenery');
+  assert.deepEqual(position,[43,161,false],'tap on a blank area walks to its nearest pavement');
   press('expand');tick(3);
   screen.onpointerdown(gate);assert.equal(find('grass').attrs['data-moving'],undefined);
   screen.onpointermove(finger);screen.onpointerup(finger);screen.onclick({...finger,detail:1});
@@ -408,16 +414,20 @@ test('Only a released tap travels. Page scroll, canceled pointer, duplicate clic
   tick(30);assert.equal(location(),'みんなの街');
   const sky=gesture(v,80,6);screen.onpointerdown(sky);screen.onpointerup(sky);tick(30);
   assert.equal(location(),'みんなの街');assert.ok(find('home'));
+  assert.deepEqual(position,[80,161,false]);assert.ok(!find('close'));
   screen.onpointerdown(gate);press('daily');press('close');screen.onpointerup(gate);tick(30);
   assert.equal(location(),'みんなの街');
   screen.onpointerdown(gate);screen.onpointerup(gate);screen.onclick({...gate,detail:1});
-  tick(3);assert.equal(find('grass').attrs['data-moving'],'');
+  // A tap on the scenery can now move the driver next to the entrance.
+  // Check the selected route before the next frame, even on a short walk.
+  assert.equal(find('grass').attrs['data-moving'],'');
   tick(28);assert.equal(location(),'草むら');assert.equal(find('grass').textContent,'探す');
   v.view.destroy()
 });
 
 test('Dragging on a clear walkway switches to manual, and a canceled swipe over a name never walks',()=>{
   const v=setup({people:crew(),street:{seed:6},auto:true},5);
+  v.press('expand');v.tick(2); // Other residents' name tags appear in the expanded view.
   const a=gesture(v,154,125),b=gesture(v,215,191);
   v.screen.onpointerdown(a);v.screen.onpointermove(b);v.screen.onpointerup(b);
   assert.equal(v.find('mode').textContent,'自動');
@@ -515,4 +525,158 @@ test('The single travel key opens eight locations, preserves the running world, 
  assert.equal(summary.hidden,false);assert.equal(location(),'草むら');
  press('destinations');press('journal');assert.ok(find('fish'));press('close');
  press('expand');press('expand');assert.ok(find('destinations'));view.destroy()
+});
+
+test('Garden opens without a modal and a physical tap plus compatibility click only harvests once',()=>{
+  const v=setup({people:crew(),coins:10},5,false,true);
+  const {screen,panel,saved,find,press,view,w}=v;
+  assert.ok('data-garden' in panel.attrs);
+  assert.match(screen.attrs['aria-label'],/タップ.*収穫/);
+  assert.match(find('expand').textContent,/図鑑.*0.*24/);
+  assert.equal(saved().garden.beds[2].id,5);
+  const a=gesture(v,192,100);
+  screen.onpointerdown(a);screen.onpointerup(a);screen.onclick({...a,detail:1});
+  assert.equal(saved().coins,18);assert.equal(saved().garden.counts[5],1);
+  assert.equal(saved().garden.beds[2].water,false);
+  assert.match(find('expand').textContent,/図鑑.*1.*24/);
+  press('expand');press('show-0-5');
+  assert.match(panel.textContent,/855/);press('favorite');
+  assert.equal(saved().garden.star,5);
+  press('album-back');press('show-0-23');
+  assert.match(panel.textContent,/あと23台/);assert.ok(!find('favorite'));
+  const data=saved();
+  data.garden.portrait='private';data.garden.beds[0].note='private';
+  const safe=w.TNCityLink.safeSave(data);
+  assert.ok(!JSON.stringify(safe).includes('private'));
+  assert.deepEqual(JSON.parse(JSON.stringify(safe.garden)),saved().garden);
+  view.destroy();
+  const relaunch=setup(safe,5,false,true);
+  relaunch.press('expand');relaunch.press('show-0-5');
+  assert.equal(relaunch.find('favorite').attrs['aria-pressed'],'true');
+  assert.match(relaunch.find('album0').textContent,/1 .*24/);
+  relaunch.press('favorite');assert.equal(relaunch.saved().garden.star,-1);
+  assert.equal(relaunch.saved().coins,18);relaunch.view.destroy();
+});
+
+test('Garden swipe works both ways. Scroll, canceled pointer and multitouch do not harvest',()=>{
+  for(const reverse of [false,true]){
+    const v=setup({people:crew()},5,false,true);
+    const {screen,view,saved}=v;
+    const a=gesture(v,reverse?340:44,103),b=gesture(v,reverse?44:340,103),c=gesture(v,reverse?340:44,183);
+    screen.onpointerdown(a);screen.onpointermove(c);screen.onpointerup(c);
+    screen.onpointerdown(a);screen.onpointermove(b);screen.onpointercancel(b);screen.onpointerup(b);
+    screen.onpointerdown(a);screen.onpointerdown({...b,pointerId:2,isPrimary:false});screen.onpointerup(a);
+    assert.equal(saved().coins,0);
+    screen.onpointerdown(a);screen.onpointermove(b);
+    assert.equal(saved().coins,0,'wait for finger release');
+    // Swiping left may continue off the screen before the finger lifts.
+    const end=reverse?gesture(v,-12,96):b;
+    screen.onpointerup(end);screen.onclick({...end,detail:1});
+    assert.equal(saved().coins,24);assert.equal(saved().xp,6);
+    assert.equal(saved().garden.counts.filter(Boolean).length,3);
+    assert.ok(saved().garden.beds.every(b=>!b.water));
+    view.destroy()
+  }
+});
+
+test('Garden road taps move the selected driver even with depleted stats, without taking a crop',()=>{
+  const people=crew();people[5].food=people[5].water=0;
+  const v=setup({people},5,false,true);
+  const {w,view,screen,tick,saved}=v;
+  const art=w.TNTownArt,positions=[];
+  const sent=[];
+  v.link.tick=(s,_,area)=>{
+    const p=s.people[s.selected];sent.push([area,s.auto,p.x,p.walking])
+  };
+  w.TNTownArt={...art,driver(c,p,i,t,mine){
+    if(mine&&i===5)positions.push(p.x);
+    art.driver(c,p,i,t,mine)
+  }};
+  const point=gesture(v,69,179);
+  screen.onpointerdown(point);screen.onpointerup(point);tick(16);
+  assert.ok(positions[0]>100);assert.equal(positions.at(-1),69);
+  assert.ok(sent.some(([area,auto,x,walk])=>area==='home'&&!auto&&x>69&&walk));
+  assert.deepEqual(sent.at(-1),['home',false,69,false]);
+  assert.equal(saved().people[5].x,69);assert.equal(saved().auto,false);
+  screen.onkeydown(key('ArrowRight'));tick(4);assert.equal(positions.at(-1),124);
+  assert.equal(saved().people[5].x,124);
+  assert.equal(saved().coins,0);
+  assert.ok(!v.find('close'));view.destroy()
+});
+
+test('The album can gather and water all, show previous catches and access both collecting activities',()=>{
+  for(const [section,mode] of [[1,'wild'],[2,'pier']]){
+    const v=setup({people:crew(),book:[2],fish:[41]},5,false,true);
+    const {press,panel,find,tick,view,saved}=v;
+    press('expand');press('pickAll');press('pickAll');
+    assert.equal(saved().coins,24);
+    assert.ok(saved().garden.beds.every(b=>b.water));
+    assert.equal(find('pickAll').disabled,true);
+    press('album1');press('show-1-0');assert.match(panel.textContent,/色違い/);
+    press('album2');press('show-2-0');assert.match(panel.textContent,/41 cm/);
+    press('album'+section);press('hunt');tick(3);
+    assert.equal(panel.dataset.game,mode);assert.ok(!find('pickAll'));
+    if(mode==='pier')press('expand'); // finish the activity while collapsed
+    assert.ok(find('return'));press('return');press('yes');tick(4);
+    assert.equal(panel.dataset.game,'');assert.equal(saved().garden.counts[5],1);
+    if(mode==='wild')press('expand');
+    assert.ok('data-garden' in panel.attrs);
+    assert.equal(v.callbacks.size,1);view.destroy()
+  }
+});
+
+test('Visit from the collection reaches the existing directory; coming back keeps the collection and a single animation clock',()=>{
+  const v=setup({people:crew()},5,false,true);
+  const {panel,press,tick,find,view}=v;
+  press('expand');press('pickAll');press('visit');
+  for(const area of ['home','grass','pier','hall','room','garage','casino','salon'])assert.ok(find('travel-'+area));
+  press('travel-hall');tick(26);assert.equal(v.location(),'遊技場');
+  assert.ok(!find('yes'),'entering the hall does not start the slot');
+  press('expand');tick(4);
+  assert.ok('data-garden' in panel.attrs);
+  assert.match(find('expand').textContent,/図鑑.*3.*24/);
+  assert.deepEqual(v.switches,[]);assert.equal(v.callbacks.size,1);
+  view.destroy();assert.equal(v.callbacks.size,0)
+});
+
+test('Town stamps are collected on arrival only, survive reload and never start a slot by themselves',()=>{
+  const v=setup({people:crew(),street:{seed:6}},5,false,true);
+  const {press,tick,saved,view}=v;
+  press('expand');press('album3');
+  assert.equal(saved().garden.stamps.filter(Boolean).length,0);
+  press('stamp-hall');
+  assert.equal(saved().garden.stamps.filter(Boolean).length,1,'only the plaza until arrival');
+  tick(33);
+  assert.equal(v.location(),'遊技場');
+  assert.equal(saved().garden.stamps.filter(Boolean).length,2);
+  assert.deepEqual(v.switches,[]);
+  press('expand');press('expand');press('album3');
+  assert.ok('data-visited' in v.find('stamp-hall').attrs);
+  press('stamp-salon');assert.ok(v.find('salon-reset'));press('close');
+  press('expand');press('expand');press('album3');press('stamp-salon');
+  assert.equal(saved().garden.stamps.filter(Boolean).length,3);
+  const stored=v.w.TNCityLink.safeSave(saved());view.destroy();
+  const next=setup(stored,5,false,true);
+  next.press('expand');next.press('album3');
+  assert.ok('data-visited' in next.find('stamp-home').attrs);
+  assert.ok('data-visited' in next.find('stamp-hall').attrs);
+  assert.ok('data-visited' in next.find('stamp-salon').attrs);
+  assert.ok(!('data-visited' in next.find('stamp-grass').attrs));
+  next.view.destroy();
+});
+
+test('A backgrounded page clears old watering feedback and shows the grown crops on the first frame back',()=>{
+  const v=setup({people:crew()},5,false,true);
+  v.w.driveAsset_=id=>'img/drive/'+id+'.webp';
+  v.press('expand');v.press('pickAll');
+  const prize=v.panel.querySelector('.tc-prize');
+  assert.equal(prize.src,'img/drive/car-jpn-milights.webp');assert.equal(prize.hidden,false);
+  v.press('pickAll');assert.equal(prize.hidden,true);
+  assert.match(v.screen.attrs['aria-label'],/水やり完了/);
+  const time=v.w.Date.now;
+  v.w.Date.now=()=>time()+400000;
+  v.tick(1);
+  assert.match(v.screen.attrs['aria-label'],/光る車.*収穫/);
+  assert.match(v.find('pickAll').textContent,/5台/);
+  assert.equal(v.saved().coins,24);v.view.destroy()
 });

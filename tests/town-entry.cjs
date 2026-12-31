@@ -90,7 +90,7 @@ function setup({missing,defer=false,uninstalled=false}={}){
  };
  for(const name of ['TNRegulars','TNPonAccess','TNSlotAudio','TNTownArt','TNCommunity','TNTownRadio',
    'TNTownMap','TNAreas','TNDriveArcade','TNWild','TNFishing','TNCityLink','TNHouse','TNSalon',
-   'TNShadow','TNIncome','TNInteriors','TNCasino','TNMatch','TNLocals','TNStreet'])env[name]={};
+   'TNShadow','TNIncome','TNInteriors','TNCasino','TNMatch','TNLocals','TNStreet','TNScenery','TNMinis','TNGarden','TNAlbum'])env[name]={};
  if(missing)delete env[missing];
  env.window=env;vm.createContext(env);scripts.forEach(script=>script.runInContext(env));
  const attach=env.TNCarSlot.attach;

@@ -710,5 +710,5 @@
     if(index===2)box(11,16,1,6,'#dd4354');
     c.translate(11,1);head(c,index,false,false,false,p,style);c.restore();
   }
-  w.TNTownArt=Object.freeze({draw,icon,driver,targets,bounds});
+  w.TNTownArt=Object.freeze({draw,icon,driver,targets,bounds,lightAt});
 })(window);

@@ -7,6 +7,7 @@
    const s=T.restore(link.initial,Date.now());
    s.selected=link.me;
    s.people[s.selected].style=s.style;
+   let garden=null;
    let careFor=link.me,stopMatch,dialog=0;
    let dead=false,town=true,enabled=false,dirty=false,offline=false,game=null,mode='',page='',raf=0,last=0,
      elapsed=0,next=0,savedAt=0,tip='',until=0,wipe=0,tail,painted='',events=[],broadcast=null,
@@ -119,9 +120,21 @@
      }
      expand.setAttribute('aria-pressed',String(wide));
      updateExpand();
+     if(garden?.active)garden.show(true);
+     else if(!wide)backToGarden();
+     next=0
      if(!dead)expand.focus?.({preventScroll:true})
    }
+   function backToGarden(){
+     if(!garden||garden.active||game||page||street.locked()||shadow.locked())return;
+     if(s.area!=='home')enter('home');
+     if(s.area!=='home')return;
+     garden.show(true);next=0
+   }
    function updateExpand(){
+     if(wide&&garden&&!mode&&!garden.active&&!street.locked()&&!shadow.locked()){
+       expand.setAttribute('aria-label','箱庭に戻る');write(expand.children[1],'箱庭へ');return
+     }
      expand.setAttribute('aria-label',wide?'元の大きさに戻す':mode?'ゲームを拡大':'みんなの街を開いて遊ぶ');
      write(expand.children[1],wide?'縮小':mode?'拡大':'街で遊ぶ')
    }
@@ -173,7 +186,7 @@
        drive:['画面の左右を押して車線変更。道路の下中央で真ん中に戻れます。','コインを集めて加速。タイマーを押すと一時停止します。'],
        pier:['距離を選んで投げます。「！」が出たら画面をタップして合わせます。','魚と引き合っている間は画面を繰り返しタップ。自分で「巻く」「ゆるめる」を選ぶこともできます。'],
        table:mode==='table'?[...(game.rules||[]),'麻雀と大富豪では、自分の番に上部をタップすると手札を拡大できます。']:[],
-       plaza:['「街で遊ぶ」を開き、看板か「行き先」から移動します。人や名札をタップすると会話やお世話ができます。','地面をタップすると手動で歩きます。道をなぞっても移動できます。「自動」に切り替えると自由に歩きます。','金色の名札が自分です。掲示板や掃除は「街メニュー」にあります。「行き先」から自分の状態・仲間図鑑・館内放送を確認できます。']
+       plaza:['図鑑の「街で遊ぶ」から行き先を選びます。人や名札をタップすると会話やお世話ができます。','地面をタップすると手動で歩きます。道をなぞっても移動できます。「自動」に切り替えると自由に歩きます。','金色の名札が自分です。掲示板や掃除は「街メニュー」にあります。「行き先」から自分の状態・仲間図鑑・館内放送を確認できます。']
      };
      const message=mode==='table'&&match.playing()?'通信対局は進行中です。':game?'ゲームを一時停止中':'';
      modal((game?where.textContent:title)+'の遊び方',message&&text(message),...instructions[mode||'plaza'].map(text),
@@ -211,7 +224,7 @@
      if(!dirty&&!force)return;
      try{offline=!link.save(T.serialize(s),force);dirty=false}catch{offline=true}
    }
-   function say(text,span=3.5){tip=text;until=elapsed+span;next=0}
+   function say(text,span=3.5){if(garden?.active)garden.flash(text);tip=text;until=elapsed+span;next=0}
    function chime(...ns){if(s.voice)sound.bell(ns)}
    function award(k,n,xp,coins){
      const win=T.award(s,k,n,xp,coins,Date.now());
@@ -232,7 +245,7 @@
      if(shadow.locked())return shadow.open('work');
      street.cancel();
      match.cancel();house.cancel();dialog++;
-     page='';menuDepth=false;shade.hidden=true;pop.replaceChildren();
+     page='';menuDepth=false;shade.hidden=true;garden?.block(false);pop.replaceChildren();
      top.inert=heads.inert=strip.inert=screen.inert=links.inert=actions.inert=controls.inert=quest.inert=info.inert=false;
      if(returnFocus?.isConnected&&!returnFocus.closest?.('[hidden]'))returnFocus.focus?.({preventScroll:true});
      returnFocus=null;last=0;next=0
@@ -243,7 +256,7 @@
      const held=street.locked()||shadow.locked();
      if(!page)returnFocus=document.activeElement;
      release(true);
-     dialog++;page=kind;shade.hidden=false;
+     dialog++;page=kind;shade.hidden=false;garden?.block(true);
      top.inert=heads.inert=strip.inert=screen.inert=links.inert=actions.inert=controls.inert=quest.inert=info.inert=true;
      const old=pop.getAttribute?.('aria-label');
      const scroll=old===name?pop.scrollTop:0;
@@ -353,7 +366,7 @@
          ['people','広場の人たち',()=>{if(s.area!=='home')enter('home');street.list()},'home'],
          ['friends','仲良し度',null,'friends'],['online','通信 '+Object.keys(link.peers).length+'人',online,'radio']),
        section('暮らしとお店',
-         ['furniture','部屋・車',()=>house.open('room'),'room'],['salon','美容室',()=>w.TNSalon.open(s,ui),'salon'],
+         ['furniture','部屋・車',()=>house.open('room'),'room'],['salon','美容室',()=>destination('salon'),'salon'],
          ['shop','夜店',()=>show('shop'),'shop']),
        section('お金と目標',
          ['income','乗務報酬',income.open,'garage'],['salary','給料・実績',()=>house.open('daily'),'coin'],
@@ -513,8 +526,15 @@
    const routes={home:'広場',grass:'草むら',pier:'釣り場',garage:'ドライブ',hall:'遊技場',casino:'カジノ',room:'自室',salon:'美容室'};
    const current={home:'街の人',grass:'探す',garage:'走る',hall:'台で遊ぶ',casino:'卓を選ぶ',room:'部屋を改装'};
    const buttons={};
+   function stamp(place){
+     if(!garden||garden.active)return;
+     const i=w.TNGarden.spots.indexOf(place);
+     if(i<0||s.garden.stamps[i])return;
+     s.garden.stamps[i]=true;
+     persist(routes[place]+'のスタンプ！　'+s.garden.stamps.filter(Boolean).length+' / '+s.garden.stamps.length)
+   }
    function destination(id){
-     if(id==='salon')return w.TNSalon.open(s,ui);
+     if(id==='salon'){w.TNSalon.open(s,ui);stamp(id);return}
      if(id==='home'&&s.area==='home'&&!hero().destination)return street.list();
      if(id==='casino'&&s.area===id)return chooseTable();
      travel(id)
@@ -611,7 +631,7 @@
      if(where==='pier'){start('pier');return}
      labels=[];s.area=where;p.x=192;p.y=196;
      if(where==='home'){p.x=39+s.selected%6*61;p.y=s.selected%2?192:170}
-     resetTail();wipe=.28;until=0;next=0;chime(440,554);status(Date.now())
+     resetTail();wipe=.28;until=0;next=0;chime(440,554);stamp(where);status(Date.now())
    }
    function approach(area,x=192,y=141){
      if(hero().weak)return care();
@@ -645,6 +665,7 @@
        else if(which==='table'){match.leave();stopMatch=null;hero().y=191;resetTail()}
        else enter('home');
        status(Date.now());
+       if(!wide)backToGarden();
        if(refocus)canvas.focus?.({preventScroll:true});
        return true
      }
@@ -677,6 +698,8 @@
          award('fish',1,10,r.coins)
        },done:finish})
      }
+     if(which==='wild')stamp('grass');
+     else if(which==='pier')stamp('pier');
      mode=which;links.hidden=actions.hidden=true;controls.hidden=false;painted='';next=0;until=0;
      canvas.setAttribute('aria-label',({drive:'左右をタップして車線変更',wild:'草むらの対決',pier:'釣り場',table:'カジノ対局'})[mode]);
      const refocus=panel.contains?.(document.activeElement)&&document.activeElement!==expand;
@@ -716,8 +739,33 @@
        if(b.dataset.hint!==String(!!o.hint))b.dataset.hint=String(!!o.hint)
      })
    }
+   // The home view grows collectibles. Activities and their saves are opened
+   // deliberately from its album, never as a side effect of a missed tap.
+   if(w.TNAlbum&&w.TNMinis&&w.TNGarden&&w.TNScenery&&art.lightAt){
+     s.garden=w.TNGarden.restore(link.initial?.garden,Date.now(),s.selected);
+     garden=w.TNAlbum.create({s,canvas,screen,panel,top,expand,node,button,write,picture,
+       save:()=>persist(),settle:()=>{dirty=true;save()},award,chime,routes,wide:()=>wide,canAct:()=>ok()&&!page&&!game,
+       play(place,visit=false){
+         if(!ok()||!wide||page||game||!garden.active)return;
+         release(true);garden.show(false);updateExpand();next=0;
+         if(street.locked())return street.jail();
+         if(shadow.locked())return shadow.open('work');
+         stamp('home');
+         if(visit){
+           if(place==='home')status(Date.now());
+           else destination(place)
+         }else if(place==='home'){status(Date.now());directory()}
+         else if(hero().weak)care();
+         else if(place==='grass')start('wild');
+         else if(place==='pier')start('pier')
+       }
+     });
+     // Persist the very first sprouting times even on a short first visit.
+     if(!link.initial?.garden)dirty=true
+   }
    function tap(x,y,frame=labels){
      if(!ok()||page||!Number.isFinite(x+y)||x<0||x>=384||y<0||y>=216)return;
+     if(garden?.active)return garden.input(x,y);
      if(game){game.tap?.(x,y);pad();return}
      if(s.area==='home'){
        const hit=map.pick(frame,x,y);
@@ -725,7 +773,7 @@
        if(hit.kind==='crew')return care(hit.i);
        if(hit.kind==='local')return street.talk(hit.id);
        if(hit.kind==='paint')return broom.onclick({});
-       if(hit.kind!=='ground')return
+       if(hit.kind!=='ground'&&hit.kind!=='none')return
      }else{
        if(s.mess>=95)return broom.onclick({});
        if(x<=67&&y>167)return enter('home');
@@ -761,8 +809,9 @@
      multi=false;blockedUntil=0;
      const [x,y]=point(e);
      contact={id:e.pointerId,x,y,clientX:e.clientX,clientY:e.clientY,area:s.area,game,page:dialog,frame:labels,
-       walk:!game&&(s.area==='home'?map.pick(labels,x,y).kind==='ground':y>=155)&&s.mess<65&&!hero().weak&&!hero().action&&!hero().service,drag:false};
-     try{canvas.setPointerCapture?.(e.pointerId)}catch{release(true)}
+       garden:garden?.active,bed:garden?.active?garden.isBed(x,y):-1,endBed:-1,
+       walk:garden?.active||!game&&(s.area==='home'?['ground','none'].includes(map.pick(labels,x,y).kind):y>=155)&&s.mess<65&&!hero().weak&&!hero().action&&!hero().service,drag:false};
+     try{canvas.setPointerCapture?.(e.pointerId)}catch{/* Direct taps still work without capture. */}
    };
    canvas.onpointermove=e=>{
      const a=contact;
@@ -771,20 +820,36 @@
      const dx=e.clientX-a.clientX,dy=e.clientY-a.clientY;
      if(!a.drag&&Math.hypot(dx,dy)<9)return;
      if(!a.walk||!a.drag&&!wide&&Math.abs(dy)>1.4*Math.abs(dx))return release(true);
-     a.drag=true;walkTo(...point(e))
+     a.drag=true;
+     if(a.garden){
+       const [x,y]=point(e);
+       if(a.bed>=0){const i=garden.isBed(x,y);if(i>=0)a.endBed=i}
+       else garden.move(x);
+       return
+     }
+     walkTo(...point(e))
    };
    canvas.onpointerup=e=>{
      const a=contact;
      if(!a||a.id!==e.pointerId)return;
      release();
      if(!ok()||multi||page||a.page!==dialog||a.game!==game||a.area!==s.area)return;
+     if(a.garden&&a.drag){
+       const [x,y]=point(e);
+       if(a.bed<0)return garden.move(x);
+       const released=garden.isBed(x,y);
+       const end=released>=0?released:a.endBed;
+       if(end>=0&&end!==a.bed)return garden.swipe(a.bed,end);
+       if(end===a.bed)return garden.input(a.x,a.y);
+       return
+     }
      if(a.drag)return walkTo(...point(e));
      if(Math.hypot(e.clientX-a.clientX,e.clientY-a.clientY)<10)tap(a.x,a.y,a.frame)
    };
    canvas.onpointercancel=canvas.onlostpointercapture=e=>{if(contact?.id===e.pointerId)release(true)};
    canvas.onclick=e=>{
      if(Date.now()<blockedUntil&&(e.detail!==0||e.clientX||e.clientY))return;
-     if(e.detail===0&&e.clientX===0&&e.clientY===0){if(ok()&&!page)guide();return}
+     if(e.detail===0&&e.clientX===0&&e.clientY===0){if(ok()&&!page){if(garden?.active)garden.keyboard('Enter');else guide()}return}
      tap(...point(e))
    };
    panel.onkeydown=e=>{
@@ -824,6 +889,7 @@
        else if(mode==='table')guide();
        pad();return
      }
+     if(garden?.active){if(!e.repeat||direction)garden.keyboard(e.key);return}
      const p=hero();
      if(!direction){if(!e.repeat){if(s.area!=='home')destination(s.area);else care()}return}
      s.auto=false;
@@ -879,7 +945,7 @@
        updateCrew()
      }
      const {wc,who}=priority();
-     questOwner=!game&&!page&&!broadcast&&!offline&&!link.issue()&&elapsed>=until&&!s.mess&&wc>=0?wc:-1;
+     questOwner=!garden?.active&&!game&&!page&&!broadcast&&!offline&&!link.issue()&&elapsed>=until&&!s.mess&&wc>=0?wc:-1;
      const showQuest=questOwner>=0;
      if(quest.hidden===showQuest)quest.hidden=!showQuest;
      if(info.hidden!==showQuest)info.hidden=showQuest;
@@ -933,12 +999,15 @@
      last=time;
      if(now-lastRead>=1000||now<lastRead){lastRead=now;refreshScenery();announce(now);next=0;T.rollover(s,now);income.refresh(now)}
      link.tick(s,match,game?'away':s.area,dt,{vote:i=>shadow.vote(i),wave:i=>{shadow.visit(i);say(T.names[i]+'からあいさつが届きました')}});match.tick();
-     if(!page&&street.locked())street.jail();
-     if(!page&&shadow.locked())shadow.open('work');
+     if(!page&&!garden?.active&&street.locked())street.jail();
+     if(!page&&!garden?.active&&shadow.locked())shadow.open('work');
      if(page)street.paint(time/1000);
      if(!page){
        elapsed+=dt;
-       if(!game){
+       if(garden?.active){
+         garden.update(ctx,dt,now,T.clock(now).hour,skyline.district);
+         if(dirty)save()
+       }else if(!game){
          T.advance(s,dt);shadow.advance(dt);house.tick(dt);street.advance(dt);dirty=true;
          for(const [i,p] of s.people.entries())if(p.action&&p.treat){
            p.treat=false;
@@ -954,7 +1023,7 @@
          if(elapsed-savedAt>10){save();savedAt=elapsed}
        }else game.step(dt);
        if(game){game.draw(ctx,elapsed*1000);pad()}
-       else labels=map.draw(ctx,s,elapsed*1000,T.clock(now).hour,tail,wipe/.28,street.draw,{district:skyline.district,quiet:!wide})
+       else if(!garden?.active)labels=map.draw(ctx,s,elapsed*1000,T.clock(now).hour,tail,wipe/.28,street.draw,{district:skyline.district,quiet:!wide})
      }
      if(time>=next){status(now);next=time+220}
    }

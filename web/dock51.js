@@ -96,6 +96,38 @@
       if (row.children[k].textContent !== value) row.children[k].textContent = value;
     });
   }
+  // The dot means unread. Reading the panel never changes the underlying
+  // warning or invokes recovery. Only the incident type and timestamp persist.
+  const readKey = 'tn.brief.read.v1';
+  let read = '', opened = '';
+  try { read = localStorage.getItem(readKey) || ''; } catch { /* private browsing */ }
+  function incident() {
+    const state = signal?.dataset.state;
+    if (state === 'unknown') return 'unknown';
+    if (state !== 'stale') return '';
+    // The visible age changes every hour. Use the event timestamp instead.
+    const at = typeof evData !== 'undefined' && evData?.at || signal.textContent;
+    return 'stale:' + (String(at).match(/\d{4}-\d\d-\d\d[ T]\d\d:\d\d(?::\d\d)?/)?.[0] || '');
+  }
+  function markRead(id) {
+    if (read === id) return;
+    read = id;
+    try {
+      if (id) localStorage.setItem(readKey, id);
+      else localStorage.removeItem(readKey);
+    } catch { /* retain the in-memory acknowledgement */ }
+  }
+  function badge() {
+    const id = incident(), unread = !!id && id !== read;
+    toggle.classList.toggle('hasSignal', unread);
+    toggle.setAttribute('aria-label', '気象・道路情報を詳しく見る' + (unread ? '、イベントの更新状況に注意' : ''));
+  }
+  window.addEventListener('storage', e => {
+    if (e.key === readKey || e.key === null) {
+      read = e.newValue || '';
+      badge();
+    }
+  });
   let lastWeather, lastWarnings, lastRoads;
   function refresh() {
     const source = window.TNRoad51;
@@ -131,7 +163,6 @@
     const first = active[0] || soon[0], count = active.length + soon.length;
     const name = first && first.title + (count > 1 ? ' ほか' + (count - 1) + '件' : '');
     const hasForecast = document.querySelector('#panesTop .bncard .bnwx');
-    const pending = signal?.dataset.state === 'stale' || signal?.dataset.state === 'unknown';
     const summary = [];
     if (alert.length) {
       const top = alert[0];
@@ -149,15 +180,21 @@
     if (first && summary.length < 2) summary.push(['period', '', dates(first)]);
     if (!summary.length) summary.push(['road', '道路情報', '公式サイトで確認']);
     for (let i = 0; i < 2; ++i) setLine(i, ...(summary[i] || []));
-    toggle.classList.toggle('hasSignal', pending);
-    toggle.setAttribute('aria-label', '気象・道路情報を詳しく見る' + (pending ? '、イベントの更新状況に注意' : ''));
+    if (signal?.dataset.state === 'ok') markRead('');
+    badge();
   }
   function show(open, focus = false) {
     if (!open && sheet.hidden) return;
     if (open) {
       if (document.body.classList.contains('dockOpen')) byId('fabMenu')?.click();
       refresh();
+      opened = incident();
       content.scrollTop = 0;
+    } else {
+      // Never acknowledge a different incident that arrived while open.
+      if (opened && opened === incident()) markRead(opened);
+      opened = '';
+      badge();
     }
     sheet.hidden = !open;
     toggle.setAttribute('aria-expanded', String(open));

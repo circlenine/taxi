@@ -1,0 +1,151 @@
+/* One light-touch control on the dashboard, a separate scrollable album on demand. */
+#tnRace .town-panel[data-garden] .tc-screen>canvas{touch-action:pan-y pinch-zoom}
+#tnRace .town-panel[data-garden][data-wide] .tc-screen>canvas{touch-action:pinch-zoom}
+#tnRace .town-panel[data-garden] .tc-harvest{
+ position:absolute;inset:auto 0 0;display:flex;align-items:center;justify-content:center;gap:7px;
+ background:linear-gradient(#081830e8,#08132afc);height:16%;border-top:1px solid #f6cc8559;
+ pointer-events:none;letter-spacing:.02em;color:#fff3d1;
+ font:750 clamp(11px,3.38cqw,16px)/1.2 system-ui,sans-serif
+}
+#tnRace .tc-harvest span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#tnRace .town-panel .tc-cameo{
+ display:grid;place-items:center;aspect-ratio:1;height:87%;flex:none;overflow:hidden;
+ border-radius:50%;box-shadow:0 0 0 1px #f8ca85;background:#284363
+}
+#tnRace .tc-cameo img,#tnRace .tc-screen .tc-cameo canvas,#tnRace .tc-cameo canvas{
+ position:static;width:100%;height:100%;pointer-events:none;object-fit:cover
+}
+#tnRace .town-panel[data-garden][data-game=""]:not([data-wide]) .tc-summary{padding-right:109px}
+#tnRace .town-panel[data-garden][data-game=""]:not([data-wide]) .tc-pin{right:107px}
+#tnRace .town-panel[data-garden][data-game=""]:not([data-wide]) .tc-expand span{
+ background:#0e1c31eb;border-color:#ffd68aab;color:#ffe0a3;font-size:12px;letter-spacing:.015em
+}
+#tnRace .town-panel[data-garden][data-game=""]:not([data-wide]) .tc-expand span::after{border-color:#ffd68a}
+#tnRace .town-panel[data-garden][data-notice]:not([data-wide]) .tc-harvest{visibility:hidden}
+#tnRace>.town-panel[data-garden][data-wide]{
+ grid-template-columns:minmax(0,min(100%,600px));grid-template-rows:48px auto minmax(0,1fr);
+ --aqua:#92f4d7;--wheat:#ffdc98;--rule:#344762;
+ background:radial-gradient(ellipse at top,#224458,#09162a 68%);align-content:start;overflow:hidden
+}
+#tnRace .town-panel[data-garden][data-wide] .tc-screen{
+ grid-area:2/1;max-width:min(100%,max(248px,calc((100dvh - 350px - var(--t) - var(--b)) * 16 / 9)));
+ container-type:inline-size
+}
+#tnRace .town-panel[data-garden][data-wide] :is(.tc-heads,.tc-links,.tc-actions,.tc-strip,.tc-top>strong,.tc-top>time,.tc-top>span){display:none}
+#tnRace .town-panel[data-garden][data-wide] .tc-top{
+ grid-area:1/1;height:auto;gap:6px;background:#0e2238;padding:0 6px 0 14px;border:0
+}
+#tnRace .town-panel[data-garden] .tc-g-title{font-size:clamp(14px,4.5cqw,18px);letter-spacing:.025em;color:var(--wheat);margin-right:auto}
+#tnRace .town-panel[data-garden] .tc-top button{
+ font-size:13px;gap:6px;height:40px;border:0;box-shadow:none;padding:0 10px;
+ background:#21394c;color:var(--aqua);border-radius:9px
+}
+#tnRace .town-panel[data-garden] .tc-top .tc-expand{order:2;background:transparent;color:white}
+#tnRace .town-panel[data-garden] .tc-expand[aria-pressed=true] i{transform:rotate(45deg);width:14px}
+#tnRace .town-panel[data-garden] .tc-expand[aria-pressed=true] i::before{display:block;content:"";width:100%;height:2px;background:currentColor;transform:rotate(90deg)}
+#tnRace .town-panel[data-garden] .tc-album{
+ grid-area:3/1;display:flex;flex-direction:column;min-height:0;background:#0e1d32;
+ border-top:1px solid #30485e;color:#e8f3ff
+}
+#tnRace .tc-album-action,#tnRace .tc-album-goal,#tnRace .tc-entry-title,#tnRace .tc-garage-card{
+ display:flex;align-items:center;justify-content:space-between;gap:6px
+}
+#tnRace .tc-album-action{padding:7px 12px 9px;min-height:58px;background:linear-gradient(95deg,#162d41,#173649)}
+#tnRace .tc-instructions{font-size:clamp(11px,3.12cqw,14px);text-wrap:balance}
+#tnRace .tc-album .tc-collect,#tnRace .tc-description button{
+ min-height:42px;border-radius:10px;background:linear-gradient(#ffdf96,#ffc466);
+ box-shadow:inset 0 2px #fff8cc99,0 2px #a56422;color:#392509;padding:0 10px;border:0;flex:none
+}
+#tnRace .tc-album .tc-collect:disabled{color:#a0dcf7;background:#102337;box-shadow:none}
+#tnRace .tc-album-home{min-height:0;flex:1;display:flex;flex-direction:column}
+#tnRace .tc-album-tabs{display:flex;padding:0 10px;gap:6px;border-bottom:1px solid var(--rule)}
+#tnRace .tc-album-tabs button{
+ flex:1;min-height:46px;gap:5px;font-size:clamp(12px,3.35cqw,16px);
+ color:#adbed6;background:none;border:0;border-bottom:3px solid transparent;border-radius:0;box-shadow:none
+}
+#tnRace .tc-album-tabs small{font-size:11px;font-weight:650;letter-spacing:0}
+#tnRace .tc-album-tabs button[aria-pressed=true]{color:var(--aqua);border-color:#79ebc4;background:linear-gradient(transparent,#3dfecd11)}
+#tnRace .tc-album-goal{padding:5px 13px;min-height:38px;flex:none;color:#e1edff;font-size:clamp(12px,3.34cqw,14px)}
+#tnRace .tc-album-goal button,#tnRace .tc-entry-title button{min-height:38px;padding:0 11px;color:var(--aqua);background:#184045;border:1px solid #39736e;box-shadow:none;border-radius:9px}
+#tnRace .tc-pages{overflow:auto;overscroll-behavior:contain;flex:1;min-height:0;padding:0 12px 25px;scroll-padding-block:6px}
+#tnRace .tc-pages h3{
+ display:flex;align-items:center;gap:9px;color:var(--wheat);margin:16px 0 8px;
+ font:750 13px/1.5 system-ui,sans-serif;letter-spacing:.025em
+}
+#tnRace .tc-pages h3::after{content:"";height:1px;background:var(--rule);flex:1}
+#tnRace .tc-pages h3:first-child{margin-top:3px}
+#tnRace .tc-trays{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+#tnRace .tc-pages button:has(.tc-specimen){
+ position:relative;display:flex;flex-direction:column;align-items:stretch;gap:3px;
+ background:radial-gradient(ellipse at center,#305367,#172d47 85%);color:#fff8e4;
+ border:1px solid #3b6275;box-shadow:inset 0 1px #ffffff0c,0 2px #030f204d;
+ border-radius:12px;padding:13px 0 7px;font-size:clamp(11px,3.1cqw,14px);overflow:hidden
+}
+#tnRace .tc-pages .tc-specimen{
+ display:flex;align-items:center;justify-content:center;height:clamp(52px,16cqw,90px);
+ background:radial-gradient(ellipse 35% 8% at center 92%,#060a23bd,transparent)
+}
+#tnRace .tc-specimen canvas{height:100%;width:auto;max-width:95%;object-fit:contain}
+#tnRace .tc-spec-name{overflow:hidden;text-overflow:ellipsis;padding:0 2px}
+#tnRace .tc-pages button[data-missing]{background:#13263c;border-color:#263c55;color:#87a2bb}
+#tnRace .tc-pages [data-missing] canvas{filter:brightness(0);opacity:.47}
+#tnRace .tc-pages button[data-favorite]{background:radial-gradient(ellipse at center,#6c5648,#37283b);border-color:#efc175;color:var(--wheat)}
+#tnRace .tc-pages :is(.tc-no,.tc-quantity){position:absolute;top:5px;left:7px;color:#abc5db;font-size:10px;line-height:1;z-index:1}
+#tnRace .tc-pages [data-favorite] .tc-no{color:#ffdf8b;font-size:13px}
+#tnRace .tc-pages .tc-quantity{left:auto;right:7px;color:var(--aqua)}
+#tnRace .tc-entry-title{justify-content:flex-start;gap:12px;margin:3px 0 12px;color:var(--wheat);font-size:15px}
+#tnRace .tc-exhibit{display:grid;grid-template-columns:37% 1fr;align-items:start;gap:14px;padding-bottom:12px}
+#tnRace .tc-exhibit button:disabled{opacity:1;cursor:default}
+#tnRace .tc-exhibit .tc-specimen{height:clamp(72px,24cqw,144px)}
+#tnRace .tc-description{display:grid;gap:10px;align-content:start;font-size:14px;line-height:1.55}
+#tnRace .tc-description p{margin:0;color:#c3d7ed}
+#tnRace .tc-description button{background:var(--aqua);box-shadow:0 2px #3f9a89;color:#062e33}
+#tnRace .tc-garage-card{justify-content:flex-start;gap:8px;font-size:13px}
+#tnRace .tc-garage-card .tc-cameo{height:34px}
+#tnRace .tc-real-car{width:100%;height:clamp(68px,22cqw,132px);object-fit:contain}
+#tnRace .tc-album button:active:not(:disabled){transform:translateY(1px);filter:brightness(1.14)}
+@media (min-width:610px) and (orientation:landscape), (min-width:1040px){
+ #tnRace>.town-panel[data-garden][data-wide]{
+  grid-template-columns:minmax(0,660px) minmax(300px,min(46%,510px));grid-template-rows:48px minmax(0,1fr);
+  align-content:center
+ }
+ #tnRace .town-panel[data-garden][data-wide] .tc-screen{grid-area:1/1/3/2;max-width:min(100%,calc((100dvh - var(--t) - var(--b)) * 16 / 9))}
+ #tnRace .town-panel[data-garden][data-wide] .tc-top{grid-area:1/2}
+ #tnRace .town-panel[data-garden] .tc-album{grid-area:2/2}
+ #tnRace .town-panel[data-garden] :is(.tc-g-title,.tc-album-tabs button){font-size:13px}
+ #tnRace .town-panel[data-garden] :is(.tc-collect,.tc-instructions,.tc-album-goal,.tc-spec-name){font-size:12px}
+ #tnRace .town-panel[data-garden] .tc-specimen{height:60px}
+}
+@media (max-height:520px){
+ #tnRace .tc-album-action{min-height:48px;padding:3px 9px}
+ #tnRace .tc-album-tabs button{min-height:38px}
+ #tnRace .tc-album-goal{min-height:32px;padding:2px 10px}
+}
+#tnRace .tc-harvest .tc-prize{height:88%;width:14%;object-fit:contain;filter:drop-shadow(0 1px 1px #050b17)}
+#tnRace .tc-album-tabs button{flex-direction:column;gap:2px;padding-top:4px;min-height:50px}
+#tnRace .tc-trays button.tc-postmark{
+ min-height:104px;flex-direction:column;gap:2px;border-radius:12px;background:#162b43;
+ border:1px dashed #51728e;color:#dae7f7;padding:8px 2px;box-shadow:none
+}
+#tnRace .tc-postmark .tc-seal{
+ display:grid;place-items:center;width:50px;height:50px;border-radius:50%;background:#0e1c2e;
+ border:2px dotted #6688a3;transform:rotate(-8deg)
+}
+#tnRace .tc-postmark .tc-seal canvas{width:34px;height:34px}
+#tnRace .tc-postmark:not([data-visited]) canvas{filter:grayscale(.9);opacity:.75}
+#tnRace .tc-trays .tc-postmark[data-visited]{background:#104041;border:1px solid #448485;color:#edffe8}
+#tnRace .tc-postmark[data-visited] .tc-seal{background:#1e5557;border-color:var(--aqua)}
+#tnRace .tc-trays .tc-postmark small{font-size:11px;color:var(--aqua)}
+#tnRace .tc-trays .tc-postmark[data-visited] small{color:var(--wheat)}
+@media (max-height:480px){
+ #tnRace .tc-album-tabs button{min-height:41px}
+}
+#tnRace .tc-album-goal .tc-wallet{white-space:nowrap;color:var(--wheat);font-size:12px}
+#tnRace .town-panel[data-garden][data-wide][data-notice] .tc-strip{
+ display:flex;position:absolute;inset:calc(var(--t) + 49px) 0 auto;
+ justify-content:center;z-index:2;pointer-events:none
+}
+#tnRace .town-panel[data-garden][data-wide] .tc-strip button.tc-radio{display:none}
+#tnRace .town-panel[data-garden][data-wide] .tc-strip .tc-info{
+ pointer-events:auto;width:min(96%,330px);min-height:44px;border-radius:9px;border:1px solid #c2e8f3aa
+}

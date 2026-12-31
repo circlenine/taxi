@@ -194,7 +194,7 @@
       cabinet?.autostart()
     }
     if(cityFirst){
-      const files={TNTownArt:'-art',TNAreas:'-areas',TNWild:'-wild',TNDriveArcade:'-drive',
+      const files={TNScenery:'-scenery',TNMinis:'-minis',TNGarden:'-garden',TNAlbum:'-album',TNTownArt:'-art',TNAreas:'-areas',TNWild:'-wild',TNDriveArcade:'-drive',
         TNFishing:'-fishing',TNTownMap:'-map',TNTownRadio:'-radio',TNTown:'',TNInteriors:'-interiors',
         TNCasino:'-casino',TNSalon:'-salon',TNShadow:'-shadow',TNHouse:'-house',TNIncome:'-income',
         TNCityLink:'-link',TNMatch:'-match',TNLocals:'-locals',TNStreet:'-street',TNCommunity:'-play'};
