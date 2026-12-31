@@ -9,7 +9,7 @@ function rule(selector) {
   return Object.fromEntries(block.split('}')[0].trim().split(';').filter(Boolean).map(p=>p.trim().split(':')));
 }
 const dims=s=>s.split(' ').map(v=>parseFloat(v));
-test('Town uses the game canvas aspect and fits touch controls on phone widths',()=>{
+test('Expanded town uses the game canvas aspect and fits touch controls on phone widths',()=>{
   const panel=rule('>.town-panel'),links=rule(' .tc-links'),actions=rule(' .tc-actions');
   assert.equal(rule(' .tc-screen')['aspect-ratio'],'16/9');
   assert.equal(panel['grid-template-rows'].split(' ')[1],'auto');
@@ -28,7 +28,7 @@ test('Town uses the game canvas aspect and fits touch controls on phone widths',
     assert.ok(unit*cols[2]>=5*Math.min(13,Math.max(11,width*.0312))+4+(width>420?22:0),'街メニュー at '+width);
   }
 });
-test('Up to five controls including online leave fit the reserved two rows',()=>{
+test('In the expanded layout up to five controls including online leave fit the reserved two rows',()=>{
   const pad=rule(' .tc-pad');
   assert.equal(pad['grid-row'],'5/7');
   assert.equal(pad['grid-template-columns'],'repeat(2,minmax(0,1fr))');
@@ -43,7 +43,7 @@ test('Town masks mounted slot, clamps the pin and uses a full panel for notes',(
   assert.equal(host.opacity,'0');
   assert.equal(host['pointer-events'],'none');
   assert.equal(rule('.town-visible>.tn-cinema-toggle').display,'none');
-  assert.equal(rule('.tn-neighborhood.town-visible:not(.tn-cinema-open)').height,'auto');
+  assert.equal(rule('.tn-neighborhood.town-visible:not(.tn-cinema-open)').height,'var(--town-height)');
   assert.equal(rule('.tn-neighborhood:not(.tn-cinema-open)').height,'var(--town-height)');
   assert.equal(rule(' .tc-screen button.tc-pin')['-webkit-line-clamp'],'2');
   const board=rule(' .tc-pop:is([aria-label*="掲示板"],[aria-label*="メモ"])');
@@ -82,4 +82,41 @@ test('Compact landscape leaves three full touch rows and keeps a dedicated thumb
   assert.ok((places-3-2)/2>=44);
   assert.ok((places+actions-2*2)/3>=44);
   assert.ok(title+hud+strip+places+actions<=270);
+});
+
+test('Inline town and slot reserve one identical height, including quests, travel and a second row of game controls',()=>{
+ const cabinet=require('node:fs').readFileSync(__dirname+'/../web/cabinet52.css','utf8');
+ const base=rule('.tn-neighborhood:not(.tn-cinema-open)');
+ const size=cabinet.match(/--tn-cab-height:(clamp\((\d+)px,(\d+)vw,(\d+)px\))/);
+ assert.equal(base['--town-height'],'var(--tn-rounded,var(--tn-cab-height,'+size[1]+'))');
+ assert.ok(cabinet.includes('--tn-rounded:round(nearest,var(--tn-cab-height),1px)'));
+ for(const state of ['','.town-visible','.town-visible.tc-wide']){
+   const host=rule('.tn-neighborhood'+state+':not(.tn-cinema-open)');
+   assert.equal(host.height,'var(--town-height)');
+   if(state!=='.town-visible.tc-wide')assert.equal(host['max-height'],host.height);
+ }
+ const compact=' .town-panel:not([data-wide]) ';
+ const panel=rule('>.town-panel:not([data-wide])');
+ assert.equal(panel.height,'100%');assert.equal(panel['max-height'],'100%');
+ assert.equal(panel['grid-template-rows'],'minmax(0,1fr) 44px var(--rail)');
+ assert.equal(panel['--rest'],'calc(var(--rail) + 44px)');
+ assert.equal(rule(compact+'.tc-screen')['aspect-ratio'],'16/9');
+ assert.equal(rule(compact+'.tc-strip :is(.tc-info,.tc-quest)')['grid-area'],'2/2');
+ assert.equal(rule(compact+'.tc-actions')['grid-area'],'3/1/4/-1');
+ assert.equal(rule(compact+'.tc-pad')['grid-area'],'3/1/4/-1');
+ assert.ok(css.includes('calc((100cqh - var(--rest)) * 16 / 9)'));
+ const rails=[panel['--rail'],rule('>.town-panel[data-double]:not([data-wide])')['--rail']].map(parseFloat);
+ const landscape=cabinet.match(/@media \(min-width:(\d+)px\) and \(orientation:landscape\)\{\s*#tnRace\{--tn-cab-height:(\d+)px/);
+ for(const w of [320,350,375,390,393,402,414,430,480,768,900]){
+   for(const sideways of [false,true]){
+     const height=sideways&&w>=+landscape[1]?+landscape[2]:Math.round(Math.min(+size[4],Math.max(+size[2],w*size[3]/100)));
+     const inside=Math.min(540,w-26);
+     for(const [n,rail] of rails.entries()){
+       const canvasWidth=Math.min(inside,(height-2-44-rail)*16/9);
+       assert.ok(canvasWidth*9/16+44+rail+2<=height+.01);
+       assert.ok((rail-6-n*2)/(n+1)>=44);
+       assert.ok((inside-8-4*4)/5.34>=44)
+     }
+   }
+ }
 });

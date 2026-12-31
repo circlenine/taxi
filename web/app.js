@@ -11006,15 +11006,30 @@ function ledgerDate_(day){
   return day.slice(5, 7) + '/' + day.slice(8, 10) + ' ' + WD[wdayOf(day)];
 }
 
+// Display aliases apply only to the ledger. Never change the stored name or sort key.
+const ledgerAliases_ = new Map([
+  ['d', 'ダイスケ'], ['dai', 'ダイスケ'], ['daisuke', 'ダイスケ'],
+  ['s', 'シュン'], ['shun', 'シュン'], ['syun', 'シュン'],
+  ['k', 'カイト'], ['kaito', 'カイト'],
+  ['a', 'アナル'], ['ana', 'アナル'], ['anaru', 'アナル'],
+  ['j', 'ジンキチ'], ['jin', 'ジンキチ'], ['jinkichi', 'ジンキチ'],
+  ['p', 'ポンコツ'], ['pon', 'ポンコツ'], ['ponkotsu', 'ポンコツ'],
+  ['m', 'マーク'], ['mark', 'マーク']
+]);
+
 function ledgerRide_(r, columns){
   const day = r.date && /^\d{4}-\d{2}-\d{2}$/.test(r.date) ? r.date : '';
   const place = String(r.rawPlace || r.place || '').trim();
   const amount = hasFare(r) ? yen(+r.fare) : UNK;
   const band = fareBand(r.fare);
-  const color = ucol(String(r.who || '').normalize('NFKC'));
-  // Combine half-width kana and their sound marks before taking the initial.
-  const name = (hanName_(r.who) || '—').normalize('NFKC');
-  const initial = Array.from(name)[0];
+  const raw = String(r.who || '').normalize('NFKC').trim();
+  const label = ledgerAliases_.get(raw.toLowerCase()) || raw;
+  const color = ucol(label);
+  // Compose sound marks first, then narrow the whole initial (ダ → ﾀﾞ, not ﾀ).
+  const kanaName = hanName_(label);
+  const name = (typeof kanaName === 'string' && kanaName || label || '—').normalize('NFKC');
+  const first = Array.from(name)[0].replace(/[ぁ-ゖ]/, c => String.fromCharCode(c.charCodeAt(0) + 0x60));
+  const initial = HAN_KANA[first] || first;
   const wait = isUnk(r.wait) || !Number.isFinite(+r.wait) ? null : +r.wait;
   const data = [
     '<b style="color:' + color + '" title="' + esc(name) + '">' + esc(initial) + '</b>',

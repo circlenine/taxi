@@ -30,6 +30,7 @@
    };
    // Two-pixel glyphs keep the navigation legible on the same grid as the map.
    const glyphs={
+     map:['g..www..g','ggwgwwggg','gwywwgyyy','gywwygwgg','rwwyggwgg','rrwgwwwwg','grywwwrwg','ggywggrgg','gwwggg..g'],
      board:['.bbbbbbb.','.byyyyyb.','.bwbbbwb.','.bwwwwwb.','.bwbbwwb.','.bwwwrwb.','.bbbbbbb.','..y...y..','..o...o..'],
      menu:['yy.ww.gg.','yo.wb.ga.','.........','gg.yy.ww.','ga.yo.wb.','.........','ww.gg.yy.','wb.ga.yo.'],
      friends:['..gg..pp.','.gwwg.ppp','.gwwg.www','..ww..pp.','.gggg.ppp','ggwgggppp','ggggggaap','.aaaa.aaa'],
@@ -85,17 +86,13 @@
    const help=button('guide','遊び方',guide);
    const flag=node('span','flag'),actionHint=node('span','hint');
    const modeText=node('span'),modeKnob=node('i');
-   let wide=false,previousHeight=0,returnFocus=null,menuDepth=false,menuScroll=0,menuLast='';
+   let wide=false,returnFocus=null,menuDepth=false,menuScroll=0,menuLast='';
    expand.className='tc-expand';expand.setAttribute('aria-pressed','false');expand.setAttribute('aria-label','街の画面を拡大');
    expand.append(node('i'),node('span','','拡大'));exit.hidden=help.hidden=true;
    top.append(where,timer,score,expand);
    function zoom(value){
      if(wide===value)return;
      const old=wide;wide=value;release(true);
-     if(wide){
-       previousHeight=panel.getBoundingClientRect().height;
-       if(previousHeight>0)host.style.setProperty('--tc-space',previousHeight+'px')
-     }
      panel.toggleAttribute('data-wide',wide);host.classList.toggle('tc-wide',wide);
      // The top layer escapes the dashboard's clipping and safe-area bars without
      // remounting the game or replacing a slot iframe.
@@ -128,7 +125,10 @@
    info.onpointerdown=()=>{touchedPrompt=line.textContent};
    info.onpointercancel=()=>{touchedPrompt=null};
    strip.append(radioButton,info,quest);
-   screen.append(canvas,pin);
+   // Informational only: a single line on the sky never intercepts a map tap.
+   const summary=node('div','summary'),spot=node('span'),vitals=node('span'),wallet=node('b');
+   summary.setAttribute('aria-hidden','true');summary.append(spot,vitals,wallet);
+   screen.append(canvas,summary,pin);
    panel.append(top,screen,heads,strip,links,actions,controls,shade);
    host.classList.add('tn-neighborhood','town-visible');host.append(panel,nav);nav.hidden=true;
    function guide(){
@@ -138,7 +138,7 @@
        drive:['画面の左右を押して車線変更。道路の下中央で真ん中に戻れます。','コインを集めて加速。タイマーを押すと一時停止します。'],
        pier:['距離を選んで投げます。「！」が出たら画面をタップして合わせます。','魚と引き合っている間は画面を繰り返しタップ。自分で「巻く」「ゆるめる」を選ぶこともできます。'],
        table:mode==='table'?[...(game.rules||[]),'麻雀と大富豪では、自分の番に上部をタップすると手札を拡大できます。']:[],
-       plaza:['看板や行き先ボタンで移動します。人や名札をタップすると会話やお世話ができます。','地面をタップすると手動で歩きます。道をなぞっても移動できます。「自動」に切り替えると自由に歩きます。','金色の名札が自分です。自分のHP・MPは名前の横で確認でき、押すとお世話が開きます。']
+       plaza:['看板をタップするか、「行き先」から移動します。拡大すると各エリアのボタンが並びます。人や名札をタップすると会話やお世話ができます。','地面をタップすると手動で歩きます。道をなぞっても移動できます。「自動」に切り替えると自由に歩きます。','金色の名札が自分です。「行き先」から自分の状態・仲間図鑑・館内放送を確認できます。']
      };
      const message=mode==='table'&&match.playing()?'通信対局は進行中です。':game?'ゲームを一時停止中':'';
      modal((game?where.textContent:title)+'の遊び方',message&&text(message),...instructions[mode||'plaza'].map(text),
@@ -499,7 +499,28 @@
    for(const [b,pic,label] of [[daily,'menu','街メニュー'],[broom,'broom','掃除'],[board,'board','掲示板'],[player,'friends','お世話']]){
      b.append(icon(pic),node('span','',label))
    }
-   actions.append(player,book,daily,board,broom);
+   const jump=button('destinations','',directory);
+   jump.append(icon('map'),node('span','','行き先'));
+   jump.setAttribute('aria-haspopup','dialog');
+   actions.append(jump,player,book,daily,board,broom);
+   function directory(){
+     if(page||game)return;
+     const grid=node('div','destinations');
+     for(const [id,name] of Object.entries(routes)){
+       const here=s.area===id;
+       const label=here&&!(id==='home'&&hero().destination)?current[id]:'';
+       const b=button('travel-'+id,'',()=>{
+         close();
+         if(!page&&!game)destination(id)
+       });
+       b.append(icon(id),node('span','',name));
+       if(label){b.append(node('small','',label+' ›'));b.setAttribute('aria-current','location')}
+       else if(hero().destination===id)b.append(node('small','','移動中'));
+       grid.append(b)
+     }
+     modal('行き先を選ぶ',grid,
+       row(button('ownStatus','自分の状態',()=>care(s.selected)),button('journal','仲間図鑑',()=>show('book')),button('announce','館内放送',()=>show('radio'))))
+   }
    function updateCrew(){
      const {who,wc}=priority();
      const need=wc>=0?'toilet':who>=0?s.people[who].need:s.street.hp<100?'food':s.street.mp<100?'water':'';
@@ -573,7 +594,7 @@
        if(ended||dead)return false;
        if(page)close();
        const refocus=controls.contains?.(document.activeElement)||heads.contains?.(document.activeElement);
-       ended=true;game=null;mode='';painted='';last=0;next=0;wipe=.2;
+       panel.toggleAttribute('data-double',false);ended=true;game=null;mode='';painted='';last=0;next=0;wipe=.2;
        canvas.setAttribute('aria-label','行き先や人物をタップして移動');
        links.hidden=actions.hidden=false;controls.hidden=true;controls.replaceChildren();
        if(which==='wild'){hero().x=192;hero().y=191;resetTail()}
@@ -636,6 +657,9 @@
        })));
        if(!opts.length)controls.append(node('span','','・　・　・'));
        controls.dataset.size=String(opts.length);
+       // Reserve the larger pad through attacks, pauses and table turns.
+       // An empty action list between moves must not shift the canvas.
+       panel.toggleAttribute('data-double',mode==='wild'||mode==='drive'||mode==='table'||opts.length>=4);
        if(refocus)canvas.focus?.({preventScroll:true})
      }
      opts.forEach((o,i)=>{
@@ -794,6 +818,9 @@
    function status(now){
      write(where,modes[mode]||map.places[s.area]);write(timer,T.clock(now).text);
      write(score,'Lv.'+T.level(s)+'　'+s.coins.toLocaleString('ja-JP')+' 枚');
+     write(spot,where.textContent);write(vitals,'HP '+s.street.hp+'　MP '+s.street.mp);
+     write(wallet,score.textContent);
+     summary.hidden=!!mode||!!s.pin;
      if(panel.dataset.game!==mode){
        panel.dataset.game=mode;
        profile.hidden=mover.hidden=!!mode;flag.hidden=actionHint.hidden=exit.hidden=help.hidden=!mode;

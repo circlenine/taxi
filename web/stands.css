@@ -58,7 +58,7 @@
    touch targets and alignment with the stand table. */
 .tnLedger.card {
   --sheet-top:#302e2a;--sheet-line:#393f4a;
-  --col-who:28px;--col-date:62px;--col-start:44px;--col-wait:39px;--col-depart:49px;--col-fare:71px;--col-place:118px;--col-method:68px;--col-memo:140px
+  --col-who:20px;--col-date:62px;--col-start:44px;--col-wait:39px;--col-depart:49px;--col-fare:71px;--col-place:118px;--col-method:68px;--col-memo:140px
 }
 .tnLedger .tnSheet {border-color:#3d4350}
 .tnLedger .ledgerLine {font-family:var(--body);font-variant-numeric:tabular-nums}
@@ -97,7 +97,7 @@
 .tnLedger .ledgerRide>.lr-method,.tnLedger .ledgerRide>.lr-memo {
   font-size:12px;font-weight:500;color:#c1ccdb
 }
-.tnLedger .ledgerRide>.lr-who b {font-size:14px;line-height:1.3}
+.tnLedger .ledgerRide>.lr-who b {font-size:14px;line-height:1.3;white-space:nowrap}
 .tnLedger .ledgerRide>.lr-depart,.tnLedger .ledgerRide>.lr-fare {
   font-size:14px;font-weight:800;color:#fafbff;white-space:nowrap
 }
@@ -140,16 +140,16 @@
   .tnLedger .ledgerRide>.lr-start,.tnLedger .ledgerRide>.lr-wait {font-size:13px}
 }
 @media(min-width:720px) {
-  .tnLedger.card {--col-who:31px;--col-date:66px;--col-start:51px;--col-wait:45px;--col-depart:53px;--col-fare:78px;--col-place:120px;--col-method:70px;--col-memo:142px}
+  .tnLedger.card {--col-date:66px;--col-start:51px;--col-wait:45px;--col-depart:53px;--col-fare:78px;--col-place:120px;--col-method:70px;--col-memo:142px}
   .tnLedger .ledgerLabels button {font-size:14px}
 }
 @media(max-width:419px) {
-  .tnLedger.card {--col-who:26px;--col-date:60px;--col-start:42px;--col-wait:37px;--col-depart:46px;--col-fare:67px;--col-place:111px;--col-method:64px;--col-memo:138px}
+  .tnLedger.card {--col-date:60px;--col-start:42px;--col-wait:37px;--col-depart:46px;--col-fare:67px;--col-place:111px;--col-method:64px;--col-memo:138px}
   .tnLedger .ledgerLabels button {font-size:12px}
   .tnLedger .ledgerRide>.lr-fare {padding-right:3px}
 }
 @media(max-width:359px) {
-  .tnLedger.card {--col-who:25px;--col-date:59px;--col-start:39px;--col-wait:35px;--col-depart:43px;--col-fare:65px;--col-place:108px;--col-method:62px;--col-memo:138px}
+  .tnLedger.card {--col-date:59px;--col-start:39px;--col-wait:35px;--col-depart:43px;--col-fare:65px;--col-place:108px;--col-method:62px;--col-memo:138px}
   .tnLedger .ledgerRide>.lr-fare {padding-right:2px}
 }
 #panesTop .bsel {display:grid;grid-template-columns:minmax(0,1fr) minmax(62px,24%) auto;gap:6px}

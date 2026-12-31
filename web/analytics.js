@@ -79,7 +79,7 @@
     const widths = columns.map(k => 'var(--col-' + k + ')');
     const hasText = columns.some(k => columnKeys.indexOf(k) >= 6);
     const tracks = columns.map((k,i) => {
-      if (hasText && columnKeys.indexOf(k) < 6) return widths[i];
+      if (k === 'who' || (hasText && columnKeys.indexOf(k) < 6)) return widths[i];
       const weight = k === 'memo' ? 1.3 : k === 'method' ? 0.6 : 1;
       return 'minmax(' + widths[i] + ',' + weight + 'fr)';
     });

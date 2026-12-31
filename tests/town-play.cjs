@@ -464,3 +464,21 @@ test('A finger held on cancel until arrival cannot launch an activity on release
   v.press('prompt');v.tick(13);assert.equal(v.location(),'草むらの対決');
   v.view.destroy()
 });
+
+test('The single travel key opens eight locations, preserves the running world, and restores the short bar after combat',()=>{
+ const {view,press,tick,find,panel,location}=setup({people:crew(),street:{seed:6}},5);
+ const summary=panel.querySelector('.tc-summary');
+ assert.match(summary.textContent,/HP .*MP /);assert.equal(summary.hidden,false);
+ press('destinations');
+ for(const id of ['home','grass','pier','garage','hall','casino','room','salon'])assert.ok(find('travel-'+id));
+ assert.ok(find('ownStatus')&&find('announce'));assert.ok(!find('care'));
+ press('travel-grass');tick(28);assert.equal(location(),'草むら');
+ press('prompt');tick(15);assert.equal(location(),'草むらの対決');
+ assert.equal(summary.hidden,true);assert.ok('data-double' in panel.attrs);
+ press('hit');tick(1);assert.ok(!find('hit'));assert.ok('data-double' in panel.attrs);
+ tick(18);assert.ok(find('hit'));
+ press('leave');press('yes');tick(3);assert.ok(!('data-double' in panel.attrs));
+ assert.equal(summary.hidden,false);assert.equal(location(),'草むら');
+ press('destinations');press('journal');assert.ok(find('fish'));press('close');
+ press('expand');press('expand');assert.ok(find('destinations'));view.destroy()
+});

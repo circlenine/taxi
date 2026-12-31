@@ -33,15 +33,20 @@ const { render, ledgerMarkup, columnControls, updateColumns, readColumns } = vm.
   isUnk: x => x == null, hasFare: () => false, fareBand: () => 'M', ucol: () => '#abc'
 });
 
-test('record cells show one full-width initial while preserving the display name', () => {
-  for (const [who, name] of [
-    ['ﾀﾞｲｽｹ','ダイスケ'], ['シュン','シュン'], ['ｶｲﾄ','カイト'],
-    ['アナル','アナル'], ['ｼﾞﾝｷﾁ','ジンキチ'], ['ポンコツ','ポンコツ'], ['ﾏｰｸ','ポンコツ']
+test('ledger shows one half-width kana including its sound mark, retaining the accessible name', () => {
+  for (const [who, name, initial] of [
+    ['ﾀﾞｲｽｹ','ダイスケ','ﾀﾞ'], ['シュン','シュン','ｼ'], ['ｶｲﾄ','カイト','ｶ'],
+    ['アナル','アナル','ｱ'], ['ｼﾞﾝｷﾁ','ジンキチ','ｼﾞ'], ['ポンコツ','ポンコツ','ﾎﾟ'],
+    ['ﾏｰｸ','ポンコツ','ﾎﾟ'], ['ぽんこつ','ぽんこつ','ﾎﾟ'], ['D','ダイスケ','ﾀﾞ'],
+    ['s','シュン','ｼ'], ['Ｋ','カイト','ｶ'], ['A','アナル','ｱ'], ['J','ジンキチ','ｼﾞ'],
+    ['P','ポンコツ','ﾎﾟ'], ['Mark','ポンコツ','ﾎﾟ'], [' kaito ','カイト','ｶ'],
+    ['John','John','J'], ['雪','雪','雪'], ['', '—', '—']
   ]) {
     const html = render(Object.freeze({ who, date: '2026-01-02' }));
     const cell = html.match(/<span class="lr-who"[^>]*>.*?<\/span>/)[0];
-    assert.equal(cell.replace(/<[^>]+>/g, ''), name[0], who);
-    assert.ok(cell.normalize('NFKC').includes('aria-label="' + name + '"'), who);
+    assert.equal(cell.replace(/<[^>]+>/g, ''), initial, who);
+    assert.ok(cell.includes('aria-label="' + name + '"'), who);
+    assert.ok(cell.includes('title="' + name + '"'), who);
   }
 });
 
@@ -63,6 +68,7 @@ const keys = ['who','date','start','wait','depart','fare','place','method','memo
 test('all nonempty visibility combinations keep headers, body, sort keys and grid widths aligned', () => {
   const css = readFileSync(join(__dirname, '../web/stands.css'), 'utf8');
   for (const key of keys) assert.ok(css.includes('--col-' + key + ':'), key);
+  assert.deepEqual(css.match(/--col-who:\d+px/g), ['--col-who:20px']);
   const row = Object.freeze({who:'シュン', date:'2026-12-04'});
   for (let mask = 1; mask < 1 << keys.length; mask++) {
     const selected = keys.filter((k,i) => mask & (1 << i));
@@ -71,6 +77,7 @@ test('all nonempty visibility combinations keep headers, body, sort keys and gri
     assert.deepEqual(fields(/data-tn-sort="(\d+)"/g).map(i => keys[i]), selected);
     assert.deepEqual(fields(/class="lr-(\w+)" role="cell"/g), selected);
     assert.deepEqual(fields(/var\(--col-(\w+)\)/g), [...selected, ...selected]);
+    if (selected.includes('who')) assert.ok(html.includes('--sheet-cols:var(--col-who)'));
     assert.ok(html.includes('aria-colspan="' + selected.length + '"'));
     assert.equal(html.includes('合計なし'), selected.includes('fare'));
     assert.equal((columnControls(selected).match(/ checked/g) || []).length, selected.length);

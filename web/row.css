@@ -2,8 +2,9 @@
 .card.ledgerCard,.card.rrPanel{color:#fff;background:#101115;overflow:visible}
 .ledgerCard .ledgerKey,.rrPanel p{font-size:13px;line-height:1.6;color:white;margin:4px 0 9px;text-wrap:pretty}
 .ledgerTable{container:ledger / inline-size;margin:0 -6px;isolation:isolate;font-variant-numeric:tabular-nums}
-.ledgerLine{display:grid;grid-template-columns:3.45em 4.05em 3.65em 3.2em 3.65em 5.5em minmax(0,1.5fr) minmax(4em,.6fr) minmax(0,1fr);align-items:stretch;font-size:14px;font-size:clamp(13px,1.7cqi,16px);line-height:1.36}
+.ledgerLine{display:grid;grid-template-columns:20px 4.05em 3.65em 3.2em 3.65em 5.5em minmax(0,1.5fr) minmax(4em,.6fr) minmax(0,1fr);align-items:stretch;font-size:14px;font-size:clamp(13px,1.7cqi,16px);line-height:1.36}
 .ledgerLine>span{display:flex;align-items:center;justify-content:center;gap:3px;border-right:1px solid #34363f;padding:5px 2px;text-align:center;min-width:0;overflow-wrap:anywhere}
+.ledgerLine>.lr-who{padding-inline:1px;letter-spacing:0;white-space:nowrap}
 .ledgerLine>span:last-child{border-right:0}
 .ledgerLabels{position:sticky;top:var(--topH,0);z-index:2;background:#292b31;box-shadow:0 1px 0 #656773;font-weight:800}
 .ledgerLabels>span{border-color:#555962}
@@ -26,7 +27,7 @@
 a.ledgerMap{display:inline-flex;justify-content:center;align-items:center;min-height:38px;padding:0 5px;border-radius:7px;border:1px solid #425262;background:#1a2634;font-size:12px;font-weight:700;color:#d8eeff;text-decoration:none;white-space:nowrap;flex-shrink:0}
 .ledgerMap>span{font-size:12px}
 @container ledger (max-width:680px){
-  .ledgerLine{grid-template-columns:16% 17% 16% 13% 16% 22%;font-size:clamp(12px,3.6cqi,16px)}
+  .ledgerLine{grid-template-columns:20px 17fr 16fr 13fr 16fr 22fr;font-size:clamp(12px,3.6cqi,16px)}
   .ledgerLabels>.lr-place,.ledgerLabels>.lr-method,.ledgerLabels>.lr-memo{display:none}
   .ledgerRide>span{padding:6px 1px}
   .ledgerRide>.lr-fare{padding-right:3px}
@@ -91,7 +92,7 @@ a.ledgerMap{display:inline-flex;justify-content:center;align-items:center;min-he
 .ledgerRide .d-fri{color:#ffcf68}
 @supports not (container-type:inline-size) {
  @media (max-width:728px){
-  .ledgerLine{grid-template-columns:16% 17% 16% 13% 16% 22%;font-size:clamp(12px,3.3vw,16px)}
+  .ledgerLine{grid-template-columns:20px 17fr 16fr 13fr 16fr 22fr;font-size:clamp(12px,3.3vw,16px)}
   .ledgerLabels>.lr-place,.ledgerLabels>.lr-method,.ledgerLabels>.lr-memo{display:none}
   .ledgerRide>span{padding:6px 1px}
   .ledgerRide>.lr-place,.ledgerRide>.lr-method,.ledgerRide>.lr-memo{border-top:1px dotted #41444e;font-size:12px;gap:3px;padding:3px}
