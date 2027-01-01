@@ -29,6 +29,15 @@ function write(node,value){
  }))
 }
 
+// One small aside on a later shot. Keep the usual catchphrase on the first
+// shot and leave the notice, times, emergency text and shared speech intact.
+const beats={
+ fight:['空振りや！','反射神経やで','襟、直しとこ','効いたやろ？','風圧じゃ！','髪が命ずら','眼鏡は無事！'],
+ odd:['油さしてや','開いたん！？','ギャップやろ','充電切れやに','曲がるぞい','磨きすぎた','全自動です'],
+ pose:['釣り銭波！','忍法、空車！','首、つった','気合い十分！','そこじゃ！','行灯に誓う','ここで切り札'],
+ play:['着地どこ？','お玉やった','腰が先や！','にゃんやに','綱、放して！','愛でっせ！','風、強すぎ！'],
+ take:[,,,,,,'お待たせ！']
+};
 function bulletin(host,settings,toGarden){
  const root=document.createElement('section');
  root.className='air';root.setAttribute('aria-label','大阪タクシー通信');
@@ -50,6 +59,9 @@ function bulletin(host,settings,toGarden){
      <a rel="noopener noreferrer" target="_blank" hidden>出典を開く ↗</a>
      <button type="button" class="air-stop"></button>
      <button type="button" class="air-old">前の箱庭に戻す</button>
+     <button type="button" class="air-choose">７人の動画を選ぶ</button>
+     <input type="file" hidden class="air-file" accept=".mp4,video/mp4">
+     <span class="air-choice" role="status">「7人の演技集」を一度選ぶと、この端末で自動再生します。外部には送信しません。</span>
      <button type="button" class="air-close">閉じる</button></div></dialog>
    <div class="air-lock" hidden>移動中は演出を休止します</div>`;
  host.replaceChildren(root);
@@ -58,7 +70,7 @@ function bulletin(host,settings,toGarden){
  const drive=w.TNDriveLog?.open(),next=desk.director(),motion=w.matchMedia('(prefers-reduced-motion: reduce)');
  const moving=()=>!!drive?.moving||document.documentElement.matches('.tn-guiding,.tn-trip-open');
  let dead=false,away=false,paused=false,held=false,hidden=false,card,scene,stage,evDue=0,started=0;
- let progress,changed=true;
+ let progress,changed=true,beat='';
  const current=()=>!dead&&settings.current();
  const awake=()=>current()&&!document.hidden&&!hidden&&!away&&!paused&&!moving()&&!dialog.open&&
    !document.querySelector('dialog[open],.modal:not([hidden])');
@@ -67,11 +79,18 @@ function bulletin(host,settings,toGarden){
    stage?.stop();progress?.cancel();progress=null;
    root.removeAttribute('data-playing')
  }
+ const film=w.TNAirFilm?.mount(settings,root,()=>{stop();tick()});
+ $('.air-choose').hidden=!film;
+ $('.air-choice').hidden=!film;
  function play(now){
    if(!animate()){stop();return}
-   if(!stage)stage=w.TNAirStage?.create?.(screen,on=>{
-     root.toggleAttribute('data-playing',on&&awake()&&animate())
-   });
+   if(!stage)stage=w.TNAirStage?.create?.(screen,(on,tag)=>{
+     const shown=on&&awake()&&animate();
+     root.toggleAttribute('data-playing',shown);
+     beat=shown&&card&&!card.urgent&&!['road','warn'].includes(card.kind)&&Date.now()-started>=4800
+       ?beats[tag]?.[card.id]||'':'';
+     if(card)write($('.air-fx'),beat||card.fx)
+   },film);
    stage?.play(scene);
    if(!progress){
      const duration=card.urgent?13000:10500;
@@ -84,7 +103,8 @@ function bulletin(host,settings,toGarden){
    const same=card?.kind==='event'&&c.kind==='event'&&card.at===c.at&&card.id===c.id;
    card=c;
    if(!same){scene=c;started=now;progress?.cancel();progress=null}
-   $('.air-name span').textContent=c.name;$('.air-name small').textContent=c.num;
+   $('.air-name span').textContent=c.name;$('.air-name small').textContent=c.num||'';
+   $('.air-name small').hidden=!c.num;
    write($('.air-channel span'),c.label);
    write($('.air-fx'),c.fx);
    write($('.air-panel strong'),c.title);
@@ -153,7 +173,7 @@ function bulletin(host,settings,toGarden){
    if(!card)return;
    // Shared face text can arrive after the first notification has mounted.
    const fx=desk.face?.(card.id);
-   if(fx&&fx!==card.fx){card={...card,fx};write($('.air-fx'),fx)}
+   if(fx&&fx!==card.fx){card={...card,fx};write($('.air-fx'),beat||fx)}
    const text=card.aside&&(!animate()||now-started<5200)?card.aside:card.line;
    if($('.air-panel p').textContent!==text){write($('.air-panel p'),text);changed=true}
    if(changed)fit();
@@ -172,8 +192,8 @@ function bulletin(host,settings,toGarden){
    $('dialog h3').textContent=card.title||card.name;
    $('dialog span').textContent=card.meta;
    $('dialog p').textContent=[...new Set([card.note,card.detail].filter(x=>x&&x!==card.meta))].join('\n');
-   $('.air-speech').textContent=card.name+'　'+card.num+'\n'+
-     [...new Set([card.fx,card.aside,card.line].filter(Boolean))].map(t=>'「'+t+'」').join('\n');
+   $('.air-speech').textContent=[card.name,card.num].filter(Boolean).join('　')+'\n'+
+     [...new Set([card.fx,beat,card.aside,card.line].filter(Boolean))].map(t=>'「'+t+'」').join('\n');
    const link=$('dialog a');
    link.hidden=true;link.removeAttribute('href');
    if(card.url&&/^https:\/\//.test(card.url)){link.href=card.url;link.hidden=false}
@@ -196,7 +216,7 @@ function bulletin(host,settings,toGarden){
  const timer=setInterval(visibility,1000);
  tick();
  return {update:visibility,setPaused(v){paused=!!v;tick()},destroy(){
-   dead=true;stop();
+   dead=true;stop();film?.destroy();
    clearInterval(timer);unsub?.();drive?.disconnect();observer.disconnect();io?.disconnect();resize?.disconnect();
    motion.removeEventListener?.('change',visibility);
    document.removeEventListener('visibilitychange',visibility);

@@ -21,7 +21,8 @@ function stage(timed=true){
  }},setTimeout(f){timers.set(++n,f);return n},clearTimeout(key){timers.delete(key)}};
  run('air-stage.js',w);
  const host={replaceChildren(v){this.current=v}};
- const player=w.TNAirStage.create(host,visible=>states.push(visible));
+ const film={get:key=>({url:key,from:0,until:3,frame(){}})};
+ const player=w.TNAirStage.create(host,visible=>states.push(visible),film);
  return {api:w.TNAirStage,clips,host,player,states,timers,
    get visible(){return !!states.at(-1)},
    expire(){assert.equal(timers.size,1);[...timers.values()][0]()},
@@ -30,54 +31,143 @@ function stage(timed=true){
      if(timed)v.frame?.(0,{mediaTime:time});else v.ontimeupdate?.()
    }}
 }
-const desk={module:{}};run('air-desk.js',desk);
+const manifest=/^const reels=(.+);$/m;
+const reels=vm.runInNewContext(read('air-stage.js').match(manifest)[1]);
+const desk={module:{}};run('air-desk.js',desk);run('air-stage.js',desk);
 const {kit}=desk.module.exports;
 const actor=id=>({id,name:kit[id][0],num:kit[id][1],kind:'hot'});
-test('6人の名前・番号と動画12本を固定。注意報・規制・緊急通知では無線カットのみ',()=>{
+const filesFor=id=>reels[id][3].filter(tag=>tag!=='call').map(tag=>reels[id][0]+'-'+tag);
+test('7人の出演と章の対応。通常は4種類。警報・緊急・規制は無線だけ',()=>{
  const {api}=stage();
- assert.equal(kit.length,6);
- const pinned={
-   'a-call':'a1082354a9c87155ca35766b87ef0c3e88b46366f4afaacd5e1a7b699f6d7c04',
-   'a-take':'06505ecdf741047ec3249d09eed2962889366c306779649c85ac38392da95483',
-   'd-call':'cd155fd3ba1686572010c27f715a112df6559cb85e098667a550ecc43bc0e55e',
-   'd-take':'c81230aba92a34be041040b901dca505ad3ade8fef6c0e27396070fc11c79e90',
-   'j-call':'f4912c7748cec273952f50d7f52b3ae9614122988f7aa8106983789333346ec5',
-   'j-take':'8aba8f71713d46a675c05b671ef87bb84b4777323a78b06baa329857702e8df2',
-   'k-call':'b661dece50b03dd719be0b6d955ba9f56800d82b392419bfa5176c14f20fbb3a',
-   'k-take':'500a261c6d423651331f54fe7ae1693816044a6b336230ea0a160c5d4226afda',
-   'p-call':'7e8098e09ac40a984f4ced7fedd86612db7724cf3d64465ec3f4ddec617a0ab3',
-   'p-take':'9bd92dfddede05fdacf692d162a7af95a028d918f525f3801454e3de87e4ddd3',
-   's-call':'78692f8071a50a077a511628acee8f61d8ff42ab551ade7ef6fbd304972b260a',
-   's-take':'983e33ba3261a219bb340f01e25b876e09f5d43e9488a2f0db7d6713da700f1a'
- };
- const checked=new Set();
- for(let id=0;id<6;id++){
-   const card=actor(id);
-   const full=api.movie(card),call=api.movie({...card,urgent:true});
-   assert.equal(api.movie({...card,kind:'road'}),call);
-   assert.equal(api.movie({...card,kind:'warn'}),call);
-   for(const [path,type] of [[full,'take'],[call,'call']]){
-     const key='dskajp'[id]+'-'+type;
-     assert.equal(path,'film/desk/'+key+'-'+pinned[key].slice(0,12)+'.mp4');
-     const clip=fs.readFileSync(__dirname+'/../web/'+path);
-     assert.equal(crypto.createHash('sha256').update(clip).digest('hex'),pinned[key]);
-     assert.ok(clip.includes('avc1')&&!clip.includes('soun'));
-     assert.ok(clip.indexOf('moov')>0&&clip.indexOf('moov')<clip.indexOf('mdat'));
-     checked.add(path)
-   }
-   for(const bad of [{id:'0'},{id:-1},{id:6},{name:'別の担当'},{num:'000'}])
+ assert.equal(kit.length,7);
+ assert.equal(reels.map(row=>row[0]).join(''),'dskajpg');
+ assert.equal(kit[6][0],'ジュンヤ');assert.equal(kit[6][1],'');
+ for(let id=0;id<kit.length;id++){
+   const card=actor(id),[key,name,num,films]=reels[id];
+   assert.equal(name,card.name);assert.equal(num,card.num);
+   assert.equal(films.join(),'call,fight,odd,pose,play');
+   assert.ok(filesFor(id).includes(api.movie(card)));
+   const call=api.movie({...card,urgent:true});
+   assert.equal(call,key+'-call');
+   for(const kind of ['warn','road'])assert.equal(api.movie({...card,kind}),call);
+   for(const bad of [{id:'0'},{id:-1},{id:7},{name:'別の担当'},{num:'000'}])
      assert.equal(api.movie({...card,...bad}),null)
  }
- assert.equal(checked.size,12)
+});
+test('旧映像は参照禁止。動画が未登録のときは無通信で文字だけ表示',()=>{
+ const stageCode=read('air-stage.js'),film=read('air-film.js');
+ assert.doesNotMatch(stageCode+film,/film\/desk|\.mp4['"]|localCast|fetch\(|XMLHttpRequest|sendBeacon|WebSocket|\.upload\(|https?:\/\//);
+ const el={replaceChildren(v){this.current=v}};
+ for(const loader of [undefined,{get(){return null}}]){
+   const x=desk.TNAirStage.create(el,v=>assert.ok(!v),loader);
+   kit.forEach((_,i)=>{x.play(actor(i));assert.equal(el.current,undefined)})
+ }
+ const h=crypto.createHash('sha1').update('blob '+Buffer.byteLength(film)+'\0').update(film).digest('hex').slice(0,12);
+ assert.ok(read('index.html').includes('air-film.js?v='+h));
+ assert.ok(read('index.html').indexOf('air-film.js?v=')<read('index.html').indexOf('air-stage.js?v='))
+});
+test('読み込んだ動画の7枠×5章と保存先を検証。異なるファイル・ログアウト後は読み込まない',async()=>{
+ const film=read('air-film.js'), expected=film.match(/const sha='([a-f0-9]{64})'/)[1];
+ const bytes=+film.match(/const size=(\d+);/)[1];
+ assert.ok(bytes>100000&&bytes<30000000);
+ const data=new ArrayBuffer(bytes),nodes={},writes=new Map(),calls=[];
+ const root={querySelector:q=>nodes[q]??={}};
+ let valid=false,active=true,url=0;
+ const w={Blob,Uint8Array,URL:{createObjectURL(){return 'blob:test'+(++url)},revokeObjectURL:u=>calls.push(u)},
+   crypto:{subtle:{digest:async()=>valid?Buffer.from(expected,'hex'):new Uint8Array(32)}},
+   indexedDB:{open(){
+     const op={result:{close(){},transaction(){
+       const tx={objectStore(){return {get:k=>({result:writes.get(k)}),put:(v,k)=>writes.set(k,v)}}};
+       setImmediate(()=>tx.oncomplete());return tx
+     }}};
+     setImmediate(()=>op.onsuccess());return op
+   }}};
+ run('air-film.js',w);
+ const mount=key=>w.TNAirFilm.mount({key,current:()=>active},root,()=>{});
+ const x=mount('one');
+ const pick=nodes['.air-file'];
+ pick.files=[{size:bytes,arrayBuffer:async()=>data}];
+ await pick.onchange();assert.equal(url,0);assert.equal(writes.size,0);
+ valid=true;await pick.onchange();assert.equal(url,1);assert.equal(writes.size,1);
+ for(const source of ['','../d-call','g-unknown','other-call'])assert.equal(x.get(source),null);
+ const seen=new Set();
+ for(const k of 'kdsjpag')for(const [idx,tag] of ['call','fight','odd','pose','play'].entries()){
+    const c=x.get(k+'-'+tag),el={style:{}};
+    assert.equal(c.url,'blob:test1');assert.equal(c.from,idx*64/24);
+    assert.ok(Math.abs(c.until-c.from-64/24)<1e-6);
+    c.frame(el,{style:{},clientWidth:248,clientHeight:205})();
+    seen.add([el.style.left,el.style.top,c.from].join('/'));
+    const tile='kdsjpag'.indexOf(k);
+    assert.equal(parseFloat(el.style.left),124-(20+tile%2*528+256)/2);
+    assert.equal(parseFloat(el.style.top),102.5-(16+Math.floor(tile/2)*492+210)/2)
+ }
+ assert.equal(seen.size,35);
+ active=false;assert.equal(x.get('g-fight'),null);
+ x.destroy();assert.deepEqual(calls,['blob:test1']);active=true;
+ const flush=async()=>{for(let i=0;i<4;i++)await new Promise(r=>setImmediate(r))};
+ const y=mount('two');await flush();assert.equal(y.get('g-fight'),null);y.destroy();
+ const z=mount('one');await flush();assert.equal(z.get('g-fight').url,'blob:test2');z.destroy()
+});
+test('同じ通知で自動切替。7人の抽選は独立、各巡の重複も境界の連続再生もなし',()=>{
+ const f=stage(),all=kit.map((_,id)=>({id,files:filesFor(id),last:null,seen:new Set()}));
+ function check(person){
+   const {src}=f.host.current;
+   assert.ok(person.files.includes(src));
+   assert.notEqual(src,person.last);assert.ok(!person.seen.has(src));
+   person.last=src;person.seen.add(src);
+   if(person.seen.size===person.files.length)person.seen.clear()
+ }
+ for(let round=0;round<8;round++){
+   for(const person of all){
+     const c=actor(person.id);
+     f.player.play(c);
+     for(let n=0;n<person.files.length+1;n++){
+       const v=f.host.current;
+       f.player.play(c);assert.equal(f.host.current,v);
+       check(person);f.advance(0);f.advance(.1);
+       assert.ok(f.visible&&!v.loop);
+       if(n<person.files.length){
+         v.onended();assert.ok(v.cleared&&!f.visible);assert.notEqual(v,f.host.current)
+       }
+     }
+     const alert={...c,kind:'warn'};
+     f.player.play(alert);
+     const v=f.host.current;
+     assert.equal(v.src,f.api.movie(alert));assert.ok(!v.loop);
+     f.advance(0);f.advance(.85);f.advance(2.96);
+     assert.notEqual(f.host.current,v);assert.equal(f.host.current.src,f.api.movie(alert))
+   }
+ }
+});
+test('次の動画だけを先読みし、切替・破棄で取り消す。最初の静止フレームは見せない',()=>{
+ const f=stage(),card=actor(6);
+ f.player.play(card);
+ const first=f.host.current;
+ first.duration=3;
+ f.advance(0);f.advance(.2);assert.equal(f.clips.length,1);
+ f.advance(2.3);f.advance(2.4);
+ assert.equal(f.clips.length,2);assert.equal(f.host.current,first);
+ const warm=f.clips[1];assert.ok(warm.paused&&warm.src!==first.src);
+ const stale=first.onended;stale();assert.equal(f.host.current,warm);
+ assert.ok(!warm.paused&&!f.visible&&first.cleared);
+ f.advance(0);assert.ok(!f.visible);
+ warm.duration=3;f.advance(2.4);assert.ok(f.visible);
+ assert.equal(f.clips.length,3);
+ const unused=f.clips[2],upNext=unused.src;
+ f.player.play(actor(2));stale();
+ assert.ok(unused.cleared&&warm.cleared);
+ assert.equal(f.clips.length,4);
+ f.player.play(card);assert.equal(f.host.current.src,upNext);
+ f.player.stop();assert.equal(f.timers.size,0)
 });
 for(const timed of [true,false])test('映像が進んだ後に限り表示。再生待ちと一時停止で即時非表示 '+(timed?'frame':'timeupdate'),()=>{
  const f=stage(timed),c=actor(3);
  f.player.play(c);f.player.play(c);assert.equal(f.clips.length,1);
  const v=f.host.current;
- assert.ok(v.playsInline&&v.loop&&v.muted&&!v.controls&&!v.poster);
+ assert.ok(v.playsInline&&!v.loop&&v.muted&&!v.controls&&!v.poster);
  f.advance(0);f.advance(0);assert.ok(!f.visible);
  f.advance(.12);assert.ok(f.visible);
- for(const kind of ['onwaiting','onpause','onended']){
+ for(const kind of ['onwaiting','onpause']){
    v[kind]();assert.ok(!f.visible);
    f.advance(.2);assert.ok(!f.visible);f.advance(.3);assert.ok(f.visible)
  }
@@ -101,9 +191,10 @@ test('通信切れ・無応答時に1回だけ自動回復を試し、失敗時�
  for(const network of [true,false]){
    const f=stage(),c=actor(2);
    f.player.play(c);f.advance(.1);f.advance(.2);
+   const initial=f.host.current.src;
    if(network){f.host.current.error={code:2};f.host.current.onerror()}
    else f.expire();
-   assert.equal(f.clips.length,2);assert.ok(!f.visible);
+   assert.equal(f.clips.length,2);assert.ok(!f.visible);assert.equal(f.host.current.src,initial);
    f.expire();f.player.play(c);assert.ok(!f.host.current&&!f.visible);
    assert.equal(f.clips.length,2);assert.equal(f.timers.size,0);
    f.player.play(actor(5));f.advance(.1);f.advance(.2);assert.ok(f.visible)

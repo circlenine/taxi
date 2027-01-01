@@ -99,3 +99,5 @@
  #tnRace .air-channel i{display:none}
 }
 @media(prefers-reduced-motion:reduce){#tnRace .air-time{display:none}}
+#tnRace .air dialog .air-choose{grid-column:1/-1;color:#a6f8e7}
+#tnRace .air dialog .air-choice{color:#ccdeed;font-size:13px}

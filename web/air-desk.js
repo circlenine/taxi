@@ -8,6 +8,20 @@ const kit=[
  ['カイト','7143','クラウン','大阪','kai'],['アナル','5689','シエンタ','三重','ana'],
  ['ジンキチ','773','JPN TAXI','広島','jin'],['ポンコツ','855','JPN TAXI','長野','pon']
 ];
+// Only the game can add this role, once its movies are available. It has no
+// seat, login, car number or entry in the shared faces and speech tables.
+const guestId=kit.length;
+let castRevision=0;
+function setGuest(value){
+ const name=typeof value==='string'?value.trim():'';
+ const enabled=/^[\p{L}\p{N}\p{M}・ー]{1,12}$/u.test(name)&&!kit.slice(0,guestId).some(row=>row[0]===name);
+ if((kit[guestId]?.[0]||'')!==(enabled?name:'')){
+   kit.length=guestId;
+   if(enabled)kit.push([name,'','','','guest']);
+   castRevision++
+ }
+ return enabled
+}
 // One line per speaker per cue. Facts stay separate from the performance.
 const lines={
  later:['今日はここでイベントやで。','時間、先に見とこか。','会場からの案内や。','今日の予定、チェックやに。','開始時間、確認しとこうや。','本日の予定でございまっせ。'],
@@ -30,6 +44,25 @@ const quips=[
  ['敬礼！ 洗車したての愛車に。','あれ、めっちゃ遠い。逆やった。','花言葉は、釣り銭あります。','これ、シャリ何人前なん？','地図逆じゃった。道理で海が上じゃ。','王冠より、頭に合うのは行灯やな。'],
  ['予告ホームラン。打席はどこや。','必殺、静電気。ドアで覚えた。','扇子のセンス、聞かんといて。','回しすぎて指が限界やに。','シャドー相手に判定負けじゃ。','ギターは弾けへん。顔だけ聴いて。']
 ];
+const guestLines={
+ later:'会場と時間、両方に丸つけとこ。',
+ event:'時計、見といて。もうすぐやで。',
+ rain:'傘の忘れ物、座席の下も見とこか。',
+ cold:'曇り止め、窓にも眼鏡にも要るな。',
+ weather:'空模様、眼鏡を拭いてもう一度。',
+ road:'規制の時間と場所、先に確認しよ。',
+ hot:'過去の実績から、次はここに注目。',
+ count:'ここまでの件数、眼鏡を上げて確認。',
+ plus:'記録が増えた。今日も一歩前進！',
+ stand:'乗り場の目印、覚えとこ。',
+ news:'お知らせの日付も要チェックやで。',
+ bio:'黒いベストの内ポケット？ 眼鏡拭き。',
+ gag:'決めた直後に、眼鏡がずれました。'
+};
+for(const [cue,line] of Object.entries(guestLines))lines[cue][guestId]=line;
+['必殺、眼鏡の反射で目くらまし！','無線、了解。…今のは僕のお腹です。',
+ 'ネクタイよし。向かい風、どうぞ。','眼鏡どこやった？ …掛けてた。']
+ .forEach((line,i)=>{quips[i][guestId]=line});
 const safe=(fn,fallback=null)=>{try{return fn()??fallback}catch{return fallback}};
 const pick=(a,i)=>a?.length?a[i%a.length]:null;
 const center='https://www.osaka-tc.or.jp/';
@@ -166,6 +199,7 @@ function make(kind,now,i=0,item){
  if(kind==='bio'||kind==='gag')return {kind,label:kind==='bio'?'乗務員名鑑':'みんなのひとこと',title:'',meta:''}
 }
 function face(id){
+ if(id===guestId)return kit[id]?'丸眼鏡、視界良好！':'';
  const k=kit[id][4];
  return safe(()=>faceRows.find(f=>f.k===k)?.fx)||safe(()=>FACES.find(f=>f.k===k)?.fx)||
    ['あっとございまぁーす！','いい人生でした･･･！','決まったやろ？','※◆§▲＠◇＃','やんね？やんね？','よっしゃ！'][id]
@@ -173,21 +207,28 @@ function face(id){
 function speak(card,id,pose,i){
  const [name,num,model,home]=kit[id];
  const out={...card,id,pose,name,num,fx:face(id)};
- if(card.kind==='bio'){out.title=home+'出身';out.meta=model+' ／ '+num}
+ if(card.kind==='bio'){
+   if(id===guestId){out.title='丸眼鏡が目印';out.meta='黒ベストと銀のネクタイ'}
+   else{out.title=home+'出身';out.meta=model+' ／ '+num}
+ }
  if(card.kind==='gag')out.line=card.line||quips[pose%4][id];
  out.line=out.line||lines[card.cue||card.kind][id];
  return out
 }
 function director(){
  const sequence=['hot','weather','road','count','event','later','stand','news','hot','weather','count','bio'];
- let awaitRides=false;
+ let awaitRides=false,revision=castRevision;
  let pending=null,delta=0,pos=0,last=-1,deck=[],lastCount,boost=false,lastCheck=0,next=0,previous='',current=null;
  const seen=new Map(),plays={},poses=kit.map(()=>Math.floor(Math.random()*4));
  function choose(card){
+   if(revision!==castRevision){
+     revision=castRevision;deck=[];
+     if(kit[guestId])poses[guestId]=Math.floor(Math.random()*4)
+   }
    if(!deck.length){
-     deck=[0,1,2,3,4,5];
-     for(let k=5;k>0;k--){let j=Math.floor(Math.random()*(k+1));[deck[k],deck[j]]=[deck[j],deck[k]]}
-     if(deck[5]===last)deck.unshift(deck.pop())
+     deck=kit.map((_,id)=>id);
+     for(let k=deck.length-1;k>0;k--){let j=Math.floor(Math.random()*(k+1));[deck[k],deck[j]]=[deck[j],deck[k]]}
+     if(deck.at(-1)===last)deck.unshift(deck.pop())
    }
    if(!card.urgent){
      // Use the old shared speech queue. Never read an attributed line as someone else.
@@ -207,12 +248,13 @@ function director(){
    return scene
  }
  function tick(now,manual=false,hold=false){
+   const recast=current?.id===guestId&&current.name!==kit[guestId]?.[0];
    // The stage can mount before the first authenticated snapshot arrives.
    // Promote the first real window once, unless the driver has navigated.
    if(!current)awaitRides=!safe(()=>lastRideLoad);
    if(manual)awaitRides=false;
    const live=events(now);
-   const expired=current?.kind==='event'&&!live.some(e=>e.at===current.at&&e.venue===current.title)||
+   const expired=recast||current?.kind==='event'&&!live.some(e=>e.at===current.at&&e.venue===current.title)||
      current?.kind==='warn'&&!safe(()=>warnNow.some(x=>x.name===current.title&&x.at===current.at&&now-x.at<24*H))||
      current?.kind==='hot'&&!safe(()=>count(now))||
      ['road','later','weather'].includes(current?.kind)&&safe(()=>make(current.kind,now,(plays[current.kind]||1)-1))?.title!==current.title;
@@ -232,10 +274,11 @@ function director(){
    }
    const warning=safe(()=>make('warn',now)),wk=warning&&warning.title+warning.meta;
    let card;
-   if(warning&&!seen.has(wk)){seen.set(wk,now+1800000);card=warning}
+   if(warning&&(!seen.has(wk)||recast&&current.kind==='warn')){seen.set(wk,now+1800000);card=warning}
    const threshold=e=>[1,5,15,30].find(n=>e.at-now<=n*60000);
    const key=e=>[e.at,e.venue,e.what,threshold(e)].join('|');
-   const e=live.find(x=>!seen.has(key(x)));
+   const e=live.find(x=>!seen.has(key(x)))||
+     (recast&&current.kind==='event'&&live.find(x=>x.at===current.at&&x.venue===current.title));
    if(!card&&e&&(now>=next-6500||expired||!current)&&!manual){
      seen.set(key(e),e.at);card=make('event',now,0,e)
    }
@@ -263,6 +306,6 @@ function director(){
  }
  return tick
 }
-w.TNAirDesk={director,refresh,face};
+w.TNAirDesk={director,refresh,face,setGuest};
 if(typeof module!=='undefined')module.exports={director,make,speak,day,count,article,kit,lines};
 })(window);

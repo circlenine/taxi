@@ -54,6 +54,78 @@ test('６人均等、連続出演なし、240種以上のポーズと台詞の�
  }
  assert.ok(variants.size>=240)
 });
+test('出演中にゲストを追加・解除。各巡で全員一度ずつ、境界でも同じ人が続かない',()=>{
+ const a=fixture(),tick=a.director(),desk=a.TNAirDesk;
+ let prior=tick(now,true).id;
+ const cycles=(size,rounds)=>{
+   const poses=a.kit.map(()=>new Set());
+   for(let i=0;i<rounds;i++){
+     const ids=new Set();
+     for(let k=0;k<size;k++){
+       if(size===7)assert.ok(desk.setGuest('ゲスト'));
+       const card=tick(now,true);
+       assert.notEqual(card.id,prior);prior=card.id;
+       assert.ok(card.id<size);ids.add(card.id);
+       assert.ok(Number.isInteger(card.pose));poses[card.id].add(card.pose)
+     }
+     assert.equal(ids.size,size)
+   }
+   for(const set of poses)assert.equal(set.size,4)
+ };
+ assert.equal(a.kit.length,6);
+ assert.ok(desk.setGuest('ゲスト'));cycles(7,30);
+ assert.equal(desk.setGuest(null),false);cycles(6,10);
+ assert.equal(desk.face(6),'');
+ assert.ok(desk.setGuest('新人'));cycles(7,10)
+});
+test('ゲスト用の13種類の台詞、ポーズ別4種類の一言、未提供の情報は名鑑に出さない',()=>{
+ const a=fixture({FACES:[{k:'guest',fx:'別の人'}]});
+ const desk=a.TNAirDesk;
+ for(const value of ['',{},null,'   ',a.kit[1][0],'<タグ>','a@a.com','無\n線']){
+   assert.equal(desk.setGuest(value),false);assert.equal(a.kit.length,6)
+ }
+ assert.ok(desk.setGuest('ゲスト'));
+ const lines=Object.keys(a.lines).map(kind=>a.speak({kind},6,0,0));
+ assert.equal(new Set(lines.map(x=>x.line)).size,13);
+ for(const c of lines){
+   assert.ok(c.line);assert.equal(c.num,'');assert.equal(c.name,'ゲスト');
+   assert.ok(c.fx.includes('丸眼鏡'))
+ }
+ const bio=lines.find(c=>c.kind==='bio');
+ assert.match(bio.title,/丸眼鏡/);assert.match(bio.meta,/銀のネクタイ/);
+ assert.doesNotMatch(JSON.stringify(bio),/undefined|出身|クラウン|TAXI|シエンタ/);
+ const quips=new Set([0,1,2,3].map(p=>a.speak({kind:'gag'},6,p,0).line));
+ assert.equal(quips.size,4);assert.ok(!quips.has(undefined))
+});
+test('共有の一言は担当に対応し、７人目の出演枠でも他人の台詞を流さない',()=>{
+ const a=fixture({sayNext:()=>({face:'pon',t:'専用の一言'})});
+ a.TNAirDesk.setGuest('ゲスト');const tick=a.director();
+ for(let round=0;round<12;round++){
+   const ids=new Set();
+   for(let step=0;step<7;step++){
+     const c=tick(now,true);
+     if(c.id===5)assert.equal(c.aside,'専用の一言');
+     else assert.equal(c.aside,undefined);
+     ids.add(c.id)
+   }
+   assert.equal(ids.size,7)
+ }
+});
+test('ゲスト解除時に名前は残らず、表示中の警報・イベントは別の人が引き継ぐ',()=>{
+ for(const kind of ['event','warn']){
+   const e={venue:'会場',name:'公演',what:'終演',at:now+61000,time:'06:01'};
+   const a=fixture({Math:Object.assign(Object.create(Math),{random:()=>.999}),
+     TNEventMeter:{current:()=>[e]},warnNow:kind==='warn'?[{name:'警報',at:now,rank:2}]:[]});
+   a.TNAirDesk.setGuest('ゲスト');const tick=a.director();
+   const first=tick(now);
+   assert.equal(first.kind,kind);assert.equal(first.id,6);
+   a.TNAirDesk.setGuest(null);
+   const next=tick(now+1500,false,true);
+   assert.equal(next.kind,kind);assert.equal(next.title,first.title);
+   assert.ok(next.id<6);assert.notEqual(next.name,'ゲスト');
+   if(kind==='event')assert.equal(next.label,'終演まで 1分')
+ }
+});
 test('時事の期限切れを抑止',()=>{
  const a=fixture();assert.ok(a.article('topics',now,0));assert.equal(a.article('topics',now+24*hr*60,0),undefined)
 });
