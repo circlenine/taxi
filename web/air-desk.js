@@ -181,7 +181,7 @@ function speak(card,id,pose,i){
 function director(){
  const sequence=['hot','weather','road','count','event','later','stand','news','hot','weather','count','bio'];
  let awaitRides=false;
- let turn=0,pending=null,delta=0,pos=0,last=-1,deck=[],lastCount,boost=false,lastCheck=0,next=0,previous='',current=null;
+ let pending=null,delta=0,pos=0,last=-1,deck=[],lastCount,boost=false,lastCheck=0,next=0,previous='',current=null;
  const seen=new Map(),plays={},poses=kit.map(()=>Math.floor(Math.random()*4));
  function choose(card){
    if(!deck.length){
@@ -202,9 +202,7 @@ function director(){
    }
    const id=last=deck.pop(),i=plays[card.kind]||0;plays[card.kind]=i+1;
    let pose=poses[id]++%4;
-   const script=turn++%6;
    const scene=speak(card,id,pose,i);
-   scene.move=card.urgent?'brief':['duel','comic','hero','spar','dance','salute'][script];
    if(scene.kind==='plus'&&delta>0)scene.note='新着 ＋'+delta+'件';
    return scene
  }

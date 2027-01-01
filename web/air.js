@@ -34,7 +34,7 @@ function bulletin(host,settings,toGarden){
  root.className='air';root.setAttribute('aria-label','大阪タクシー通信');
  root.innerHTML=`
    <div class="air-cast">
-     <div class="air-stage" aria-hidden="true"><canvas width="640" height="560" hidden></canvas></div>
+     <div class="air-stage" aria-hidden="true"></div>
      <div class="air-fx"></div>
      <div class="air-name"><span></span><small></small></div>
    </div>
@@ -54,7 +54,7 @@ function bulletin(host,settings,toGarden){
    <div class="air-lock" hidden>移動中は演出を休止します</div>`;
  host.replaceChildren(root);
  host.classList.add('tn-air');
- const $=s=>root.querySelector(s),canvas=$('canvas'),dialog=$('dialog'),panel=$('.air-panel');
+ const $=s=>root.querySelector(s),screen=$('.air-stage'),dialog=$('dialog'),panel=$('.air-panel');
  const drive=w.TNDriveLog?.open(),next=desk.director(),motion=w.matchMedia('(prefers-reduced-motion: reduce)');
  const moving=()=>!!drive?.moving||document.documentElement.matches('.tn-guiding,.tn-trip-open');
  let dead=false,away=false,paused=false,held=false,hidden=false,card,scene,stage,evDue=0,started=0;
@@ -69,10 +69,10 @@ function bulletin(host,settings,toGarden){
  }
  function play(now){
    if(!animate()){stop();return}
-   if(!stage)stage=w.TNAirStage?.start(canvas);
-   root.toggleAttribute('data-playing',!!stage);
+   if(!stage)stage=w.TNAirStage?.create?.(screen,on=>{
+     root.toggleAttribute('data-playing',on&&awake()&&animate())
+   });
    stage?.play(scene);
-   root.toggleAttribute('data-playing',!!stage&&!canvas.hidden);
    if(!progress){
      const duration=card.urgent?13000:10500;
      progress=$('.air-time').animate?.([{transform:'scaleX(1)'},{transform:'scaleX(0)'}],
