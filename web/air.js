@@ -1,27 +1,52 @@
-// Before the bulletin: 3b5a88ab00fbe814a8dcc30fe6000e98ac626dac.
-// Remove only the three air-* includes to undo the switch globally.
-// The original TNFreeDrive entry and all saves are kept intact.
+// The bulletin wraps the original garden mount. Saves stay with that mount.
 (function(w){
 'use strict';
 const game=w.TNFreeDrive,desk=w.TNAirDesk;
 if(!game||!desk)return;
+
+// Keep times, proper names, particles and punctuation together on narrow screens.
+const words=w.Intl?.Segmenter&&new Intl.Segmenter('ja',{granularity:'word'});
+function write(node,value){
+ const text=String(value||'');
+ if(node.textContent===text)return;
+ if(!text){node.textContent='';return}
+ const parts=[];
+ for(const token of text.split(/(\d+(?:[.\/:]\d+)*(?:℃|時台|時|分|件|%|mm|日|年|月)?|京セラドーム大阪|大阪城ホール|大阪タクシーセンター|タクシー|JPN TAXI|[\s　]+)/g)){
+   if(!token)continue;
+   if(/^\d|^\s|^(京セラドーム大阪|大阪城ホール|大阪タクシーセンター|タクシー|JPN TAXI)$/.test(token)){
+     parts.push(token);continue
+   }
+   const chunks=words?Array.from(words.segment(token),x=>x.segment):
+     token.match(/[ァ-ヺー]+|[一-龠々]{1,4}|[a-zA-Z]+|[ぁ-ん]{1,3}|./gu)||[];
+   for(const s of chunks){
+     if(parts.length&&(/^(?:[。、！？…･・♫♬♪ー」）】]+|です|ます|やで|やな|やに|って|まで|から|だけ|を|は|と|の|や|に|が|で|も|ね|な|か|よ|へ|だ)$/.test(s)||/[（「【]$/.test(parts.at(-1))))parts[parts.length-1]+=s;
+     else parts.push(s)
+   }
+ }
+ node.replaceChildren(...parts.map(s=>{
+   const span=document.createElement('span');
+   span.textContent=s;return span
+ }))
+}
+
 function bulletin(host,settings,toGarden){
  const root=document.createElement('section');
  root.className='air';root.setAttribute('aria-label','大阪タクシー通信');
  root.innerHTML=`
-   <div class="air-photo" aria-hidden="true"><div class="air-pose"></div>
-     <video muted playsinline preload="none" disablepictureinpicture></video>
-     <canvas width="384" height="396" hidden></canvas>
+   <div class="air-cast">
+     <div class="air-stage" aria-hidden="true"><canvas width="640" height="560" hidden></canvas></div>
+     <div class="air-fx"></div>
+     <div class="air-name"><span></span><small></small></div>
    </div>
-   <div class="air-name"><span></span><small></small></div>
    <div class="air-panel">
      <div class="air-channel"><i aria-hidden="true"></i><span></span></div>
-     <strong></strong><small></small><p></p>
+     <strong></strong><small></small><div class="air-note"></div><p></p>
    </div>
-   <button type="button" class="air-more" aria-label="通知の詳細と表示切替">•••</button>
+   <button type="button" class="air-more" aria-label="通知の詳細と表示切替" aria-haspopup="dialog">詳細</button>
    <button type="button" class="air-next" aria-label="次の通知"></button>
    <div class="air-time"></div>
    <dialog aria-label="通知の詳細"><div><b></b><h3></h3><span></span><p></p>
+     <div class="air-speech"></div>
      <a rel="noopener noreferrer" target="_blank" hidden>出典を開く ↗</a>
      <button type="button" class="air-stop"></button>
      <button type="button" class="air-old">前の箱庭に戻す</button>
@@ -29,79 +54,93 @@ function bulletin(host,settings,toGarden){
    <div class="air-lock" hidden>移動中は演出を休止します</div>`;
  host.replaceChildren(root);
  host.classList.add('tn-air');
- const $=s=>root.querySelector(s),video=$('video'),pose=$('.air-pose'),canvas=$('canvas'),dialog=$('dialog');
+ const $=s=>root.querySelector(s),canvas=$('canvas'),dialog=$('dialog'),panel=$('.air-panel');
  const drive=w.TNDriveLog?.open(),next=desk.director(),motion=w.matchMedia('(prefers-reduced-motion: reduce)');
  const moving=()=>!!drive?.moving||document.documentElement.matches('.tn-guiding,.tn-trip-open');
- let dead=false,away=false,paused=false,held=false,card,film,epoch=0,frame,evDue=0;
+ let dead=false,away=false,paused=false,held=false,hidden=false,card,scene,stage,evDue=0,started=0;
+ let progress,changed=true;
  const current=()=>!dead&&settings.current();
- const awake=()=>current()&&!document.hidden&&!away&&!paused&&!moving()&&!dialog.open&&
+ const awake=()=>current()&&!document.hidden&&!hidden&&!away&&!paused&&!moving()&&!dialog.open&&
    !document.querySelector('dialog[open],.modal:not([hidden])');
- const animate=()=>awake()&&!held&&!motion.matches&&!navigator.connection?.saveData;
+ const animate=()=>!held&&!motion.matches&&!navigator.connection?.saveData;
  function stop(){
-   epoch++;clearTimeout(frame);video.pause();video.onplaying=video.onended=null;
-   video.style.visibility='hidden';canvas.hidden=true
+   stage?.stop();progress?.cancel();progress=null;
+   root.removeAttribute('data-playing')
  }
- // Only decoded, verified, account-local frames. No import, no export.
- async function local(scene,ticket){
-   const id='dskajp'[scene.id];
-   const action=scene.kind==='gag'||scene.kind==='bio';
-   const take=action?'action':'portrait';
-   const marks=film.register72[id][take];
-   const clip=film.plates[(action?'attack72-':'identity72-')+id];
-   const url=URL.createObjectURL(clip),img=new Image();
-   try{
-     img.src=url;await img.decode();
-     if(epoch!==ticket||!awake())return;
-     const ctx=canvas.getContext('2d'),unit=action?1:1.6;
-     const draw=n=>{
-       if(epoch!==ticket||!awake())return;
-       const [cx,cy]=marks[n][0];
-       const height=225,width=height*canvas.width/canvas.height;
-       const x=Math.max(0,Math.min(400-width,cx-width/2));
-       ctx.drawImage(img,(n%4*400+x)*unit,Math.floor(n/4)*height*unit,width*unit,height*unit,0,0,canvas.width,canvas.height);
-       canvas.hidden=false;
-       if(!animate())return;
-       if(action&&n<7)frame=setTimeout(()=>draw(n+1),165);
-       else if(!action&&n===0)frame=setTimeout(()=>draw(1),2250);
-       else frame=setTimeout(()=>{if(epoch===ticket)canvas.hidden=true},action?950:2500)
-     };
-     draw(0)
-   }finally{URL.revokeObjectURL(url)}
+ function play(now){
+   if(!animate()){stop();return}
+   if(!stage)stage=w.TNAirStage?.start(canvas);
+   root.toggleAttribute('data-playing',!!stage);
+   stage?.play(scene);
+   root.toggleAttribute('data-playing',!!stage&&!canvas.hidden);
+   if(!progress){
+     const duration=card.urgent?13000:10500;
+     progress=$('.air-time').animate?.([{transform:'scaleX(1)'},{transform:'scaleX(0)'}],
+       {duration,fill:'forwards'});
+     if(progress)progress.currentTime=Math.max(0,now-started)
+   }
  }
- function picture(c){
-   stop();
-   const ticket=epoch,slot=c.id+6*(c.pose%2);
-   pose.style.backgroundImage='url("img/air-'+(c.pose<2?'night':'day')+'.webp")';
-   pose.style.backgroundPosition=(slot%4*100/3)+'% '+Math.floor(slot/4)*50+'%';
-   const showLocal=()=>{if(film&&ticket===epoch&&awake())local(c,ticket).catch(()=>{})};
-   if(!animate()||c.urgent||film&&c.kind!=='gag'||c.pose>=2){showLocal();return}
-   video.style.left=(-c.id%3*100)+'%';video.style.top=(-(c.id<3?0:150)-21)+'%';
-   video.onplaying=()=>{if(epoch===ticket&&animate())video.style.visibility='visible'};
-   video.onended=()=>{if(epoch===ticket){video.style.visibility='hidden';showLocal()}};
-   if(!video.getAttribute('src'))video.src='img/air-intro.mp4';
-   video.muted=true;video.currentTime=0;
-   video.play()?.catch(()=>{if(epoch===ticket)showLocal()})
- }
- function show(c){
+ function show(c,now){
    const same=card?.kind==='event'&&c.kind==='event'&&card.at===c.at&&card.id===c.id;
    card=c;
+   if(!same){scene=c;started=now;progress?.cancel();progress=null}
    $('.air-name span').textContent=c.name;$('.air-name small').textContent=c.num;
-   $('.air-channel span').textContent=c.label;
-   $('.air-panel strong').textContent=c.title;
-   $('.air-panel small').textContent=c.meta;
-   $('.air-panel p').textContent='「'+c.line+'」';
+   write($('.air-channel span'),c.label);
+   write($('.air-fx'),c.fx);
+   write($('.air-panel strong'),c.title);
+   write($('.air-panel small'),c.meta);
+   write($('.air-note'),c.note);
    root.dataset.kind=c.kind;root.toggleAttribute('data-urgent',!!c.urgent);
-   if(!same){
-     picture(c);
-     $('.air-time').getAnimations?.().forEach(a=>a.cancel());
-     if(animate())$('.air-time').animate?.([{transform:'scaleX(1)'},{transform:'scaleX(0)'}],{duration:c.urgent?13000:10500,fill:'forwards'})
+   changed=true
+ }
+ function fit(){
+   // When a feed supplies an entire paragraph as a title, show a lead-in
+   // ending on a word boundary. 詳細 always opens the unabridged text.
+   const headline=$('.air-panel strong'),note=$('.air-note'),quote=$('.air-panel p');
+   const fields=[note,headline,quote];
+   for(const field of fields){
+     for(const child of field.children)child.hidden=false;
+     field.removeAttribute('data-continued')
    }
+   root.removeAttribute('data-fit');
+   const available=panel.clientHeight;
+   if(!available)return;
+   const fits=()=>panel.scrollHeight<=available+1;
+   if(!fits())root.dataset.fit='tight';
+   for(const field of fields){
+     if(fits())break;
+     const nodes=field.children,n=nodes.length;
+     if(!n||field.clientHeight<parseFloat(getComputedStyle(field).lineHeight)*1.5)continue;
+     if(n===1){
+       if(field.clientHeight>available/2){
+         nodes[0].hidden=true;
+         field.setAttribute('data-continued','all')
+       }
+       continue
+     }
+     field.setAttribute('data-continued','');
+     let lo=1,hi=n-1;
+     const showTo=end=>{for(let i=0;i<n;i++)nodes[i].hidden=i>=end};
+     while(lo<hi){
+       const mid=Math.ceil((lo+hi)/2);
+       showTo(mid);
+       if(fits())lo=mid;else hi=mid-1
+     }
+     showTo(lo)
+     if(!fits()&&field.clientHeight>available/2){
+       showTo(0);field.setAttribute('data-continued','all')
+     }
+   }
+   if(!fits())root.dataset.fit='short';
+   changed=false
  }
  function tick(manual=false){
    if(dead)return;
    const lock=moving();
-   if($('.air-lock').hidden===lock)$('.air-lock').hidden=!lock;
-   if(lock&&dialog.open)dialog.close();
+   $('.air-lock').hidden=!lock;
+   $('.air-next').disabled=$('.air-more').disabled=lock;
+   root.hidden=!current();
+   if((lock||root.hidden)&&dialog.open)dialog.close();
    if(!awake()){stop();return}
    const now=Date.now();
    if(now>=evDue){
@@ -110,21 +149,31 @@ function bulletin(host,settings,toGarden){
      desk.refresh(now).catch(()=>{})
    }
    const c=next(now,manual,held);
-   if(c)show(c)
+   if(c)show(c,now);
+   if(!card)return;
+   // Shared face text can arrive after the first notification has mounted.
+   const fx=desk.face?.(card.id);
+   if(fx&&fx!==card.fx){card={...card,fx};write($('.air-fx'),fx)}
+   const text=card.aside&&(!animate()||now-started<5200)?card.aside:card.line;
+   if($('.air-panel p').textContent!==text){write($('.air-panel p'),text);changed=true}
+   if(changed)fit();
+   play(now)
  }
  $('.air-next').onclick=()=>tick(true);
  $('.air-close').onclick=()=>dialog.close();
  $('.air-old').onclick=()=>{if(current()&&!moving()){dialog.close();toGarden()}};
  $('.air-stop').onclick=()=>{
-   held=!held;root.toggleAttribute("data-hold",held);dialog.close();
-   if(held)stop();else tick(true)
+   held=!held;root.toggleAttribute('data-hold',held);dialog.close();
+   tick(!held)
  };
  $('.air-more').onclick=()=>{
    if(!awake()||!card)return;
    $('dialog b').textContent=card.label;
    $('dialog h3').textContent=card.title||card.name;
    $('dialog span').textContent=card.meta;
-   $('dialog p').textContent=card.detail&&card.detail!==card.meta?card.detail:card.name+'「'+card.line+'」';
+   $('dialog p').textContent=[...new Set([card.note,card.detail].filter(x=>x&&x!==card.meta))].join('\n');
+   $('.air-speech').textContent=card.name+'　'+card.num+'\n'+
+     [...new Set([card.fx,card.aside,card.line].filter(Boolean))].map(t=>'「'+t+'」').join('\n');
    const link=$('dialog a');
    link.hidden=true;link.removeAttribute('href');
    if(card.url&&/^https:\/\//.test(card.url)){link.href=card.url;link.hidden=false}
@@ -132,32 +181,28 @@ function bulletin(host,settings,toGarden){
    dialog.showModal();stop()
  };
  dialog.onclose=()=>{if(current())tick()};
- const visibility=()=>tick(),observer=new MutationObserver(visibility);
+ const visibility=()=>tick(),leave=()=>{hidden=true;stop()},enter=()=>{hidden=false;tick()};
+ const observer=new MutationObserver(visibility);
  observer.observe(document.documentElement,{attributes:true,attributeFilter:['class']});
  const unsub=drive?.subscribe(visibility);
  const io=w.IntersectionObserver&&new IntersectionObserver(entries=>{
    away=!entries.at(-1).isIntersecting;tick()
  });
- io?.observe(host);
+ const resize=w.ResizeObserver&&new ResizeObserver(()=>{if(awake()&&card)fit()});
+ io?.observe(host);resize?.observe(host);
+ motion.addEventListener?.('change',visibility);
  document.addEventListener('visibilitychange',visibility);
- w.addEventListener('pageshow',visibility);
+ w.addEventListener('pageshow',enter);w.addEventListener('pagehide',leave);
  const timer=setInterval(visibility,1000);
  tick();
- if(settings.key&&w.TNSlotData?.localCast){
-   Promise.resolve(w.TNSlotData.localCast(settings.key)).then(data=>{
-     if(current()&&w.TNCarSlot?.completeCast?.(data?.cast)){
-       film=data.cast.movie66;
-       if(card&&awake())picture(card)
-     }
-   }).catch(()=>{})
- }
  return {update:visibility,setPaused(v){paused=!!v;tick()},destroy(){
-   dead=true;stop();film=null;
-   clearInterval(timer);unsub?.();drive?.disconnect();observer.disconnect();io?.disconnect();
+   dead=true;stop();
+   clearInterval(timer);unsub?.();drive?.disconnect();observer.disconnect();io?.disconnect();resize?.disconnect();
+   motion.removeEventListener?.('change',visibility);
    document.removeEventListener('visibilitychange',visibility);
-   w.removeEventListener('pageshow',visibility);
+   w.removeEventListener('pageshow',enter);w.removeEventListener('pagehide',leave);
    if(dialog.open)dialog.close();
-   video.removeAttribute('src');video.load();root.remove();host.classList.remove('tn-air')
+   root.remove();host.classList.remove('tn-air')
  }}
 }
 function mount(host,settings){

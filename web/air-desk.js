@@ -89,70 +89,99 @@ function events(now){
  const primary=safe(()=>w.TNEventMeter.current().filter(e=>e.at>now&&e.at-now<=1800000),[]);
  return primary.length?primary:scheduled(now).filter(e=>e.at-now<=1800000)
 }
+// Client data stays in this tab. Dates are already Osaka business dates.
 function hot(now){
  if(rideLoadFailed||!lastRideLoad||now<stamp()||now-stamp()>300000)return;
- const date=new Date(now), c=hotNow(date);
- const slot=hotUpcoming_(c,hotSeason(date))[0]||hotUpcoming_(c,visible())[0];
+ const date=new Date(now);
+ const legacy=()=>{
+   const c=hotNow(date);
+   const group=rows=>hotUpcoming_(c,w.TNCalendar?.regular(rows)??rows)[0];
+   return group(hotSeason(date))||group(visible())
+ };
+ const slot=w.TNNextHot?w.TNNextHot.first(date):legacy();
  if(!slot)return;
- const x=slot.rows.filter(x=>x.nights>=2&&x.fn>=3&&x.p).sort((a,b)=>b.fn-a.fn)[0];
+ const x=slot.rows.find(x=>x.nights>=2&&x.fn>=3&&x.p);
  if(!x)return;
- return {kind:'hot',label:'注目候補・過去実績',title:x.p,meta:hotWindowLabel_(slot)+' ／ '+x.nights+'営業日',detail:'過去の時間帯別の集計です。現在の待機台数や需要を示すものではありません。'}
+ const wait=x.wn>=3&&Number.isFinite(x.wmed)?'待ち中央値 '+Math.round(x.wmed)+'分':'';
+ const span=slot.label||hotWindowLabel_(slot),sample=x.nights+'日・'+x.fn+'件';
+ const label=slot.label?(slot.current?'いまから':'次の狙い目')+'・実績':'通常日の実績';
+ return {kind:'hot',label,title:x.p,meta:span,
+   note:wait||sample,detail:[span,sample,wait,slot.special?'特別日のため通常日の実績は参考値です。':'','過去の並び始めの時間帯です。現在の需要や待機台数は分かりません。'].filter(Boolean).join('　')}
 }
-function make(kind,now,i,item){
+function rainSummary(x){
+ const strong=!!x.rainFrom,from=strong?x.rainFrom:x.weakFrom,to=strong?x.rainTo:x.weakTo;
+ const pc=strong?x.rainMax:x.weakMax;
+ if(from&&to){
+   const last=Number(to)+1,until=(last<Number(from)?'翌':'')+last;
+   return Number(from)+'〜'+until+'時'+(Number.isFinite(pc)?'　最大'+pc+'%':'　雨予報')
+ }
+ if(x.rainNow)return '降水あり'+(Number.isFinite(x.mmNow)?'　'+x.mmNow+'mm':'');
+ if(Number.isFinite(x.rain3))return '3時間の降水確率　最大'+x.rain3+'%';
+ return ''
+}
+function make(kind,now,i=0,item){
  if(kind==='event'){
    if(!item||item.at<=now)return;
    const n=Math.ceil((item.at-now)/60000);
-   return {kind,label:item.what+'まで '+n+'分',title:item.venue,meta:item.time+' '+item.name,detail:item.name,urgent:true,at:item.at,url:item.url}
+   return {kind,label:item.what+'まで '+n+'分',title:item.venue,meta:item.time+' '+item.what,note:item.name,detail:item.name,urgent:true,at:item.at,url:item.url}
  }
  if(kind==='later'){
    const e=pick(scheduled(now).filter(e=>e.at-now>1800000),i);
-   if(e)return {kind,label:'本日の予定 ／ '+e.time+e.what,title:e.venue,meta:e.name,url:e.url}
+   if(e)return {kind,label:'本日の予定',title:e.venue,meta:e.time+' '+e.what,note:e.name,detail:e.name,url:e.url}
  }
  if(kind==='warn'){
-   const x=warnNow.filter(x=>x.at<=now&&now-x.at<24*H).sort((a,b)=>b.rank-a.rank)[0];
-   if(x)return {kind,label:'大阪市・気象情報',title:x.name,meta:clock(x.at)+' 発表',line:'詳しくは下の気象情報を見てな。',urgent:true};
+   const x=warnNow.filter(x=>x.at<=now&&now-x.at<24*H).sort((a,b)=>b.rank-a.rank||b.at-a.at)[0];
+   if(x)return {kind,label:'大阪市・気象情報',title:x.name,meta:jst(x.at).slice(5,10).replace('-','/')+' '+clock(x.at)+' 発表',line:'発表内容を確認しよか。',urgent:true,url:'https://www.jma.go.jp/bosai/warning/#area_type=class20s&area_code=2710000',at:x.at};
  }
- if(kind==='weather'&&bnWx&&Number.isFinite(bnWx.temp)&&recentWeather(bnWx.observedAt)){
-   const rain=bnRainLine_(bnWx),area=bnWx.source||'気温';
-   return {kind,label:area,title:Math.round(bnWx.temp)+'℃',meta:clock(bnWx.observedAt)+'　'+(rain||'気温更新'),cue:bnWx.rainNow||bnWx.rainFrom?'rain':bnWx.temp<8?'cold':'weather',detail:rain}
+ if(kind==='weather'&&bnWx&&Number.isFinite(bnWx.temp)&&recentWeather(bnWx.observedAt)&&bnWx.observedAt<=now+900000){
+   const rain=rainSummary(bnWx),area=bnWx.source||'気温',time=clock(bnWx.observedAt);
+   const old=safe(()=>bnWxState==='error',false);
+   return {kind,label:(old?'前回 ':'')+area.replace('の推定気温','')+' '+time,title:Math.round(bnWx.temp)+'℃'+(bnWx.rainNow?'　降水中':''),meta:rain||'推定気温',cue:bnWx.rainNow||bnWx.rainFrom?'rain':bnWx.temp<8?'cold':'weather',detail:[area,time,safe(()=>bnRainLine_(bnWx))].filter(Boolean).join('　')}
  }
  if(kind==='road'){
    const roads=w.TNRoad51,soon=roads.upcoming(now),active=roads.active(now);
-   const x=pick(soon.concat(active),i);
-   if(x)return {kind,label:soon.includes(x)?'規制予定・48時間内':'規制予定期間内',title:x.title,meta:x.start+' 〜 '+x.end,detail:x.detail,url:x.url}
+   // Prioritise local restrictions for this shift over multi-year works.
+   const rows=active.concat(soon),timely=rows.filter(x=>!/^20\d\d\//.test(x.start));
+   const x=pick(timely.length?timely:rows,i);
+   if(x){
+     const advice=/端建蔵橋/.test(x.title)?'迂回は新なにわ筋など':/十三バイパス/.test(x.title)?'西側１車線を規制':/新御堂筋/.test(x.title)?'淀川区高架で車線規制':/マラソン/.test(x.title)?'区間ごとに規制あり':/住吉大社/.test(x.title)?'初詣に伴う駐車場閉鎖':'';
+     return {kind,label:soon.includes(x)?'48時間内の規制予定':'交通規制・予定期間内',title:x.title,meta:x.start+' ～ '+x.end,note:advice,detail:x.detail,url:x.url}
+   }
  }
  if(kind==='hot')return hot(now);
  if(kind==='stand'||kind==='news'){
    const x=article(kind==='stand'?'noriba':'topics',now,i);
-   if(x&&(kind==='news'||i%2===0))return {kind,label:kind==='stand'?'乗り場通信':'大阪タクシー通信',title:x.title,meta:x.date.slice(5)+' 大阪タクシーセンター',cue:'news',url:x.url};
+   if(x&&(kind==='news'||i%2===0))return {kind,label:kind==='stand'?'乗り場のお知らせ':'大阪の業界情報',title:x.title,meta:x.date.slice(5)+' 大阪タクシーセンター',cue:'news',url:x.url};
    if(kind==='stand'){
      const zone=safe(()=>tnTownDistrict_()?.district);
      const spots=[['大阪駅 桜橋口','駅の西側、桜橋口が目印'],['北新地７号','大阪堂島浜タワー前・東側'],['北新地４号','エルセラーン直売所前'],['北新地８号','新ダイビル前']];
-     const j=zone==='umeda'?i%4:Math.floor(i/2)%4;
-     return {kind,label:'乗り場案内',title:spots[j][0],meta:spots[j][1],url:center+(j?'take_place':'chief_stand')+'.html'}
+     const j=(Math.floor(i/2)+(zone==='umeda'?0:1))%4;
+     return {kind,label:'乗り場の目印',title:spots[j][0],meta:spots[j][1],url:center+(j?'take_place':'chief_stand')+'.html'}
    }
  }
  if(kind==='plus'||kind==='count'){
    const c=count(now);
-   if(c)return {kind,label:'全員の記録・'+c.date.slice(5).replace('-','/')+'営業日',title:c.n+' 件',meta:'16時区切り ／ '+clock(c.at)+' 確認'}
+   if(c)return {kind,label:c.date.slice(5).replace('-','/')+'営業日・全員',title:c.n+' 件',meta:'16時区切り ／ '+clock(c.at)+' 確認',at:c.at}
  }
- if(kind==='bio'||kind==='gag')return {kind,label:kind==='bio'?'乗務員名鑑':'無線のひとこと',title:'',meta:''}
+ if(kind==='bio'||kind==='gag')return {kind,label:kind==='bio'?'乗務員名鑑':'みんなのひとこと',title:'',meta:''}
+}
+function face(id){
+ const k=kit[id][4];
+ return safe(()=>faceRows.find(f=>f.k===k)?.fx)||safe(()=>FACES.find(f=>f.k===k)?.fx)||
+   ['あっとございまぁーす！','いい人生でした･･･！','決まったやろ？','※◆§▲＠◇＃','やんね？やんね？','よっしゃ！'][id]
 }
 function speak(card,id,pose,i){
- const [name,num,model,home,k]=kit[id];
- const out={...card,id,pose,name,num};
+ const [name,num,model,home]=kit[id];
+ const out={...card,id,pose,name,num,fx:face(id)};
  if(card.kind==='bio'){out.title=home+'出身';out.meta=model+' ／ '+num}
- if(card.kind==='gag'){
-   const old=safe(()=>FACES.find(f=>f.k===k)?.fx);
-   const archive=safe(()=>[..._sayG,..._sayB].filter(s=>typeof s==='string'&&s.length<=30&&!/\d+円/.test(s)),[]);
-   out.line=i%4===2&&old?old:i%4===3?pick(archive,Math.floor(i/4))||lines.gag[id]:quips[pose][id]
- }
+ if(card.kind==='gag')out.line=card.line||quips[pose%4][id];
  out.line=out.line||lines[card.cue||card.kind][id];
  return out
 }
 function director(){
- const sequence=['weather','event','later','hot','count','stand','gag','road','news','bio','gag'];
- let pos=0,last=-1,deck=[],lastCount,boost=false,lastCheck=0,next=0,previous='',current=null;
+ const sequence=['hot','weather','road','count','event','later','stand','news','hot','weather','count','bio'];
+ let awaitRides=false;
+ let turn=0,pending=null,delta=0,pos=0,last=-1,deck=[],lastCount,boost=false,lastCheck=0,next=0,previous='',current=null;
  const seen=new Map(),plays={},poses=kit.map(()=>Math.floor(Math.random()*4));
  function choose(card){
    if(!deck.length){
@@ -160,16 +189,38 @@ function director(){
      for(let k=5;k>0;k--){let j=Math.floor(Math.random()*(k+1));[deck[k],deck[j]]=[deck[j],deck[k]]}
      if(deck[5]===last)deck.unshift(deck.pop())
    }
+   if(!card.urgent){
+     // Use the old shared speech queue. Never read an attributed line as someone else.
+     if(!pending)pending=safe(()=>sayNext());
+     const who=kit.findIndex(m=>m[4]===pending?.face);
+     if(who>=0&&deck.includes(who)&&last!==who){
+       deck.splice(deck.indexOf(who),1);deck.push(who)
+     }
+     if(pending?.t&&(!pending.face||who===deck.at(-1))){
+       card={...card,aside:String(pending.t)};pending=null
+     }else if(who<0)pending=null;
+   }
    const id=last=deck.pop(),i=plays[card.kind]||0;plays[card.kind]=i+1;
    let pose=poses[id]++%4;
-   if(card.cue==='rain'&&id===3)pose=0;
-   return speak(card,id,pose,i)
+   const script=turn++%6;
+   const scene=speak(card,id,pose,i);
+   scene.move=card.urgent?'brief':['duel','comic','hero','spar','dance','salute'][script];
+   if(scene.kind==='plus'&&delta>0)scene.note='新着 ＋'+delta+'件';
+   return scene
  }
  function tick(now,manual=false,hold=false){
-   const live=events(now),expired=current?.kind==='event'&&!live.some(e=>e.at===current.at&&e.venue===current.title);
+   // The stage can mount before the first authenticated snapshot arrives.
+   // Promote the first real window once, unless the driver has navigated.
+   if(!current)awaitRides=!safe(()=>lastRideLoad);
+   if(manual)awaitRides=false;
+   const live=events(now);
+   const expired=current?.kind==='event'&&!live.some(e=>e.at===current.at&&e.venue===current.title)||
+     current?.kind==='warn'&&!safe(()=>warnNow.some(x=>x.name===current.title&&x.at===current.at&&now-x.at<24*H))||
+     current?.kind==='hot'&&!safe(()=>count(now))||
+     ['road','later','weather'].includes(current?.kind)&&safe(()=>make(current.kind,now,(plays[current.kind]||1)-1))?.title!==current.title;
    if(now>=lastCheck+5000||!lastCheck||manual){
      const total=safe(()=>count(now));
-     if(total&&lastCount&&total.date===lastCount.date&&total.n>lastCount.n)boost=true;
+     if(total&&lastCount&&total.date===lastCount.date&&total.n>lastCount.n){boost=true;delta=total.n-lastCount.n}
      lastCount=total;lastCheck=now
    }
    for(const [key,end] of seen)if(end<=now)seen.delete(key);
@@ -190,6 +241,10 @@ function director(){
    if(!card&&e&&(now>=next-6500||expired||!current)&&!manual){
      seen.set(key(e),e.at);card=make('event',now,0,e)
    }
+   if(awaitRides&&!hold&&!card&&(!current?.urgent||expired||now>=next)&&safe(()=>lastRideLoad&&!rideLoadFailed)){
+     awaitRides=false;
+     card=safe(()=>make('hot',now));
+   }
    if(!card&&now<next&&!manual&&!expired){
      if(current?.kind==='event'){
        const x=live.find(e=>e.at===current.at&&e.venue===current.title);
@@ -204,11 +259,12 @@ function director(){
      if(kind===previous)continue;
      card=safe(()=>make(kind,now,plays[kind]||0,kind==='event'?pick(live,plays.event||0):null))
    }
-   previous=card?.kind||'bio';next=now+(card?.urgent?13000:10500);
-   return current=choose(card||make('bio',now))
+   if(!card)card=make('gag',now);
+   previous=card.kind;next=now+(card?.urgent?13000:10500);
+   return current=choose(card)
  }
  return tick
 }
-w.TNAirDesk={director,refresh};
+w.TNAirDesk={director,refresh,face};
 if(typeof module!=='undefined')module.exports={director,make,speak,day,count,article,kit,lines};
 })(window);

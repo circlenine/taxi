@@ -13,98 +13,135 @@
   function install() {
     if(installed || typeof bnAsk!=='function') return;
     installed=true;
-    const key='taxinote.location.asked.v2';
-    let asked=read(key)==='1' || !!read(BN_POS_KEY);
-    try { asked=asked || sessionStorage.getItem(BN_ASK_KEY)==='1'; } catch(_){}
-    if(asked) save(key,'1');
-    let querying=false, failedUntil=0, lastCheck=0, permission=null, generation=0;
+    // A previous request isn't a refusal. In particular Safari can report
+    // "prompt" or omit Permissions even when a new fix is allowed.
+    const blockedKey='taxinote.location.denied.v1';
+    let denied=read(blockedKey)==='1', permission=null;
+    let entered=false, generation=0, pending=false, retryAt=0;
+    const active=()=>tab==='in'&&!document.hidden&&!document.getElementById('app')?.hidden;
     const nativeWatch=bnSyncWatch_;
-    // A previously granted permission can expire when Safari goes to sleep.
     document.removeEventListener('visibilitychange',nativeWatch);
     window.removeEventListener('pageshow',nativeWatch);
-    function stop() {
-      if (bnWatchId!=null) {
-        try {navigator.geolocation?.clearWatch(bnWatchId)} catch(_){}
+    // The ride list may finish loading after our first fix or while asking.
+    // Never let its cached position replace a live request or a permission refusal.
+    const loadPosition=bnPosLoad;
+    bnPosLoad=function(){if(bnPosState==='none'&&!denied)loadPosition();};
+
+    function stop(){
+      generation++;pending=false;
+      if(bnWatchId!=null){
+        try{navigator.geolocation?.clearWatch(bnWatchId);}catch(_){}
         bnWatchId=null;
       }
-    }
-    function idle(denied) {
-      generation++; stop();
       bnPermissionOK=false;
+      bnPos=null;bnPosAt=bnPosAcc=0;
       bnPosState=denied?'ng':'idle';
-      bnPos=null;bnPosAt=0;
-      try {localStorage.removeItem(BN_POS_KEY)} catch(_){}
-      if(tab==='in')refreshDriveSky_();
     }
-    function remember() {
-      asked=true; save(key,'1');
-      try {sessionStorage.setItem(BN_ASK_KEY,'1')}catch(_){}
+    function setDenied(value){
+      denied=value;save(blockedKey,value?'1':'0');
+      if(!value)return;
+      stop();
+      try{localStorage.removeItem(BN_POS_KEY);}catch(_){}
+      if(active()){refreshDriveSky_();bnTick(false);}
     }
     function permissionChanged(){
-      if(permission?.state!=='granted'){idle(permission?.state==='denied');return;}
-      lastCheck=0;failedUntil=0;
-      if(tab==='in'&&!document.hidden && bnPosState!=='asking')bnAsk(false);
+      if(permission?.state==='denied'){setDenied(true);return;}
+      if(permission?.state!=='granted'){
+        stop();retryAt=Infinity;
+        try{localStorage.removeItem(BN_POS_KEY);}catch(_){}
+        if(active()){refreshDriveSky_();bnTick(false);}
+        return;
+      }
+      setDenied(false);
+      retryAt=0;
+      if(active()&&!pending&&bnWatchId==null)bnAsk(false);
     }
-    const active=()=>tab==='in'&&!document.hidden;
+    function leave(){
+      entered=false;
+      stop();
+    }
     bnSyncWatch_=function(){
-      if(!active()){stop();return;}
-      if(bnPermissionOK && permission?.state==='granted')nativeWatch();
+      if(!active()){leave();return;}
+      if(!entered){retryAt=0;bnAsk(false);}
     };
-    const resume=()=>{
-      if(!active()){stop();return;}
-      lastCheck=0;bnAsk(false);
-    };
-    document.addEventListener('visibilitychange',resume);
-    window.addEventListener('pageshow',resume);
+    document.addEventListener('visibilitychange',bnSyncWatch_);
+    window.addEventListener('pagehide',leave);
+    window.addEventListener('pageshow',bnSyncWatch_);
     bnGeoControl_=function(){
       if(bnPos&&!bnPosRough_())return '';
-      if(bnPosState==='asking')return '<span class="bnnote">現在地を確認しています…</span>';
-      return '<button class="mini" type="button" id="bnHere">現在地を取得</button>'+
-        (bnPosState==='ng'?'<span class="bnnote">取得できない場合は、ブラウザの位置情報設定をご確認ください。</span>':'');
+      if(!navigator.geolocation)return '<span class="bnnote">このブラウザでは現在地を取得できません。</span>';
+      if(bnPosState==='asking')return '<span class="bnnote" role="status">現在地を確認しています…</span>';
+      const note=bnPosState==='ng'?'ブラウザでこのサイトの位置情報を許可してください。':
+        bnPosState==='ok'?'位置精度が低いため、地名を表示していません。':'';
+      return '<button class="mini" type="button" id="bnHere">現在地を再取得</button>'+
+        (note?'<span class="bnnote">'+note+'</span>':'');
+    };
+    // app.js calls this from its clock. Keep one foreground watch and use
+    // the clock for bounded retries if GPS is stale or temporarily unavailable.
+    bnPosFresh_=function(){
+      if(active()&&!pending&&!denied&&Date.now()>=retryAt&&bnPosRough_())bnAsk(false);
     };
     bnAsk=async function(force){
-      if(!navigator.geolocation || !active() || querying || bnPosState==='asking') return;
-      const now=Date.now();
-      if(!force && (now<failedUntil || now-lastCheck<30000)) return;
-      querying=true; lastCheck=now;
-      try {
-        let state='unknown';
-        try {
-          const perm=await navigator.permissions?.query({name:'geolocation'});
-          if(perm){
-            if(permission!==perm){
-              permission?.removeEventListener?.('change',permissionChanged);
-              permission=perm;
-              perm.addEventListener?.('change',permissionChanged);
-            }
-            state=perm.state;
+      if(!active()||pending||(!force&&entered&&(Date.now()<retryAt||!bnPosRough_())))return;
+      entered=true;
+      stop();
+      if(!navigator.geolocation){retryAt=Infinity;refreshDriveSky_();return;}
+      const version=generation;
+      const current=()=>version===generation&&active();
+      pending=true;
+      retryAt=Date.now()+30000;
+      bnPosState='asking';refreshDriveSky_();
+      let state='unknown',timer;
+      try{
+        // Send an explicit retry straight to the native browser prompt during the tap.
+        const perm=force ? null : await Promise.race([
+          navigator.permissions?.query({name:'geolocation'}),
+          new Promise(resolve=>{timer=setTimeout(resolve,1200);})
+        ]);
+        if(!current())return;
+        if(perm){
+          if(permission!==perm){
+            permission?.removeEventListener?.('change',permissionChanged);
+            permission=perm;
+            perm.addEventListener?.('change',permissionChanged);
           }
-        }catch(_){}
-        if (!active())return;
-        if (state==='denied'){remember();idle(true);return;}
-        if(!force&&state!=='granted'&&(asked||read(key)==='1')){
-          if(bnPosState==='cached'||bnPosRough_())idle(false);
+          state=perm.state;
+        }
+      }catch(_){}finally{clearTimeout(timer);}
+      if(!current())return;
+      if(state==='denied'||(denied&&!force&&state!=='granted')){setDenied(true);return;}
+      function failure(error){
+        if(!current())return;
+        if(error?.code===1){setDenied(true);return;}
+        stop();retryAt=Date.now()+30000;
+        refreshDriveSky_();bnTick(false);
+      }
+      function fix(pos){
+        if(!current())return;
+        const c=pos?.coords,t=Number(pos?.timestamp),now=Date.now();
+        if(!Number.isFinite(c?.latitude)||!Number.isFinite(c?.longitude)||
+            Math.abs(c.latitude)>90||Math.abs(c.longitude)>180||
+            !Number.isFinite(t)||t<now-60000||t>now+3000){
+          if(pending)failure();
           return;
         }
-        if(!force&&bnPermissionOK&&state==='granted'&&!bnPosRough_()){bnSyncWatch_();return;}
-        remember();
-        const version=++generation;
-        bnPosState='asking'; refreshDriveSky_();
-        const onFailure=error=>{
-          if(version!==generation)return;
-          failedUntil=Date.now()+60000;
-          if(error?.code===1)idle(true);
-          else {bnPosState='idle';if(active()) refreshDriveSky_();}
-        };
-        try{
-          navigator.geolocation.getCurrentPosition(pos=>{
-            if(version!==generation)return;
-            if(!Number.isFinite(pos?.coords?.latitude)||!Number.isFinite(pos?.coords?.longitude)){onFailure();return;}
-            bnAcceptPos_(pos); bnSyncWatch_();
-            if(active()){bnDrawMap_();bnTick(true);}
-          },onFailure,{enableHighAccuracy:true,timeout:9000,maximumAge:60000});
-        }catch(err){onFailure(err);}
-      }finally{querying=false;}
+        if(t<bnPosAt)return;
+        const first=pending,wasRough=bnPosRough_();
+        pending=false;
+        if(first)setDenied(false);
+        bnAcceptPos_(pos);
+        if(first||wasRough!==bnPosRough_()){bnDrawMap_();bnTick(false);}
+        if(first&&current()&&typeof navigator.geolocation.watchPosition==='function'){
+          try{
+            bnWatchId=navigator.geolocation.watchPosition(fix,error=>{
+              if(error?.code===1)failure(error);
+            },{enableHighAccuracy:true,maximumAge:0,timeout:20000});
+          }catch(_){/* The clock still refreshes stale fixes. */}
+        }
+      }
+      try{
+        navigator.geolocation.getCurrentPosition(fix,failure,{enableHighAccuracy:true,timeout:9000,maximumAge:0});
+      }catch(error){failure(error);}
     };
     const setPage=paneSet;
     paneSet=function(){

@@ -22,6 +22,19 @@
     });
     return result;
   };
+  // A saved menu destination can predate the current navigation. Do not
+  // interfere with deliberate links such as the level chip or stand pins.
+  if (typeof tabLoad === 'function' && typeof tabSave === 'function') {
+    const restore = tabLoad;
+    tabLoad = function(...args) {
+      const result = restore.apply(this,args);
+      if (['map','recommend','tro'].includes(tab)) {
+        tab = 'in';
+        tabSave(true);
+      }
+      return result;
+    };
+  }
   if (typeof tutOpen !== 'function' || typeof render !== 'function') return;
   // Point to the real controls, even if someone has moved them to another menu.
   // A rehearsal only has the read-only actions listed here. It cannot save a ride,
@@ -30,10 +43,10 @@
     ['in','記録',[
       ['はじめに','#tabs','俺はシロタク。停車中に一緒に試そか。「次へ」で順番に進めるで。この案内の右上にある「▾」を押せば、好きなページから始められるで。'],
       ['天気と雨の見通し','.bncard .bnwx','気温と雨の予報はここや。「詳しく」が出てたら、押して時間ごとの降水確率を見てみよか。',{button:'雨の予報', detail:'[data-rain]'}],
-      ['フリーモード','#tnRace','安全な場所に止めてから「停車中に再生」や。仲間の車が隣に並んだり、対向車線を通ったりするで。実際の居場所とは関係あらへんよ。'],
-      ['経路を振り返る','[data-drive-route]','「経路」で「この端末に経路を保存」をオンにすると、記録ページを開いてる間の位置が残るで。破線の区間は実際の道順までは分からへんよ。'],
-      ['ガレージ','[data-race-garage]','「ガチャ」で車や行灯が当たるで。「パーツ」の通常色は何度でも無料や。見学中はポイントを使わへんから、気軽に試してみ。',{button:'見学する', action:'garage'}],
-      ['新規の記録','#tnRecordForm > h2','記録するときは車の下の見出しを押すんや。光ってるとこを押してみてな。もう一度押すと閉じるで。',{action:'advance'}],
+      ['通知を切り替える','#tnRace','通知をタップすると次の話題に進むで。全文や出典は右上の「詳細」から確認してな。'],
+      ['出勤・退勤','.bncrew','自分の勤務状況は「出勤」「退勤」で変えられるで。ほかの人の予定は「設定」で確認してな。'],
+      ['次の狙い目','#shiftOutlook .tnHot','今からの実績が少ないときは次の時間帯を先に出すで。矢印で前後の時間を見比べてな。'],
+      ['新規の記録','#tnRecordForm > h2','記録するときは「新規の記録」を押すんや。光ってるとこを押してみてな。もう一度押すと閉じるで。',{action:'advance'}],
       ['記録の営業日は16時から','#f_date','ここで記録する営業日を選ぶんや。LINEで日付を省いたら、送信時刻で決まるで。土曜の16時から日曜の15時59分までは土曜分や。',{label:true}],
       ['乗車場所','#f_place','乗せた場所をここに入れるんや。よく使う乗り場は、下に名前が出てたら押すだけでええで。',{label:true}],
       ['発車時間','#f_dep','23時15分なら「2315」や。乗車場所と発車時間は必須やで。運賃や待ち時間が分からんときは空欄でええよ。',{label:true}],
@@ -52,24 +65,12 @@
       ['乗り場別の割合','.tnRanking .rrName[data-midp]','ここは5,000円以上の割合や。「内訳」を押して、何件中何件やったか確かめてみてな。',{detail:'self',button:'内訳を見る',context:'.rrArea'}],
       ['時間帯別の割合','.rrHourChart [data-tn-time]','こっちは1万円以上の割合や。エリアごとに、気になる時間帯の行を押すと、平均運賃や乗り場まで分かるで。',{button:'時間の内訳',detail:'self',context:'.rrTimeGroup'}]
     ]],
-    ['map','乗り場一覧',[
-      ['地図を拡大する','#pinMap','地図の左上にある「＋」で拡大、「−」で縮小や。光ってる「＋」を押して、道の見え方を変えてみよか。',{action:'zoom',button:'拡大する'}],
-      ['ピンの見方','#pinMap','ピンの数字は件数、円の色は運賃の内訳や。光ってるピンを押して、どの乗り場の記録か見てみてな。',{action:'pin',button:'ピンを見る'}],
-      ['乗り場別の実績','.standtable [data-standinfo]','📍か乗り場名を押すと位置を表示するで。内訳は「詳細」や。',{detail:'self',button:'内訳を見る',context:'.standtable'}]
-    ]],
     ['nippo','日報',[
       ['日報の写真を選ぶ','#panes .nippick','ここで日報の写真を選んで「取込開始」や。読み取れたら営業日と金額を確かめて、追加する行だけ選んでな。']
-    ]],
-    ['recommend','乗り場候補',[
-      ['並ぶ時間を比べる','#recommendPage .hotc','候補の場所と時間を一緒に見てな。過去の記録をもとにしてるから、今日の混み具合も考えて決めよか。',{fallback:'#recommendPage .card'}]
     ]],
     ['ev','イベント',[
       ['今日と過去7日間','.tn-event-week','予定も朝7時に切り替わるで。土曜の朝6時59分までは金曜が「今日」や。下の日付を選ぶと、過去7日分も見返せるで。',{button:'前日を見る',action:'day'}],
       ['簡易版と詳細版','.tn-ev-mode','簡易版は開始と終了がひと目で分かるで。詳細版も押してみよか。案内を閉じたら、元の表示に戻るわ。',{action:'mode',button:'詳細版へ'}]
-    ]],
-    ['tro','トロフィー',[
-      ['レベルと獲得数','.trohero','レベルが1つ上がるたびに100ptや。獲得数と、次のレベルまでに必要な数をここで確かめてな。',{demo:true}],
-      ['獲得条件を確かめる','[data-tro]','トロフィーを押してみてな。何をどれだけ記録したら手に入るか、今どこまで来たかが分かるで。',{detail:'self',button:'条件を見る'}]
     ]],
     ['news','お知らせ',[
       ['更新内容を読む','#panes .newsv','新しくなったところは上から順に読めるで。下に使い方のヒントもあるから、困ったら見てな。',{fallback:'#panes .card > h2'}]

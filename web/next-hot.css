@@ -1,0 +1,28 @@
+.tnHot{margin:7px 0 10px;padding:5px 12px 3px;border-radius:12px;border:1px solid #33536a;background:linear-gradient(110deg,#102d40,#101c30);color:#f6faff;line-height:1.4;font-size:13px;font-variant-numeric:tabular-nums}
+.tnHot .tnHotHead,.tnHot .tnHotTop,.tnHot .tnHotStats,.tnHot summary,.tnHot .tnHotSort,.tnHot .tnHotDetail{display:flex;align-items:center;gap:6px}
+.tnHot .tnHotHead>div,.tnHot .tnHotTop,.tnHot .tnHotStats,.tnHot .tnHotDetail{flex-wrap:wrap}
+.tnHot .tnHotHead>div{flex:1;display:flex;align-items:center;gap:1px 0}
+.tnHot .tnHotHead strong{margin-right:8px}
+.tnHot .tnHotHead b{font-size:15px;white-space:nowrap}
+.tnHot .tnHotHead strong,.tnHot .tnHotStats b{color:#88e9db;white-space:nowrap}
+.tnHot .tnHotHead{min-height:34px}
+.tnHot button{border:1px solid #4c6982;background:#1b3852;color:inherit;cursor:pointer;border-radius:9px;min-height:44px;min-width:44px;font-size:13px;line-height:1;touch-action:manipulation}
+.tnHot .tnHotHead button{font:700 26px/1 system-ui;padding:0 0 4px}
+.tnHot button:disabled{opacity:.38;cursor:default}
+.tnHot button:active:not(:disabled),.tnHot button[aria-pressed=true]{color:#061f2b;background:#90e7d7}
+.tnHot .tnHotTop,.tnHot .tnHotStats,.tnHot summary{justify-content:space-between;gap:3px 7px}
+.tnHot .tnHotTop{margin:1px 0 2px}
+.tnHot .tnHotPlace{color:#fff;overflow-wrap:anywhere;min-width:0;text-decoration:underline;text-decoration-color:#7ba1bf;text-underline-offset:3px;font-weight:800;font-size:16px;padding:5px 0}
+.tnHot .tnHotTop b{font-size:18px;color:#ffe19a}
+.tnHot .tnHotTop>span,.tnHot .tnHotStats>span{white-space:nowrap}
+.tnHot summary{list-style:none;cursor:pointer;font-size:12px;min-height:33px;color:#c2d5e5}
+.tnHot summary::-webkit-details-marker{display:none}
+.tnHot summary b{white-space:nowrap;margin-left:5px;color:#e3f1ff}
+.tnHot summary b:after{content:' ＋'}
+.tnHot details[open] summary b:after{content:' －'}
+.tnHot .tnHotSort{margin:5px 0}
+.tnHot .tnHotDetail,.tnHot .tnHotNote{padding:6px 0 8px;border-top:1px solid #37516b;gap:4px 10px}
+.tnHot .tnHotDetail a{flex-basis:100%;padding:1px 0}
+.tnHot .tnHotNote,.tnHot.tnHotEmpty{font-size:12px;line-height:1.6;color:#c7d8e9}
+.tnHot.tnHotEmpty{padding:8px 12px}
+@media(max-width:370px){.tnHot{padding-inline:8px}.tnHot .tnHotStats{font-size:12px}.tnHot .tnHotHead b{font-size:14px}.tnHot summary{font-size:11px}}

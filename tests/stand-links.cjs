@@ -51,10 +51,10 @@ test('Record, graph and unpinned lists leave details and registration independen
     assert.doesNotMatch(html,/data-pinset="乗り場未入力"|>地図<|📍地図/);
   }
 });
-test('The default dock has no standalone map tab. The moved index still focuses the selected stand',()=>{
+test('Neither dock nor menu lists the map. Stand pin links still focus the selected stand',()=>{
   const html=read('index.html');
   assert.doesNotMatch(html.match(/<nav id="tabs"[\s\S]*?<\/nav>/)[0],/data-t="map"/);
-  assert.match(html.match(/<nav id="more"[\s\S]*?<\/nav>/)[0],/data-t="map".*<b>乗り場一覧<\/b>/);
+  assert.doesNotMatch(html.match(/<nav id="more"[\s\S]*?<\/nav>/)[0],/data-t="map"|乗り場一覧/);
   assert.match(app,/a\[data-stand\][\s\S]{1,320}focus\(o\)/);
   assert.doesNotMatch(app+stands+read('analytics.js'),/📍\s*地図<\/|>地図<\/(?:button|a|th)>/);
 });

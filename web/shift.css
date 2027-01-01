@@ -70,3 +70,21 @@ body[data-hand=l] .bnwx button.bnrain{order:-1;margin-left:0;margin-right:auto;f
 body[data-hand=l] .bnwx button.bnrain .rmore{order:0}
 body[data-hand] #fb::placeholder{opacity:1;color:#969eab}
 body[data-hand] .tn-fb-note{border-left:2px solid #d9b86d;line-height:1.6;padding-left:.8em;color:#fff;overflow-wrap:anywhere}
+
+/* Keep the current driver and both actions visible without opening settings. */
+.bncrew .duty-bar{display:grid;grid-template-columns:minmax(0,1fr) auto auto auto;align-items:center;gap:5px}
+.bncrew .duty-bar b,.bncrew .duty-bar small{display:block}
+.bncrew .duty-bar small{font-size:11px;color:#d5dfec;line-height:1.45}
+.bncrew .duty-bar small span{display:inline-block;font:inherit;color:inherit;white-space:nowrap}
+.bncrew .duty-bar button{min-width:44px;min-height:44px;padding:0 clamp(6px,2.2vw,14px);border-radius:9px;white-space:nowrap;font-family:inherit;font-size:13px;line-height:1.2;font-weight:700;touch-action:manipulation;cursor:pointer}
+.bncrew .duty-bar .duty-action{font-size:14px;border:1px solid currentColor}
+.bncrew [data-duty="on"]{background:#073e38;color:#8af5d0}
+.bncrew [data-duty="off"]{background:#432735;color:#ffbecb}
+.bncrew [data-duty="on"][aria-pressed=true]{background:#75ecc4;color:#05281f}
+.bncrew [data-duty="off"][aria-pressed=true]{background:#ffb6c6;color:#431225}
+.bncrew .duty-action:disabled{opacity:.6;cursor:default}
+.bncrew .duty-list{display:flex;align-items:baseline;margin-top:4px}
+.bncrew .duty-list small{font-size:11px;white-space:nowrap;color:#f6d381;margin-right:7px}
+.bncrew .duty-list span{display:flex;flex-wrap:wrap}
+.bncrew .duty-list b{display:inline-block;white-space:nowrap;font-size:12px}
+.bncrew .duty-note{display:block;color:#ffe39d;margin-top:3px;line-height:1.4}
