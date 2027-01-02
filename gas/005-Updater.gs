@@ -2,7 +2,8 @@
  * ================================================================
  *  コードの自動更新（005-Updater.gs）
  *
- *  ★★★  U208ver  （2027/01/02）  ★★★
+ *  ★★★  U209ver  （2027/01/03）  ★★★
+ *  [U209ver] 営業日列を7タブ検証。両側の重複と過去の差を区別し、保存を再読。
  *  [U208ver] 受信と台帳保存の分離、同期の読込検証、担当別の重複防止。
  *
  *  [U206ver]
@@ -2182,7 +2183,7 @@
  * ================================================================
  */
 
-const UPD_VERSION = "U208ver";
+const UPD_VERSION = "U209ver";
 
 /** ドライブ上の置き場所（GitHubを使わないときの読み元） */
 const UPD_FOLDER  = "taxi-gas";
@@ -12799,24 +12800,70 @@ function sbRidePages_(conf, tok, full) {
 /** 担当タブの名前は登録名と完全に一致したものだけを使う。未登録者や分類タブへの転記を防ぐ。 */
 function sbBookTabs_(ss, profiles) {
   if (!Array.isArray(profiles) || !profiles.length) throw new Error("担当を確認できません");
-  const known = Object.create(null), tabs = [], seen = Object.create(null);
+  // 旧マスターには現在の担当全員が載っていない。分類用・旧タブは含めない。
+  const tabs = ["ﾀﾞｲｽｹ","ｼｭﾝ","ｶｲﾄ","ｱﾅﾙ","ｼﾞﾝｷﾁ","ﾏｰｸ","ｼﾞｭﾝﾔ"];
+  const known = Object.create(null);
   profiles.forEach(function (p) {
     const k = sbNkey_(p.display_name);
     if (!k) return;
     if (!p.id || known[k]) throw new Error("担当が重複しています");
     known[k] = true;
   });
-  ss.getSheets().forEach(function (sh) {
-    const name = sh.getName(), k = sbNkey_(name);
-    if (!known[k] || !/^[ｦ-ﾟ]+$/.test(name) || ["ﾐﾅﾐ","ﾊﾞﾗｼ","ｵﾌﾟﾁｬ"].indexOf(name) >= 0) return;
-    if (seen[k]) throw new Error("担当タブが重複しています");
-    seen[k] = true;
-    tabs.push(name);
+  const names = ss.getSheets().map(function (s) { return s.getName(); });
+  tabs.forEach(function (name) {
+    if (names.filter(function (s) { return s === name; }).length !== 1)
+      throw new Error("担当タブを確認できません");
   });
-  if (tabs.length < PERSONAL_TABS.length || PERSONAL_TABS.some(function (name) {
-    return known[sbNkey_(name)] && !seen[sbNkey_(name)];
-  })) throw new Error("担当タブを確認できません");
   return tabs;
+}
+
+function sbDayValue_(v) {
+  if (typeof v === "number" && isFinite(v) && v > 0 && v < 2958466)
+    return new Date((Math.floor(v) - 25569) * 86400000).toISOString().slice(0, 10);
+  return expDate_(v);
+}
+
+// B3 から同じ範囲を読み、空のタブでも必ずヘッダーを検証。年の見出しだけを除外する。
+function sbSheetDays_(sh, last) {
+  if (last < START_ROW - 1) throw new Error("ヘッダーなし");
+  const n = last - START_ROW + 2, range = sh.getRange(START_ROW - 1, C_DATE, n, 1);
+  const raw = range.getValues(), labels = range.getDisplayValues();
+  if (raw.length !== n || labels.length !== n || ![raw,labels].every(function (v) {
+    return /^営(?:業日)?$/.test(String(v[0][0]).trim());
+  })) throw new Error("営業日列を確認できません");
+  return raw.slice(1).map(function (r, i) {
+    if (r.length !== 1 || labels[i + 1].length !== 1) throw new Error("行数不一致");
+    const label = String(labels[i + 1][0]).normalize("NFKC").trim();
+    if (/^\d{4}年$/.test(label) || (!label && (r[0] === "" || r[0] == null))) return "";
+    const d = sbDayValue_(r[0]);
+    const m = label.match(/^(?:(\d{4})[年\/-])?(\d{1,2})[月\/-](\d{1,2})/);
+    if (!d || !m || (m[1] && m[1] !== d.slice(0,4)) || +m[2] !== +d.slice(5,7) ||
+        +m[3] !== +d.slice(8,10) || new Date(d + "T00:00:00Z").toISOString().slice(0,10) !== d)
+      throw new Error("営業日の読取不一致");
+    return d;
+  });
+}
+
+// CSV を経由せずシート上の値を使う。日付がある行は不明欄を含めて照合する。
+function sbSheetRows_(ss, tabs) {
+  const lines = [];
+  tabs.forEach(function (name) {
+    const sh = ss.getSheetByName(name), last = sh.getLastRow();
+    const days = sbSheetDays_(sh, last);
+    if (!days.length) return;
+    const data = sh.getRange(START_ROW, 1, days.length, LAST_COL).getValues();
+    if (data.length !== days.length || sh.getLastRow() !== last) throw new Error("行数変更");
+    data.forEach(function (r, i) {
+      if (r.length !== LAST_COL) throw new Error("列数不一致");
+      if (!days[i]) return;
+      if (sbDayValue_(r[C_DATE-1]) !== days[i]) throw new Error("営業日変更");
+      const time = expTime_(r[C_TIME-1]), money = expMoney_(r[C_MONEY-1]);
+      const valid = /^(?:[01]?\d|2[0-3]):[0-5]\d$/.test(time) &&
+        /^\d+$/.test(money) && /^(?:[¥￥]\s*)?\d[\d,，]*円?$/.test(String(r[C_MONEY-1]).trim());
+      lines.push({day: days[i], tab: name, time: time, money: money, valid: valid, cells: r});
+    });
+  });
+  return lines;
 }
 
 /** 同じ実行者の即時保存と再同期で、照合と登録が割り込まないようにする。 */
@@ -12863,7 +12910,17 @@ function sbIngestReport_(put, live) {
   put("■ LINE乗務・台帳保存試行：" + when("TX_LINE_TRY"), true);
   put("■ LINE乗務・台帳保存確認：" + when("TX_LINE_SAVED"), true);
   put("■ LINE乗務・台帳保存失敗（直近）：" + when("TX_LINE_FAILED"), true);
-  put("■ スプシ→台帳・対象分照合成功：" + when("TX_SYNC_OK"), true);
+  put("■ LINE乗務・スプシ保存確認：" + when("TX_SHEET_SAVED"), true);
+  put("■ LINE乗務・スプシ保存失敗または再読未確認：" + when("TX_SHEET_FAILED"), true);
+  put("■ 定期照合・両側読取完了：" + when("TX_SYNC_READ"), true);
+  put("■ 定期照合・直近7営業日一致：" + when("TX_SYNC_WINDOW_OK"), true);
+  put("■ 定期照合・差分検出：" + when("TX_SYNC_DIFF"), true);
+  const reason = props.getProperty("TX_SYNC_REASON") || "";
+  if (/^(?:排他待ち|接続|担当|シート読取|台帳読取|照合|上限|台帳登録|登録後再読|全期間一致|担当未対応|直近差分|過去差分)(?:／シート側 \d+件／台帳側 \d+件)?$/.test(reason))
+    put("■ 定期照合・直近の結果：" + reason, true);
+  put("■ 台帳→スプシ・照合成功：" + when("TX_PULL_OK"), true);
+  put("■ 台帳→スプシ・照合失敗：" + when("TX_PULL_FAIL"), true);
+  put("■ スプシ→台帳・全期間照合成功：" + when("TX_SYNC_OK"), true);
   put("■ スプシ→台帳・照合失敗（直近）：" + when("TX_SYNC_FAIL"), true);
   let state = "取得不可";
   try {
@@ -12970,7 +13027,8 @@ function webSyncTick_() {
     if (hm >= 1700 && hm <= 1705) return false;
     const pr = PropertiesService.getScriptProperties();
     const retry = Date.parse(pr.getProperty("TX_SYNC_RETRY") || "") || 0;
-    const pending = retry > (Date.parse(pr.getProperty("TX_SYNC_OK") || "") || 0);
+    const pending = retry > Math.max(Date.parse(pr.getProperty("TX_SYNC_OK") || "") || 0,
+      Date.parse(pr.getProperty("TX_SYNC_WINDOW_OK") || "") || 0);
     const h = Math.floor(hm / 100);
     const urgent = pending && Date.now() - retry < 60 * 60000;
     if (!urgent) { if (h >= 10 && h < 17) return false; }
@@ -13014,131 +13072,146 @@ function webSyncTick_() {
  */
 function webSyncPush_(go, retryAt) {
   if (!go) return webSyncRun_(false);
+  const state = {stage:"排他待ち", counts:""};
   let result = "同期保留・次回再照合";
-  try { result = sbSerializeWrite_(function () { return webSyncRun_(true, retryAt); }, result); } catch (_) {}
-  sbRideStamp_(/^🔄 移しました：\d+件/.test(String(result)) ? "TX_SYNC_OK" : "TX_SYNC_FAIL");
+  try {
+    result = sbSerializeWrite_(function () { return webSyncRun_(true, retryAt, state); }, result);
+  } catch (_) {}
+  const ok = /^🔄 移しました：\d+件/.test(String(result));
+  if (!ok && /^照合差分あり/.test(result)) sbRideStamp_("TX_SYNC_DIFF");
+  sbRideStamp_(ok ? "TX_SYNC_OK" : "TX_SYNC_FAIL");
+  try {
+    PropertiesService.getScriptProperties().setProperty("TX_SYNC_REASON", state.stage + state.counts);
+  } catch (_) {}
   return result;
 }
 
-function webSyncRun_(go, retryAt) {
+// 新しい行だけを再送対象にする。古い差は照合に残し、訂正や取消の可能性があるものは再作成しない。
+function sbSyncPlan_(lines, have, byName, today) {
+  const dates = Object.create(null), stock = Object.create(null), slots = Object.create(null);
+  const booked = Object.create(null), orphan = Object.create(null), unknown = Object.create(null);
+  const exact = Object.create(null), delta = Object.create(null), candidates = [], rows = [];
+  const key = function (uid, d, dep, fare) {
+    return uid + "|" + d + "|" + (dep == null ? "?" : Number(dep).toFixed(2)) +
+      "|" + (fare == null ? "?" : Number(fare));
+  };
+  const bump = function (bag, k) { bag[k] = (bag[k] || 0) + 1; };
+  const change = function (d, side) {
+    if (!delta[d]) delta[d] = [0,0];
+    delta[d][side]++;
+  };
+  const allowed = Object.create(null);
+  Object.keys(byName).forEach(function (k) { allowed[byName[k]] = true; });
+  have.forEach(function (r) {
+    const d = r.work_date, u = r.user_id;
+    if (!allowed[u] || !/^\d{4}-\d\d-\d\d$/.test(d)) throw new Error("台帳の担当または営業日が不明");
+    dates[d] = true;
+    const k = key(u,d,r.dep,r.fare);
+    bump(exact,k);
+    if (!stock[k]) stock[k] = {day:d, owner:u+"|"+d, n:0};
+    stock[k].n++;
+    booked[key(u,d,r.dep,null)] = true;
+    if (r.dep == null) unknown[u+"|"+d] = true;
+  });
+  let matches = 0, unassigned = 0;
+  lines.forEach(function (l) {
+    const d = l.day, u = byName[sbNkey_(l.tab)];
+    dates[d] = true;
+    if (!u) { change(d,0); unassigned++; return; }
+    const dep = sbDep_(l.time), fare = sbNum_(l.money), slot = key(u,d,dep,null);
+    const k = key(u,d,dep,fare);
+    bump(slots,slot);
+    if (stock[k] && stock[k].n) { stock[k].n--; matches++; return; }
+    change(d,0);
+    candidates.push({l:l, uid:u, slot:slot, dep:dep, fare:fare});
+  });
+  Object.keys(stock).forEach(function (k) {
+    const t = stock[k];
+    if (t.n) orphan[t.owner] = true;
+    for (let i = 0; i < t.n; i++) change(t.day,1);
+  });
+  const since = new Date(Date.parse(today + "T00:00:00Z") - 2 * 86400000).toISOString().slice(0,10);
+  candidates.forEach(function (p) {
+    const l = p.l, d = l.day, c = l.cells, owner = p.uid+"|"+d;
+    if (d < since || d > today || !l.valid || p.dep == null || p.fare == null ||
+        orphan[owner] || unknown[owner] || booked[p.slot] || slots[p.slot] !== 1 ||
+        !/^\d+$/.test(String(c[C_LINK-1] || ""))) return;
+    rows.push({ user_id:p.uid, work_date:d, place:c[C_PLACE-1] || "",
+      dep:p.dep, wait_min:sbNum_(expMin_(c[C_WAIT-1])), ride_min:null,
+      fare:p.fare, method:c[C_METHOD-1] || "", note:c[C_OTHER-1] || "" });
+  });
+  const days = Object.keys(dates).sort().reverse(), totals = [0,0];
+  let recent = 0;
+  days.forEach(function (d,i) {
+    if (!delta[d]) return;
+    totals[0] += delta[d][0]; totals[1] += delta[d][1];
+    if (i < 7) recent += delta[d][0] + delta[d][1];
+  });
+  return {exactCount:function (v) { return exact[key(v.user_id,v.work_date,v.dep,v.fare)] || 0; }, rows:rows, same:matches, diff:totals, recent:recent, unassigned:unassigned, days:days.length};
+}
+
+function webSyncRun_(go, retryAt, state) {
+  state = state || {};
   try {
-    if (typeof expLedgerCsv_ !== "function") return "書き出しの係がありません。";
-    const conf = sbWakeConf_();
-    if (!conf) return "台帳の住所と鍵が、まだ入っていません。";
-    const tok = sbToken_();
-    if (!tok) return "台帳に入れません（TAXINOTE_EMAIL / TAXINOTE_PASS を入れてください）。";
-
-    // だれが だれか
-    const ps = sbGet_("profiles?select=id,display_name");
-    const tabs = sbBookTabs_(mainSS_(), ps);
-    const byName = Object.create(null);
-    ps.forEach(function (p) { byName[sbNkey_(p.display_name)] = p.id; });
-
-    // すでに入っているもの（二重に入れないため）
-    const have = sbRidePages_(conf, tok, false);
-    if (!have) return "台帳を全件読めないため、登録を保留しました";
-    const seen = Object.create(null);
-    /* ★「不明」は null で入っています。数に直さず「?」として見分けます
-         （0 と「不明」を同じ札にすると、別の乗車を同じものと見なします）。 */
-    const sKey = function (uid, d, dep, fare) {
-      return uid + "|" + d + "|" + (dep == null ? "?" : Number(dep).toFixed(2)) +
-             "|" + (fare == null ? "?" : Number(fare));
+    state.stage = "接続";
+    const conf = sbWakeConf_(), tok = conf && sbToken_();
+    if (!tok) return "台帳の接続を確認できません";
+    state.stage = "担当";
+    const ps = sbGet_("profiles?select=id,display_name"), ss = mainSS_();
+    const tabs = sbBookTabs_(ss, ps), byName = Object.create(null);
+    ps.forEach(function (p) {
+      const k = sbNkey_(p.display_name);
+      if (tabs.some(function (t) { return sbNkey_(t) === k; })) byName[k] = p.id;
+    });
+    // 16時の区切りは現在時刻だけに適用。両側の営業日はそのまま比較。
+    const today = Utilities.formatDate(new Date(Date.now() - 16 * 3600000), "Asia/Tokyo", "yyyy-MM-dd");
+    const read = function () {
+      state.stage = "シート読取";
+      const lines = sbSheetRows_(ss, tabs);
+      if (!lines.length) throw new Error("シート空");
+      state.stage = "台帳読取";
+      const have = sbRidePages_(conf, tok, false);
+      if (!have) throw new Error("台帳取得失敗");
+      state.stage = "照合";
+      return sbSyncPlan_(lines, have, byName, today);
     };
-    const occupied = Object.create(null);
-    have.forEach(function (r) {
-      seen[sKey(r.user_id, r.work_date, r.dep, r.fare)] = 1;
-      if (r.dep != null) occupied[sKey(r.user_id, r.work_date, r.dep, null)] = 1;
-    });
-
-    const got = expLedgerCsv_(tabs);
-    const lines = Utilities.parseCsv(got.text).slice(1);
-    if (!got.n || lines.length !== got.n) return "スプシを全件読めないため、登録を保留しました";
-    const rows = [], miss = Object.create(null);
-    const recent = retryAt ? Utilities.formatDate(new Date(retryAt - 2 * 86400000), "Asia/Tokyo", "yyyy-MM-dd") : "";
-    let dup = 0, ng = 0;
-
-    lines.forEach(function (c) {
-      if (!Array.isArray(c) || c.length !== 9) throw new Error("列数が一致しません");
-      const d = c[0], tm = c[2], w = c[3], rd = c[4], f = c[5], me = c[6], no = c[7], who = c[8];
-      /*
-       * ★分からない欄は「不明」として、そのまま移します（ご指示）。
-       *   前は、時刻や金額が無い行を まるごと落としていました（12件）。
-       *   落とすと、その乗車が台帳から消えてしまいます。
-       *   ★0円と「不明」は別もの。0円は ふつうの書き方なので、
-       *     0 として入れます（「不明」だけ null）。
-       *   ★営業日が無い行だけは、どこにも置けないので入れません。
-       */
-      if (!d) { ng++; return; }
-      const num = function (v) {
-        const t2 = String(v == null ? "" : v).trim();
-        if (t2 === "" || /不明|ふめい|[?？]/.test(t2)) return null;
-        const n2 = Number(t2.replace(/[^\d]/g, ""));
-        return isFinite(n2) ? n2 : null;
-      };
-      let dep = null;
-      const hm = String(tm).match(/(\d{1,2})\D(\d{2})/);
-      if (hm) {
-        dep = Number(hm[1]) + Number(hm[2]) / 60;
-        // ★0〜6時は、その夜の続き（台帳の画面と、おなじ数え方にそろえます。
-        //   ずれると「同じ乗車」と見なせず、二重に入ります）
-        if (dep <= 6) dep += 24;
-        if (dep >= 36) dep = null;
-      }
-      const fare = num(f);
-      if (recent && d < recent) return;
-      const uid = byName[sbNkey_(who)];
-      if (!uid) { miss[who] = (miss[who] || 0) + 1; return; }   // だれのか分からないものは入れない
-      const key = sKey(uid, d, dep, fare);
-      if (seen[key]) { dup++; return; }
-      if (dep != null && occupied[sKey(uid, d, dep, null)]) { ng++; return; }
-      if (dep != null) occupied[sKey(uid, d, dep, null)] = 1;
-      seen[key] = 1;
-
-      rows.push({ user_id: uid, work_date: d, place: c[1] || "",
-                  dep: (dep == null ? null : Number(dep.toFixed(2))),
-                  wait_min: num(w), ride_min: num(rd),
-                  fare: fare, method: me || "", note: no || "" });
-    });
-
-    const missing = Object.keys(miss).length;
-    if (ng || missing) return "担当・営業日・同時刻の差分を確認できないため、登録を保留しました";
-    if (go && rows.length > WEB_PULL_MAX) return "一度の差分が大きいため、登録を保留しました";
-    const head = (go ? "🔄 移しました：" : "👀 下見：") + rows.length + "件／すでにある " + dup + "件";
-
-    if (!go) { updErrandLog_(head + "（まだ入れていません）"); return head + "\n※まだ入れていません。"; }
-
-    for (let i = 0; i < rows.length; i += 200) {
+    let plan = read();
+    if (!go) return "👀 下見：" + plan.rows.length + "件／一致 " + plan.same + "件／差分 " +
+      (plan.diff[0] + plan.diff[1]) + "件\n※まだ入れていません。";
+    // 更新途中に出た差をそのまま書かない。2回とも存在した同じ候補だけを対象とする。
+    if (plan.rows.length || plan.recent) {
+      const before = plan.rows.map(function (r) { return JSON.stringify(r); });
+      plan = read();
+      plan.rows = plan.rows.filter(function (r) { return before.indexOf(JSON.stringify(r)) !== -1; });
+    }
+    const rows = plan.rows;
+    if (rows.length > WEB_PULL_MAX) { state.stage = "上限"; return "一度の差分が大きいため登録を中止しました"; }
+    if (rows.length) {
+      state.stage = "台帳登録";
       const res = UrlFetchApp.fetch(conf.url + "/rest/v1/rides", {
         method: "post",
-        headers: { "apikey": conf.key, "Authorization": "Bearer " + tok, "Prefer": "return=minimal" },
-        contentType: "application/json",
-        payload: JSON.stringify(rows.slice(i, i + 200)),
-        muteHttpExceptions: true
+        headers: { apikey: conf.key, Authorization: "Bearer " + tok, Prefer: "return=minimal" },
+        contentType: "application/json", payload: JSON.stringify(rows), muteHttpExceptions: true
       });
       const code = res.getResponseCode();
-      if (code < 200 || code >= 300) {
-        const msg = "🔄 途中で断られました（" + code + "）。入ったのは " + i + "件まで。";
-        updErrandLog_(msg);
-        return msg;
-      }
-    }
-    if (rows.length) {
-      const verified = sbRidePages_(conf, tok, false);
-      if (!verified) return "登録後の再読ができません";
-      const counts = Object.create(null);
-      verified.forEach(function (v) {
-        const k = sKey(v.user_id, v.work_date, v.dep, v.fare);
-        counts[k] = (counts[k] || 0) + 1;
-      });
-      if (rows.some(function (v) { return counts[sKey(v.user_id, v.work_date, v.dep, v.fare)] !== 1; }))
+      if (code < 200 || code >= 300) return "台帳への登録を確認できません";
+      const next = read();
+      if (rows.some(function (row) { return next.exactCount(row) !== 1; }) ||
+          next.same < plan.same + rows.length || next.diff[0] > plan.diff[0] - rows.length) {
+        state.stage = "登録後再読";
         return "登録後の照合で差分が残りました";
+      }
+      plan = next;
     }
-    if (rows.length) updErrandLog_(head);
-    return head;
-  } catch (e) {
-    try { updErrandLog_("台帳同期失敗・再照合が必要です"); } catch (_) {}
-    return "同期に失敗しました";
-  }
+    const full = !plan.diff[0] && !plan.diff[1];
+    state.stage = full ? "全期間一致" : plan.unassigned ? "担当未対応" : plan.recent ? "直近差分" : "過去差分";
+    state.counts = "／シート側 " + plan.diff[0] + "件／台帳側 " + plan.diff[1] + "件";
+    sbRideStamp_("TX_SYNC_READ");
+    if (!plan.recent && plan.days >= 7) sbRideStamp_("TX_SYNC_WINDOW_OK");
+    if (rows.length) updErrandLog_("台帳への再登録を再読確認：" + rows.length + "件");
+    if (!full) return "照合差分あり・" + state.stage;
+    return "🔄 移しました：" + rows.length + "件／一致 " + plan.same + "件";
+  } catch (_) { return "同期を確認できません"; }
 }
 
 /* ============================================================
@@ -13171,20 +13244,29 @@ const WEB_PULL_MAX  = 200;                        // 1回で直す上限（守�
 function webPullMapRead_() {
   try {
     const it = DriveApp.getFilesByName(WEB_PULL_MAP);
-    if (!it.hasNext()) return {};
-    const t = it.next().getBlob().getDataAsString("UTF-8");
-    const j = JSON.parse(t);
-    return (j && typeof j === "object") ? j : {};
-  } catch (e) { return {}; }
+    if (!it.hasNext()) return null;
+    const f = it.next();
+    if (it.hasNext()) return null;
+    const j = JSON.parse(f.getBlob().getDataAsString("UTF-8"));
+    if (!j || typeof j !== "object" || Array.isArray(j) || !Object.keys(j).length ||
+        !Object.keys(j).every(function (id) {
+          const v = j[id];
+          return v && typeof v.t === "string" && typeof v.k === "string" &&
+            v.k.indexOf(v.t + "|") === 0 && v.k.split("|").length === 4;
+        })) return null;
+    return j;
+  } catch (_) { return null; }
 }
-/** 控えを書く（共有の設定は触りません） */
+
 function webPullMapWrite_(m) {
   try {
-    const t = JSON.stringify(m);
     const it = DriveApp.getFilesByName(WEB_PULL_MAP);
-    if (it.hasNext()) it.next().setContent(t);
-    else DriveApp.createFile(WEB_PULL_MAP, t, MimeType.PLAIN_TEXT);
-  } catch (e) { try { logErr_("webPullMapWrite", e); } catch (e2) {} }
+    if (!it.hasNext()) return false;
+    const f = it.next();
+    if (it.hasNext()) return false;
+    f.setContent(JSON.stringify(m));
+    return true;
+  } catch (_) { return false; }
 }
 
 /** 小数の「時」（25.5）を「1:30」の字にする。分からなければ空 */
@@ -13208,198 +13290,184 @@ function webPullKey_(tab, d, hm, fare) {
  * 返すのは、画面や控えに出す短い字です。
  */
 function webPullPush_(go) {
-  try {
-    const conf = sbWakeConf_();
-    if (!conf) return "台帳の住所と鍵が、まだ入っていません。";
-    const tok = sbToken_();
-    if (!tok) return "台帳に入れません（TAXINOTE_EMAIL / TAXINOTE_PASS を入れてください）。";
-
-    const ps = sbGet_("profiles?select=id,display_name");
-    if (!ps) return "台帳の名前を読めませんでした。";
-    /* 台帳の名前（全角）→ スプシのタブ（半角カナ）。
-       濁点や小さい字をそろえて見くらべます（sbNkey_）。 */
-    const tabs = sbBookTabs_(mainSS_(), ps);
-    const tabOf = {};
+  function run() {
+    const conf = sbWakeConf_(), tok = conf && sbToken_();
+    if (!tok) return "🔁 台帳への接続を確認できません。";
+    const ss = mainSS_(), ps = sbGet_("profiles?select=id,display_name");
+    const tabs = sbBookTabs_(ss, ps), tabOf = Object.create(null);
     ps.forEach(function (p) {
-      const k = sbNkey_(p.display_name);
-      for (let i = 0; i < tabs.length; i++) {
-        if (sbNkey_(tabs[i]) === k) { tabOf[p.id] = tabs[i]; break; }
-      }
+      const tab = tabs.find(function (t) { return sbNkey_(t) === sbNkey_(p.display_name); });
+      if (tab) tabOf[p.id] = tab;
     });
-
     const rides = sbRidePages_(conf, tok, true);
-    if (!rides) return "台帳の記録を読めませんでした。";
+    if (!rides) return "🔁 台帳を全件読めません。";
 
-    const ss = mainSS_();
-    /* タブごとに、いまの中身を1回だけ読みます（何度も読むと遅いため） */
-    const book = {};
+    const previous = webPullMapRead_();
+    if (!previous) return "🔁 対応表を確認できません。";
+    const before = JSON.stringify(previous), map = Object.assign(Object.create(null), previous);
+    /* 現在時刻だけを16時区切りにする。B列・work_dateは既に営業日。 */
+    const edge = Date.now() - 16 * 3600000;
+    const today = Utilities.formatDate(new Date(edge), "Asia/Tokyo", "yyyy-MM-dd");
+    const recent = Utilities.formatDate(new Date(edge - 2 * 86400000), "Asia/Tokyo", "yyyy-MM-dd");
+    const book = Object.create(null), targets = Object.create(null), claims = Object.create(null);
+    const text = function (v) { return String(v == null ? "" : v).trim(); };
+    const keyOf = function (tab, day, row) {
+      return webPullKey_(tab, day, expTime_(row[C_TIME - 1]), expMoney_(row[C_MONEY - 1]));
+    };
+    const slot = function (key) { return key.slice(0, key.lastIndexOf("|")); };
+    const index = function (dict, k, v) { dict[k] = dict[k] === undefined ? v : -1; };
+    const owners = Object.create(null);
+    Object.keys(map).forEach(function (id) { index(owners, slot(map[id].k), id); });
     tabs.forEach(function (tab) {
-      const sh = ss.getSheetByName(tab);
-      if (!sh) throw new Error("担当タブを確認できません");
-      const last = sh.getLastRow();
-      const rows = (last >= START_ROW)
-        ? sh.getRange(START_ROW, 1, last - START_ROW + 1, LAST_COL).getValues() : [];
-      const byKey = {};
+      const sh = ss.getSheetByName(tab), last = sh.getLastRow();
+      const rows = last >= START_ROW ?
+        sh.getRange(START_ROW, 1, last - START_ROW + 1, LAST_COL).getValues() : [];
+      const days = sbSheetDays_(sh, last);
+      if (days.length !== rows.length || rows.length !== Math.max(0, last - START_ROW + 1))
+        throw new Error("行が一致しません");
+      const byKey = Object.create(null), byTime = Object.create(null);
       rows.forEach(function (r, i) {
-        const d = expDate_(r[C_DATE - 1]);
-        const t = expTime_(r[C_TIME - 1]);
-        const f = expMoney_(r[C_MONEY - 1]);
-        if (!d) return;
-        const k = webPullKey_(tab, d, t, f === "" ? null : f);
-        /* 同じ札の行が2つあるときは、どちらか分からないので印だけ付けます */
-        byKey[k] = (byKey[k] === undefined) ? (START_ROW + i) : -1;
+        if (!days[i]) return;
+        if (sbDayValue_(r[C_DATE-1]) !== days[i]) throw new Error("営業日変更");
+        const k = keyOf(tab, days[i], r);
+        index(byKey, k, START_ROW + i);
+        index(byTime, slot(k), START_ROW + i);
       });
-      book[tab] = { sh: sh, rows: rows, byKey: byKey };
+      book[tab] = { sh: sh, last: last, rows: rows, days: days, byKey: byKey, byTime: byTime };
+    });
+    const plan = [], add = [];
+    let same = 0, vague = 0;
+    const candidates = rides.map(function (r) {
+      const tab = tabOf[r.user_id], day = text(r.work_date), hm = webPullHm_(r.dep);
+      if (!tab || !/^\d{4}-\d\d-\d\d$/.test(day)) return null;
+      const k = webPullKey_(tab, day, hm, r.fare), B = book[tab], old = map[r.id];
+      index(targets, slot(k), 1);
+      if ((text(r.dep) && (!Number.isFinite(Number(r.dep)) || r.dep < 0 || r.dep >= 36)) ||
+          [r.fare, r.wait_min].some(function (v) {
+            return text(v) && (!Number.isSafeInteger(Number(v)) || Number(v) < 0);
+          })) return null;
+      if ((old && (!old.k || old.t !== tab)) ||
+          (owners[slot(k)] && owners[slot(k)] !== String(r.id))) return null;
+      const row = (old && B.byKey[old.k]) || B.byKey[k];
+      if (row > 0) index(claims, tab + "|" + row, 1);
+      return { tab: tab, day: day, hm: hm, k: k, row: row, old: old, r: r };
+    });
+    function changes(x, cur, d) {
+      const r = x.r, want = {};
+      if (d !== x.day) {
+        const a = x.day.split("-").map(Number);
+        want[C_DATE] = new Date(a[0], a[1] - 1, a[2], 12, 0, 0);
+      }
+      if (expTime_(cur[C_TIME - 1]) !== x.hm) want[C_TIME] = x.hm;
+      const fare = text(r.fare) ? Number(r.fare) : "", wait = text(r.wait_min) ? Number(r.wait_min) : "";
+      if (expMoney_(cur[C_MONEY - 1]) !== text(fare)) want[C_MONEY] = fare;
+      if (expMin_(cur[C_WAIT - 1]) !== text(wait)) want[C_WAIT] = wait;
+      [[C_PLACE, r.place], [C_METHOD, r.method], [C_OTHER, r.note]].forEach(function (pair) {
+        if (text(cur[pair[0] - 1]) !== text(pair[1])) want[pair[0]] = text(pair[1]);
+      });
+      return want;
+    }
+    candidates.forEach(function (x) {
+      if (!x) { vague++; return; }
+      const B = book[x.tab], s = slot(x.k), row = x.row;
+      if (row === -1 || targets[s] === -1 || B.byTime[s] === -1) { vague++; return; }
+      if ((B.byTime[s] && B.byTime[s] !== row) || claims[x.tab + "|" + row] === -1) { vague++; return; }
+      const cur = row ? B.rows[row - START_ROW] : [], d = row ? B.days[row - START_ROW] : "";
+      if (row && B.byTime[slot(keyOf(x.tab, d, cur))] !== row) { vague++; return; }
+      const want = changes(x, cur, d);
+      if (row && !Object.keys(want).length) {
+        map[x.r.id] = { t: x.tab, k: x.k };
+        same++; return;
+      }
+      /* 旧対応が消えた行を足し直さない。時刻・金額が不明なものは推測しない。 */
+      if (!x.hm || text(x.r.fare) === "" ||
+          Object.keys(want).some(function (c) { return /^=/.test(text(want[c])); }) ||
+          (!row && (x.old || x.day < recent || x.day > today ||
+                    B.byTime[slot(webPullKey_(x.tab, x.day, "", null))])) ||
+          (row && (!x.old || B.byKey[x.old.k] !== row))) { vague++; return; }
+      x.want = want;
+      if (row) plan.push(x);
+      else add.push(x);
     });
 
-    const map = webPullMapRead_();
-    const plan = [];          // 直すもの
-    const add  = [];          // スプシにまだ無いもの
-    let same = 0, vague = 0, nowhere = 0;
-
-    rides.forEach(function (r) {
-      const tab = tabOf[r.user_id];
-      if (!tab || !book[tab]) { nowhere++; return; }
-      const B = book[tab];
-      const d  = String(r.work_date || "");
-      const hm = webPullHm_(r.dep);
-      const fa = (r.fare == null || r.fare === "") ? null : Number(r.fare);
-      const nowKey = webPullKey_(tab, d, hm, fa);
-
-      /* ① 前に見たときの札で、行をさがします */
-      let row = 0;
-      const old = map[r.id];
-      if (old && old.k) {
-        const got = B.byKey[old.k];
-        if (got === -1) { vague++; return; }
-        if (got) row = got;
-      }
-      /* ② 無ければ、いまの中身と同じ行を そのまま引きうけます */
-      if (!row) {
-        const got = B.byKey[nowKey];
-        if (got === -1) { vague++; return; }
-        if (got) {
-          row = got;
-          map[r.id] = { t: tab, k: nowKey };
-          same++;
-          return;                 /* 中身は同じなので、書きかえません */
-        }
-      }
-      if (!row) { add.push({ tab: tab, r: r, k: nowKey }); return; }
-
-      /* ③ 中身がちがうところだけ、書きかえます */
-      const cur = B.rows[row - START_ROW];
-      const want = {};
-      if (expDate_(cur[C_DATE - 1])  !== d)  want[C_DATE]  = d;
-      if (expTime_(cur[C_TIME - 1])  !== hm) want[C_TIME]  = hm;
-      const curF = expMoney_(cur[C_MONEY - 1]);
-      if (curF !== (fa == null ? "" : String(fa))) want[C_MONEY] = fa;
-      const wm = (r.wait_min == null || r.wait_min === "") ? "" : String(Number(r.wait_min));
-      if (expMin_(cur[C_WAIT - 1]) !== wm) want[C_WAIT] = wm;
-      if (String(cur[C_PLACE - 1]  || "").trim() !== String(r.place  || "").trim()) want[C_PLACE]  = String(r.place || "");
-      if (String(cur[C_METHOD - 1] || "").trim() !== String(r.method || "").trim()) want[C_METHOD] = String(r.method || "");
-      if (String(cur[C_OTHER - 1]  || "").trim() !== String(r.note   || "").trim()) want[C_OTHER]  = String(r.note || "");
-      if (!Object.keys(want).length) { map[r.id] = { t: tab, k: nowKey }; same++; return; }
-      plan.push({ tab: tab, row: row, want: want, id: r.id, k: nowKey, cur: cur });
-    });
-
-    if (plan.length + add.length === 0) {
-      webPullMapWrite_(map);
-      return "🔁 スプシへ戻すものは、ありませんでした（同じ " + same + "件）。";
-    }
-    /* ★守りの数。作りそこねたときに、売上をまるごと壊さないため */
-    if (plan.length + add.length > WEB_PULL_MAX) {
-      const m2 = "🔁 直す行が多すぎます（" + (plan.length + add.length) +
-                 "行）。あぶないので、何もしていません。";
-      updErrandLog_(m2);
-      return m2;
-    }
     if (!go) {
-      return "🔁 下見：直す " + plan.length + "行／足す " + add.length +
-             "行（同じ " + same + "件）。";
+      return "🔁 下見：直す " + plan.length + "行／足す " + add.length + "行／要確認 " + vague + "件。";
     }
-
-    /* 書きかえ。1セルずつ書きます（まわりの式をこわさないため） */
-    let done = 0;
-    plan.forEach(function (x) {
+    if (plan.length + add.length > WEB_PULL_MAX) return "🔁 件数が上限を超えたため転記していません。";
+    const verify = function (x, row) {
       const sh = book[x.tab].sh;
-      Object.keys(x.want).forEach(function (col) {
-        const c = Number(col);
-        let v = x.want[col];
-        /* いま入っているものが「日付／時刻の入れもの」なら、同じ形で書きます */
-        const was = x.cur[c - 1];
-        if (was && typeof was.getTime === "function") {
-          if (c === C_DATE) {
-            const a = String(v).split("-").map(Number);
-            v = new Date(a[0], a[1] - 1, a[2], 12, 0, 0);
-          } else if (c === C_TIME) {
-            const a = String(v).split(":").map(Number);
-            v = new Date(was.getFullYear(), was.getMonth(), was.getDate(), a[0] || 0, a[1] || 0, 0);
-          }
-        }
-        if (v === null) v = "";
-        sh.getRange(x.row, c).setValue(v);
+      const cur = sh.getRange(row, 1, 1, LAST_COL).getValues()[0];
+      if (Object.keys(changes(x, cur, expDate_(cur[C_DATE - 1]))).length)
+        throw new Error("転記の再確認が必要です");
+      map[x.r.id] = { t: x.tab, k: x.k };
+    };
+    if (plan.length || add.length) {
+      if (JSON.stringify(sbRidePages_(conf, tok, true)) !== JSON.stringify(rides))
+        return "🔁 台帳が変わったため転記していません。";
+      if (JSON.stringify(webPullMapRead_()) !== before) return "🔁 対応表が変わったため転記していません。";
+      const affected = new Set(plan.concat(add).map(function (x) { return x.tab; }));
+      affected.forEach(function (tab) {
+        const B = book[tab], sh = B.sh;
+        if (sh.getLastRow() !== B.last || (B.rows.length &&
+            JSON.stringify(sh.getRange(START_ROW, 1, B.rows.length, LAST_COL).getValues()) !== JSON.stringify(B.rows)) ||
+            JSON.stringify(sbSheetDays_(sh, B.last)) !== JSON.stringify(B.days))
+          throw new Error("担当タブが変わりました");
       });
-      map[x.id] = { t: x.tab, k: x.k };
-      done++;
-    });
-
-    /* 台帳にしか無いものは、いちばん下に足します（消すことはしません） */
-    let added = 0;
-    add.forEach(function (x) {
-      const sh = book[x.tab].sh;
-      const row = sh.getLastRow() + 1;
-      const r = x.r;
-      sh.getRange(row, C_DATE).setValue(
-        (function (){ const a = String(r.work_date).split("-").map(Number);
-          return new Date(a[0], a[1] - 1, a[2], 12, 0, 0); })());
-      sh.getRange(row, C_TIME).setValue(webPullHm_(r.dep));
-      sh.getRange(row, C_WAIT).setValue(
-        (r.wait_min == null || r.wait_min === "") ? "" : Number(r.wait_min));
-      sh.getRange(row, C_MONEY).setValue(
-        (r.fare == null || r.fare === "") ? "" : Number(r.fare));
-      sh.getRange(row, C_PLACE).setValue(String(r.place || ""));
-      sh.getRange(row, C_METHOD).setValue(String(r.method || ""));
-      sh.getRange(row, C_OTHER).setValue(String(r.note || ""));
-      map[r.id] = { t: x.tab, k: x.k };
-      added++;
-    });
-
-    webPullMapWrite_(map);
-    const msg = "🔁 スプシへ戻しました：直した " + done + "行／足した " + added + "行" +
-      (vague ? "／同じ中身の行が2つあって さわれなかった " + vague + "件" : "") +
-      (nowhere ? "／だれのか分からない " + nowhere + "件" : "");
-    updErrandLog_(msg);
-    return msg;
-  } catch (e) {
-    try { logErr_("webPullPush", e); } catch (e2) {}
-    try { updErrandLog_("🔁 戻せませんでした：" + ((e && e.message) || e)); } catch (e2) {}
-    return "🔁 戻せませんでした：" + ((e && e.message) || e);
+      plan.forEach(function (x) {
+        const B = book[x.tab], range = B.sh.getRange(x.row, 1, 1, LAST_COL);
+        const formulas = range.getFormulas()[0], cols = Object.keys(x.want).map(Number);
+        if (JSON.stringify(range.getValues()[0]) !== JSON.stringify(B.rows[x.row - START_ROW]) ||
+            cols.some(function (c) { return !!formulas[c - 1]; })) throw new Error("更新対象を確認できません");
+        cols.forEach(function (c) { B.sh.getRange(x.row, c).setValue(x.want[c]); });
+        SpreadsheetApp.flush();
+        verify(x, x.row);
+      });
+      add.forEach(function (x) {
+        const B = book[x.tab];
+        if (B.sh.getLastRow() !== B.last) throw new Error("末尾が変わりました");
+        const values = new Array(LAST_COL).fill("");
+        Object.keys(x.want).forEach(function (c) { values[Number(c) - 1] = x.want[c]; });
+        B.sh.appendRow(values);
+        SpreadsheetApp.flush();
+        verify(x, ++B.last);
+      });
+    }
+    const after = JSON.stringify(map);
+    if (after !== before) {
+      if (JSON.stringify(webPullMapRead_()) !== before) return "🔁 対応表の再確認が必要です。";
+      if (!webPullMapWrite_(map) || JSON.stringify(webPullMapRead_()) !== after)
+        return "🔁 対応表の保存を確認できません。";
+    }
+    if (vague) return "🔁 要確認 " + vague + "件。曖昧な行は変更していません。";
+    return "🔁 照合済み：修正 " + plan.length + "行／追加 " + add.length + "行／一致 " + same + "件。";
+  }
+  try {
+    return go ? sbSerializeWrite_(run, "🔁 他の保存処理が進行中です。") : run();
+  } catch (_) {
+    return "🔁 逆同期を確認できません。再照合が必要です。";
   }
 }
 
-/**
- * 1日1回、台帳で直したものをスプシへ戻す。
- * ★スプシ→台帳（webSyncTick_）の すぐあとに走らせます。
- *   先にスプシの中身を台帳へ移してから、台帳の直しを戻すと、
- *   同じ乗車が二重に増えません。
- */
 function webPullTick_() {
   try {
-    const now = new Date();
-    const h = now.getHours();
-    if (h < 7 || h >= 9) return false;          // 朝7時台・8時台だけ
+    const now = new Date(), h = Number(Utilities.formatDate(now, "Asia/Tokyo", "HH"));
+    if (h < 7 || h >= 9) return false;
     const key = Utilities.formatDate(now, "Asia/Tokyo", "yyyy-MM-dd");
     const pr = PropertiesService.getScriptProperties();
     if (pr.getProperty(WEB_PULL_DONE) === key) return false;
-    pr.setProperty(WEB_PULL_DONE, key);         // 先に札を立てる（二重に走らせない）
+    const at = Number(pr.getProperty("WEB_PULL_AT") || 0);
+    if (at && now.getTime() - at < 20 * 60000) return false;
+    pr.setProperty("WEB_PULL_AT", String(now.getTime()));
     const out = webPullPush_(true);
-    if (out && typeof updErrandLog_ === "function" && String(out).indexOf("🔁") !== 0) {
-      updErrandLog_("🔁 スプシへ自動で戻す：" + String(out).replace(/\n/g, " ").slice(0, 120));
+    if (!/^🔁 照合済み：/.test(out)) {
+      sbRideStamp_("TX_PULL_FAIL");
+      return false;
     }
+    pr.setProperty(WEB_PULL_DONE, key);
+    sbRideStamp_("TX_PULL_OK");
     return true;
-  } catch (e) {
-    try { if (typeof logErr_ === "function") logErr_("webPullTick", e); } catch (e2) {}
+  } catch (_) {
+    sbRideStamp_("TX_PULL_FAIL");
     return false;
   }
 }

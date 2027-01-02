@@ -1,8 +1,9 @@
 /**
  * ================================================================
  *  僕はグールだ【記録用】 スプレッドシート  統合スクリプト
- *  ★★★  C100ver  （2026/12/08）  ★★★   ← もとは version 232
+ *  ★★★  C101ver  （2027/01/03）  ★★★   ← もとは version 232
  *
+ *  [C101ver] LINE乗務の担当タブ保存を再読し、台帳と別に確認。
  *  [C100ver]
  *  ・画面に出す名札を「ﾎﾟﾝｺﾂ」にそろえた（設定タブの説明）
  *
@@ -1004,7 +1005,7 @@ function なおす() {
 /* ============ 1. 基本設定 ============ */
 
 /** このファイルのバージョン（メニュー「ℹ️ バージョンを確認」に出る） */
-const CODE_VERSION = "C100ver";
+const CODE_VERSION = "C101ver";
 
 /* ================================================================
  *  記録用スプシを開く（くっついていても、離れていても）
@@ -4319,6 +4320,30 @@ function writeRecord_(rec) {
     if (typeof sbRideNow_ === "function") sbRideNow_(rec);
   } catch (e) { try { logErr_("writeRecord:sb", e); } catch (e2) {} }
 
+  // 主担当タブへの保存だけを判定。分類タブの成否、手動取込と混同しない。
+  const track = !!(rec && /^\d+$/.test(String(rec.messageId || "")) && typeof sbRideStamp_ === "function");
+  let sheetSaved = false;
+  try {
+    writeRecordSheets_(rec, function (sh, row) {
+      if (!track) return;
+      try {
+        SpreadsheetApp.flush();
+        const last = sh.getLastRow();
+        const saved = sh.getRange(last, 1, 1, LAST_COL).getValues()[0];
+        sheetSaved = last >= START_ROW && String(saved[C_LINK - 1]) === String(rec.messageId) &&
+          !!expDate_(saved[C_DATE - 1]) && expDate_(saved[C_DATE - 1]) === expDate_(row[C_DATE - 1]) &&
+          expTime_(saved[C_TIME - 1]) === expTime_(row[C_TIME - 1]) &&
+          expMoney_(saved[C_MONEY - 1]) === expMoney_(row[C_MONEY - 1]);
+      } catch (_) { sheetSaved = false; }
+    });
+  } finally {
+    if (track) {
+      try { sbRideStamp_(sheetSaved ? "TX_SHEET_SAVED" : "TX_SHEET_FAILED"); } catch (_) {}
+    }
+  }
+}
+
+function writeRecordSheets_(rec, afterOwner) {
   const ss = mainSS_();
   const row = buildRow_(rec);
 
@@ -4341,6 +4366,7 @@ function writeRecord_(rec) {
     const sh = ss.getSheetByName(name);
     if (!sh) { logErr_("writeRecord", new Error("タブが見つかりません: " + name)); return; }
     sh.appendRow(row);
+    if (name === targets[0]) afterOwner(sh, row);
     if (rec.uncertain) {
       sh.getRange(sh.getLastRow(), C_TIME, 1, 2).setBackground("#fff2cc")
         .setNote("時間と金額の判定が曖昧です。念のためご確認ください。");

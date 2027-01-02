@@ -7372,14 +7372,14 @@ console.log('■ スプシ→台帳で「不明」を落とさない（2026/11/1
    *     「不明」だけを 空にします。混ぜると、平均が狂います。
    */
   const src = fs.readFileSync(path.join(__dirname, '..', '005-Updater.gs'), 'utf8');
-  const fn = src.slice(src.indexOf('function webSyncPush_'), src.indexOf('function webSyncPush_') + 4500);
-  t(/if \(!d\) \{ ng\+\+; return; \}/.test(fn),
-    '★★★入れないのは、営業日が無い行だけ');
+  const fn = src.slice(src.indexOf('function webSyncPush_'), src.indexOf('function webPullMapRead_'));
+  t(/if \(!days\[i\]\) return;/.test(src) && /sbSheetDays_\(sh, last\)/.test(src),
+    '★★★営業日が無い行は照合しない');
   t(!/if \(!d \|\| !tm \|\| !f\)/.test(fn), '　 時刻や金額が無いだけでは、落とさない');
   t(!/if \(!fare\) \{ ng\+\+; return; \}/.test(fn), '★★★0円の行を、落とさない');
-  t(/wait_min: num\(w\), ride_min: num\(rd\)/.test(fn),
+  t(/wait_min:sbNum_\(expMin_\(c\[C_WAIT-1\]\)\), ride_min:null/.test(fn),
     '★★★待ち・乗車の「不明」も、そのまま移す');
-  t(/dep: \(dep == null \? null :/.test(fn), '★★★時刻の「不明」も、そのまま移す');
+  t(/const dep = sbDep_\(l.time\)/.test(fn), '★★★時刻の不明は照合対象に残す');
   t(/dep == null \? "\?"/.test(fn),
     '★★★「不明」と 0 を、同じ札にしない（別の乗車を同じと見なさないため）');
 
@@ -7431,12 +7431,12 @@ console.log('■ スプシ→台帳の自動反映（ご指示・2026/11/10／20
     '★★★控えに書くのは、実際に移せたときだけ（0件を並べない）');
   /* ★中の係も、0件のときは控えに書きません。
        15分おきに見にいくので、0件を毎回書くと控えが読めなくなります。 */
-  t(/if \(rows\.length\) updErrandLog_\(head\);/.test(src),
+  t(/if \(rows\.length\) updErrandLog_\("台帳への再登録を再読確認：" \+ rows.length/.test(src),
     '★★★移す係のほうも、0件のときは控えに書かない');
   t(/webSyncPush_\(true\)/.test(fn), '★★★下見ではなく、ほんとうに移す');
   t(/updErrandLog_\("🔄 台帳へ自動反映：/.test(fn),
     '　 控えに1行 残す（走ったかどうかを、こちらから見られる）');
-  t(/catch \(e\) \{[\s\S]*logErr_\("webSyncTick", e\)/.test(fn),
+  t(/catch \(e\) \{[\s\S]*logErr_\("webSyncTick", new Error\("同期を確認できません"\)\)/.test(fn),
     '★★★しくじっても、ほかの仕事は止めない');
   t(/vnStep_\("スプシ→台帳", function \(\) \{\n\s+if \(typeof webSyncTick_ === "function"\) webSyncTick_\(\);/.test(vn)
     && /logErr_\("webSyncTick", e\)/.test(vn),
@@ -7481,8 +7481,10 @@ console.log('■ 台帳→スプシへ戻す（ご指示・2026/11/15）');
   /* ★毎日ひとりでに走る（スプシ→台帳の あと） */
   const tk = src.slice(src.indexOf('function webPullTick_'));
   t(/if \(h < 7 \|\| h >= 9\) return false;/.test(tk), '★★★朝7時台・8時台だけ');
-  t(tk.indexOf('pr.setProperty(WEB_PULL_DONE, key);') < tk.indexOf('webPullPush_(true)'),
-    '★★★札は先に立てる（6分で切られても、二重に走らせない）');
+  t(tk.indexOf('pr.setProperty("WEB_PULL_AT"') >= 0 &&
+    tk.indexOf('pr.setProperty("WEB_PULL_AT"') < tk.indexOf('webPullPush_(true)') &&
+    tk.indexOf('webPullPush_(true)') < tk.indexOf('pr.setProperty(WEB_PULL_DONE, key);'),
+    '★★★試行を先に記録し、照合後だけ完了とする');
   t(/vnStep_\("台帳→スプシ", function \(\) \{\n\s+if \(typeof webPullTick_ === "function"\) webPullTick_\(\);/.test(vn)
     && /logErr_\("webPullTick", e\)/.test(vn),
     '★★★1日1回かならず通る道から、try で囲って呼んでいる');
@@ -7768,7 +7770,7 @@ console.log('\n■ LINEの記録を、その場で台帳にも入れる（ご指
   /* ★スプシより「先に」入れます。スプシが固まっても、台帳には入ります */
   {
     const i = C.indexOf('function writeRecord_(rec) {');
-    const seg = C.slice(i, i + 1400);
+    const seg = C.slice(i, C.indexOf('function ensureOpuchaTab_', i));
     const a = seg.indexOf('sbRideNow_(rec)');
     const b = seg.indexOf('const ss = mainSS_();');
     t(a > 0 && b > a, '★★★スプシより先に、台帳へ入れる', a + '/' + b);
@@ -7778,7 +7780,7 @@ console.log('\n■ LINEの記録を、その場で台帳にも入れる（ご指
   /* ★二重に入れない（同じ営業日・時刻・金額があれば、入れない） */
   t(/work_date=eq\.|&dep=is\.null|&fare=is\.null/.test(U),
     '★★★すでに入っているかを、先に確かめる');
-  t(/if \(had && had\.length\) return false;/.test(U), '　 入っていれば、入れない');
+  t(/if \(had\.length === 1\) return had\[0\]\.work_date === day;/.test(U) && /had\.length > 1\) return false;/.test(U), '　 入っていれば、入れない');
   /* ★時刻の数え方が、台帳の画面と同じであること（ずれると二重に入ります） */
   {
     /* ★ほかの係にも同じ行があるので、sbDep_ の中だけを見ます。
@@ -7812,7 +7814,7 @@ console.log('\n■ LINEの記録を、その場で台帳にも入れる（ご指
 
   /* ★鍵そのものを、コードにも控えにも書かない */
   {
-    const seg = U.slice(U.indexOf('function sbRideNow_'), U.indexOf('function sbRideNow_') + 3000);
+    const seg = U.slice(U.indexOf('function sbRideNow_'), U.indexOf('function sbRideSave_') + 3000);
     t(!/eyJ[A-Za-z0-9_-]{10,}/.test(seg), '★★★鍵の字を、1文字も書いていない');
   }
 }
@@ -7827,7 +7829,7 @@ console.log('\n■ その場で台帳に入れるとき、営業日の形をそ�
   const U = require('fs').readFileSync(
     require('path').join(__dirname, '..', '005-Updater.gs'), 'utf8');
   const seg = U.slice(U.indexOf('function sbRideNow_'),
-                      U.indexOf('function sbRideNow_') + 3000);
+                      U.indexOf('function sbRideSave_') + 3000);
   t(/const day\s*=\s*updDayText_\(rec\.bizDate\)/.test(seg),
     '★★★営業日を「2026-11-27」の形に直してから使う');
   t(/work_date=eq\." \+ encodeURIComponent\(day\)/.test(seg),

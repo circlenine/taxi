@@ -11,7 +11,8 @@ const source = fs.readFileSync(path.join(__dirname, '..', '005-Updater.gs'), 'ut
 const names = [
   'sbRidePages_', 'sbBookTabs_', 'sbSerializeWrite_', 'sbRideStamp_', 'sbRideNow_',
   'sbRideSave_', 'sbIngestReport_', 'webSyncTick_', 'webSyncPush_', 'webSyncRun_',
-  'sbNkey_', 'sbDep_', 'sbNum_', 'updDayText_'
+  'sbNkey_', 'sbDep_', 'sbNum_', 'updDayText_', 'sbSyncPlan_', 'sbSheetRows_', 'sbSheetDays_',
+  'sbDayValue_', 'expDate_', 'expMoney_', 'expMin_', 'expTime_', 'webPullTick_'
 ];
 const functions = names.map(name => {
   const start = source.indexOf('\nfunction ' + name + '(');
@@ -24,18 +25,20 @@ function sandbox() {
   const props = Object.create(null);
   const state = {
     props, posts: 0, releases: 0, busy: false, results: [], pages: [], log: [],
-    tabs: ['ｱ', 'ｲ'], profiles: [{id: 'a', display_name: 'ア'}, {id: 'b', display_name: 'イ'}],
+    tabs: ['ﾀﾞｲｽｹ','ｼｭﾝ','ｶｲﾄ','ｱﾅﾙ','ｼﾞﾝｷﾁ','ﾏｰｸ','ｼﾞｭﾝﾔ'], profiles: [{id: 'a', display_name: 'ダイスケ'}, {id: 'b', display_name: 'シュン'}],
     clock: '2200', csv: []
   };
   const services = {
+    C_DATE:2, C_WAIT:4, C_TIME:5, C_MONEY:6, C_PLACE:7, C_METHOD:8, C_OTHER:9, C_LINK:10,
+    LAST_COL:11, START_ROW:4, WEB_PULL_DONE:'WEB_PULL_DONE',
     WEB_SYNC_EVERY_MIN: 20, WEB_PULL_MAX: 200, PERSONAL_TABS: state.tabs,
     sbWakeConf_: () => ({}), sbToken_: () => true, sbUidOf_: () => 'a',
     updErrandLog_: s => state.log.push(s),
     updLineHookGet_: () => ({ok: true, active: true, endpoint: 'private-value'}),
     mainSS_: () => ({getSheets: () => state.tabs.map(name => ({getName: () => name}))}),
-    expLedgerCsv_: () => ({text: '', n: state.csv.length}),
+
     Utilities: {
-      parseCsv: () => [[], ...state.csv],
+
       formatDate: (d, tz, fmt) => fmt === 'HHmm' ? state.clock : '2000-01-01'
     },
     LockService: {getUserLock: () => ({
@@ -62,7 +65,11 @@ function sandbox() {
     }}
   };
   vm.runInNewContext(functions, services, {timeout: 1000});
-  return {f: services, state};
+  const readSheet = services.sbSheetRows_;
+  services.sbSheetRows_ = () => state.csv.map(c => ({
+    day:c[0], time:c[2], money:c[5], tab:c[8], valid:true, cells:[,,,,,,,,,'1']
+  }));
+  return {f: services, state, readSheet};
 }
 
 const day = '2000-01-01';
@@ -87,9 +94,11 @@ test('分割応答を最後まで読む。部分失敗・件数変動・重複�
 
 test('担当が曖昧なときや読取・排他制御に失敗したときは登録を保留', () => {
   const {f, state} = sandbox();
-  assert.equal(f.sbBookTabs_(f.mainSS_(), state.profiles).length, 2);
+  assert.equal(f.sbBookTabs_(f.mainSS_(), state.profiles).length, 7);
   assert.throws(() => f.sbBookTabs_(f.mainSS_(), [...state.profiles, state.profiles[0]]));
-  assert.throws(() => f.sbBookTabs_(f.mainSS_(), state.profiles.slice(1)));
+  const last = state.tabs.pop();
+  assert.throws(() => f.sbBookTabs_(f.mainSS_(), state.profiles));
+  state.tabs.push(last);
   state.results = [null];
   assert.equal(f.sbRideNow_(record), false);
   assert.ok(state.props.TX_LINE_FAILED && state.props.TX_SYNC_RETRY);
@@ -113,18 +122,18 @@ test('成功応答だけでは完了にしない。保存を確認した再配�
 
 test('同一担当の二重登録と別担当の取りこぼしを防ぐ。書込後も再読する', () => {
   const {f, state} = sandbox();
-  const row = [day, '', '01:00', '', '', '0', '', '', 'ｱ'];
+  const row = [day, '', '01:00', '', '', '0', '', '', 'ﾀﾞｲｽｹ'];
   state.csv = [row];
   state.pages = [['0-0/1', [a]]];
   assert.match(f.webSyncPush_(true), /移しました：0件/);
-  row[8] = 'ｲ';
+  state.csv.push(row.slice()); row[8] = 'ｼｭﾝ';
   state.pages = [['0-0/1', [a]]];
   assert.match(f.webSyncPush_(false), /下見：1件/);
   assert.equal(state.posts, 0);
-  state.pages = [['0-0/1', [a]], ['0-1/2', [a, b]]];
+  state.pages = [['0-0/1', [a]], ['0-0/1', [a]], ['0-1/2', [a, b]]];
   assert.match(f.webSyncPush_(true), /移しました：1件/);
   row[5] = '1';
-  state.pages = [['0-1/2', [a, b]]];
+  state.pages = [['0-1/2', [a, b]], ['0-1/2', [a, b]]];
   assert.doesNotMatch(f.webSyncPush_(true), /移しました/);
   assert.equal(state.posts, 1);
 });
@@ -153,4 +162,101 @@ test('手動取込・疎通確認をLINE乗務と混同しない。報告に転�
   assert.match(report[0], /記録なし/);
   assert.match(report.join('\n'), /有効・一致/);
   assert.doesNotMatch(report.join('\n'), /private-value/);
+});
+
+test('空タブもヘッダー必須。年見出しのシリアル値と本物の元日を区別する', () => {
+  const {f} = sandbox();
+  const n = Date.UTC(2027,0,1) / 86400000 + 25569;
+  let labels = [['営'], ['2027年'], ['1/1(金)'], ['']];
+  const range = {getValues:()=>[['営'],[n],[n],['']],getDisplayValues:()=>labels};
+  const sh = {getRange:()=>range};
+  assert.deepEqual([...f.sbSheetDays_(sh,6)], ['', '2027-01-01', '']);
+  labels[2] = ['1/2(土)']; assert.throws(()=>f.sbSheetDays_(sh,6));
+  labels.pop(); assert.throws(()=>f.sbSheetDays_(sh,6));
+  range.getValues = () => [['営']]; labels = [['営']];
+  assert.equal(f.sbSheetDays_(sh,3).length,0);
+  labels = [['']]; assert.throws(()=>f.sbSheetDays_(sh,3));
+});
+
+test('過去の未確定差は残し、新しい一意の候補だけを再読・保存・再照合する', () => {
+  const {f,state} = sandbox();
+  const have = [a];
+  const sheet = [[day, '', '01:00', '', '', '0', '', '', 'ﾀﾞｲｽｹ']];
+  for(let i = 1; i <= 7; i++) {
+    const d = '1999-12-' + (32-i);
+    have.push({...a,id:i+3,work_date:d});
+    sheet.push([d,'','01:00','','',i===7?'1':'0','','','ﾀﾞｲｽｹ']);
+  }
+  sheet.push([day,'','01:00','','','0','','','ｼｭﾝ']);
+  state.csv=sheet;
+  state.pages=[['0-7/8',have],['0-7/8',have],['0-8/9',[...have,b]]];
+  assert.match(f.webSyncPush_(true),/過去差分/);
+  assert.equal(state.posts,1);
+  assert.ok(state.props.TX_SYNC_WINDOW_OK && state.props.TX_SYNC_DIFF && state.props.TX_SYNC_READ);
+  assert.equal(state.props.TX_SYNC_OK, undefined);
+  assert.match(state.props.TX_SYNC_REASON, /シート側 1件／台帳側 1件/);
+});
+
+test('重複数・未対応担当・片側のみを区別し、同時刻の別記録を追加しない', () => {
+  const {f} = sandbox();
+  const row = {tab:'ｱ', day, time:'01:00', money:'0', cells:[,,,,,,,,,'1'], valid:true};
+  const check = (lines,app) => f.sbSyncPlan_(lines,app,{'ア':'a','イ':'b'},day);
+  assert.deepEqual([...check([row,row],[a]).diff],[1,0]);
+  assert.deepEqual([...check([row],[a,a]).diff],[0,1]);
+  assert.equal(check([row,row],[b]).rows.length,0);
+  assert.equal(check([{...row,money:'1'}],[a]).rows.length,0);
+  assert.equal(check([{...row,tab:'ｳ'}],[a]).unassigned,1);
+  assert.equal(check([{...row,day:'1999-01-01'}],[b]).rows.length,0);
+  assert.equal(check([{...row,valid:false}],[b]).rows.length,0);
+  assert.equal(check([row],[{...a,dep:null}]).rows.length,0);
+});
+
+test('更新中に解消した差、再読失敗、下見時には書かない', () => {
+  const {f,state} = sandbox();
+  state.csv=[ [day,'','01:00','','','0','','','ﾀﾞｲｽｹ'], [day,'','01:00','','','0','','','ｼｭﾝ'] ];
+  state.pages=[['0-0/1',[a]]]; f.webSyncPush_(false);
+  assert.equal(state.log.length,0); assert.equal(Object.keys(state.props).length,0);
+  state.pages=[['0-0/1',[a]],['0-0/1',[],500]]; f.webSyncPush_(true);
+  assert.equal(state.props.TX_SYNC_OK,undefined);
+  state.pages=[['0-0/1',[a]],['0-1/2',[a,b]]]; f.webSyncPush_(true);
+  assert.ok(state.props.TX_SYNC_OK); assert.equal(state.posts,0);
+});
+
+test('逆同期の失敗日は完了印を残さず、連続実行も防ぐ', () => {
+  const {f,state} = sandbox();
+  f.Utilities.formatDate = (d,tz,fmt) => fmt==='HH'?'07':day;
+  let count=0;
+  f.webPullPush_=()=>{ count++; return '🔁 要確認'; };
+  f.webPullTick_(); f.webPullTick_();
+  assert.equal(count,1); assert.ok(state.props.TX_PULL_FAIL);
+  assert.equal(state.props.WEB_PULL_DONE,undefined);
+  state.props.WEB_PULL_AT='0';
+  f.webPullPush_=()=> '🔁 照合済み：修正 0行';
+  f.webPullTick_(); assert.equal(state.props.WEB_PULL_DONE,day);
+});
+
+test('担当タブの保存を再読。分類タブの失敗は分離し、手動取込は記録対象外', () => {
+  const code = fs.readFileSync(path.join(__dirname,'..','001-Code.gs'),'utf8');
+  const {f,state} = sandbox();
+  const part = code.slice(code.indexOf('function writeRecord_(rec)'),code.indexOf('function ensureOpuchaTab_'));
+  let actual;
+  const sh = {
+    appendRow(row){actual=row.slice();},getLastRow:()=>4,
+    getRange:()=>({getValues:()=>[actual]})
+  };
+  Object.assign(f,{
+    mainSS_:()=>({getSheetByName:n=>n==='A'?sh:null}), sbRideNow_:()=>false, touchStamp_:()=>{},
+    formatTab_:()=>{}, logErr_:()=>{}, categoryOf_:()=>'B', SpreadsheetApp:{flush(){}},
+    buildRow_:rec=>['',day,'','','01:00',0,'','','',rec.messageId,'']
+  });
+  vm.runInNewContext(part, f, {timeout:1000});
+  f.writeRecord_({...record,ownerTab:'A'});
+  assert.ok(state.props.TX_SHEET_SAVED); assert.equal(state.props.TX_SHEET_FAILED,undefined);
+  delete state.props.TX_SHEET_SAVED;
+  sh.appendRow=row=>{actual=row.slice();actual[9]='';};
+  f.writeRecord_({...record,ownerTab:'A'});
+  assert.ok(state.props.TX_SHEET_FAILED); assert.equal(state.props.TX_SHEET_SAVED,undefined);
+  delete state.props.TX_SHEET_FAILED;
+  f.writeRecord_({...record,ownerTab:'A',messageId:'IMP-local'});
+  assert.equal(state.props.TX_SHEET_FAILED,undefined);
 });
