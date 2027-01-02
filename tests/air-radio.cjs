@@ -259,7 +259,7 @@ test('each of the seven navigators uses only an enrolled radio take; notices nev
   for(const style of ['male','female']){
     radio.style(style);
     for(const m of style==='male'?members:[...members].reverse()){
-      const key=m.key+'-duty-'+(style==='male'?'cabman':'bloom');
+      const key=m.key+'-duty-'+(style==='male'?'cabman':'smile');
       assert.match(window.TNAirManifest[key],/^[a-f0-9]{64}$/);
       radio.select(m.key);
       const n=picks.length;
