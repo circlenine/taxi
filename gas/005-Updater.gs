@@ -2,7 +2,8 @@
  * ================================================================
  *  コードの自動更新（005-Updater.gs）
  *
- *  ★★★  U206ver  （2026/12/08）  ★★★
+ *  ★★★  U207ver  （2027/01/02）  ★★★
+ *  [U207ver] 受信と台帳保存の分離、同期の読込検証、担当別の重複防止。
  *
  *  [U206ver]
  *  ・会場の読み取り状況を、こちらから書き直せるようにした（venue-probe）
@@ -2181,7 +2182,7 @@
  * ================================================================
  */
 
-const UPD_VERSION = "U206ver";
+const UPD_VERSION = "U207ver";
 
 /** ドライブ上の置き場所（GitHubを使わないときの読み元） */
 const UPD_FOLDER  = "taxi-gas";
@@ -8126,13 +8127,14 @@ function expMoney_(v) {
  * 人ごとのタブを読んで、アプリ用のCSVの字を作る。
  * 返すのは { text: CSVの字, n: 件数 }
  */
-function expLedgerCsv_() {
+function expLedgerCsv_(syncTabs) {
   const ss = mainSS_();
   const lines = [EXP_HEAD];
   let n = 0;
 
-  PERSONAL_TABS.forEach(function (tab) {
+  (syncTabs || PERSONAL_TABS).forEach(function (tab) {
     const sh = ss.getSheetByName(tab);
+    if (!sh && syncTabs) throw new Error("担当タブの読み取り失敗");
     if (!sh) return;
     const last = sh.getLastRow();
     if (last < START_ROW) return;
@@ -10358,9 +10360,8 @@ function updKarteBuild_() {
   let url = "";
   try { url = updWebAppUrl_(); } catch (e) {}
   put("", false);
-  put("■ LINEの受け口：" + (url ? (updUrlAlive_(url) ? "生きています" : "死んでいます")
-                               : "公開されていません"), true);
-  if (url) put("　" + url, true);
+  put("■ 公開ページの応答（LINE到着は別途確認）：" + (url ? (updUrlAlive_(url) ? "応答あり" : "応答を確認できません") : "公開先不明"), true);
+  try { sbIngestReport_(put, url); } catch (_) { put("■ LINE受信状況：取得不可", true); }
 
   /*
    * ③-2 LINEの残り通数（2026/11/16 に足しました）
@@ -10433,7 +10434,7 @@ function updKarteBuild_() {
     const w = PropertiesService.getScriptProperties().getProperty("WEB_SYNC_LAST");
     if (w) {
       const o = JSON.parse(w);
-      put("■ スプシ→台帳：" + String(o.at || "？") + " に " + (o.n || 0) + "件", true);
+      put("■ スプシ→台帳：" + String(o.at || "？") + (typeof o.n === "number" ? " に " + o.n + "件" : " 失敗・未確認"), true);
     } else {
       put("■ スプシ→台帳：まだ1回も動いていません", true);
     }
@@ -10844,7 +10845,7 @@ function updLineTok_() {
  * LINE側に、いまどの住所が登録されているかを聞く。
  * 返すのは { ok:bool, endpoint:"", active:bool, code:0 }
  */
-function updLineHookGet_() {
+function updLineHookGet_(strictRead) {
   const tok = updLineTok_();
   if (!tok) return { ok: false, endpoint: "", active: false, code: 0 };
   try {
@@ -10856,6 +10857,7 @@ function updLineHookGet_() {
     const code = res.getResponseCode();
     if (code < 200 || code >= 300) return { ok: false, endpoint: "", active: false, code: code };
     const j = JSON.parse(res.getContentText() || "{}");
+    if (strictRead === true && (typeof j.active !== "boolean" || (j.active && !j.endpoint))) return { ok: false };
     return { ok: true, endpoint: String(j.endpoint || ""), active: j.active !== false, code: code };
   } catch (e) {
     return { ok: false, endpoint: "", active: false, code: 0 };
@@ -12759,12 +12761,115 @@ function sbUidOf_(who) {
   } catch (e) { return ""; }
 }
 
-/**
- * 1件を、その場で台帳に入れます。
- * ★入れられたら true。入れられなくても、ぜったいに例外を投げません
- *   （ここでこけると、スプシへの書き込みまで巻き添えになります）。
- */
+/** 保存済みの行を全ページ確認する。読取失敗、途中の欠落、件数変動は空集合と区別する。 */
+function sbRidePages_(conf, tok, full) {
+  const fields = full ? "id,user_id,work_date,dep,wait_min,fare,place,method,note" : "id,user_id,work_date,dep,fare";
+  const out = [], ids = Object.create(null);
+  let total = -1;
+  try {
+    for (let page = 0; page < 200; page++) {
+      const r = UrlFetchApp.fetch(conf.url + "/rest/v1/rides?select=" + fields +
+        "&order=id.asc&limit=500&offset=" + out.length, {
+          headers: { apikey: conf.key, Authorization: "Bearer " + tok, Prefer: "count=exact" },
+          muteHttpExceptions: true
+        });
+      if ([200, 206].indexOf(r.getResponseCode()) < 0) return null;
+      const headers = r.getHeaders();
+      const key = Object.keys(headers).find(function (k) { return k.toLowerCase() === "content-range"; });
+      const range = String(headers[key] || "").trim().match(/^(\d+)-(\d+)\/(\d+)$/);
+      const rows = JSON.parse(r.getContentText());
+      if (!range || !Array.isArray(rows) || !rows.length || rows.length > 500 ||
+          Number(range[1]) !== out.length || Number(range[2]) + 1 !== out.length + rows.length) return null;
+      if (total < 0) total = Number(range[3]);
+      if (total !== Number(range[3]) || total < out.length + rows.length) return null;
+      for (let i = 0; i < rows.length; i++) {
+        const v = rows[i];
+        if (!v || v.id == null || ids[v.id] || !v.user_id || !v.work_date ||
+            !("dep" in v) || !("fare" in v) ||
+            (full && !["place","method","note","wait_min"].every(function (name) { return name in v; }))) return null;
+        ids[v.id] = true;
+        out.push(v);
+      }
+      if (out.length === total) return out;
+    }
+  } catch (_) {}
+  return null;
+}
+
+/** 担当タブの名前は登録名と完全に一致したものだけを使う。未登録者や分類タブへの転記を防ぐ。 */
+function sbBookTabs_(ss, profiles) {
+  if (!Array.isArray(profiles) || !profiles.length) throw new Error("担当を確認できません");
+  const known = Object.create(null), tabs = [], seen = Object.create(null);
+  profiles.forEach(function (p) {
+    const k = sbNkey_(p.display_name);
+    if (!k) return;
+    if (!p.id || known[k]) throw new Error("担当が重複しています");
+    known[k] = true;
+  });
+  ss.getSheets().forEach(function (sh) {
+    const name = sh.getName(), k = sbNkey_(name);
+    if (!known[k] || !/^[ｦ-ﾟ]+$/.test(name) || ["ﾐﾅﾐ","ﾊﾞﾗｼ","ｵﾌﾟﾁｬ"].indexOf(name) >= 0) return;
+    if (seen[k]) throw new Error("担当タブが重複しています");
+    seen[k] = true;
+    tabs.push(name);
+  });
+  if (tabs.length < PERSONAL_TABS.length || PERSONAL_TABS.some(function (name) {
+    return known[sbNkey_(name)] && !seen[sbNkey_(name)];
+  })) throw new Error("担当タブを確認できません");
+  return tabs;
+}
+
+/** 同じ実行者の即時保存と再同期で、照合と登録が割り込まないようにする。 */
+function sbSerializeWrite_(fn, deferred) {
+  const lock = LockService.getUserLock();
+  if (!lock.tryLock(3000)) return deferred;
+  try { return fn(); } finally { lock.releaseLock(); }
+}
+
+function sbRideStamp_(field) {
+  try { PropertiesService.getScriptProperties().setProperty(field, new Date().toISOString()); } catch (_) {}
+}
+
 function sbRideNow_(rec) {
+  const direct = !!(rec && /^\d+$/.test(String(rec.messageId || "")));
+  if (direct) sbRideStamp_("TX_LINE_TRY");
+  let ok = false;
+  try { ok = sbSerializeWrite_(function () { return sbRideSave_(rec); }, false); }
+  catch (_) {
+    try { updErrandLog_("📲 台帳へ入れる所でこけました：再照合待ち"); } catch (e) {}
+    ok = false;
+  }
+  if (direct) sbRideStamp_(ok ? "TX_LINE_SAVED" : "TX_LINE_FAILED");
+  if (!ok) {
+    sbRideStamp_("TX_SYNC_RETRY");
+    try { updErrandLog_("📲 台帳に入れられませんでした（未確認・再照合待ち）"); } catch (_) {}
+  }
+  return ok;
+}
+
+/** この状態は非公開の報告だけに掲載。空の疎通確認、手動復元、実際の受信を混同しない。 */
+function sbIngestReport_(put, live) {
+  const props = PropertiesService.getScriptProperties();
+  const when = function (key) {
+    const d = Date.parse(props.getProperty(key) || "");
+    return isFinite(d) ? Utilities.formatDate(new Date(d), "Asia/Tokyo", "yyyy-MM-dd HH:mm:ss") : "記録なし";
+  };
+  put("■ LINEイベント最終受信（乗務以外も含む）：" + when("LAST_LINE"), true);
+  put("■ LINE乗務・台帳保存試行：" + when("TX_LINE_TRY"), true);
+  put("■ LINE乗務・台帳保存確認：" + when("TX_LINE_SAVED"), true);
+  put("■ LINE乗務・台帳保存失敗（直近）：" + when("TX_LINE_FAILED"), true);
+  put("■ スプシ→台帳・対象分照合成功：" + when("TX_SYNC_OK"), true);
+  put("■ スプシ→台帳・照合失敗（直近）：" + when("TX_SYNC_FAIL"), true);
+  let state = "取得不可";
+  try {
+    const check = updLineHookGet_(true);
+    if (check.ok) state = !check.active ? "無効" : !live ? "比較先不明" :
+      (check.endpoint === live ? "有効・一致" : "送信先相違・要確認");
+  } catch (_) {}
+  put("■ LINE転送設定（受信の証明とは別）：" + state, true);
+}
+
+function sbRideSave_(rec) {
   try {
     if (!rec || !rec.bizDate) return false;
     const conf = sbWakeConf_();
@@ -12787,14 +12892,13 @@ function sbRideNow_(rec) {
     const day  = updDayText_(rec.bizDate);
     if (!day) return false;
 
-    /* すでに同じものが入っていないか、1件だけ聞きます（軽い問い合わせです） */
-    try {
-      const q = "rides?select=id&work_date=eq." + encodeURIComponent(day) +
+    const q = "rides?select=work_date&work_date=eq." + encodeURIComponent(day) +
+      "&user_id=eq." + encodeURIComponent(uid) +
                 (dep  == null ? "&dep=is.null"  : "&dep=eq."  + dep) +
-                (fare == null ? "&fare=is.null" : "&fare=eq." + fare) + "&limit=1";
-      const had = sbGet_(q);
-      if (had && had.length) return false;         /* もう入っています */
-    } catch (e) {}
+                (fare == null ? "&fare=is.null" : "&fare=eq." + fare) + "&limit=2";
+    const had = sbGet_(q);
+    if (!Array.isArray(had) || had.length > 1) return false;
+    if (had.length === 1) return had[0].work_date === day;
 
     const row = {
       user_id: uid,
@@ -12815,32 +12919,11 @@ function sbRideNow_(rec) {
       muteHttpExceptions: true
     });
     const code = res.getResponseCode();
-    const ok = (code >= 200 && code < 300);
-    /*
-     * ★入ったか／断られたかを、控えに1行だけ残します。
-     *   これが無いと、ここが黙ってこけても **だれも気づけません**。
-     *   20分おきの取り込みが後から同じ記録を入れるので、
-     *   画面の上では何ごとも無かったように見えてしまいます。
-     * ★1本の記録につき1行だけなので、控えが埋まることはありません
-     *   （「0件」を20分おきに並べる形には しません）。
-     * ★人の名前・鍵・住所は書きません（営業日と時刻だけ）。
-     */
-    try {
-      if (typeof updErrandLog_ === "function") {
-        updErrandLog_(ok
-          ? ("📲 台帳へ その場で入れました：" + day + " " + (rec.time || "時刻なし"))
-          : ("📲 台帳に入れられませんでした（" + code + "）：" + day));
-      }
-    } catch (e3) {}
+    const checked = code >= 200 && code < 300 ? sbGet_(q) : null;
+    const ok = Array.isArray(checked) && checked.length === 1 && checked[0].work_date === day;
+    if (ok) { try { updErrandLog_("📲 台帳へ その場で入れました：" + day); } catch (_) {} }
     return ok;
   } catch (e) {
-    try { if (typeof logErr_ === "function") logErr_("sbRideNow", e); } catch (e2) {}
-    /* ★こけたことも残します。黙って消えるのが、一番 たちが悪いためです。 */
-    try {
-      if (typeof updErrandLog_ === "function") {
-        updErrandLog_("📲 台帳へ入れる所でこけました：" + ((e && e.message) || e));
-      }
-    } catch (e4) {}
     return false;
   }
 }
@@ -12878,15 +12961,20 @@ const WEB_SYNC_EVERY_MIN = 20;
 function webSyncTick_() {
   try {
     const now = new Date();
-    const h = now.getHours();
-    if (h >= 10 && h < 17) return false;        // 昼は見にいきません
+    const hm = Number(Utilities.formatDate(now, "Asia/Tokyo", "HHmm"));
+    if (hm >= 1700 && hm <= 1705) return false;
     const pr = PropertiesService.getScriptProperties();
+    const retry = Date.parse(pr.getProperty("TX_SYNC_RETRY") || "") || 0;
+    const pending = retry > (Date.parse(pr.getProperty("TX_SYNC_OK") || "") || 0);
+    const h = Math.floor(hm / 100);
+    const urgent = pending && Date.now() - retry < 60 * 60000;
+    if (!urgent) { if (h >= 10 && h < 17) return false; }
     const at = Number(pr.getProperty("WEB_SYNC_AT") || 0);
-    if (at && (Date.now() - at) < WEB_SYNC_EVERY_MIN * 60000) return false;
+    if (at && Date.now() - at < (urgent ? 5 * 60000 : WEB_SYNC_EVERY_MIN * 60000)) return false;
     /* 先に札を立てます。途中で6分に当たっても、
        続けて何度も読みに行かないようにするためです。 */
     pr.setProperty("WEB_SYNC_AT", String(Date.now()));
-    const out = webSyncPush_(true);
+    const out = urgent ? webSyncPush_(true, retry) : webSyncPush_(true);
     /* ★控えに書くのは、実際に移せたときだけです。
          「0件」を20分おきに並べると、控えが読めなくなります。 */
     const moved = /移しました：([1-9]\d*)件/.test(String(out || ""));
@@ -12909,7 +12997,8 @@ function webSyncTick_() {
     } catch (e) {}
     return true;
   } catch (e) {
-    try { if (typeof logErr_ === "function") logErr_("webSyncTick", e); } catch (e2) {}
+    sbRideStamp_("TX_SYNC_FAIL");
+    try { if (typeof logErr_ === "function") logErr_("webSyncTick", new Error("同期を確認できません")); } catch (_) {}
     return false;
   }
 }
@@ -12918,7 +13007,15 @@ function webSyncTick_() {
  * スプシの記録を、台帳へ移す。
  * go が false のあいだは「下見」だけ（実際には入れません）。
  */
-function webSyncPush_(go) {
+function webSyncPush_(go, retryAt) {
+  if (!go) return webSyncRun_(false);
+  let result = "同期保留・次回再照合";
+  try { result = sbSerializeWrite_(function () { return webSyncRun_(true, retryAt); }, result); } catch (_) {}
+  sbRideStamp_(/^🔄 移しました：\d+件/.test(String(result)) ? "TX_SYNC_OK" : "TX_SYNC_FAIL");
+  return result;
+}
+
+function webSyncRun_(go, retryAt) {
   try {
     if (typeof expLedgerCsv_ !== "function") return "書き出しの係がありません。";
     const conf = sbWakeConf_();
@@ -12928,29 +13025,35 @@ function webSyncPush_(go) {
 
     // だれが だれか
     const ps = sbGet_("profiles?select=id,display_name");
-    if (!ps) return "台帳の名前を読めませんでした。";
-    const byName = {};
+    const tabs = sbBookTabs_(mainSS_(), ps);
+    const byName = Object.create(null);
     ps.forEach(function (p) { byName[sbNkey_(p.display_name)] = p.id; });
 
     // すでに入っているもの（二重に入れないため）
-    const have = sbGet_("rides?select=work_date,dep,fare&limit=20000") || [];
-    const seen = {};
+    const have = sbRidePages_(conf, tok, false);
+    if (!have) return "台帳を全件読めないため、登録を保留しました";
+    const seen = Object.create(null);
     /* ★「不明」は null で入っています。数に直さず「?」として見分けます
          （0 と「不明」を同じ札にすると、別の乗車を同じものと見なします）。 */
-    const sKey = function (d, dep, fare) {
-      return d + "|" + (dep == null ? "?" : Number(dep).toFixed(2)) +
+    const sKey = function (uid, d, dep, fare) {
+      return uid + "|" + d + "|" + (dep == null ? "?" : Number(dep).toFixed(2)) +
              "|" + (fare == null ? "?" : Number(fare));
     };
-    have.forEach(function (r) { seen[sKey(r.work_date, r.dep, r.fare)] = 1; });
+    const occupied = Object.create(null);
+    have.forEach(function (r) {
+      seen[sKey(r.user_id, r.work_date, r.dep, r.fare)] = 1;
+      if (r.dep != null) occupied[sKey(r.user_id, r.work_date, r.dep, null)] = 1;
+    });
 
-    const got = expLedgerCsv_();
-    const lines = String(got.text || "").split("\n").slice(1);
-    const rows = [], miss = {}, by = {};
+    const got = expLedgerCsv_(tabs);
+    const lines = Utilities.parseCsv(got.text).slice(1);
+    if (!got.n || lines.length !== got.n) return "スプシを全件読めないため、登録を保留しました";
+    const rows = [], miss = Object.create(null);
+    const recent = retryAt ? Utilities.formatDate(new Date(retryAt - 2 * 86400000), "Asia/Tokyo", "yyyy-MM-dd") : "";
     let dup = 0, ng = 0;
 
-    lines.forEach(function (ln) {
-      if (!ln) return;
-      const c = ln.split(",").map(function (x) { return String(x).replace(/^"|"$/g, ""); });
+    lines.forEach(function (c) {
+      if (!Array.isArray(c) || c.length !== 9) throw new Error("列数が一致しません");
       const d = c[0], tm = c[2], w = c[3], rd = c[4], f = c[5], me = c[6], no = c[7], who = c[8];
       /*
        * ★分からない欄は「不明」として、そのまま移します（ご指示）。
@@ -12977,23 +13080,25 @@ function webSyncPush_(go) {
         if (dep >= 36) dep = null;
       }
       const fare = num(f);
-      const key = sKey(d, dep, fare);
-      if (seen[key]) { dup++; return; }
-      seen[key] = 1;
+      if (recent && d < recent) return;
       const uid = byName[sbNkey_(who)];
       if (!uid) { miss[who] = (miss[who] || 0) + 1; return; }   // だれのか分からないものは入れない
-      by[who] = (by[who] || 0) + 1;
+      const key = sKey(uid, d, dep, fare);
+      if (seen[key]) { dup++; return; }
+      if (dep != null && occupied[sKey(uid, d, dep, null)]) { ng++; return; }
+      if (dep != null) occupied[sKey(uid, d, dep, null)] = 1;
+      seen[key] = 1;
+
       rows.push({ user_id: uid, work_date: d, place: c[1] || "",
                   dep: (dep == null ? null : Number(dep.toFixed(2))),
                   wait_min: num(w), ride_min: num(rd),
                   fare: fare, method: me || "", note: no || "" });
     });
 
-    const who2 = Object.keys(by).map(function (k) { return k + " " + by[k] + "件"; }).join("／") || "なし";
-    const miss2 = Object.keys(miss).map(function (k) { return k + " " + miss[k] + "件"; }).join("／");
-    const head = (go ? "🔄 移しました：" : "👀 下見：") + rows.length + "件" +
-                 "／すでにある " + dup + "件／読めない " + ng + "件" +
-                 "／名義 " + who2 + (miss2 ? "／名前が合わない " + miss2 : "");
+    const missing = Object.keys(miss).length;
+    if (ng || missing) return "担当・営業日・同時刻の差分を確認できないため、登録を保留しました";
+    if (go && rows.length > WEB_PULL_MAX) return "一度の差分が大きいため、登録を保留しました";
+    const head = (go ? "🔄 移しました：" : "👀 下見：") + rows.length + "件／すでにある " + dup + "件";
 
     if (!go) { updErrandLog_(head + "（まだ入れていません）"); return head + "\n※まだ入れていません。"; }
 
@@ -13012,14 +13117,22 @@ function webSyncPush_(go) {
         return msg;
       }
     }
-    /* ★控えに書くのは、実際に移せたときだけです（2026/11/17）。
-         15分おきに見にいく形にしたので、「0件」を毎回 書くと、
-         控えが そればかりになって、肝心のものが読めなくなります。 */
+    if (rows.length) {
+      const verified = sbRidePages_(conf, tok, false);
+      if (!verified) return "登録後の再読ができません";
+      const counts = Object.create(null);
+      verified.forEach(function (v) {
+        const k = sKey(v.user_id, v.work_date, v.dep, v.fare);
+        counts[k] = (counts[k] || 0) + 1;
+      });
+      if (rows.some(function (v) { return counts[sKey(v.user_id, v.work_date, v.dep, v.fare)] !== 1; }))
+        return "登録後の照合で差分が残りました";
+    }
     if (rows.length) updErrandLog_(head);
     return head;
   } catch (e) {
-    try { updErrandLog_("🔄 移せませんでした：" + ((e && e.message) || e)); } catch (e2) {}
-    return "移せませんでした：" + ((e && e.message) || e);
+    try { updErrandLog_("台帳同期失敗・再照合が必要です"); } catch (_) {}
+    return "同期に失敗しました";
   }
 }
 
@@ -13093,29 +13206,31 @@ function webPullPush_(go) {
   try {
     const conf = sbWakeConf_();
     if (!conf) return "台帳の住所と鍵が、まだ入っていません。";
-    if (!sbToken_()) return "台帳に入れません（TAXINOTE_EMAIL / TAXINOTE_PASS を入れてください）。";
+    const tok = sbToken_();
+    if (!tok) return "台帳に入れません（TAXINOTE_EMAIL / TAXINOTE_PASS を入れてください）。";
 
     const ps = sbGet_("profiles?select=id,display_name");
     if (!ps) return "台帳の名前を読めませんでした。";
     /* 台帳の名前（全角）→ スプシのタブ（半角カナ）。
        濁点や小さい字をそろえて見くらべます（sbNkey_）。 */
+    const tabs = sbBookTabs_(mainSS_(), ps);
     const tabOf = {};
     ps.forEach(function (p) {
       const k = sbNkey_(p.display_name);
-      for (let i = 0; i < PERSONAL_TABS.length; i++) {
-        if (sbNkey_(PERSONAL_TABS[i]) === k) { tabOf[p.id] = PERSONAL_TABS[i]; break; }
+      for (let i = 0; i < tabs.length; i++) {
+        if (sbNkey_(tabs[i]) === k) { tabOf[p.id] = tabs[i]; break; }
       }
     });
 
-    const rides = sbGet_("rides?select=id,user_id,work_date,dep,wait_min,fare,place,method,note&limit=20000");
+    const rides = sbRidePages_(conf, tok, true);
     if (!rides) return "台帳の記録を読めませんでした。";
 
     const ss = mainSS_();
     /* タブごとに、いまの中身を1回だけ読みます（何度も読むと遅いため） */
     const book = {};
-    PERSONAL_TABS.forEach(function (tab) {
+    tabs.forEach(function (tab) {
       const sh = ss.getSheetByName(tab);
-      if (!sh) return;
+      if (!sh) throw new Error("担当タブを確認できません");
       const last = sh.getLastRow();
       const rows = (last >= START_ROW)
         ? sh.getRange(START_ROW, 1, last - START_ROW + 1, LAST_COL).getValues() : [];
