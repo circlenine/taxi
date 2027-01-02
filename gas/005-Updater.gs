@@ -2,8 +2,8 @@
  * ================================================================
  *  コードの自動更新（005-Updater.gs）
  *
- *  ★★★  U207ver  （2027/01/02）  ★★★
- *  [U207ver] 受信と台帳保存の分離、同期の読込検証、担当別の重複防止。
+ *  ★★★  U208ver  （2027/01/02）  ★★★
+ *  [U208ver] 受信と台帳保存の分離、同期の読込検証、担当別の重複防止。
  *
  *  [U206ver]
  *  ・会場の読み取り状況を、こちらから書き直せるようにした（venue-probe）
@@ -2182,7 +2182,7 @@
  * ================================================================
  */
 
-const UPD_VERSION = "U207ver";
+const UPD_VERSION = "U208ver";
 
 /** ドライブ上の置き場所（GitHubを使わないときの読み元） */
 const UPD_FOLDER  = "taxi-gas";
@@ -12834,10 +12834,15 @@ function sbRideNow_(rec) {
   const direct = !!(rec && /^\d+$/.test(String(rec.messageId || "")));
   if (direct) sbRideStamp_("TX_LINE_TRY");
   let ok = false;
-  try { ok = sbSerializeWrite_(function () { return sbRideSave_(rec); }, false); }
+  const audit = {};
+  try { ok = sbSerializeWrite_(function () { return sbRideSave_(rec, audit); }, false); }
   catch (_) {
     try { updErrandLog_("📲 台帳へ入れる所でこけました：再照合待ち"); } catch (e) {}
     ok = false;
+  }
+  if (ok && audit.insertedDay) {
+    const day = audit.insertedDay;
+    try { updErrandLog_("📲 台帳へ その場で入れました：" + day); } catch (_) {}
   }
   if (direct) sbRideStamp_(ok ? "TX_LINE_SAVED" : "TX_LINE_FAILED");
   if (!ok) {
@@ -12869,7 +12874,7 @@ function sbIngestReport_(put, live) {
   put("■ LINE転送設定（受信の証明とは別）：" + state, true);
 }
 
-function sbRideSave_(rec) {
+function sbRideSave_(rec, audit) {
   try {
     if (!rec || !rec.bizDate) return false;
     const conf = sbWakeConf_();
@@ -12921,7 +12926,7 @@ function sbRideSave_(rec) {
     const code = res.getResponseCode();
     const checked = code >= 200 && code < 300 ? sbGet_(q) : null;
     const ok = Array.isArray(checked) && checked.length === 1 && checked[0].work_date === day;
-    if (ok) { try { updErrandLog_("📲 台帳へ その場で入れました：" + day); } catch (_) {} }
+    if (ok && audit) audit.insertedDay = day;
     return ok;
   } catch (e) {
     return false;
