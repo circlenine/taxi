@@ -260,3 +260,28 @@ test('担当タブの保存を再読。分類タブの失敗は分離し、手�
   f.writeRecord_({...record,ownerTab:'A',messageId:'IMP-local'});
   assert.equal(state.props.TX_SHEET_FAILED,undefined);
 });
+
+test('管理画面は照合差分・取得失敗・全件一致を区別し、同じ差の控えを繰り返さない', () => {
+  const {f,state} = sandbox(), pr=state.props;
+  const row=[day,'','01:00','','','0','','','ﾀﾞｲｽｹ'];
+  const run = pages => {
+    pr.WEB_SYNC_AT='0'; state.pages=pages;
+    assert.ok(f.webSyncTick_());
+    return JSON.parse(pr.WEB_SYNC_LAST);
+  };
+  state.csv=[row,row];
+  const mismatch=()=>run([['0-0/1',[a]],['0-0/1',[a]]]);
+  const first=mismatch();
+  assert.equal(first.state,'review'); assert.equal(first.review,1); assert.equal(first.n,0);
+  assert.equal(first.lastSuccessAt,null); assert.equal(pr.TX_SYNC_OK,undefined);
+  assert.ok(pr.TX_SYNC_DIFF && pr.TX_SYNC_READ); assert.equal(pr.TX_SYNC_FAIL,undefined);
+  mismatch(); assert.equal(state.log.length,1);
+  assert.deepEqual(Object.keys(first).sort(),['at','lastSuccessAt','n','review','state']);
+  const error=run([['0-0/1',[],500]]);
+  assert.equal(error.state,'error'); assert.equal(error.n,null); assert.ok(pr.TX_SYNC_FAIL);
+  state.csv=[row];
+  const ok=run([['0-0/1',[a]]]);
+  assert.equal(ok.state,'ok'); assert.equal(ok.n,0); assert.ok(pr.TX_SYNC_OK);
+  assert.equal(ok.lastSuccessAt,ok.at);
+  assert.equal(state.posts,0);
+});

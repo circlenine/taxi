@@ -2,7 +2,8 @@
  * ================================================================
  *  コードの自動更新（005-Updater.gs）
  *
- *  ★★★  U209ver  （2027/01/03）  ★★★
+ *  ★★★  U210ver  （2027/01/03）  ★★★
+ *  [U210ver] 照合できた差分と実行失敗を区別し、管理画面・非公開報告と統一。
  *  [U209ver] 営業日列を7タブ検証。両側の重複と過去の差を区別し、保存を再読。
  *  [U208ver] 受信と台帳保存の分離、同期の読込検証、担当別の重複防止。
  *
@@ -2183,7 +2184,7 @@
  * ================================================================
  */
 
-const UPD_VERSION = "U209ver";
+const UPD_VERSION = "U210ver";
 
 /** ドライブ上の置き場所（GitHubを使わないときの読み元） */
 const UPD_FOLDER  = "taxi-gas";
@@ -10435,7 +10436,11 @@ function updKarteBuild_() {
     const w = PropertiesService.getScriptProperties().getProperty("WEB_SYNC_LAST");
     if (w) {
       const o = JSON.parse(w);
-      put("■ スプシ→台帳：" + String(o.at || "？") + (typeof o.n === "number" ? " に " + o.n + "件" : " 失敗・未確認"), true);
+      const state = o.state === "review" ? " 要照合 " + o.review + "件" :
+        o.state === "ok" ? " 全期間一致・反映 " + o.n + "件" :
+        o.state === "running" ? " 実行中・完了未確認" :
+        o.state === "error" ? " 同期未完了" : " 旧形式・結果未確認";
+      put("■ スプシ→台帳：" + String(o.at || "？") + state, true);
     } else {
       put("■ スプシ→台帳：まだ1回も動いていません", true);
     }
@@ -13037,27 +13042,34 @@ function webSyncTick_() {
     /* 先に札を立てます。途中で6分に当たっても、
        続けて何度も読みに行かないようにするためです。 */
     pr.setProperty("WEB_SYNC_AT", String(Date.now()));
-    const out = urgent ? webSyncPush_(true, retry) : webSyncPush_(true);
-    /* ★控えに書くのは、実際に移せたときだけです。
-         「0件」を20分おきに並べると、控えが読めなくなります。 */
-    const moved = /移しました：([1-9]\d*)件/.test(String(out || ""));
-    if (out && moved && typeof updErrandLog_ === "function") {
-      updErrandLog_("🔄 台帳へ自動反映：" + String(out).replace(/\n/g, " ").slice(0, 120));
+    let prev = {};
+    try { prev = JSON.parse(pr.getProperty("WEB_SYNC_LAST") || "{}") || {}; } catch (_) {}
+    const atText = Utilities.formatDate(now, "Asia/Tokyo", "MM-dd HH:mm");
+    const lastOk = /^\d\d-\d\d \d\d:\d\d$/.test(String(prev.lastSuccessAt || "")) ? prev.lastSuccessAt : null;
+    const audit = {};
+    // 管理画面の既存の形式で通知。途中で止まった回を前回成功のままにしない。
+    pr.setProperty("WEB_SYNC_LAST", JSON.stringify({at:atText, state:"running", n:null, lastSuccessAt:lastOk}));
+    const out = webSyncPush_(true, urgent ? retry : null, audit);
+    const total = Number.isSafeInteger(audit.moved) && audit.moved >= 0;
+    const ok = total && /^🔄 移しました：\d+件/.test(out) && audit.review === 0;
+    const review = total && /^照合差分あり/.test(out) && Number.isSafeInteger(audit.review) && audit.review > 0;
+    const current = {
+      at:atText, state:ok ? "ok" : review ? "review" : "error",
+      n:ok || review ? audit.moved : null, lastSuccessAt:ok ? atText : lastOk
+    };
+    if (review) current.review = audit.review;
+    // 共有するのは状態・時刻・集計件数だけ。失敗箇所と両方向の内訳は非公開の控えだけに残す。
+    pr.setProperty("WEB_SYNC_LAST", JSON.stringify(current));
+    if (typeof updErrandLog_ === "function") {
+      if (current.n > 0) updErrandLog_("🔄 台帳へ自動反映：" + current.n + "件（再読済み）");
+      if (review && (prev.state !== "review" || prev.review !== current.review || audit.changed))
+        updErrandLog_("要照合：" + audit.stage + audit.counts +
+          (audit.windowOK ? "／直近7営業日一致" : "／直近7営業日の一致は未確認"));
+      if (current.state === "error" && (prev.state !== "error" || audit.changed))
+        updErrandLog_("同期未完了：" + audit.stage);
+      if (ok && (prev.state === "error" || prev.state === "review"))
+        updErrandLog_("定期照合・全期間一致を再確認");
     }
-    /*
-     * ★結果を、台帳の【仕組みの様子】にも出せるように控えます
-     *   （ご指示・2026/11/16。手で取り込む欄を画面から外したので、
-     *     ひとりでに移せているかが、ひと目で分かるようにしておきます）。
-     *   残すのは「いつ」と「何件」だけです。人の名前は残しません
-     *   （この控えは、だれでも開ける紙に写されます）。
-     */
-    try {
-      const m = /移しました：(\d+)件/.exec(String(out || ""));
-      pr.setProperty("WEB_SYNC_LAST", JSON.stringify({
-        at: Utilities.formatDate(now, "Asia/Tokyo", "MM-dd HH:mm"),
-        n:  m ? Number(m[1]) : null
-      }));
-    } catch (e) {}
     return true;
   } catch (e) {
     sbRideStamp_("TX_SYNC_FAIL");
@@ -13070,18 +13082,22 @@ function webSyncTick_() {
  * スプシの記録を、台帳へ移す。
  * go が false のあいだは「下見」だけ（実際には入れません）。
  */
-function webSyncPush_(go, retryAt) {
+function webSyncPush_(go, retryAt, audit) {
   if (!go) return webSyncRun_(false);
-  const state = {stage:"排他待ち", counts:""};
+  const state = audit || {};
+  state.stage = "排他待ち"; state.counts = "";
   let result = "同期保留・次回再照合";
   try {
     result = sbSerializeWrite_(function () { return webSyncRun_(true, retryAt, state); }, result);
   } catch (_) {}
   const ok = /^🔄 移しました：\d+件/.test(String(result));
-  if (!ok && /^照合差分あり/.test(result)) sbRideStamp_("TX_SYNC_DIFF");
-  sbRideStamp_(ok ? "TX_SYNC_OK" : "TX_SYNC_FAIL");
+  if (ok) sbRideStamp_("TX_SYNC_OK");
+  else if (/^照合差分あり/.test(result)) sbRideStamp_("TX_SYNC_DIFF");
+  else sbRideStamp_("TX_SYNC_FAIL");
   try {
-    PropertiesService.getScriptProperties().setProperty("TX_SYNC_REASON", state.stage + state.counts);
+    const props = PropertiesService.getScriptProperties();
+    state.changed = props.getProperty("TX_SYNC_REASON") !== state.stage + state.counts;
+    props.setProperty("TX_SYNC_REASON", state.stage + state.counts);
   } catch (_) {}
   return result;
 }
@@ -13206,9 +13222,11 @@ function webSyncRun_(go, retryAt, state) {
     const full = !plan.diff[0] && !plan.diff[1];
     state.stage = full ? "全期間一致" : plan.unassigned ? "担当未対応" : plan.recent ? "直近差分" : "過去差分";
     state.counts = "／シート側 " + plan.diff[0] + "件／台帳側 " + plan.diff[1] + "件";
+    state.review = plan.diff[0] + plan.diff[1];
+    state.moved = rows.length;
+    state.windowOK = !plan.recent && plan.days >= 7;
     sbRideStamp_("TX_SYNC_READ");
-    if (!plan.recent && plan.days >= 7) sbRideStamp_("TX_SYNC_WINDOW_OK");
-    if (rows.length) updErrandLog_("台帳への再登録を再読確認：" + rows.length + "件");
+    if (state.windowOK) sbRideStamp_("TX_SYNC_WINDOW_OK");
     if (!full) return "照合差分あり・" + state.stage;
     return "🔄 移しました：" + rows.length + "件／一致 " + plan.same + "件";
   } catch (_) { return "同期を確認できません"; }

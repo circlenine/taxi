@@ -7425,15 +7425,15 @@ console.log('■ スプシ→台帳の自動反映（ご指示・2026/11/10／20
   t(/WEB_SYNC_EVERY_MIN \* 60000/.test(fn) && /const WEB_SYNC_EVERY_MIN = 20;/.test(src),
     '★★★夜のあいだは20分おきに見る');
   t(fn.indexOf('pr.setProperty("WEB_SYNC_AT"') <
-    fn.indexOf('webSyncPush_(true)'),
+    fn.indexOf('webSyncPush_(true, urgent ? retry : null, audit)'),
     '★★★札は先に立てる（6分で切られても、続けて何度も読みに行かない）');
-  t(/移しました：\(\[1-9\]/.test(fn),
+  t(/if \(current\.n > 0\) updErrandLog_/.test(fn),
     '★★★控えに書くのは、実際に移せたときだけ（0件を並べない）');
   /* ★中の係も、0件のときは控えに書きません。
        15分おきに見にいくので、0件を毎回書くと控えが読めなくなります。 */
-  t(/if \(rows\.length\) updErrandLog_\("台帳への再登録を再読確認：" \+ rows.length/.test(src),
+  t(/state\.moved = rows\.length;/.test(src) && /n:ok \|\| review \? audit\.moved : null/.test(fn),
     '★★★移す係のほうも、0件のときは控えに書かない');
-  t(/webSyncPush_\(true\)/.test(fn), '★★★下見ではなく、ほんとうに移す');
+  t(/webSyncPush_\(true, urgent \? retry : null, audit\)/.test(fn), '★★★下見ではなく、ほんとうに移す');
   t(/updErrandLog_\("🔄 台帳へ自動反映：/.test(fn),
     '　 控えに1行 残す（走ったかどうかを、こちらから見られる）');
   t(/catch \(e\) \{[\s\S]*logErr_\("webSyncTick", new Error\("同期を確認できません"\)\)/.test(fn),
