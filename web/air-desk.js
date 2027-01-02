@@ -10,8 +10,8 @@
   const stamp = t => md(civil(t)) + ' ' + clock(t);
   const fresh = (at, now, age) => Number.isFinite(at) && at > 0 && now >= at && now - at < age;
   const read = (fn, fallback = null) => { try { return fn() ?? fallback; } catch { return fallback; } };
-  const clean = x => typeof x === 'string' && !/[<>]|https?:\/\//i.test(x)
-    ? x.replace(/\s+/g, ' ').trim().slice(0, 140) : '';
+  const clean = (x, limit = 160) => typeof x === 'string' && !/[<>]|https?:\/\//i.test(x)
+    ? x.replace(/\s+/g, ' ').trim().slice(0, limit) : '';
   function short(s, n = 20) {
     if ([...s].length <= n) return s;
     // Prefer full place names and complete phrases over cuts inside Japanese words.
@@ -27,10 +27,28 @@
     return (lead.trim() || [...s].slice(0, n-1).join('')) + '…';
   }
   const link = s => typeof s === 'string' && /^https:\/\/[a-z0-9.-]+\//i.test(s) ? s : '';
-  const speak = s => s.replace(/(?:(\d{4})\/)?(\d{1,2})\/(\d{1,2})/g,
-    (_, y, m, d) => (y ? y + '年' : '') + Number(m) + '月' + Number(d) + '日')
+  const speak = s => s.replace(/(^|\D)(?:(\d{4})\/)?(0?[1-9]|1[0-2])\/(0?[1-9]|[12]\d|3[01])(?!\d)/g,
+    (_, lead, y, m, d) => lead + (y ? y + '年' : '') + Number(m) + '月' + Number(d) + '日')
     .replace(/(\d{1,2}):(\d\d)/g, (_, h, m) => Number(h) + '時' + (+m ? Number(m) + '分' : ''))
-    .replaceAll('〜', 'から').replaceAll('%', 'パーセント').replaceAll('℃', '度');
+    .replace(/(翌|前)(?=\d{1,2}時)/g, '$1日')
+    .replace(/(\d(?:時|分|日))\s*[〜～]\s*/g, '$1から').replace(/[〜～]/g, '、')
+    .replaceAll('%', 'パーセント').replaceAll('℃', '度')
+    .replace(/。+/g, '。');
+  // Only public road cards are read directly from detail. The other card types
+  // use purpose-built scripts, especially for places entered by the drivers.
+  // A map opened directly must sound the same as one reached by the carousel.
+  function speech(c) {
+    if (!c) return '';
+    if (c.kind !== 'road' || !c.guide) return c.speech || '';
+    const title = clean(c.title), detail = clean(c.detail, 1600), hint = clean(c.line, 400);
+    if (!title || !detail) return c.speech || '';
+    const parts = [title + 'の交通規制です', detail];
+    if (hint && c.image && !detail.includes(hint)) {
+      parts.push('規制図では、' + hint.replaceAll('・', '、') + (/(?:です|ます|。)$/.test(hint) ? '' : 'です'));
+    }
+    if (w.TNRoad51?.failed) parts.unshift('規制予定を更新できなかったため、前回の取得分です');
+    return speak(parts.join('。') + '。');
+  }
   function card(kind, {label, title, meta, note, line, detail, url = '', urgent = false, speech}) {
     return {kind, label, title:short(title), meta, note:short(note, 20), line, detail,
       url:link(url), urgent, speech:speak(speech)};
@@ -59,9 +77,11 @@
       detail:place + '。' + slot.label + 'に並び始めた過去の記録。' + basis + '。' + sample +
         'の運賃中央値は' + fare.toLocaleString('ja-JP') + '円。待ち時間の中央値は離脱を含む' +
         x.wn + '件で' + wait + '分です。' + note + '現在の待ち時間は分かりません。',
-      speech:publicPlace(place) + '。' + span + 'までに並んだ記録です。' +
-        (note || '通常日の実績です。') + x.nights + '営業日で乗車' + x.fn + '件。' +
-        '中央値は運賃' + fare + '円、離脱を含む待ち時間' + wait + '分です。'
+      speech:publicPlace(place) + '。' + span + 'までに並び始めた通常日の実績です。' +
+        (slot.day && slot.when ? '対象は' + slot.when + 'の' + slot.day + 'です。' : '') +
+        x.nights + '営業日で乗車' + x.fn + '件、運賃の中央値は' + fare + '円。' +
+        '離脱を含む' + x.wn + '件の待ち時間の中央値は' + wait + '分です。' +
+        note + '現在の待ち時間は分かりません。'
     });
   }
   function rideState(now) {
@@ -83,7 +103,9 @@
       line:today.length >= 3 ? 'うち離脱 ' + left + '件' : '全員の記録を集計',
       detail:date.replaceAll('-', '/') + 'の16時から翌日16時までを1営業日として、読み込み済みの全員の記録を集計。' +
         stamp(at) + '確認。離脱を含む件数です。',
-      speech:start + 'からの営業日集計です。' + time + 'の確認で、離脱を含む乗務記録は' + total + 'です。'
+      speech:start + 'から翌日16時までの営業日集計です。' + (special ? '特別日です。' : '') +
+        stamp(at) + '時点で、読み込み済みの全員の乗務記録は離脱を含めて' + total + 'です。' +
+        (today.length >= 3 ? 'このうち、離脱は' + left + '件です。' : '')
     });
   }
 
@@ -125,12 +147,13 @@
       fresh(feedTime(feed.at), now, 48 * H);
     function add({at, what, venue, name, url, estimated, source, kind, other = ''}) {
       if (!Number.isFinite(at) || at <= now || at - now > DAY || !clean(venue) || !clean(what)) return;
+      if (['hanyu','barasi','barashi'].includes(kind)) return;
       const end = /終|閉|退場/.test(what);
       if (!end && !/始|開/.test(what)) return;
       const edge = clean(what).replace(/（?(予定|推定|発表)）?$/, '');
       const key = JSON.stringify([at, end, clean(venue), clean(name)]);
       rows.set(key, {at, edge, end, kind, venue:clean(venue), name:clean(name), url,
-        estimated:end && Boolean(estimated || /推定|予定/.test(what)), source, other});
+        estimated:end && Boolean(estimated || /推定|予定/.test(what)), source, other:clean(other)});
     }
     if (current) {
       for (const d of feed.days) {
@@ -140,7 +163,7 @@
         const listing = w.TNProgramme?.merge(d.d,d,feed.at)?.list || d.list;
         for (const x of listing) {
           if (x?.official || x?.old || x?.conflict) continue;
-          if (!x || x.k === 'hanyu' || x.k === 'barasi') continue;
+          if (!x || x.crew || x.candidate || ['hanyu','barasi','barashi'].includes(x.k)) continue;
           const start = eventTime(base, x.s);
           let end = eventTime(base, x.e);
           if (end < start && end + DAY - start <= 16 * H) end += DAY;
@@ -166,6 +189,20 @@
     for (const item of w.TNProgramme?.broadcast(now) || []) add(item);
     return [...rows.values()].sort((a, b) => a.at - b.at || Number(b.end) - Number(a.end));
   }
+  // Both schedule sources supply the second time in slightly different forms.
+  // Keep an estimated end separate from any published start, including overnight.
+  function companion(e) {
+    const other = e.other;
+    if (!other) return '';
+    if (other.includes('未確認')) return other + 'です。';
+    const edge = other.match(/(開演|開場|開園|開始|終演|閉場|閉園|閉館|終了|退場)/)?.[1];
+    const when = other.match(/(翌|前日)?(\d{1,2}:[0-5]\d)/);
+    if (!edge || !when) return '';
+    const [, prefix, hm] = when;
+    const tomorrow = !e.end && hm.padStart(5, '0') < clock(e.at);
+    const time = (prefix || (tomorrow ? '翌' : '')) + hm;
+    return edge + 'は' + time + (/推定|予想/.test(other) ? 'ごろと推定されています。' : 'の予定です。');
+  }
   function eventCard(e, now) {
     const urgent = !e.estimated && e.at - now <= 30 * MIN;
     const time = stamp(e.at), kind = e.end ? '終了' : '開始';
@@ -179,9 +216,10 @@
       detail:[e.venue, e.name, time + ' ' + e.edge + '（' + status + '）', e.other,
         e.source && stamp(e.source) + '更新', e.estimated && '終了は推定時刻です'].filter(Boolean).join('。') + '。',
       url:e.url, urgent,
-      speech:e.venue + '。' + (e.name && e.name.length <= 35 ? e.name + '。' : '') +
+      speech:e.venue + '。' + (e.name ? e.name + '。' : '') +
         e.edge + 'は' + time + (e.estimated ? 'ごろと推定されています。' : 'の予定です。') +
-        (urgent ? e.edge + 'まで' + countdown + 'です。' : '')
+        (urgent ? e.edge + 'まで' + countdown + 'です。' : '') + companion(e) +
+        (Number.isFinite(e.source) && e.source > 0 ? stamp(e.source) + '更新の情報です。' : '')
     });
   }
 
@@ -196,15 +234,17 @@
     const asOf = issue ? issue + '時点' : '更新日不明';
     return rows.filter(x => !(x.special && w.TNRoadGuide?.cards) && clean(x.title) && clean(x.start) && clean(x.end)).map(x => {
       const upcoming = soon.includes(x), period = x.start + '〜' + x.end;
-      const detail = clean(x.detail), summary = detail.split('。')[0]
+      const detail = clean(x.detail, 1200), summary = detail.split('。')[0]
         .replace(/^.*?整備で、|^橋の架け替えで/, '').replace(/の間を通行止め$/, '');
       return card('road', {
         label:upcoming ? '48時間以内に規制予定' : '規制の予定期間内',
         title:x.title, meta:period, note:summary, line:asOf + 'の予定',
         detail:x.title + '。' + period + '。' + detail + '　' + asOf + 'の規制予定です。実際の通行状況は道路交通情報で確認してください。',
         url:x.url,
-        speech:x.title + '。' + period + 'までの規制予定です。' +
-          (detail ? detail.split('。')[0] + '。' : '') + (issue ? asOf + 'の情報です。' : '')
+        speech:(source.failed ? '規制予定を更新できなかったため、前回の取得分です。' : '') +
+          clean(x.title) + '。' + period + 'までの規制予定です。' +
+          (detail ? detail + '。' : '') + (issue ? asOf + 'の情報です。' : '') +
+          '実際の通行状況は道路交通情報で確認してください。'
       });
     });
   }
@@ -215,11 +255,13 @@
       read(() => lastRideLoad || rideLoadFailed) ? '乗務記録を更新できません' : '乗務記録は未取得です';
     const event = read(() => evData && !evReadFailed && !evData.snapshot && fresh(feedTime(evData.at), now, 48 * H))
       ? '案内できる予定なし' : 'イベント予定は未確認';
+    const roads = w.TNRoad51?.failed || !w.TNRoad51?.asOf
+      ? '規制予定は未確認です' : '案内できる規制予定はありません';
+    const detail = reason + '。' + event + '。' + roads + '。';
     return card('status', {
       label:'情報の取得状況', title:'最新情報がありません',
       meta:reason, note:'', line:event,
-      detail:reason + '。' + event + (w.TNRoad51?.failed ? '。規制予定を取得できません。' : '。案内できる規制予定はありません。'),
-      speech:'現在、案内できる情報がありません。' + reason + '。'
+      detail, speech:detail
     });
   }
 
@@ -247,7 +289,7 @@
         if (value) choices.push({value, key:key || value.kind});
       }
       const guides = read(() => w.TNRoadGuide?.cards(now), []);
-      for (const guide of guides) add(guide, 'map/' + guide.guide + '/' + guide.from);
+      for (const guide of guides) add({...guide, speech:speech(guide)}, 'map/' + guide.guide + '/' + guide.from);
       add(comparison);
       for (const e of read(() => events(now), [])) {
         add(eventCard(e, now), JSON.stringify(['event', e.at, e.edge, e.venue, e.name]));
@@ -292,5 +334,5 @@
       return next.value;
     };
   }
-  w.TNAirDesk = Object.freeze({director, refresh});
+  w.TNAirDesk = Object.freeze({director, refresh, speech});
 })(window);

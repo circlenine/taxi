@@ -33,6 +33,8 @@ function bulletin(host,settings,toGarden){
  const root=document.createElement('section');
  root.className='air';root.setAttribute('aria-label','乗務ナビ');
  root.innerHTML=`
+ <div class="air-panel">
+ <video class="air-interior" playsinline muted preload="auto" aria-hidden="true" tabindex="-1" disablepictureinpicture></video>
  <div class="air-cast">
    <div class="air-window">
      <div class="air-stage" aria-hidden="true"></div>
@@ -43,26 +45,11 @@ function bulletin(host,settings,toGarden){
      <span class="air-wait" role="status"></span>
      <button type="button" class="air-retry" hidden>映像を再読込</button>
    </div>
-   <label class="air-picker"><span aria-hidden="true">ナビ</span>
-     <select class="air-person" aria-label="ナビゲーターの切り替え"></select>
-   </label>
-   <label class="air-picker air-mode-row"><span aria-hidden="true">顔</span>
-     <select class="air-mode" aria-label="顔のモードと表示">
-       <option value="real">リアル</option><option value="ink">2次元</option>
-       <option value="alt">異性化</option><option value="off">非表示</option>
-     </select>
-   </label>
  </div>
- <div class="air-panel">
+ <div class="air-monitor">
    <div class="air-head">
      <div class="air-channel"></div>
      <button type="button" class="air-restore-face" hidden>顔を表示</button>
-     <button type="button" class="air-sound" aria-pressed="false" aria-label="音声読み上げ">
-       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
-        <path d="M3 9h4l5-4v14l-5-4H3Z"/><path class="air-mute" d="m17 10 4 4m-4 0 4-4"/>
-        <path class="air-wave" d="M16 9q3 3 0 6m3-9q6 6 0 12"/>
-       </svg><span>音声 OFF</span>
-     </button>
    </div>
    <div class="air-body">
      <strong></strong><div class="air-meta"></div><div class="air-note"></div><div class="air-line"></div>
@@ -72,31 +59,44 @@ function bulletin(host,settings,toGarden){
      <button type="button" class="air-next" aria-label="次の案内">次へ <span aria-hidden="true">›</span></button>
    </div>
  </div>
+ <div class="air-console">
+   <label class="air-picker"><span aria-hidden="true">ナビ</span>
+     <select class="air-person" aria-label="ナビゲーターの切り替え"></select>
+   </label>
+   <label class="air-picker air-mode-row"><span aria-hidden="true">顔</span>
+     <select class="air-mode" aria-label="イラストの男女と表示">
+       <option value="male">男性</option><option value="female">女性</option>
+       <option value="off">非表示</option>
+     </select>
+   </label>
+     <button type="button" class="air-sound" aria-pressed="false" aria-label="音声読み上げ">
+       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
+        <path d="M3 9h4l5-4v14l-5-4H3Z"/><path class="air-mute" d="m17 10 4 4m-4 0 4-4"/>
+        <path class="air-wave" d="M16 9q3 3 0 6m3-9q6 6 0 12"/>
+       </svg><span>音声 OFF</span>
+     </button>
+ </div>
+ </div>
  <div class="air-bench" role="status" hidden>
    <b>殴られ続けたので、ナビゲーションは中止します</b>
    <div>顔と音声は1分後に戻ります。<span aria-live="off" class="air-back"></span></div>
  </div>
- <div class="air-message" role="status" hidden></div>
+ <div class="air-message" hidden><span class="air-tip" role="status"></span><button class="air-resume" type="button" hidden>音声を再開</button></div>
  <dialog aria-label="案内の詳細と音声設定">
    <div class="air-detail">
      <div class="air-bar"><b></b><button type="button" class="air-close">閉じる</button></div>
      <h3></h3><p></p><a rel="noopener noreferrer" target="_blank" hidden>発表元を開く ↗</a><div class="air-traffic" hidden></div>
-     <h4>音声案内</h4>
-     <div class="air-two">
-       <button type="button" class="air-test">音量を確認</button>
-       <button type="button" class="air-listen">この案内を試聴</button>
-     </div>
-     <label>読み上げ方法<select class="air-source"><option value="auto">自動（端末の日本語優先）</option><option value="short">録音の短い案内</option></select></label>
+     <h4>イラストと音声</h4>
+     <label>顔の表示<select class="air-face-option"></select></label>
+     <button type="button" class="air-listen">この案内を試聴</button>
+     <small class="air-info" role="status"></small>
      <label>日本語の声<select class="air-voice"></select></label>
      <div class="air-two">
        <label>声の高さ<select class="air-tone"><option value="auto">ナビ別</option><option value="low">低め</option><option value="standard">標準</option><option value="bright">高め</option></select></label>
        <label>話す速さ<select class="air-speed"><option value="slow">ゆっくり</option><option value="standard">標準</option><option value="fast">速め</option></select></label>
      </div>
-     <small class="air-info"></small>
-     <small>「音量を確認」で「ナビを始めます」と流れます。試聴しても音声のオン・オフは変わりません。</small>
-     <small>音が聞こえないときは、停車中に「音量を確認」を押して音量を上げ、Bluetoothの出力先をご確認ください。</small>
-     <h4>ナビの顔</h4>
-     <label>表示とモード<select class="air-face-option"></select></label>
+     <small>試聴ではこの案内の詳細を読み上げます。音声のオン・オフは変わりません。聞こえない場合は音量とBluetoothの出力先をご確認ください。</small>
+     <small>端末に合う声がない場合や読み上げに失敗した場合は、補助音声を使います。初回などに約27MBを取得します。読み上げは端末内で行います。</small>
      <small>停車中に顔の左か右をタップすると、その方向からパンチします。20回で顔と音声が1分休み、文字の案内は続きます。</small>
      <div class="air-two"><button type="button" class="air-stop"></button>
        <button type="button" class="air-old">前の箱庭に戻す</button></div>
@@ -106,31 +106,33 @@ function bulletin(host,settings,toGarden){
  const $=s=>root.querySelector(s),dialog=$('dialog'),person=$('.air-person'),sound=$('.air-sound');
  const voice=$('.air-voice'),tone=$('.air-tone'),speed=$('.air-speed'),info=$('.air-info');
  const wait=$('.air-wait'),retry=$('.air-retry'),message=$('.air-message'),listen=$('.air-listen');
+ const messageText=$('.air-tip'),resume=$('.air-resume');
  const api=w.TNAirRadio,members=api?.members||[],preference=settings.key+'/air-nav-v1';
  let saved={};
  try{saved=JSON.parse(localStorage.getItem(preference))||{}}catch{}
- const source=$('.air-source'),mode=$('.air-mode'),faceOption=$('.air-face-option');
- const reveal=$('.air-restore-face'),hit=$('.air-hit'),test=$('.air-test');
- const validStyle=v=>['real','ink','alt'].includes(v);
- let style=validStyle(saved.style)?saved.style:'real',face=saved.face!==false;
+ const mode=$('.air-mode'),faceOption=$('.air-face-option');
+ const reveal=$('.air-restore-face'),hit=$('.air-hit');
+ const validStyle=v=>['male','female'].includes(v);
+ let style=['alt','female'].includes(saved.style)?'female':'male',face=saved.face!==false;
  mode.value=face?style:'off';faceOption.innerHTML=mode.innerHTML;faceOption.value=mode.value;
- source.value=saved.source==='short'?'short':'auto';
  const member=()=>members.find(m=>m.key===person.value)||members[0];
  for(const m of members)person.add(new Option(m.name,m.key));
  if(members.some(m=>m.key===saved.person))person.value=saved.person;
  if([...tone.options].some(x=>x.value===saved.tone))tone.value=saved.tone;
  speed.value=['slow','fast'].includes(saved.speed)?saved.speed:'standard';
- let preferred=typeof saved.voice==='string'?saved.voice:'auto',soundOn=saved.sound===true;
+ const preferenceFor=s=>typeof saved.byStyle?.[s]==='string'?saved.byStyle[s]:'auto';
+ const byStyle={male:preferenceFor('male'),female:preferenceFor('female')};
+ let soundOn=saved.sound===true;
  function save(){
    try{localStorage.setItem(preference,JSON.stringify({person:person.value,sound:soundOn,
-     voice:preferred,tone:tone.value,speed:speed.value,style,face,source:source.value}))}catch{}
+     byStyle,tone:tone.value,speed:speed.value,style,face}))}catch{}
  }
  const drive=w.TNDriveLog?.open(),next=desk.director();
  const moving=()=>!!drive?.moving||document.documentElement.matches('.tn-guiding,.tn-trip-open');
  let dead=false,away=false,paused=false,held=false,hidden=false,card,evDue=0;
  let intermission,radio,voicebox,reason='',active=false,sampling=false,started=false,mutedByDevice=false;
- const recording=w.TNAirShort?.create();
- let resting=false,shortTest=false,modalCard=null,guideKey='';
+ let local,request=null,resting=false,modalCard=null,guideKey='';
+ const busy=()=>!!(voicebox?.busy||local?.busy);
  const current=()=>!dead&&settings.current();
  // Movement restricts games and manual settings, never the passive briefing.
  const visible=()=>current()&&!document.hidden&&!hidden&&!paused&&
@@ -145,6 +147,21 @@ function bulletin(host,settings,toGarden){
      denied:'メンバー認証を確認してください',unavailable:'映像を利用できません'})[state]||'';
    retry.hidden=state!=='failed';
  }
+ // A member-only cabin plate uses the same verification and lifetime as
+ // the cast but a separate loader so it never cancels a navigator change.
+ const plate=$('.air-interior'),plateKey='d-duty-interior';
+ const cabin=w.TNAirFilm?.mount(settings,root,(key,error)=>{
+   if(error||key!==plateKey||!current())return;
+   const media=cabin?.get(key);
+   if(!media?.url)return;
+   plate.muted=true;plate.playsInline=true;
+   plate.onloadedmetadata=()=>{if(current())plate.currentTime=.1};
+   plate.onloadeddata=()=>{if(current())plate.setAttribute('data-ready','')};
+   plate.onseeked=plate.onloadeddata;
+   plate.onerror=()=>plate.removeAttribute('data-ready');
+   plate.src=media.url;plate.load()
+ },Object.freeze({[plateKey]:'74d4f6631e3964a16229b2a27d7815ab2c490bb64602366bedabfcd6cad4b032'}));
+ cabin?.get(plateKey);
  const film=w.TNAirFilm?.mount(settings,root,(key,error)=>radio?.refresh(key,error));
  radio=api?.create($('.air-stage'),film,showFilm,current);
  if(!radio)showFilm('unavailable');
@@ -158,75 +175,96 @@ function bulletin(host,settings,toGarden){
  }
  function changeFace(v){
    if(!current()||moving())return;
+   const changed=validStyle(v)&&v!==style;
+   if(changed)mute();
    face=v!=='off';if(validStyle(v))style=v;
-   faceLayout();save();tick()
+   if(changed&&soundOn&&!resting){
+     prepareAudio();mutedByDevice=false;message.hidden=true
+   }
+   faceLayout();save();listVoices();controls();
+   if(changed&&!dialog.open)active=false;
+   tick()
  }
  mode.onchange=()=>changeFace(mode.value);
  faceOption.onchange=()=>changeFace(faceOption.value);
  reveal.onclick=()=>changeFace(style);
- retry.onclick=()=>{if(awake())radio?.retry()};
+ retry.onclick=()=>{if(awake()){radio?.retry();if(!plate.hasAttribute('data-ready'))cabin?.retry(plateKey)}};
+ const gender=()=>style==='female'?'女性':'男性';
+ const describe=()=>voicebox?.describe?.(style,byStyle[style],member()?.index||0);
  function listVoices(){
-   const list=voicebox?.voices()||[];
-   voice.replaceChildren(new Option('ナビ別に自動選択','auto'));
+   const match=describe(),matched=match&&!match.adjusted;
+   const list=matched?voicebox.voices(style):[];
+   voice.replaceChildren(new Option('自動・'+gender()+'の声','auto'));
    for(const v of list)voice.add(new Option(v.name,v.voiceURI));
-   voice.value=list.some(v=>v.voiceURI===preferred)?preferred:'auto';
-   const useShort=source.value==='short';
-   voice.disabled=tone.disabled=speed.disabled=useShort;
-   info.textContent=useShort?'録音では案内の種類を短くお伝えします。日時や場所は画面で確認できます。':
-     list.length?'端末の日本語音声 '+list.length+'種類。読み上げが始まらないときは、録音に切り替えます。':
-     '端末の日本語音声を確認できないときは、録音で案内の種類をお伝えします。';
+   if(local)voice.add(new Option('補助音声・'+gender(),'local'));
+   voice.value=[...voice.options].some(o=>o.value===byStyle[style])?byStyle[style]:'auto';
+   const detail=matched&&voice.value!=='local'?match.name:'補助音声';
+   info.textContent=gender()+'の声（'+detail+'）で読み上げます。'+(!face?'顔は非表示です。':'')
  }
  function controls(){
-   sound.setAttribute('aria-pressed',String(soundOn&&!mutedByDevice&&!resting));
-   $('.air-sound span').textContent=resting?'休憩中':mutedByDevice?'音声を再開':soundOn?'音声 ON':'音声 OFF';
-   listen.disabled=test.disabled=resting;
-   listen.textContent=sampling&&!shortTest?'試聴を止める':'この案内を試聴';
-   test.textContent=shortTest?'確認を止める':'音量を確認'
+   sound.setAttribute('aria-pressed',String(soundOn&&!resting));
+   $('.air-sound span').textContent=resting?'休憩中':mutedByDevice?'音声を切る':soundOn?'音声 ON':'音声 OFF';
+   resume.hidden=!mutedByDevice||resting;
+   listen.disabled=resting;
+   listen.textContent=sampling?'試聴を止める':'この案内を試聴'
  }
  function mute(){
-   voicebox?.stop();recording?.stop();sampling=shortTest=false;radio?.speak(false);controls()
+   request=null;voicebox?.stop();local?.stop();sampling=false;radio?.speak(false);controls()
  }
- function finished(success=true){
-   if(success&&sampling&&soundOn){mutedByDevice=false;message.hidden=true}
-   sampling=shortTest=false;controls();radio?.speak(awake()&&!resting)
+ function finished(){
+   if(!current()||!request)return;
+   if(sampling&&soundOn)mutedByDevice=false;
+   request=null;sampling=false;message.hidden=true;controls();radio?.speak(false)
  }
- function recordingFailed(){
-   const tip='音声を開始できません。停車中に右上の「音声を再開」をタップしてください。';
-   if(sampling)info.textContent='録音が再生できません。通信と音量、出力先を確認してください。';
-   else{message.textContent=tip;message.hidden=false;mutedByDevice=true}
-   finished(false)
+ function problem(why){
+   if(!current()||!request)return;
+   const tip=why==='blocked'?'音声を開始できません。停車中に「音声を再開」をタップしてください。':
+     gender()+'の音声を準備できません。停車中に通信状況を確認し「音声を再開」をタップしてください。';
+   if(sampling)info.textContent=gender()+'の声を再生できません。通信と音量を確認して「この案内を試聴」を押してください。';
+   else{messageText.textContent=tip;message.hidden=false;mutedByDevice=true}
+   mute()
  }
- function brief(isTest=false){
-   if(resting||!current()||!(sampling?dialog.open&&visible():awake()))return;
-   if(!recording)return recordingFailed();
-   const c=sampling?modalCard:card;
-   const kind=isTest?'on':c?.guide?.startsWith('sumiyoshi-2027-')?'sumiyoshi':c?.kind||'status';
-   if(!sampling)radio?.speak(true);
-   recording.play(kind,finished,recordingFailed)
+ function fallback(why){
+   if(!request||!current())return;
+   if(!local||request.local)return problem(why);
+   request.local=true;
+   local.say(request.text,request.index,request.prefs)
  }
- function problem(){
-   if(resting||!current())return;
-   const hint='端末の読み上げを開始できないため、短い録音で案内します。';
-   if(sampling)info.textContent=hint;
-   else{message.textContent=hint;message.hidden=false}
-   brief()
- }
- voicebox=w.TNAirVoice?.create({
-   start(){if(!sampling){radio?.speak(true);message.hidden=true}},
-   boundary(){if(!sampling)radio?.boundary()},
-   end:finished,fail:problem,changed:listVoices
- });
+ const callbacks={
+   start(){
+     if(!request||!current())return;
+     if(sampling)info.textContent=gender()+'の声でこの案内を試聴中です。';
+     else{radio?.speak(face);message.hidden=true}
+   },
+   boundary(){if(!sampling&&request)radio?.boundary()},
+   end(){const preview=sampling;finished();if(preview)listVoices()}
+ };
+ voicebox=w.TNAirVoice?.create({...callbacks,fail:fallback,changed:listVoices});
+ local=w.TNAirLocal?.create({...callbacks,fail:problem,loading(){
+   if(!request)return;
+   const tip=gender()+'の補助音声を準備中です。初回などに約27MBを取得します。';
+   if(sampling)info.textContent=tip;
+   else{messageText.textContent=tip;message.hidden=false}
+ }});
  function announce(preview=false){
    const c=preview?modalCard:card;
-   if(resting||!current()||!c?.speech||!(preview?dialog.open&&visible():awake()))return;
-   recording?.stop();sampling=preview;shortTest=false;controls();
-   if(source.value==='short'){voicebox?.stop();return brief()}
-   if(!voicebox)return problem();
-   voicebox.say(c.speech,member()?.index||0,{voice:preferred,tone:tone.value,speed:speed.value})
+   if(resting||!current()||!(preview?dialog.open&&visible():awake()))return;
+   const text=desk.speech?.(c)||c?.speech;
+   if(!text)return mute();
+   if(local?.busy)local.stop();
+   radio?.speak(false);sampling=preview;controls();
+   const index=member()?.index||0;
+   const prefs={style,strict:true,voice:byStyle[style],tone:tone.value,speed:speed.value};
+   request={text,index,prefs};
+   // Never use a pitch-shifted opposite voice as a substitute for a missing one.
+   if(!voicebox||prefs.voice==='local'){
+     voicebox?.stop();return fallback('missing')
+   }
+   voicebox.say(text,index,prefs)
  }
  function narrate(){
    if(resting)return mute();
-   if(!soundOn||mutedByDevice){mute();radio?.speak(face)}
+   if(!soundOn||mutedByDevice){mute();radio?.speak(face&&!soundOn)}
    else announce()
  }
  // A saved ON preference may precede the first allowed playback on a new page.
@@ -234,7 +272,7 @@ function bulletin(host,settings,toGarden){
  // from a real interaction, never from GPS updates or the carousel timer.
  let prime=true;
  function prepareAudio(){
-   recording?.unlock();prime=false;
+   local?.unlock();prime=false;
  }
  function userGesture(event){
    if(!event.isTrusted||!soundOn||resting||!awake()||event.target.closest?.('button,select,input,a,textarea,[contenteditable]'))return;
@@ -247,26 +285,28 @@ function bulletin(host,settings,toGarden){
  listVoices();controls();
  sound.onclick=()=>{
    if(!awake()||resting)return;
-   soundOn=!soundOn||mutedByDevice;mutedByDevice=false;
+   soundOn=!soundOn;mutedByDevice=false;
    if(soundOn)prepareAudio();
    message.hidden=true;save();narrate()
  };
- person.onchange=()=>{
-   if(!awake()||resting||!member())return;
-   if(soundOn)recording?.unlock();save();radio?.select(person.value);narrate()
+ resume.onclick=()=>{
+   if(!awake()||resting||!soundOn)return;
+   prepareAudio();mutedByDevice=false;message.hidden=true;narrate()
  };
- for(const select of [voice,tone,speed,source])select.onchange=()=>{
-   if(select===voice)preferred=voice.value;
-   if(sampling)mute();if(select===source){if(soundOn&&!resting)recording?.unlock();mutedByDevice=false;listVoices();message.hidden=true}save()
+ person.onchange=()=>{
+   if(!awake()||moving()||resting||!member())return;
+   if(soundOn){prepareAudio();mutedByDevice=false;message.hidden=true}
+   save();listVoices();radio?.select(person.value);narrate()
+ };
+ for(const select of [voice,tone,speed])select.onchange=()=>{
+   if(select===voice)byStyle[style]=voice.value;
+   if(sampling)mute();
+   if(soundOn&&!resting){prepareAudio();mutedByDevice=false;message.hidden=true}
+   save();listVoices()
  };
  listen.onclick=()=>{
-   if(sampling&&!shortTest)return mute();
-   mute();recording?.unlock();listVoices();announce(true)
- };
- test.onclick=()=>{
-   if(resting||!dialog.open||!visible())return;
-   if(shortTest)return mute();
-   mute();recording?.unlock();sampling=shortTest=true;controls();brief(true)
+   if(sampling){mute();listVoices();return}
+   mute();prepareAudio();listVoices();announce(true)
  };
  function show(c){
    const same=card&&card.kind===c.kind&&card.title===c.title&&
@@ -280,7 +320,7 @@ function bulletin(host,settings,toGarden){
    return !same
  }
  function suspend(){
-   active=false;mute();radio?.pause(true)
+   active=false;mute();radio?.pause(true);if(!mutedByDevice)message.hidden=true
  }
  function tick(manual=false){
    if(dead)return;
@@ -295,13 +335,13 @@ function bulletin(host,settings,toGarden){
      if(!visible())suspend();
      return
    }
-   if(!awake()){if(active||voicebox?.busy)suspend();return}
+   if(!awake()){if(active||busy())suspend();return}
    const now=Date.now();
    if(now>=evDue){
      evDue=now+300000;
      desk.refresh(now).catch(()=>{})
    }
-   const c=next(now,manual,held||!!voicebox?.busy||!!recording?.busy);
+   const c=next(now,manual,held||busy());
    const changed=c&&show(c);
    const map=w.TNRoadGuide, list=map?.cards(now)||[];
    const failed=!!w.TNRoad51?.failed;
@@ -313,7 +353,6 @@ function bulletin(host,settings,toGarden){
    for(const b of root.querySelectorAll('.rg-preview,.rg-other'))b.disabled=lock;
    if(!started){started=true;faceLayout()}
    radio?.pause(!face||resting);
-   if(!active&&!resting&&face)radio?.speak(true);
    if(card&&(manual||changed||!active))narrate();
    active=true
  }
@@ -324,8 +363,8 @@ function bulletin(host,settings,toGarden){
    if(was&&!resting){active=false;mutedByDevice=false}
    faceLayout();controls()
  },()=>tick());
- $('.air-next').onclick=()=>{if(soundOn&&!resting)recording?.unlock();tick(true)};
- $('.air-close').onclick=()=>{if(soundOn&&!resting)recording?.unlock();dialog.close()};
+ $('.air-next').onclick=()=>{if(soundOn&&!resting){prepareAudio();mutedByDevice=false;message.hidden=true}tick(true)};
+ $('.air-close').onclick=()=>{if(soundOn&&!resting)prepareAudio();dialog.close()};
  $('.air-old').onclick=()=>{if(current()&&!moving()){dialog.close();toGarden()}};
  $('.air-stop').onclick=()=>{
    held=!held;root.toggleAttribute('data-hold',held);dialog.close()
@@ -354,9 +393,9 @@ function bulletin(host,settings,toGarden){
    $('.air-stop').textContent=held?'自動送りを再開':'自動送りを止める';
    suspend();listVoices();dialog.showModal();dialog.scrollTop=0
  };
- dialog.onclose=()=>{modalCard=null;if(current()){mute();tick()}};
+ dialog.onclose=()=>{modalCard=null;if(current()){mute();faceLayout();tick()}};
  const visibility=()=>tick(),leave=()=>{hidden=true;prime=true;suspend()},enter=()=>{hidden=false;tick()};
- const online=()=>{evDue=0;tick();if(reason==='failed'&&awake())radio?.retry()};
+ const online=()=>{evDue=0;tick();if(reason==='failed'&&awake())radio?.retry();if(awake()&&!plate.hasAttribute('data-ready'))cabin?.retry(plateKey)};
  const observer=new MutationObserver(visibility);
  observer.observe(document.documentElement,{attributes:true,attributeFilter:['class']});
  const unsub=drive?.subscribe(visibility);
@@ -370,7 +409,9 @@ function bulletin(host,settings,toGarden){
  const timer=setInterval(visibility,1000);
  tick();
  return {update:visibility,setPaused(v){paused=!!v;tick()},destroy(){
-   dead=true;intermission?.destroy();recording?.destroy();voicebox?.destroy();radio?.destroy();film?.destroy();
+   dead=true;
+   if(cabin){plate.onloadedmetadata=plate.onloadeddata=plate.onseeked=plate.onerror=null;plate.removeAttribute('src');plate.load();cabin.destroy()}
+   intermission?.destroy();local?.destroy();voicebox?.destroy();radio?.destroy();film?.destroy();
    clearInterval(timer);unsub?.();drive?.disconnect();observer.disconnect();io?.disconnect();
    document.removeEventListener('visibilitychange',visibility);
    document.removeEventListener('click',userGesture,true);

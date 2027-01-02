@@ -254,22 +254,81 @@ test('each of the seven navigators uses only an enrolled radio take; notices nev
   assert.equal(members.length,7);
   assert.equal(new Set(members.map(x=>x.name)).size,7);
   const radio = create({replaceChildren(){}},{get:k=>{picks.push(k);return null;}},s=>states.push(s),()=>true);
-  for (const m of members) {
-    const key = m.key+'-duty-call';
-    assert.ok(window.TNAirManifest[key]);
-    radio.select(m.key);
-    const n = picks.length;
-    for(let i=0;i<20;i++){
-      radio.speak(true);radio.boundary();radio.speak(false);
-      radio.select(m.key);radio.pause(true);radio.pause(false);
+  assert.equal(Object.keys(window.TNAirManifest).length,14);
+  assert.equal(new Set(Object.values(window.TNAirManifest)).size,14);
+  for(const style of ['male','female']){
+    radio.style(style);
+    for(const m of style==='male'?members:[...members].reverse()){
+      const key=m.key+'-duty-'+(style==='male'?'cabman':'cabwoman');
+      assert.match(window.TNAirManifest[key],/^[a-f0-9]{64}$/);
+      radio.select(m.key);
+      const n=picks.length;
+      for(let i=0;i<20;i++){
+        radio.speak(true);radio.boundary();radio.speak(false);
+        radio.select(m.key);radio.pause(true);radio.pause(false);
+      }
+      assert.equal(picks.length,n);
+      assert.equal(picks[n-1],key);
+      radio.refresh(m.key+'-duty-call','failed');
+      radio.style('real');
     }
-    assert.equal(picks.length,n);
-    assert.equal(picks[n-1],key);
   }
   radio.select('other');radio.refresh('x-duty-call','failed');
-  assert.equal(picks.length,7);
-  assert.deepEqual(states,Array(7).fill('loading'));
+  assert.equal(picks.length,14);
+  assert.deepEqual(states,Array(14).fill('loading'));
   radio.destroy();
   radio.select(members[0].key);
   assert.equal(picks.at(-1),null);
+});
+
+test('the cabin canvas preserves transparent areas and keeps eyelids separate from the talking mouth', async()=>{
+  const source=fs.readFileSync(path.join(__dirname,'..','web','air-radio.js'),'utf8');
+  const w=448, calls=[], frames=[];
+  class Video extends EventTarget{
+    style={}; videoWidth=w*2; videoHeight=w; duration=2.33;
+    setAttribute(){} removeAttribute(){} pause(){} remove(){}
+    load(){this.dispatchEvent(new Event('loadeddata'))}
+    set currentTime(t){this.pose=Math.floor(t*12);this.dispatchEvent(new Event('seeked'))}
+  }
+  function canvas(){
+    const context={
+      clearRect(...args){calls.push(['clear',...args])},
+      drawImage(src,...args){
+        if(src instanceof Video)this.pose=src.pose;
+        else calls.push(['draw',src.img.data[0],...args])
+      },
+      getImageData(x,y,width,height){
+        assert.deepEqual([y,width,height],[0,w,w]);
+        const data=new Uint8ClampedArray(w*w*4).fill(255);
+        if(x===w) data.set([4,4,4,255,88,88,88,255,252,252,252,255]);
+        else {
+          data[0]=this.pose;
+          const row=this.pose===4?215:this.pose===11?135:0;
+          if(row)for(let p=row*w;p<row*w+32;p++)data[4*p]=0;
+        }
+        return {data}
+      },
+      putImageData(img){this.canvas.img=img;frames.push(img)}
+    };
+    return context.canvas={setAttribute(){},getContext(){return context}};
+  }
+  let tick, screen;
+  const window={requestAnimationFrame(fn){tick=fn;return 1},cancelAnimationFrame(){}};
+  const document={body:{append(){}},createElement:tag=>tag==='video'?new Video():canvas()};
+  vm.runInNewContext(source,{window,document,performance:{now:()=>0},AbortController,setTimeout,clearTimeout,
+    Math:Object.assign(Object.create(Math),{random:()=>0})});
+  let radio;
+  await new Promise((resolve,reject)=>{
+    radio=window.TNAirRadio.create({replaceChildren(c){screen=c}},{get:()=>({url:'blob:mock'})},s=>{
+      if(s==='ready')resolve();if(s==='failed')reject(Error('failed to unpack'))
+    },()=>true);
+    radio.select('d')
+  });
+  assert.equal(screen.width,w);assert.equal(frames.length,8);
+  for(const img of frames)assert.deepEqual([img.data[3],img.data[7],img.data[11]],[0,88,255]);
+  radio.pause(false);radio.speak(true);tick(1800);
+  assert.deepEqual(calls.slice(-3),[
+    ['clear',0,0,w,w],['draw',9,0,0,w,175,0,0,w,175],['draw',1,0,175,w,w-175,0,175,w,w-175]
+  ]);
+  radio.destroy();
 });

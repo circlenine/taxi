@@ -5,7 +5,7 @@
 }
 #tnRace .air{
  --signal:#82f2dc;--line:#304761;position:relative;isolation:isolate;overflow:hidden;display:grid;
- grid-template-columns:min(38%,235px) minmax(0,1fr);text-align:left;color:#f6faff;
+ grid-template-columns:minmax(0,1fr);text-align:left;color:#f6faff;
  background:linear-gradient(115deg,#172d48,#102037 65%,#0b1829);
  font:600 14px/1.35 system-ui,-apple-system,"Hiragino Kaku Gothic ProN",sans-serif;
  letter-spacing:0;-webkit-text-size-adjust:100%;text-size-adjust:100%;color-scheme:dark
@@ -20,24 +20,16 @@
 }
 #tnRace .air button:active{background:#ffffff14}
 #tnRace .air :focus-visible{outline:2px solid #83eaf0;outline-offset:-3px}
-#tnRace .air-cast{
- display:grid;position:relative;grid-template-rows:var(--view) repeat(2,minmax(44px,1fr));--view:clamp(112px,36cqw,199px);
- background:linear-gradient(148deg,#203956,#081523);border-right:1px solid var(--line);min-width:0
-}
-#tnRace .air-window{position:relative;overflow:hidden;min-width:0}
-#tnRace .air-stage{position:absolute;inset:0;overflow:hidden}
 #tnRace .air button.air-hit{
- position:absolute;inset:0;width:100%;height:100%;min-height:0;overflow:hidden;
+ position:absolute;inset:0 auto 0 0;width:40%;height:100%;min-height:0;overflow:hidden;
  background:none;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent
 }
 #tnRace .air-hit svg{position:absolute;opacity:0;width:70%;height:70%;left:15%;top:16%;pointer-events:none}
 #tnRace .air-hits{
- position:absolute;bottom:4px;left:50%;transform:translateX(-50%);padding:3px 8px;
+ position:absolute;bottom:4px;left:20%;z-index:1;transform:translateX(-50%);padding:3px 8px;
  background:#07131eef;color:#ffdf90;font-size:12px;font-weight:800;white-space:nowrap;
  font-variant-numeric:tabular-nums;border-radius:10px;pointer-events:none
 }
-#tnRace .air:is([data-faceless],[data-break]){grid-template-columns:minmax(0,1fr)}
-#tnRace .air:is([data-faceless],[data-break]) .air-cast{display:none!important}
 #tnRace .air button.air-restore-face{font-size:13px;flex:none;padding-inline:7px;color:#96e8d7}
 #tnRace .air-bench{
  grid-column:1/-1;padding:9px 11px;border-top:1px solid var(--line);
@@ -46,51 +38,127 @@
 #tnRace .air-bench b{display:block;color:#ffda9c}
 #tnRace .air-back{color:#96ebd8;white-space:nowrap;font-variant-numeric:tabular-nums}
 #tnRace .air :is(.air-message,.air-wait,.air-bar b){overflow-wrap:anywhere;min-width:0}
+/* The first grid row is the cabin. It grows with the Japanese bulletin.
+   Portrait cels are transparent, the console and the notice are live DOM. */
+#tnRace .air-panel{
+ min-width:0;display:grid;position:relative;isolation:isolate;overflow:hidden;
+ grid-template-columns:40% minmax(0,1fr);grid-template-rows:minmax(clamp(238px,69cqw,374px),auto) auto
+}
+#tnRace .air-panel::before{
+ content:"";position:absolute;grid-area:1/1/2/-1;inset:0;z-index:-1;
+ background:radial-gradient(ellipse at 55% 0%,#805021 0%,#13273b 25%,#08121f 72%)
+}
+#tnRace .air-panel video.air-interior{
+ grid-area:1/1/2/-1;position:absolute;inset:0;z-index:-1;pointer-events:none;
+ width:100%;height:100%;max-width:none;max-height:none;display:block;
+ opacity:0;object-fit:fill;mask-image:linear-gradient(to top,transparent,#000 26%);
+ -webkit-mask-image:linear-gradient(to top,transparent,#000 26%)
+}
+#tnRace .air-panel video.air-interior[data-ready]{opacity:1}
+#tnRace .air-panel video.air-interior::-webkit-media-controls{display:none!important
+}
+#tnRace .air-cast{position:relative;grid-area:1/1/2/-1;min-width:0}
+#tnRace .air-window{position:absolute;inset:0;min-width:0;overflow:hidden}
+#tnRace .air-stage{
+ position:absolute;height:96%;width:64%;left:-11.5%;bottom:0;pointer-events:none;
+ filter:drop-shadow(2px 2px 5px #0008);transform-origin:50% 88%
+}
 #tnRace .air-stage canvas{
- position:absolute;inset:0;width:100%;height:100%;display:block;object-fit:cover;object-position:50% 49%
+ position:absolute;inset:0;width:100%;height:100%;display:block;object-fit:contain;object-position:center bottom
+}
+#tnRace .air-window::after{
+ content:"";position:absolute;inset:auto 0 0;height:14%;pointer-events:none;
+ background:linear-gradient(transparent,#030c1a7a)
 }
 #tnRace .air-cover{
- position:absolute;inset:0 0 auto;height:var(--view);display:flex;flex-direction:column;align-items:center;justify-content:center;
- gap:6px;text-align:center;font-size:12px;line-height:1.5;padding:4px;color:#cee4fa
+ position:absolute;inset:0 60% 0 0;display:flex;flex-direction:column;align-items:center;justify-content:center;
+ gap:6px;text-align:center;font-size:12px;line-height:1.5;padding:6px;color:#effaff
 }
+#tnRace .air-wait{padding:7px;border:1px solid #afdeec38;border-radius:9px;background:#071527ec}
 #tnRace .air[data-playing] .air-cover{display:none}
-#tnRace .air button.air-retry{border:1px solid #577394;color:#fff;border-radius:9px;padding:4px}
-#tnRace .air-picker{position:relative;display:flex;align-items:center;min-width:0;background:#0a1928;border-top:1px solid var(--line)}
-#tnRace .air-picker span{position:absolute;left:8px;font-size:10px;letter-spacing:.04em;color:#90dece;pointer-events:none}
-#tnRace .air-picker::after{
- content:"";position:absolute;right:11px;top:calc(50% - 6px);width:7px;height:7px;
- transform:rotate(45deg);border:solid #86ead7;border-width:0 2px 2px 0;pointer-events:none
+#tnRace .air button.air-retry{border:1px solid #80c8e4;color:#fff;border-radius:9px;padding:4px 9px;background:#13283e}
+#tnRace .air-monitor{
+ grid-area:1/2;min-width:0;display:flex;flex-direction:column;position:relative;
+ margin:clamp(43px,16.5cqw,90px) clamp(7px,2.6cqw,20px) clamp(11px,3.5cqw,26px) 0;
+ padding:clamp(8px,2.6cqw,16px) clamp(9px,3cqw,19px) 0;
+ border-radius:14px;border:4px solid transparent;
+ background:
+   radial-gradient(ellipse at top left,#17304b,transparent 90%) padding-box,
+   linear-gradient(142deg,#0d2036,#061120 95%) padding-box,
+   linear-gradient(141deg,#a1afc4 0%,#405064 18%,#142132 37%,#060b13 68%,#53647a 92%,#243348) border-box;
+ box-shadow:inset 0 0 0 2px #050c15,inset 0 0 0 3px #506b8538,0 0 0 1px #030811,0 4px 0 #050910,0 9px 12px #02050ba6
 }
-#tnRace .air select:is(.air-person,.air-mode){
- width:100%;appearance:none;-webkit-appearance:none;font-size:16px;font-weight:750;padding:0 21px 0 30px;
- text-align:center;text-align-last:center;height:100%;background:none
+#tnRace .air-monitor::before{
+ content:"";position:absolute;left:35%;top:-7px;width:30%;height:4px;z-index:-1;
+ background:linear-gradient(#131923,#727e8d);border-radius:4px 4px 0 0
 }
-#tnRace .air-panel{min-width:0;display:flex;flex-direction:column;padding-inline:11px}
 #tnRace .air-head,#tnRace .air-actions,#tnRace .air-bar{display:flex;align-items:center;justify-content:space-between;gap:4px}
-#tnRace .air-channel{flex:1;min-width:0;overflow-wrap:anywhere;color:var(--signal);font-size:12px;font-weight:750;line-height:1.32;text-wrap:balance}
-#tnRace .air button.air-sound{
- flex:none;display:flex;gap:3px;align-items:center;justify-content:center;white-space:nowrap;
- color:#c5d9ec;font-size:12px;margin-right:0;padding-inline:2px
+#tnRace .air-head{gap:7px}
+#tnRace .air-head::before{
+ content:"";flex:0 0 6px;height:6px;border-radius:100%;background:var(--signal);
+ box-shadow:0 0 7px var(--signal)
 }
-#tnRace .air-sound svg{display:block;width:17px;height:17px;color:inherit}
-#tnRace .air button.air-sound[aria-pressed="true"]{color:#83f6dc}
-#tnRace .air-sound[aria-pressed="true"] .air-mute,#tnRace .air-sound[aria-pressed="false"] .air-wave{display:none}
+#tnRace .air-channel{flex:1;min-width:0;overflow-wrap:anywhere;color:var(--signal);font-size:clamp(11px,3.2cqw,15px);font-weight:750;line-height:1.4;text-wrap:balance}
 #tnRace .air-body{
- flex:1;display:flex;flex-direction:column;gap:3px;min-height:112px;overflow-wrap:anywhere;justify-content:center;
- font-size:clamp(12px,3.55cqw,15px);line-height:1.34;padding:0 0 7px
+ flex:1;display:flex;flex-direction:column;gap:4px;min-height:106px;overflow-wrap:anywhere;justify-content:center;
+ font-size:clamp(12px,3.55cqw,17px);line-height:1.36;padding:8px 0
 }
-#tnRace .air-body strong{font-size:clamp(16px,4.9cqw,21px);color:white;font-weight:800}
+#tnRace .air-body strong{font-size:clamp(16px,4.9cqw,24px);color:white;font-weight:800;line-height:1.25;text-wrap:balance}
 #tnRace .air :is(.air-channel,.air-body) span{
  display:inline-block;max-width:100%;white-space:pre-wrap;overflow-wrap:anywhere;line-break:strict
 }
-#tnRace .air-meta{color:#dce9fa;font-variant-numeric:tabular-nums;font-weight:700}
+#tnRace .air-meta{color:#e3f1ff;font-variant-numeric:tabular-nums;font-weight:750}
 #tnRace .air-note{color:#c8daea}
 #tnRace .air-line{color:var(--signal)}
-#tnRace .air-actions{border-top:1px solid var(--line)}
+#tnRace .air-actions{border-top:1px solid #42566d}
 #tnRace .air-actions button{font-size:13px;font-weight:700;color:#d7e8fa}
 #tnRace .air button.air-next{min-width:48px;display:flex;align-items:center;gap:5px;justify-content:flex-end;color:var(--signal)}
 #tnRace .air-next span{font-size:22px;line-height:1}
-#tnRace .air-message{grid-column:1/-1;color:#ffda9c;padding:7px 12px;font-size:13px;border-top:1px solid var(--line)}
+#tnRace .air-console{
+ grid-column:1/-1;display:grid;grid-template-columns:1.43fr 1.05fr 1fr;
+ padding:4px;gap:4px;border-top:1px solid #45536a;
+ background:linear-gradient(#182635,#0a1320)
+}
+#tnRace .air-picker,#tnRace .air button.air-sound{
+ position:relative;display:flex;align-items:center;min-width:0;
+ background:linear-gradient(#192b3e,#102134);border-radius:9px;border:1px solid #354b5e
+}
+#tnRace .air-picker span{position:absolute;left:8px;font-size:10px;letter-spacing:.04em;color:#91dfd5;pointer-events:none}
+#tnRace .air-picker::after{
+ content:"";position:absolute;right:9px;top:calc(50% - 5px);width:7px;height:7px;
+ transform:rotate(45deg);border:solid #86ead7;border-width:0 2px 2px 0;pointer-events:none
+}
+#tnRace .air select:is(.air-person,.air-mode){
+ width:100%;appearance:none;-webkit-appearance:none;font-size:16px;font-weight:750;padding:0 18px 0 28px;
+ text-align:center;text-align-last:center;height:100%;background:none
+}
+#tnRace .air select.air-mode{padding-left:17px}
+#tnRace .air button.air-sound{
+ gap:3px;justify-content:center;white-space:nowrap;color:#d9eafe;font-size:clamp(12px,3.3cqw,15px)
+}
+#tnRace .air-sound svg{display:block;width:17px;height:17px;color:inherit}
+#tnRace .air button.air-sound[aria-pressed="true"]{color:#9affec;background:linear-gradient(#15413e,#0d2d34);border-color:#3b7a78}
+#tnRace .air-sound[aria-pressed="true"] .air-mute,#tnRace .air-sound[aria-pressed="false"] .air-wave{display:none}
+#tnRace .air:is([data-faceless],[data-break]) .air-monitor{grid-column:1/-1;margin:14px}
+#tnRace .air:is([data-faceless],[data-break]) :is(.air-cast,.air-picker){display:none!important}
+#tnRace .air:is([data-faceless],[data-break]) .air-panel{grid-template-rows:auto auto}
+#tnRace .air:is([data-faceless],[data-break]) .air-console{grid-template-columns:1fr}
+#tnRace .air-message{grid-column:1/-1;color:#ffda9c;padding:8px 12px;font-size:13px;border-top:1px solid var(--line)}
+#tnRace .air button.air-resume{color:#95f1e2;border:1px solid #407c86;border-radius:8px;display:block;margin-top:6px;width:100%}
+@container (max-width:355px){
+ #tnRace .air-panel{grid-template-columns:37% minmax(0,1fr)}
+ #tnRace .air-monitor{padding-inline:8px}
+ #tnRace .air-stage{width:69%;left:-15%}
+ #tnRace .air-picker span{display:none}
+ #tnRace .air select:is(.air-person,.air-mode){padding-inline:1px 15px}
+ #tnRace .air-picker::after{right:7px}
+ #tnRace .air-actions button{font-size:12px}
+ #tnRace .air button.air-sound{gap:2px}
+}
+@container (max-width:310px){
+ #tnRace .air button.air-sound svg{display:none}
+ #tnRace .air-actions button{font-size:11px}
+}
 #tnRace .air dialog{
  color:#ecf5fe;background:#112137;border:1px solid #45607f;border-radius:18px;
  color-scheme:dark;position:fixed;inset:0;width:min(92vw,445px);max-width:94vw;
@@ -112,17 +180,7 @@
 }
 #tnRace .air dialog select{font-size:16px;text-align:left;width:100%}
 #tnRace .air dialog button.air-close{color:#062b2e;background:#96ebd8;min-width:70px}
-#tnRace .air dialog button.air-listen{background:#164641;color:#c8fff8;border-color:#32796f}
+#tnRace .air dialog button.air-listen{width:100%;min-height:46px;background:#164641;color:#c8fff8;border-color:#32796f}
 #app .air-restore{display:block;margin:0 auto 6px;padding:4px 18px}
-@container (max-width:365px){
- #tnRace .air:not([data-break],[data-faceless]) .air-body{min-height:148px}
- #tnRace .air-panel{padding-inline:8px}
- #tnRace .air-picker span{display:none}
- #tnRace .air select:is(.air-person,.air-mode){padding-inline:3px 17px}
- #tnRace .air-picker::after{right:8px}
- #tnRace .air-channel,#tnRace .air button.air-sound{font-size:11px}
- #tnRace .air button.air-sound svg{display:none}
- #tnRace .air-actions button{font-size:12px}
-}
 #tnRace .air-traffic{display:grid;gap:4px}
 #tnRace .air-detail a{display:flex;align-items:center;min-height:44px;font-size:14px;text-decoration:underline;text-underline-offset:3px}

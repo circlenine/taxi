@@ -1,46 +1,53 @@
-// Only the seven authenticated radio takes are used. No remote portraits,
-// public fallback, cloud face processing or persistent frame storage.
+// Only illustrated, member-only radio clips. Sample the independently drawn
+// mouth and eyelid cels once, then play them to the live speech cadence.
 (function(w){
 'use strict';
-const W=264,H=218,FPS=24;
-// Edits in the original 264x218, 24 fps take. A frame can have a one-pixel
-// registration correction. Apply appearance changes only after decoding.
-// key, display, hold frame, lip centre, eye centre, closed→open, real blink
-const takes=[
- ['d','ダイスケ',21,135,157,135,102,[18,21,22,23,25],[37,38,40,[41,-1],[43,-2],[44,-2]]],
- ['s','シュン',21,138,153,138,107,[28,26,25,23,21],[34,36,39,40,42,44]],
- ['k','カイト',22,144,157,143,101,[[18,2],21,22,23,24],[[42,1],[43,1],[44,1],[45,1],[46,1],[47,1]]],
- ['a','アナル',21,139,153,136,99,[[13,-1],15,16,17,21],[25,26,27,28,[30,-1],[32,-1]]],
- ['j','ジンキチ',24,135,142,134,89,[[12,1],[16,1],[18,1],[21,1],24],[37,38,39,40,41,42]],
- ['p','ポンコツ',21,146,151,142,89,[28,26,25,23,21],[29,30,32,33,35,36]],
- ['g','ジュンヤ',23,133,161,133,103,[28,26,25,24,23],[33,35,38,40,42,44]]
-];
-const members=Object.freeze(takes.map(([key,name],index)=>Object.freeze({key,name,index})));
-const number=v=>Array.isArray(v)?v[0]:v;
-function layer(width,height){
- const c=document.createElement('canvas');c.width=width;c.height=height;return c
+const W=448,H=448,FPS=30;
+const members=Object.freeze([
+ ['d','ダイスケ'],['s','シュン'],['k','カイト'],['a','アナル'],
+ ['j','ジンキチ'],['p','ポンコツ'],['g','ジュンヤ']
+].map(([key,name],index)=>Object.freeze({key,name,index})));
+function layer(){
+ const canvas=document.createElement('canvas');
+ canvas.width=W;canvas.height=H;return canvas
 }
-function patch(frame,n,x,y,rx,ry){
- const pic=layer(rx*2,ry*2),ctx=pic.getContext('2d');
- const offset=Array.isArray(n)?n[1]:0;
- ctx.drawImage(frame,x-rx,y-ry+offset,rx*2,ry*2,0,0,rx*2,ry*2);
- ctx.translate(rx,ry);ctx.scale(rx,ry);
- const feather=ctx.createRadialGradient(0,0,.56,0,0,1);
- feather.addColorStop(0,'#000');feather.addColorStop(1,'rgba(0,0,0,0)');
- ctx.globalCompositeOperation='destination-in';ctx.fillStyle=feather;ctx.fillRect(-1,-1,2,2);
- return {pic,x:x-rx,y:y-ry}
+// An ordinary iPhone-compatible H.264 frame carries the colour and greyscale
+// matte side by side. Read each pair together, only while loading the clip.
+function unpack(reader,video){
+ reader.drawImage(video,0,0,2*W,H);
+ const colour=reader.getImageData(0,0,W,H),matte=reader.getImageData(W,0,W,H).data;
+ for(let i=0;i<matte.length;i+=4){
+   const a=matte[i];
+   colour.data[i+3]=a<=6?0:a>=249?255:a
+ }
+ return colour
 }
-// Decode once. The video is only a local decoder: never restart a player,
-// depend on the loop boundary, or advance a take when the news changes.
-async function prepare(id,url,signal,gesture){
- const [, ,anchor,mx,my,ex,ey,mouth,blink]=takes[id];
+// The gap between the blink and mouth varies with each drawing. Use the
+// changed rows of the two extreme poses, ignoring compression noise.
+function motionRow(base,pose,fraction){
+ const rows=new Uint16Array(H);
+ let count=0;
+ for(let y=0;y<H;y++){
+   for(let i=y*W*4,end=i+W*4;i<end;i+=4){
+     if(base[i+3]<240||pose[i+3]<240)continue;
+     if(Math.abs(pose[i]-base[i])+Math.abs(pose[i+1]-base[i+1])+Math.abs(pose[i+2]-base[i+2])>90){
+       rows[y]++;count++
+     }
+   }
+ }
+ if(count<20)throw Error('frozen');
+ const target=count*fraction;
+ let n=0;
+ for(let y=0;y<H;y++){n+=rows[y];if(n>=target)return y}
+}
+async function prepare(url,signal,gesture){
  const video=document.createElement('video');
  video.setAttribute('aria-hidden','true');video.tabIndex=-1;
  video.style.cssText='position:fixed;top:0;left:0;width:1px;height:1px;opacity:0;pointer-events:none';
  video.playsInline=true;video.defaultMuted=true;video.muted=true;video.preload='auto';
  video.setAttribute('playsinline','');video.setAttribute('muted','');
- const base=layer(W,H),frame=layer(W,H),ctx=frame.getContext('2d',{willReadFrequently:true});
- const lips=[],eyes=[];
+ const cels=[];
+
  function once(event,action){
    return new Promise((resolve,reject)=>{
      const fail=()=>finish(false), pass=()=>finish(true);
@@ -65,46 +72,42 @@ async function prepare(id,url,signal,gesture){
      if(gesture)video.play()?.catch(()=>{})
    });
    video.pause();
-   if(video.videoWidth!==W||video.videoHeight!==H||video.duration<2)throw Error('resolution');
-   const order=[...new Set([anchor,...mouth.map(number),...blink.map(number)])].sort((a,b)=>a-b);
-   for(const n of order){
-     await once('seeked',()=>{video.currentTime=(n+.42)/FPS});
+   if(video.videoWidth!==2*W||video.videoHeight!==H||video.duration<2)throw Error('resolution');
+   const buffer=layer();buffer.width=2*W;
+   const reader=buffer.getContext('2d',{willReadFrequently:true});
+   let base,mouth,lid;
+   // Every cel lasts two 24 fps frames. Seek inside, away from boundaries.
+   for(const n of [0,1,2,3,4,9,10,11]){
+     await once('seeked',()=>{video.currentTime=(n+.42)/12});
      if(signal.aborted)throw Error('cancel');
-     ctx.drawImage(video,0,0,W,H);
-     if(n===anchor){
-       base.getContext('2d').drawImage(frame,0,0);
-       const pix=ctx.getImageData(60,55,140,108).data;
-       let lo=255,hi=0;
-       for(let i=0;i<pix.length;i+=28){lo=Math.min(lo,pix[i]);hi=Math.max(hi,pix[i])}
-       if(hi-lo<15)throw Error('no picture')
-     }
-     mouth.forEach((sample,i)=>{
-       if(number(sample)===n)lips[i]=patch(frame,sample,mx,my,30,id===2?13:16)
-     });
-     blink.forEach((sample,i)=>{
-       if(number(sample)===n)eyes[i]=patch(frame,sample,ex,ey,54,15)
-     })
+     const frame=layer(),image=unpack(reader,video);
+     if(n===0)base=image.data;
+     if(n===4)mouth=motionRow(base,image.data,.025);
+     if(n===11)lid=motionRow(base,image.data,.975);
+     frame.getContext('2d').putImageData(image,0,0);
+     cels.push(frame)
    }
-   // Fail closed if the platform kept returning one frozen frame on seek.
-   const pixels=lips.map(({pic})=>pic.getContext('2d').getImageData(19,7,22,12).data);
-   if(!pixels.at(-1).some((v,i)=>Math.abs(v-pixels[0][i])>10))throw Error('frozen');
-   return {base,lips,eyes}
+   buffer.width=0;
+   if(!(lid<mouth))throw Error('overlap');
+   return {split:Math.round((lid+mouth)/2),lips:cels.slice(0,5),eyes:[5,6,7,7,6,5].map(k=>cels[k])}
  }finally{
-   video.pause();video.removeAttribute('src');video.load();video.remove();frame.width=0
+   video.pause();video.removeAttribute('src');video.load();video.remove()
  }
 }
 function create(host,film,report,valid){
- let look,style='real';
+ let style='male';
+ const clip=()=>selected+'-duty-'+(style==='female'?'cabwoman':'cabman');
  let deck=null,selected='',request=null,frame=0,hidden=true,dead=false,speaking=false;
  let previous=-1,eyelid=-1,lip=0,goal=0,blinkAt=0,next=0,breath=0,accent=0;
- const screen=layer(W,H),ctx=screen.getContext('2d',{alpha:false});
+ const screen=layer(),ctx=screen.getContext('2d');
  screen.setAttribute('aria-hidden','true');
  function draw(n,b){
    if(!deck||n===previous&&b===eyelid)return;
    previous=n;eyelid=b;
-   if(look){look(ctx,n,b,style);return}
-   ctx.drawImage(deck.base,0,0);
-   for(const area of [deck.lips[n],deck.eyes[b]])if(area)ctx.drawImage(area.pic,area.x,area.y)
+   ctx.clearRect(0,0,W,H);
+   const {split,lips,eyes}=deck;
+   ctx.drawImage(eyes[b]||lips[0],0,0,W,split,0,0,W,split);
+   ctx.drawImage(lips[n],0,split,W,H-split,0,split,W,H-split)
  }
  function loop(t){
    frame=0;
@@ -131,39 +134,37 @@ function create(host,film,report,valid){
  function detach(){
    request?.abort();request=null;
    if(frame)w.cancelAnimationFrame(frame);
-   frame=0;host.replaceChildren();deck=null;look=null;previous=-1;eyelid=-1;lip=goal=accent=breath=next=0
+   frame=0;host.replaceChildren();deck=null;previous=-1;eyelid=-1;lip=goal=accent=breath=next=0
  }
  function load(gesture=false){
    if(!selected||dead||!valid()||request||deck)return;
    if(!film){report('unavailable');return}
-   const key=selected+'-duty-call';
+   const key=clip();
    const cut=gesture?film.retry(key):film.get(key);
    if(!cut){report('loading');return}
    const task=new AbortController();request=task;report('preparing');
-   const person=members.find(x=>x.key===selected);
-   prepare(person.index,cut.url,task.signal,gesture).then(result=>{
+   prepare(cut.url,task.signal,gesture).then(result=>{
      if(task!==request||dead||!valid())return;
      deck=result;
-     look=w.TNAirLook?.create(deck,person.index,takes[person.index].slice(3,7));
      draw(0,-1);host.replaceChildren(screen);request=null;
      blinkAt=performance.now()+1800+Math.random()*2200;
      report('ready');kick()
    }).catch(()=>{
      if(task!==request||dead)return;
-     request=null;deck=null;look=null;report('failed')
+     request=null;deck=null;report('failed')
    })
  }
  return {
    style(mode){
-     if(!['real','ink','alt'].includes(mode)||style===mode)return;
-     style=mode;previous=-1;if(deck)draw(lip,-1)
+     if(dead||!['male','female'].includes(mode)||style===mode)return;
+     detach();style=mode;load()
    },
    select(key){
      if(dead||!members.some(m=>m.key===key)||key===selected)return;
      detach();selected=key;load()
    },
    refresh(key,error){
-     if(dead||key!==selected+'-duty-call'||!valid())return;
+     if(dead||key!==clip()||!valid())return;
      if(error)report(film.denied?'denied':'failed');else load()
    },
    retry(){if(!dead&&!film?.denied&&!deck&&!request)load(true)},

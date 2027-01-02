@@ -13,8 +13,8 @@ async function verified(row,key,sha){
  const hash=await w.crypto.subtle.digest('SHA-256',bytes);
  return Array.from(new Uint8Array(hash),n=>n.toString(16).padStart(2,'0')).join('')===sha?bytes:null
 }
-function mount(settings,root,refresh){
- const client=settings?.client||(typeof db!=='undefined'?db:null),manifest=w.TNAirManifest;
+function mount(settings,root,refresh,manifest=w.TNAirManifest){
+ const client=settings?.client||(typeof db!=='undefined'?db:null);
  if(!client?.from||!settings?.current?.()||!manifest||!Object.isFrozen(manifest)||
     !w.crypto?.subtle||!w.URL?.createObjectURL||!w.AbortController)return null;
  const label=root.querySelector('.air-choice');
