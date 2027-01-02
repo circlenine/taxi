@@ -108,6 +108,7 @@
   // The public fallback is only used when there is no fresh app schedule.
   let backup = [], checked = 0, retry = 0;
   async function refresh(now = Date.now()) {
+    if (w.TNProgramme) return w.TNProgramme.refresh(now);
     if (now < retry || read(() => w.TNEventMeter.available()) || typeof fetch !== 'function') return;
     retry = now + 5 * MIN;
     const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 7000);
@@ -140,13 +141,13 @@
     const rows = new Map(), feed = read(() => evData);
     const current = !read(() => evReadFailed) && !feed?.snapshot && Array.isArray(feed?.days) &&
       fresh(feedTime(feed.at), now, 48 * H);
-    function add({at, what, venue, name, url, estimated, source, other = ''}) {
+    function add({at, what, venue, name, url, estimated, source, kind, other = ''}) {
       if (!Number.isFinite(at) || at <= now || at - now > DAY || !clean(venue) || !clean(what)) return;
       const end = /終|閉|退場/.test(what);
       if (!end && !/始|開/.test(what)) return;
       const edge = clean(what).replace(/（?(予定|推定|発表)）?$/, '');
       const key = JSON.stringify([at, end, clean(venue), clean(name)]);
-      rows.set(key, {at, edge, end, venue:clean(venue), name:clean(name), url,
+      rows.set(key, {at, edge, end, kind, venue:clean(venue), name:clean(name), url,
         estimated:end && Boolean(estimated || /推定|予定/.test(what)), source, other});
     }
     if (current) {
@@ -154,11 +155,15 @@
         if (!d || d.last || !Array.isArray(d.list)) continue;
         const base = feedTime(d.d + ' 00:00'), source = feedTime(d.at || feed.at);
         if (!Number.isFinite(base) || !fresh(source, now, 48 * H)) continue;
-        for (const x of d.list) {
-          if (!x || x.k === 'hanyu') continue;
-          const start = eventTime(base, x.s), end = eventTime(base, x.e);
+        const listing = w.TNProgramme?.merge(d.d,d,feed.at)?.list || d.list;
+        for (const x of listing) {
+          if (x?.official || x?.old || x?.conflict) continue;
+          if (!x || x.k === 'hanyu' || x.k === 'barasi') continue;
+          const start = eventTime(base, x.s);
+          let end = eventTime(base, x.e);
+          if (end < start && end + DAY - start <= 16 * H) end += DAY;
           const sk = clean(x.sk) || '開演', ek = clean(x.ek) || '終演';
-          const info = {venue:x.v, name:read(() => evTitleTxt_(x), x.t), url:x.u, source};
+          const info = {kind:x.k, venue:x.v, name:read(() => evTitleTxt_(x), x.t), url:x.u, source};
           const validEnd = Number.isFinite(end) && (!Number.isFinite(start) || end > start);
           if (start > now) {
             add({...info, at:start, what:sk,
@@ -176,17 +181,18 @@
     if (!read(() => w.TNEventMeter.available()) && fresh(checked, now, 2 * H)) {
       for (const e of backup) add({...e, source:checked});
     }
+    for (const item of w.TNProgramme?.broadcast(now) || []) add(item);
     return [...rows.values()].sort((a, b) => a.at - b.at || Number(b.end) - Number(a.end));
   }
   function eventCard(e, now) {
-    const urgent = e.at - now <= 30 * MIN;
+    const urgent = !e.estimated && e.at - now <= 30 * MIN;
     const time = stamp(e.at), kind = e.end ? '終了' : '開始';
     const status = e.estimated ? '推定' : '発表';
     const when = e.edge + (e.estimated ? '（推定）' : '');
     const minutes = Math.ceil((e.at - now) / MIN);
     const countdown = minutes === 1 ? '1分以内' : 'あと約' + minutes + '分';
     return card('event', {
-      label:'イベント・' + kind + '予定', title:e.venue, meta:time + ' ' + when,
+      label:(e.kind==='hotel'?'ホテル催事・':'イベント・') + kind + '予定', title:e.venue, meta:time + ' ' + when,
       note:e.name || e.other, line:urgent ? countdown : e.name && e.other || status + '時刻',
       detail:[e.venue, e.name, time + ' ' + e.edge + '（' + status + '）', e.other,
         e.source && stamp(e.source) + '更新', e.estimated && '終了は推定時刻です'].filter(Boolean).join('。') + '。',

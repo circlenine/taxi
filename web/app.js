@@ -41,7 +41,7 @@ const SP_NAMES = ['バラシ', '関空', 'チケット', '離脱'];
 function spHit_(r, k){
   if (!k) return true;
   const no = String((r && r.note) || '') + ' ' + String((r && r.place) || '');
-  if (k === 'バラシ')   return /バラシ|ﾊﾞﾗｼ|ばらし/.test(no);
+  if (k === 'バラシ') return isCrewPickup_(r);
   if (k === '関空')     return /関空|関西空港/.test(no);
   if (k === 'チケット') return /チケ/.test(no);
   if (k === '離脱')     return isLeave_(r);
@@ -2062,14 +2062,14 @@ const LEADS = {
         f: ['件数 ＝ そのまま数えた本数です',
             '時間 ＝ その乗り場で、一番よく出ている時間帯（同じ数なら、早いほう）',
             '1本の平均 ＝ 運賃の合計 ÷ 金額の入った本数',
-            'バラシ・関空・チケットは、「他」の欄または乗り場の字で見分けています',
+            'バラシは記載があるものと、インテックスでの乗車が対象です',
             '※ここは件数が少ないので、割合は出しません。該当する記録の件数のみ表示します。'] },
   rep:{ w: ['「他」に印のある、くり返しの乗車',
             'いつ・どこで・いくらだったか'],
         m: '「他」に 〇回目・再現性 と書いた記録',
         c: 'ご自身で付けた印が、そのまま出ます',
         n: '印の無い乗車は出ません（書いた分だけです）' },
-  ev: { w: ['当日と過去7日間と過去7日間のイベント、開演・終演時刻',
+  ev: { w: ['今後の予定と過去7日間のイベント、開演・終演時刻',
             '会場の場所（押すと地図）'],
         m: '会場の公式ページと、職場で回ってくる予定表',
         c: '車を着ける目安は、終演の15分前',
@@ -2224,7 +2224,7 @@ function troStat(R){
     if (/途中/.test(String(r.method || ''))) st.naka++;
     const nt = String(r.note || '');
     if (nt) st.notes++;
-    if (/ﾊﾞﾗｼ|バラシ/.test(nt) || /ﾊﾞﾗｼ|バラシ/.test(String(r.place || ''))) st.bara++;
+    if (isCrewPickup_(r)) st.bara++;
     if (/関空/.test(nt) || /関空/.test(String(r.place || ''))) st.kix++;
     if (/チケ/.test(nt)) st.ticket++;
     if (!isUnk(r.wait)) st.waits++;
@@ -5248,15 +5248,19 @@ function recBig(r){ return bigOf(recCat(r)); }
  * ★「関空」と「ﾊﾞﾗｼ」は、乗り場の名前ではなく
  *   「他」の欄に そう書いてあるかどうかで決めます
  *   （まーく様のご指示・2026/11/12
- *     「バラシに入れるのは、lineや、スプシ情報の、他の部分に、
- *       バラシと入っているもののみです
- *       関空も同じく、他の部分に、関空と入っているもののみです」）。
- *   会場の名前で決めると、ただの流しの1本まで バラシに入ってしまいます。
+ * 実績の区分は全画面で統一。インテックスは乗車地点だけを見てバラシに含める。
  */
+function isCrewPickup_(r){
+  return typeof window.TNCalendar?.category === 'function'
+    ? window.TNCalendar.category(r) === 'barashi'
+    : /バラシ|ばらし|インテックス|intex/i.test(String(r?.place || '').normalize('NFKC')) ||
+      /バラシ|ばらし/.test(String(r?.note || '').normalize('NFKC'));
+}
+function normalDemand_(rows){ return window.TNCalendar?.regular?.(rows) || []; }
 function recCat(r){
+  if (isCrewPickup_(r)) return 'ﾊﾞﾗｼ';
   const no = String((r && r.note) || '');
   if (/関空|関西空港/.test(no)) return '関空';
-  if (/バラシ|ﾊﾞﾗｼ|ばらし/.test(no)) return 'ﾊﾞﾗｼ';
   return placeCat((r && r.place) || '');
 }
 /**
@@ -6498,7 +6502,7 @@ function buzzPct(o){
 const NEWP_DAYS = 60;       /* 「新しい」と見るのは、この日数のうち */
 function newPlaces(){
   const by = {};
-  records.forEach(function (r){
+  normalDemand_(records).filter(r=>!isLeave_(r) && hasFare(r)).forEach(function (r){
     const p = canonPlace(r.place); if (!p || !r.date) return;
     const o = by[p] = by[p] || { p: p, first: r.date, n: 0, rows: [] };
     if (r.date < o.first) o.first = r.date;
@@ -6509,16 +6513,16 @@ function newPlaces(){
     return ymd(d);
   })();
   return Object.keys(by).map(function (k){ return by[k]; })
-    .filter(function (o){ return o.first >= lim && o.n >= HOT_MIN_N; })
+    .filter(function (o){ return o.first >= lim && o.n >= HOT_MIN_N && new Set(o.rows.map(r=>r.date)).size >= 2; })
     .sort(function (a, b){ return (b.first < a.first ? -1 : b.first > a.first ? 1 : b.n - a.n); });
 }
 
 function buzzCard(){
   const L = newPlaces();
   if (!L.length) return '';
-  return '<div class="card"><h2>新しく人が集まり出した乗り場</h2>' +
+  return '<div class="card"><h2>最近初めて通常の乗車を記録した乗り場</h2>' +
     '<p class="note">この' + NEWP_DAYS + '日のうちに <b>はじめて記録がつき</b>、' +
-    '合計' + HOT_MIN_N + '件以上の記録がある乗り場です。人数や需要の増減は集計していません。</p>' +
+    '2営業日以上・合計' + HOT_MIN_N + '件以上の記録がある乗り場です。人数や需要の増減は集計していません。</p>' +
     /* ★4つの欄しかないので、横に動かさずに ぜんぶ入ります
          （ご指摘・2026/12/07「表の枠が、外枠よりはみ出すな、言いましたよね？」）。
        fit を付けた表は、細い機種でも 画面の幅に収まります。 */
@@ -6605,6 +6609,7 @@ function nextChains(R){
     const L = by[k].slice().sort(function (a, b){ return a.dep - b.dep; });
     for (let i = 0; i + 1 < L.length; i++) {
       const a = L[i], b = L[i + 1];
+      if (normalDemand_([a,b]).length !== 2) continue;
       const from = canonPlace(a.place), to = canonPlace(b.place);
       if (!from || !to) continue;
       const min = Math.round((b.dep - a.dep) * 60);
@@ -6743,10 +6748,10 @@ function mapHourLabel_(hour){
 }
 // Only recorded queue times and fares contribute to the respective averages.
 // 営業日は集計済みの date / work_date を使う。実績件数・明細・割合は元の行を保持する。
-function normalMean_(rows, field = 'fare'){
+function normalMean_(rows, field = 'fare', crew = false){
   const calendar = window.TNCalendar;
   const ready = typeof calendar?.regular === 'function';
-  const sample = ready ? calendar.regular(rows).filter(r => {
+  const sample = ready ? (crew ? rows.filter(isCrewPickup_) : calendar.regular(rows)).filter(r => {
     const v = r[field];
     return !isLeave_(r) && String(r.method || '').trim() !== '離脱' &&
       !isUnk(v) && (typeof v === 'number' || (typeof v === 'string' && v.trim() !== '')) &&
@@ -6824,7 +6829,7 @@ function paneMap(){
     ${filterChips(true)}</div>`;
   const list=items?'<div class="card standlist"><h2>乗り場別の実績</h2><div class="standtable">'+
     '<table><thead><tr><th>乗り場</th><th>件数</th><th>平均待ち</th><th>平均運賃</th><th>操作</th></tr></thead>'+
-    '<tbody>'+items+'</tbody></table></div><p class="note">件数は全記録。平均は通常日のみ。離脱と項目ごとの不明分を除き、数値の下に対象件数を表示します。</p></div>':'';
+    '<tbody>'+items+'</tbody></table></div><p class="note">件数は全記録。平均は特別日・催事・バラシを除外。離脱と項目ごとの不明分を除き、数値の下に対象件数を表示します。</p></div>':'';
   const missing=missNames.length?'<div class="card"><h2>位置が未登録の乗り場</h2><div class="misslist">'+
     missNames.map(p=>'<div class="missrow"><b>'+ledgerMap_(p)+'</b><i>'+G.miss[p].length+'件</i>'+
       '<button class="mini set" data-pinset="'+esc(p)+'">位置を登録</button></div>').join('')+'</div></div>':'';
@@ -7486,7 +7491,8 @@ function medOf_(xs){
 
 /** 場所ごとにまとめる。返すのは割のいい順 */
 function hotGroup(rs){
-  const m = {};
+  rs = normalDemand_(rs);
+  const m = Object.create(null);
   rs.forEach(function (r){
     const p = (r.place || '').trim();
     if (!p) return;
@@ -7513,10 +7519,11 @@ function hotGroup(rs){
        ★待ち分数は、離脱のぶんも使います（並んだ時間は同じだからです）。 */
     const lv = all.filter(isLeave_);
     const a  = all.filter(function (r){ return !isLeave_(r); });
-    const rt = a.filter(hasFare).map(function (r){ return +r.fare || 0; });
+    const paid = a.filter(hasFare);
+    const rt = paid.map(function (r){ return +r.fare || 0; });
     const wt = all.filter(function (r){ return !isUnk(r.wait); })
                 .map(function (r){ return +r.wait || 0; });
-    return { p: p, n: a.length,
+    return { p: p, n: a.length, nights:new Set(paid.map(r=>r.date)).size, fareMedian:medOf_(rt),
       lvn: lv.length,         /* 乗せずに離れた回数 */
       wait_n: all.length,     /* 待機回数（乗せた＋離脱） */
       /* 乗せられた割合。離脱の記録が1件も無ければ、数えません（嘘になるため） */
@@ -7529,7 +7536,8 @@ function hotGroup(rs){
       /* ★待ちは **中央値** を出します（ご指摘・2026/12/08）。
            平均だと、1本の長い待ちに引っぱられて、実際より長く見えます。 */
       wmed: medOf_(wt) };
-  }).sort(function (x,y){ return y.avg - x.avg; });
+  }).filter(x=>x.fn >= HOT_MIN_N && x.nights >= 2)
+    .sort((x,y)=>y.fareMedian - x.fareMedian || y.nights - x.nights || y.fn - x.fn);
 }
 
 /**
@@ -8245,7 +8253,7 @@ function radarBoot(){
 function hotUpcoming_(c, rows){
   const start = Math.round(c.ah * 60), end = 31 * 60;
   const timed = [];
-  for (const r of rows){
+  for (const r of normalDemand_(rows)){
     if (!r.place || !r.date || r.date >= c.date || isUnk(r.wait) ||
         !Number.isFinite(+r.wait) || +r.wait < 0) continue;
     const q = hotQueueAt_(r);
@@ -8311,7 +8319,7 @@ function hotNowCard_(now, detailed = false){
       if (!detailed) return '';
       return '<div class="card"><h2>これから並ぶと良い所</h2><p>' +
         esc(day) + '・' + esc(periodLabel()) + 'には、今夜の残り時間帯で候補を出せる実績がありません。</p>' +
-        '<p class="note">乗り場ごとに、同じ1時間帯に並び始めた過去の乗車が3件以上必要です。' +
+        '<p class="note">乗り場ごとに、特別日や催事・バラシを除く同じ1時間帯で、過去2営業日以上・乗車3件以上必要です。' +
         '運賃・乗車時刻・待ち時間が分かる記録を使います。上の絞り込みで曜日や期間を変えて確認できます。</p>' +
         hotStandSources_() + '</div>';
     }
@@ -8323,25 +8331,25 @@ function hotNowCard_(now, detailed = false){
     const ranked = hotRankRows_(got.rows, waitFirst);
     const order = canCompare
       ? '<div class="chips hotorder" role="group" aria-label="候補の並び順">' +
-        [['fare', '平均運賃が高い順'], ['wait', '待ちが短い順']].map(([key, label]) =>
+        [['fare', '運賃中央値順'], ['wait', '待ちが短い順']].map(([key, label]) =>
           '<button type="button" class="chip' + (hotOrder === key ? ' on' : '') +
           '" data-hotorder="' + key + '" aria-pressed="' + (hotOrder === key) + '">' +
           label + '</button>').join('') + '</div>'
       : '';
     const unit = text => '<span class="wrap-unit">' + esc(text) + '</span>';
     const cards = ranked.slice(0, 3).map(function (x, i){
-      const fare = yen(x.avg);
+      const fare = yen(x.fareMedian);
       const wait = x.wn ? Math.round(x.wmed) + '分' : UNK;
       const detail = waitFirst
-        ? unit('待ちあり ' + x.wn + '件・') + unit('平均 ' + fare) + unit('（金額あり' + x.fn + '件）')
+        ? unit('待ちあり ' + x.wn + '件・') + unit('中央値 ' + fare) + unit('（金額あり' + x.fn + '件）')
         : unit('金額あり ' + x.fn + '件／' + x.n + '件・') + unit('待ち ' + wait) + (x.wn ? unit('（' + x.wn + '件）') : '');
       return '<a class="hotc' + (i === 0 ? ' top' : '') + '" href="' + hotMap(x.p) +
         '" target="_blank" rel="noopener">' +
         '<small>' + (i + 1) + '位</small><b>📍' + esc(x.p) + '</b>' +
-        '<div class="hv"><i>' + (waitFirst ? '待ち中央値' : '1本の平均') + '</i>' +
+        '<div class="hv"><i>' + (waitFirst ? '待ち中央値' : '運賃中央値') + '</i>' +
           (waitFirst ? wait : fare) + '</div><div class="hs"><strong class="wrap-unit">並び始め ' +
           hotClock_(x.startMinute) + 'ごろ</strong> ' + unit('→ 乗車 ' + hotClock_(x.pickupMinute) + 'ごろ') + '<br>' + detail +
-          '<br>' + unit('運賃中央値 ' + yen(x.fareMedian) + '・') + unit(x.nights + '営業日の実績') +
+          '<br>' + unit('平均運賃 ' + yen(x.avg) + '・') + unit(x.nights + '営業日の実績') +
           (detailed ? unit('（最終 ' + x.latest.replace(/-/g, '/') + '）') : '') +
           (x.got == null ? '' : '<br>並んで乗せられた ' + unit(x.got + '%') + unit('（' +
               x.n + '／' + x.wait_n + '回）')) + '</div>' +
@@ -8375,7 +8383,7 @@ function paneHot(now){
   let got = hotBest(cc, sel), near = true;
   if (!got.rows.length) { got = hotBest(cc); near = false; }
   const plan = hotPlan(cc, near ? sel : null);
-  const mx = Math.max.apply(null, got.rows.map(function (x){ return x.avg; }).concat([1]));
+  const mx = Math.max.apply(null, got.rows.map(function (x){ return x.fareMedian; }).concat([1]));
   const when = near && period.mode !== PERIOD_DEF ? periodLabel() + 'のうち直近45日・前年同月' : periodLabel();
 
   /*
@@ -8403,7 +8411,7 @@ function paneHot(now){
    */
   const clock = '<div class="card"><h2>' + esc(fmtD(c.date)) + ' ' + esc(c.clock) +
     '<span class="nowk">' + esc(c.kind) + 'の夜</span></h2>' +
-    '<p class="note">いまの時刻に合わせた、並び始めの実績です。1本の平均運賃が高い順です。待ちは中央値です。' +
+    '<p class="note">いまの時刻に合わせた、並び始めの実績です。催事・バラシ・特別日を除く2営業日以上、計3件以上の運賃中央値順です。待ちは中央値です。' +
     (c.early ? '（乗務前なので ' + HOT_FROM + '時台から）' : '') +
     '記録からの傾向です。</p>' +
     filterChips();
@@ -8439,7 +8447,7 @@ function paneHot(now){
       '" target="_blank" rel="noopener">' +
       '<small>' + (i + 1) + '位' + '</small>' +
       '<b>📍' + esc(x.p) + '</b>' +
-      '<div class="hv"><i>1本の平均</i>' + (x.fn ? yen(x.avg) : UNK) + '</div>' +
+      '<div class="hv"><i>運賃中央値</i>' + (x.fn ? yen(x.fareMedian) : UNK) + '</div>' +
       /* ★同じ「平均」を2つ並べないようにしました（2026/11/17）。
            上の数と下の数が 違っていて、どちらを見ればよいのか
            分からない形になっていました。 */
@@ -8450,8 +8458,8 @@ function paneHot(now){
 
   const bars = got.rows.slice(0, 8).map(function (x){
     return '<tr><td>' + placeLink(x.p) + '</td><td class="n">' + x.fn + '</td>' +
-      '<td class="n" style="color:var(--meter)">' + (x.fn ? yen(x.avg) : UNK) + '</td>' +
-      '<td><div class="bar" style="width:' + Math.max(3, x.avg / mx * 100) + '%"></div></td>' +
+      '<td class="n" style="color:var(--meter)">' + (x.fn ? yen(x.fareMedian) : UNK) + '</td>' +
+      '<td><div class="bar" style="width:' + Math.max(3, x.fareMedian / mx * 100) + '%"></div></td>' +
       '<td class="n">' + (x.wn ? Math.round(x.wmed) + '分' : UNK) + '</td></tr>';
   }).join('');
 
@@ -8463,7 +8471,7 @@ function paneHot(now){
     hotPlanCard(plan, c.early, c.early ? -1 : Math.floor(c.h)) +
     '<div class="card"><h2>いまの時間帯に強い乗り場</h2>' +
     '<div class="scroll"><table><thead><tr><th>場所</th><th class="n">金額あり</th>' +
-    '<th class="n">1本の平均</th><th style="width:15%"></th><th class="n">待ち中央値</th>' +
+    '<th class="n">運賃中央値</th><th style="width:15%"></th><th class="n">待ち中央値</th>' +
     '</tr></thead><tbody>' + bars + '</tbody></table></div></div>' +
     /* ★天気と雨雲は、行き先のあとに回します（ご指摘・2026/11/24）。
          開いてすぐ見たいのは「どこへ行くか」です。 */
@@ -8504,7 +8512,7 @@ function hotPlanCard(plan, early, nowH){
       const head = '<small>' + (isNow ? 'いま' : s.h + '時台') + '</small>';
       return '<a class="pl' + (isNow ? ' now' : '') + '" href="' + hotMap(s.top.p) +
         '" target="_blank" rel="noopener">' + head +
-        '<b>📍' + esc(s.top.p) + '</b><span>平均 ' + yen(s.top.avg) + '・金額あり' + s.top.fn + '件</span></a>';
+        '<b>📍' + esc(s.top.p) + '</b><span>中央値 ' + yen(s.top.fareMedian) + '・金額あり' + s.top.fn + '件</span></a>';
     }).join('') + '</div></div>';
 }
 
@@ -9313,12 +9321,13 @@ let bestPlace = '';
 
 /** その集まりを、乗り場ごとの並びにします（3件以上・ロング率の高い順） */
 function longRank(rs){
+  rs = normalDemand_(rs);
   const m = {};
   rs.forEach(function (r){ const p = r.place; if (p) (m[p] = m[p] || []).push(r); });
   return Object.keys(m).map(function (p){
     const o = bandCount(m[p]);
     return { p: p, o: o, L: bandPctL(o), ...normalRank_(m[p]), cat: recCat(m[p][0]) };
-  }).filter(x => x.o.n >= HOT_MIN_N)
+  }).filter(x=>x.o.n >= HOT_MIN_N && new Set(m[x.p].filter(r=>!isLeave_(r)&&hasFare(r)).map(r=>r.date)).size>=2)
     .sort((a, b) => b.L - a.L || b.avg - a.avg || b.o.n - a.o.n);
 }
 
@@ -9357,6 +9366,7 @@ function longRank(rs){
  *   「ここなら出せます」と、そのまま押せる形で並べます。
  */
 function bestHourRows_(rs){
+  rs = normalDemand_(rs);
   const byHour = new Map();
   for (const r of rs) {
     const start = hotQueueAt_(r);
@@ -9647,7 +9657,7 @@ let midPop_ = {};
  * ★数え方は、ランキングと1つも変えません（同じ係を通します）。
  */
 function midCalc_(p){
-  const rows = visible().filter(function (r){ return String(r.place || '') === String(p); });
+  const rows = normalDemand_(visible()).filter(function (r){ return String(r.place || '') === String(p); });
   if (!rows.length) return null;
   const ob = bandCount(rows);
   const w = rows.filter(function (r){ return !isUnk(r.wait); }).map(function (r){ return +r.wait; });
@@ -9688,6 +9698,7 @@ function midPlacePop_(p){
 }
 
 function midRank(rs){
+  rs = normalDemand_(rs);
   const m = Object.create(null);
   rs.forEach(function (r){ const p = r.place; if (p) (m[p] = m[p] || []).push(r); });
   return Object.keys(m).map(function (p){
@@ -9703,7 +9714,7 @@ function midRank(rs){
                     5段階になっても、数え方は変えません。 */
              pct: o.n ? Math.round(((o.M || 0) + (o.L || 0) + (o.LL || 0)) / o.n * 1000) / 10 : 0,
              ...normalRank_(m[p]), cat: recCat(m[p][0]) };
-  }).filter(function (x){ return x.o.n >= HOT_MIN_N; })
+  }).filter(x=>x.o.n >= HOT_MIN_N && new Set(x.rows.filter(r=>!isLeave_(r)&&hasFare(r)).map(r=>r.date)).size>=2)
     .sort(function (a, b){ return b.pct - a.pct || b.o.n - a.o.n || b.avg - a.avg; });
 }
 
@@ -9929,7 +9940,7 @@ function rankHourLabel_(h) {
   return String(+h % 24) + '時台';
 }
 function paneRatio(){
-  const records = visible();
+  const records = normalDemand_(visible());
   const grouped = new Map();
   hourRows_ = Object.create(null);
   for (const r of records.filter(hasDep)) {
@@ -10347,7 +10358,7 @@ function gasWakeBar(){
  * ========================================================== */
 
 /** その組を「場所 × 時間帯」に数えます */
-function whenAgg(rows){
+function whenAgg(rows, crew = false){
   const m = {};
   rows.forEach(function (r){
     const p = r.place || '（無記入）';
@@ -10367,7 +10378,7 @@ function whenAgg(rows){
       const c = dayCls(r.date); dm[c] = (dm[c] || 0) + 1;
     });
     const dys = Object.keys(dm).sort(function (a, b){ return dm[b] - dm[a]; });
-    const f = normalMean_(m[p]), w = normalMean_(m[p], 'wait');
+    const f = normalMean_(m[p], 'fare', crew), w = normalMean_(m[p], 'wait', crew);
     return { p:p, n:m[p].length, nd:rs.length, hm, hrs, dm, dys,
       avg:f.value, nf:f.n, wait:w.value, average:f.text, averageCell:f.cell, waitText:w.text };
   });
@@ -10412,7 +10423,7 @@ function whenPane(cat, title, label, lead, test, noLead){
   const hrs = [];
   if (hs.length) for (let h = Math.min.apply(null, hs); h <= Math.max.apply(null, hs); h++) hrs.push(h);
 
-  const rows = whenAgg(R);
+  const rows = whenAgg(R, cat === 'ﾊﾞﾗｼ');
   /* 時刻の分かっている記録が1件でもあれば、出します */
   const fat  = rows.filter(function (o){ return o.nd >= 1; });
   const thin = rows.filter(function (o){ return o.nd <  1; });
@@ -10572,7 +10583,7 @@ function whenPane(cat, title, label, lead, test, noLead){
           (hrs[hrs.length - 1] % 24) + '時台（25＝翌1時）</div>'
         : '') + '</div>';
   }
-  return out;
+  return cat === 'ﾊﾞﾗｼ' ? out.replaceAll('通常日平均','バラシ平均').replaceAll('呼ばれやすい時間','過去の乗車時間') : out;
 }
 
 /* ------------------------------------------------------------
@@ -10727,7 +10738,7 @@ function paneTok(){
     'GOが、どこで・何時台に多いかです。', isGo, true);
   if (k === 'rep')    return head + repBody();
   return head + whenPane('ﾊﾞﾗｼ', 'バラシ', '会場',
-    '公演のあと、お客が出てくる時間です。会場ごとに、何時台に呼ばれているかを並べます。', null, true);
+    'バラシの記載やインテックスでの乗車を集計。時間は過去の乗車時刻で、搬出終了や配車を保証しません。', null, true);
 }
 /* 前の押しどころを覚えている方のために、残してあります */
 function paneBara(){ tokKind = 'bara'; return paneTok(); }
@@ -13979,7 +13990,7 @@ function pastEventDay_(date){
 function eventDayButtons_(active){
   const days = eventDates_();
   return '<nav class="tn-event-week" aria-label="イベントの営業日を選ぶ">' +
-    '<div class="tn-event-head"><b>今日と過去7日間</b><span>朝7時に切り替え</span></div>' +
+    '<div class="tn-event-head"><b>今後の予定と過去7日間</b><span>朝7時に切り替え</span></div>' +
     '<div class="tn-event-days">' + days.map((date, i) => {
       const day = i ? pastEventDay_(date) : evToday();
       const state = day ? evSplit(day).show.length + '件' : (evData || evReadFailed ? '未取得' : '読込中');
@@ -14038,8 +14049,11 @@ async function loadEv(quiet){
 
 /** 受け取った日付をそのまま使い、古い夜の催しを今夜の候補に混ぜない。 */
 function evForDate(date){
-  const day = evData?.days.find(day => day?.d === date && Array.isArray(day.list)) || null;
-  if (!day || !evData.snapshot) return day;
+  let day = evData?.days?.find(day => day?.d === date && Array.isArray(day.list)) || null;
+  if (date >= evNight() && !evData?.snapshot && window.TNProgramme) {
+    day = window.TNProgramme.merge(date, day, evReadFailed ? '' : evData?.at);
+  }
+  if (!day || !evData?.snapshot) return day;
   const age = Date.now() - scheduledAt_(day.at);
   return age >= 0 && age <= 48 * 3600000 ? day : null;
 }
@@ -14102,10 +14116,11 @@ const EV_SOON_H = 3;            /* いまから何時間先までを見るか */
 function evSoonCard_(now){
   try {
     const d = evToday();
+    if (window.TNProgramme) return window.TNProgramme.home(d, now);
     if (!d) return '';
     const t = new Date((now || new Date()).getTime() + 9 * 3600000);
     const mm = t.getUTCHours() * 60 + t.getUTCMinutes();
-    const L = evSplit(d).show.map(function (x){
+    const L = evSplit(d).show.filter(x=>x.k !== 'barasi' && x.k !== 'hanyu' && !x.g).map(function (x){
       const m = String(x.e || '').match(/(\d{1,2}):(\d{2})/);
       if (!m) return null;
       let e = Number(m[1]) * 60 + Number(m[2]);
@@ -14132,10 +14147,8 @@ function evSoonCard_(now){
 }
 
 function evSplit(day){
-  const L = (day && day.list) ? day.list : [];
-  const show = L.filter(x => x.k === 'hanyu' || x.s || x.e);
-  const hid  = L.filter(x => !(x.k === 'hanyu' || x.s || x.e));
-  return { show: show, hid: hid };
+  // 日付しか載っていない催事も、時間が未確認と分かる形で残す。
+  return {show:Array.isArray(day?.list) ? day.list.filter(x=>x && x.v) : [], hid:[]};
 }
 
 function evTitleHTML(day){
@@ -14411,7 +14424,7 @@ function evLineBtn(which){
   return '<button class="btn ghost evline" type="button" data-evline="' +
          esc(which) + '">📱 ＊LINEに送る</button>' +
          '<span class="evlinen" id="evlineMsg-' + esc(which) + '">' +
-         '押すと、まーく様の個人LINEへ届きます' +
+         'LINEは従来の配信分のみです。追加の公式予定はこの画面で確認してください' +
          '<a class="mini" href="' + esc(u) + '" target="_blank" rel="noopener">' +
          '別の画面で開く</a></span>';
 }
@@ -14447,6 +14460,7 @@ function paneEv(){
   const intro = leadCard('ev') + eventDayButtons_(active) +
     (evData?.snapshot ? '<p class="note">下見用の配信記録です。予定は変更される場合があります。</p>' : '');
   if (active !== evNight()) return intro + pastEventCard_(active);
+  if (window.TNProgramme && !evData?.snapshot) return intro + window.TNProgramme.board();
   const d = evToday();
   const at = d?.at || evData?.at || '';
   /* ★「今日はもう表示しない」を押した人も、ここから出し直せます
@@ -14591,8 +14605,9 @@ function evBoot(){
     const dot = document.getElementById('evDot');
     if (dot) dot.hidden = !n || evSeenToday();
     menuDot();
-    if (!ME || !n || evHiddenToday() || evReadFailed) return;
-    evPopup(d);
+    if (!ME || !n || evHiddenToday()) return;
+    const live=d.list.filter(x=>!x.old&&(!evReadFailed||x.official));
+    if(live.length)evPopup({...d,list:live});
   } catch (e) {}
 }
 function evPopup(d, opener = document.activeElement){

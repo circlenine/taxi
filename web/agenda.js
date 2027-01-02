@@ -16,7 +16,8 @@
   }
   // The tour can show both real views without changing this member's stored choice.
   const detail=()=>(document.documentElement.dataset.tnTourMode || read('mode'))==='full';
-  const labels={barasi:'バラシ',event:'公演',hanyu:'搬入',hotel:'宴会'};
+  window.TNAgendaFull=detail;
+  const labels={barasi:'バラシ',event:'公演',hanyu:'搬入',hotel:'ホテル催事'};
   function dayNote(x){
     const note=String(x.r||'').replace(/^\s*📅\s*/u,'').trim();
     const title=String(x.t||'').normalize('NFKC');
@@ -28,7 +29,7 @@
     }
     const marker=text.match(/最終日|初日|\d+日目/);
     if(marker)return marker[0];
-    if(/連日|複数日|日間/.test(text)||x.k==='barasi')return '日程未取得';
+    if(/連日|複数日|日間/.test(text))return '日程の内訳は未確認';
     return '';
   }
   const minutes=t=>{
@@ -48,12 +49,12 @@
   };
   function agenda(day){
     const list=evSplit(day);
-    const rows=list.show.slice().sort((a,b)=>minutes(a.e)-minutes(b.e)||minutes(a.s)-minutes(b.s)||String(a.v).localeCompare(String(b.v),'ja'));
+    const rows=list.show.map(x=>x.k==='barasi'&&!x.official?{...x,s:'',e:'',candidate:true}:x).sort((a,b)=>minutes(a.e)-minutes(b.e)||minutes(a.s)-minutes(b.s)||String(a.v).localeCompare(String(b.v),'ja'));
     if(!rows.length)return '<p class="empty">時刻が確認できる予定はありません。</p>'+evHidNote(list.hid);
     return '<div class="tn-agenda"><table><thead><tr><th scope="col">会場・日程</th><th scope="col">開始</th><th scope="col">終了</th></tr></thead><tbody>'+
     rows.map(x=>{
       const note=dayNote(x);
-      const label=x.k==='event'?(x.sk==='開園'?'開園・閉園':''):labels[x.k]||'';
+      const label=x.old?'更新未確認':x.conflict?'終了情報に相違':x.candidate?'搬出候補・未確認':x.k==='event'?(x.sk==='開園'?'開園・閉園':''):labels[x.k]||'';
       const title=evTitleTxt_(x);
       return '<tr><th scope="row"><b>'+esc(x.v||'会場未定')+'</b>'+
         (label||note?'<small>'+[label,note].filter(Boolean).map(esc).join(' ・ ')+'</small>':'')+
@@ -65,6 +66,7 @@
     if(slim||!detail())return agenda(day);
     if(!all(day).length)return originalRows(day,slim);
     const enriched={...day,list:all(day).map(x=>{
+      if (x.k==='barasi') return {...x,s:'',e:'',r:'当時の配信情報。搬出時刻は未確認です。'};
       const label=dayNote(x);
       return label&&!x.r&&!String(x.t||'').includes(label)?{...x,r:label}:x;
     })};

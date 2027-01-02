@@ -26,7 +26,7 @@
      if(!Number.isFinite(base)||new Date(base+32400000).toISOString().slice(0,10)!==day.d)continue;
      for(const x of day.list){
        const venue=clean(x?.v);
-       if(!venue||x.k==='hanyu')continue;
+       if(!venue||x.k==='hanyu'||x.k==='barasi')continue;
        for(const edge of ['e','s']){
          const mt=/^([012]?\d|30):([0-5]\d)$/.exec(x[edge]);
          if(!mt)continue;

@@ -44,7 +44,7 @@
       markup.slice(previewSize).join('') + '</tbody></table></div>';
     if (page === 'map') return table;
     return '<section class="card standlist tnPlaces" data-tn-places="' + page + '"><h2>' + esc(title) + '</h2>' +
-      table + toggle + '<p class="note">件数は全記録。待ち・運賃は通常日の平均です。特別日・離脱・各項目の不明分を除いた件数を平均の下に表示します。</p></section>';
+      table + toggle + '<p class="note">'+(page==='in'?'件数は特別日や催事も含む全記録。':'件数は通常の乗車のみ。')+'平均は特別日・催事・バラシ・離脱を除き、分かる値だけを集計。</p></section>';
   }
   function toggleLabel(count, open) {
     return open ? '上位' + previewSize + 'か所に戻す' : '全' + count + 'か所を見る';
@@ -54,7 +54,7 @@
     window.mnRides_ = function (rows) {
       const sheet = recordsView.apply(this, arguments);
       if (tab !== 'in' || !rows.length) return sheet;
-      return standSummary(rows,'乗り場別の実績','in') + sheet;
+      return (window.TNProgramme?.evidence(rows) || '') + standSummary(rows,'乗り場別の実績','in') + sheet;
     };
     window.mnPlace_ = function (rows,title,pick) {
       if (tab === 'g' && typeof pick === 'function') {

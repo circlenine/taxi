@@ -178,12 +178,49 @@
     return reason(date) !== '';
   }
 
+  const workDate = row => row?.date || row?.work_date;
+
+  // 「通常日」は営業日だけの集計にも使う。催事別の内訳でも同じ暦を使えるように残す。
+  function regularDays(rows) {
+    return rows.filter(row => {
+      const date = workDate(row);
+      return validDate(date) && !isSpecial(date);
+    });
+  }
+
+  // 検索専用。乗り場の表示名、方向、元のメモには触れない。
+  function compact(value) {
+    return String(value || '').normalize('NFKC').toLowerCase()
+      .replace(/[ぁ-ゖ]/g, c => String.fromCharCode(c.charCodeAt(0) + 0x60))
+      .replace(/[\s・._‐‑–—-]/g, '');
+  }
+  const intex = /インテ[ッツ]?クス|大阪国際見本市会場|(?:^|[^a-z])intex(?:osaka|(?![a-z]))/;
+  const barashi = /バラシ(?!イ(?!ベント))|撤収作業|機材搬出|搬出作業|(?:ワントゥワン|onet[o0]one)(?:撤去|搬出)|(?:^|[^a-z])barash?i(?![a-z])/;
+  // 会場の名称は乗車地点で判定する。行先に書かれた会場名だけでは判定しない。
+  const hall = /城ホール|フェスティバルホール|オリックス劇場|グランキューブ|大阪国際会議場|atcホール|ナンバ(?:hatch|ハッチ)|zepp(?:namba|ナンバ|osaka|大阪)|フェニーチェ堺|大阪松竹座|大阪四季劇場|梅田芸術劇場|skyシアターmbs|bigcat|gorillahall|天満天神繁昌亭|nhk大阪ホール|ザシンフォニーホール|フェニックスホール|ビルボードライブ大阪|billboardlive(?:大阪|osaka)|(?:musicclub|心斎橋)janus|心斎橋(?:varon|clapper)|livehousejuza|ライブハウス|アメリカ村drop|梅田クラブクアトロ|森ノ宮ピロティホール|yogibo(?:metavalley|holymountain)|livesquare2ndline|loftplusonewest|堺ファンダンゴ|阿倍野rocktown|南堀江knave|オオキニアリーナ舞洲/;
+  const arena = /京セラドーム|大阪ドーム|大阪府立体育会館|エディオンアリーナ|(?:asue|アスエ|丸善インテック|舞洲)アリーナ|大阪市中央体育館|(?:東和薬品)?ractabドーム|花園ラグビー場|パナソニックスタジアム|ヤンマースタジアム|ヨドコウ桜スタジアム/;
+  const hotel = /ホテル|hotel|ヒルトン|リッツカールトン|セントレジス|コンラッド|インターコンチネンタル|リーガロイヤル|ウェスティン|ニューオータニ|マリオット|ハイアット|グランヴィア|センタラグランド|アナクラ|anaクラ/;
+  const gathering = /宴会|宴席|婚礼|結婚式|披露宴|挙式|ブライダル|パーティ|ディナーショー|懇親会|懇談会|同窓会|忘年会|新年会|歓送迎会|祝賀会|学会|講演会|展示会|催事|イベント|レセプション|カンファレンス|株主総会/;
+  const performance = /コンサート|(?:^|[^ド])ライブ(?!ラリ)|公演|開演|終演|観劇|試合(?:後|前|終了)|プロ野球|花火大会|音楽フェス|(?:^|[^a-z])(?:event|concert)(?![a-z])/;
+  function category(row) {
+    const place = compact(row?.place);
+    const original = row?.rawPlace && row.rawPlace !== row.place ? compact(row.rawPlace) : '';
+    const pickup = original ? place + '/' + original : place;
+    const note = compact(row?.note);
+    const text = pickup + '/' + note + '/' + compact(row?.method);
+    if (intex.test(pickup) || barashi.test(text)) return 'barashi';
+    if (hall.test(pickup) || arena.test(pickup) || /ワントゥワン|onetoone|搬入作業|機材搬入/.test(text)) return 'event';
+    if (gathering.test(text) || performance.test(text)) return hotel.test(text) ? 'hotel' : 'event';
+    return isSpecial(workDate(row)) ? 'special' : 'regular';
+  }
+
+  // 日別の上書きは暦のみに作用し、個別に分かっている催事を通常需要へ混ぜない。
   function regular(rows) {
-    return rows.filter(row => { const date=row?.date || row?.work_date; return validDate(date) && !isSpecial(date); });
+    return rows.filter(row => category(row) === 'regular' && validDate(workDate(row)));
   }
 
   window.TNCalendar = Object.freeze({
-    reason, baseReason, covered, isSpecial, regular, setOverrides, setPeriods, setNightShift, sources,
+    reason, baseReason, covered, isSpecial, regularDays, regular, category, setOverrides, setPeriods, setNightShift, sources,
     holiday: date => holidays.get(date) || ''
   });
 })();

@@ -180,7 +180,7 @@
         '" aria-pressed="' + !!scOpt[key] + '">' + text + '</button>').join('');
       const detail = points.length ?
         '<div class="tnGraphOptions">' + ledgerMap_(graphPlace) + '<b>' + points.length + '件</b>' + options + '</div>' +
-        '<p class="note">横軸は発車時刻、縦軸は運賃です。25時は翌1時です。点を押すと詳細が表示されます。</p>' +
+        '<p class="note">点は催事も含む全実績。下の平均は特別日・催事・バラシを除きます。横軸は発車時刻、縦軸は運賃です。25時は翌1時です。点を押すと詳細が表示されます。</p>' +
         gChart(gKind, points) :
         '<p class="tnEmpty">' + (ledgerMap_(graphPlace) || esc(name)) + 'では、この条件で時刻と運賃が分かる記録がありません。</p>' +
         (graphPlace && chartSpots.some(x => x.n > 0) ? '<button class="chip" type="button" data-tn-stand="">すべての乗り場を見る</button>' : '');
@@ -196,7 +196,7 @@
       const hourly = [...hourSets.keys()].sort((a,b) => a-b).map(h =>
         ({...grouped(mnSlotName_(h), hourSets.get(h)),hour:h}));
       const byHour = mnBar_('時間帯別の平均運賃','発車時刻',hourly,{hourly:true});
-      const long = mnPlace_(rows,'1万円以上の乗車があった乗り場',r => isLong(r.fare));
+      const long = mnPlace_(normalDemand_(rows),'通常日で1万円以上の乗車があった乗り場',r => isLong(r.fare));
       onlyDay = '';
       const weekly = visibleAllDay().filter(known);
       const weekdays = DAY_CHIPS.slice(0,4).map(day => grouped(day.n,weekly.filter(r => dayMatches_(r.date,day.k))));
@@ -277,10 +277,10 @@
     }
     midRankCard.last = standDetails;
     const count = bandCount(rows);
-    const context = [count.n+'件の運賃を集計','平均のみ特別日を除外',count.unk && '運賃不明'+count.unk+'件を除外',count.lv && '離脱'+count.lv+'件を除外'].filter(Boolean);
+    const context = [count.n+'件の運賃を集計','特別日・催事・バラシを除外',count.unk && '運賃不明'+count.unk+'件を除外',count.lv && '離脱'+count.lv+'件を除外'].filter(Boolean);
     const selection = pick ? '<p class="tnSelection"><b>' + esc(pick.area) + '　' + windowText(pick.h) +
       '</b><button type="button" class="chip" data-tn-clear>全時間帯に戻す</button></p>' : '';
-    const help = '<div class="rrHelp"><span>運賃の記録が' + HOT_MIN_N + '件以上の乗り場を比較します。※は' +
+    const help = '<div class="rrHelp"><span>運賃の記録が' + HOT_MIN_N + '件以上、2営業日以上の乗り場を比較します。※は' +
       MID_FEW_N + '件未満の参考値です。</span><button type="button" data-mhelp="1">集計方法</button>' +
       ([...timeGroups.values()].some(g => g.o.n) ? '<button type="button" data-tn-jump>時間帯別の割合へ ↓</button>' : '') + '</div>';
     return '<section class="card rrPanel tnRanking"><h2>乗り場別｜5,000円以上の割合</h2>' +
@@ -311,12 +311,12 @@
         '<span>件数/計</span><span>通常日平均</span></div>' + lines + '</section>');
     }
     return '<section class="card rrPanel rrHourChart tnHourChart"><h2>時間帯別｜1万円以上の割合</h2>' +
-      '<p class="note">発車時刻と運賃が分かる乗車をエリア別に集計。平均のみ特別日を除外。金額の下は対象件数です。時間帯を押すと詳細を確認できます。</p>' +
+      '<p class="note">発車時刻と運賃が分かる乗車をエリア別に集計。特別日・催事・バラシを除外。金額の下は対象件数です。時間帯を押すと詳細を確認できます。</p>' +
       (groups.length ? groups.join('') : '<p class="note">集計できる乗車記録がありません。</p>') + '</section>';
   }
   paneRatio = function() {
     if (previousTab !== tab) ratioPick = '';
-    const rows = visible().map(r => {
+    const rows = normalDemand_(visible()).map(r => {
       if (!isLeave_(r) && didLeave(r)) return {...r,note:'離脱'};
       return !isUnk(r.fare) && !known(r) && !didLeave(r) ? {...r,fare:null} : r;
     });

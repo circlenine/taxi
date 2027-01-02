@@ -8,19 +8,21 @@
   const civil = (night, minute) => minute >= day ? nextYmd(night) : night;
   const dayLabel = key => DAY_CHIPS.find(x => x.k === key)?.n || '全曜日';
   const slotKey = s => s.date + '/' + s.from;
+  const minNights = 2;
+  const recorded = v => (typeof v === 'number' || typeof v === 'string' && v.trim() !== '') &&
+    !isUnk(v) && Number.isFinite(+v) && +v >= 0;
 
   function prepare(rows, cutoff) {
     const timed = [];
     for (const r of window.TNCalendar.regular(rows)) {
       if (!r.date || r.date >= cutoff || !String(r.place || '').trim() ||
-          isUnk(r.wait) || !Number.isFinite(+r.wait) || +r.wait < 0 ||
-          isUnk(r.dep) || !Number.isFinite(+r.dep) || +r.dep < 0 || +r.dep >= 40) continue;
+          !recorded(r.wait) || !recorded(r.dep) || +r.dep >= 40) continue;
       const q = hotQueueAt_(r);
       if (q == null || q < 0) continue;
       // work_date is already an operating day. Normalize only the clock (e.g. 01:30 / 25:30).
       const m = Math.round(q * 60) % day;
       const left = isLeave_(r) || String(r.method || '').trim() === '離脱';
-      if (!left && (!hasFare(r) || !Number.isFinite(+r.fare) || +r.fare < 0)) continue;
+      if (!left && (!hasFare(r) || !recorded(r.fare))) continue;
       timed.push({minute:m < boundary ? m + day : m, place:String(r.place).trim(),
         date:r.date, wait:+r.wait, fare:left ? null : +r.fare});
     }
@@ -39,13 +41,16 @@
       const fn = rides.length;
       if (fn < HOT_MIN_N) continue;
       const dates = [...new Set(rides.map(r => r.date))].sort();
+      if (dates.length < minNights) continue;
       rows.push({p, fn, nights:dates.length, latest:dates[dates.length - 1],
         startMinute:Math.round(medOf_(rides.map(r => r.minute))),
         pickupMinute:Math.round(medOf_(rides.map(r => r.minute + r.wait))),
         wn:all.length, wmed:medOf_(all.map(r => r.wait)),
         fareMedian:medOf_(rides.map(r => r.fare)), avg:rides.reduce((n,r) => n + r.fare, 0) / fn});
     }
-    return hotRankRows_(rows.sort((a,b) => b.avg - a.avg || b.fn - a.fn), hotOrder === 'wait');
+    // 同一夜の集中や単発の高額乗車が順位を決めないよう、同点なら営業日数を優先する。
+    return rows.sort((a,b) => (hotOrder === 'wait' ? a.wmed - b.wmed : 0) ||
+      b.fareMedian - a.fareMedian || b.nights - a.nights || b.fn - a.fn);
   }
 
   function timeline(now = new Date()) {
@@ -137,22 +142,23 @@
     const title = !x ? '件数のみ' : s.current ? 'いまから' : '次の狙い目';
     const basis = '通常日・' + esc(s.day) + (s.when === '全期間' ? '・全期間' : '') + (s.special ? '（特別日のため参考）' : '');
     const sort = s.rows.length < 2 ? '' : '<div class="tnHotSort">' +
-      [['fare','平均運賃順'],['wait','待ちが短い順']].map(([key,name]) =>
+      [['fare','運賃中央値順'],['wait','待ちが短い順']].map(([key,name]) =>
         '<button type="button" data-hotorder="' + key + '" aria-pressed="' + (hotOrder === key) +
         '">' + name + '</button>').join('') + '</div>';
     return '<section class="tnHot" aria-label="乗り場の時間帯別実績">' +
       '<div class="tnHotHead"><div><strong>' + title + '</strong><b>' + esc(s.label) + '</b></div>' +
       (slots.length === 1 ? '' : nav(-1,'前','‹',i === 0) + nav(1,'次','›',i === slots.length-1)) + '</div>' +
-      (x ? '<div class="tnHotTop">' + link(x) + '<span>平均 <b>' + yen(x.avg) + '</b></span></div>' +
+      (x ? '<div class="tnHotTop">' + link(x) + '<span>運賃中央値 <b>' + yen(x.fareMedian) + '</b></span></div>' +
         '<div class="tnHotStats"><span>並び始め <b>' + clock(x.startMinute) +
-        '</b></span><span>待ち中央値 <b>' + Math.round(x.wmed) + '分</b></span><span>' + x.fn + '件</span></div>' :
+        '</b></span><span>待ち中央値 <b>' + Math.round(x.wmed) + '分</b></span><span>' + x.nights + '営業日・' + x.fn + '件</span></div>' :
         '<div class="tnHotStats">並び始めの記録 ' + s.count + '件・乗り場別の判定には不足</div>') +
       '<details' + (expanded ? ' open' : '') + '><summary><span>過去の' + basis + '</span><b>' +
       (s.rows.length > 1 ? '比較・詳細' : '集計条件') + '</b></summary>' + sort +
       s.rows.slice(0,3).map(detail).join('') +
       '<div class="tnHotNote">集計期間　' + esc(s.when) +
-      '。並び始めは乗車時刻から待ち時間を引いて計算します。同じ時間帯に運賃と待ち時間が分かる乗車が同じ乗り場で' +
-      HOT_MIN_N + '件以上ある場合に、並び始め・乗車の中央値と平均運賃を表示します。待ち中央値には離脱を含みます。現在の混雑状況は分かりません。</div>' +
+      '。特別日、イベント、ホテル催事、バラシ（インテックスを含む）は除外。並び始めは乗車時刻から待ち時間を引いて計算します。' +
+      '同じ乗り場・時間帯で運賃と待ち時間が分かる乗車が' + minNights + '営業日以上、計' + HOT_MIN_N +
+      '件以上のときに比較します。待ちの中央値には離脱を含みます。現在の混雑状況は分かりません。</div>' +
       '</details></section>';
   }
 
