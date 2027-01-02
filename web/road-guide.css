@@ -3,37 +3,45 @@
   display:grid; grid-template-columns:minmax(0,1fr); min-width:0; max-width:100%;
   text-align:left; overflow-wrap:anywhere; background:#0a192c;
 }
+/* When a road guide is available it shares the control rail. Its original
+   image stays uncropped in the preview and at full size in the dialog. */
+#tnRace .air:has(.rg-preview) {--map-width:clamp(62px,22cqw,102px)}
+#tnRace .air:has(.rg-preview) .air-console {padding-right:calc(var(--map-width) + 6px)}
+#tnRace .air:has(.rg-preview) .air-picker span {display:none}
+#tnRace .air:has(.rg-preview) select:is(.air-person,.air-mode) {padding-inline:0 16px}
 #tnRace .air .rg-board {
-  grid-column:1/-1; align-self:stretch; border-top:1px solid #39516c;
-  width:100%; padding:7px 10px 0;
+  grid-area:1/1;align-self:end;justify-self:end;z-index:1;width:var(--map-width);
+  height:46px;margin:3px;overflow:hidden;background:#14283b;border-radius:9px;border:1px solid #52657b
 }
+#tnRace .air .rg-preview:has(.rg-enlarge:only-child) .rg-enlarge{color:#ffda9c}
+#tnRace .air .rg-preview .rg-missing{display:none}
 #tnRace .air button.rg-preview {
-  width:100%; margin:0; gap:4px; cursor:zoom-in; color:#f4f7ff;
+  width:100%; margin:0; display:flex;justify-content:center;gap:4px;cursor:zoom-in;color:#f4f7ff;
+  align-items:center;background:linear-gradient(#283b4f,#132334);
   opacity:1; -webkit-text-fill-color:currentColor; line-height:1.4
 }
 #tnRace .air button.rg-preview:active {background:#162e47}
-#tnRace .air .rg-caption {
-  display:flex; flex-wrap:wrap; align-items:baseline; gap:1px 10px;
-  font-size:14px; font-weight:800; color:#f3f8ff;
-  text-align:left; font-variant-numeric:tabular-nums;
-}
-#tnRace .air .rg-caption span:last-child {font-size:13px; font-weight:700; color:#ffd595}
-#tnRace .air .rg-heading,#tnRace .air .rg-credit {
+#tnRace .air .rg-heading {
   display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center;
   gap:2px 7px; font-size:13px; line-height:1.45; font-weight:700; color:#ffcd91
 }
-#tnRace .air .rg-credit {color:#c5d9ec; font-size:12px; padding-top:3px}
-#tnRace .air .rg-credit a {display:inline-flex;align-items:center;min-height:44px;color:#9adffd;font-size:13px;text-underline-offset:3px}
-#tnRace .air .rg-heading .rg-enlarge {color:#b5e5ff}
-#tnRace .air button.rg-preview:disabled .rg-enlarge {visibility:hidden}
-#tnRace .air button.rg-other {
-  display:flex; justify-content:space-between; gap:8px; text-align:left; align-items:center;
-  padding:8px 0; color:#eff5ff; font-size:13px; line-height:1.5; border-top:1px solid #39516c;
-  opacity:1; -webkit-text-fill-color:currentColor
-}
-#tnRace .air button.rg-other span:last-child {flex:none;color:#9adffd}
+#tnRace .air .rg-enlarge {text-align:center;font-size:clamp(11px,3.2cqw,13px);white-space:pre;color:#b5e5ff}
+#tnRace .air .rg-also {padding-top:10px;color:#ffd595}
+#tnRace .air .rg-more {border-top:1px solid #38516c;min-width:0;overflow-wrap:anywhere}
+#tnRace .air .rg-more summary {padding:8px 0;min-height:44px;cursor:pointer}
+#tnRace .air .rg-more summary span {display:block;font-size:13px;color:#9adffd}
+#tnRace .air .rg-more p {font-size:14px;margin-bottom:8px}
 #tnRace .air .rg-sheet {display:block; width:100%; max-width:100%; height:auto; margin:auto; background:#fff}
-#tnRace .air .rg-preview .rg-sheet {width:auto;max-height:clamp(170px,74cqw,330px);object-fit:contain}
+#tnRace .air .rg-preview .rg-sheet {width:33%;height:37px;margin:0;object-fit:contain;background:none;order:-1}
+@container (max-width:380px){
+  #tnRace .air:has(.rg-preview):not([data-faceless],[data-break]) .air-console {grid-template-columns:1.4fr 1fr 1fr}
+  #tnRace .air:has(.rg-preview) .air-sound svg{display:none}
+  #tnRace .air:has(.rg-preview) select:is(.air-person,.air-mode){font-size:14px;padding-inline:0 13px}
+  #tnRace .air:has(.rg-preview) .air-picker::after{right:5px;width:6px;height:6px}
+}
+@container (max-width:310px){
+  #tnRace .air:has(.rg-preview) button.air-sound{font-size:11px}
+}
 #tnRace .air .rg-missing {color:#ffda9c;display:block;font-size:13px;line-height:1.55;padding:6px 0}
 #tnRace .air .rg-expanded {padding:10px; gap:6px; border:1px solid #38516c; border-radius:12px}
 #tnRace .air .rg-expanded small {color:#deebfd; line-height:1.5}

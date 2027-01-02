@@ -8,7 +8,10 @@ const at = t => Date.parse(t + ':00+09:00');
 const script = name => readFileSync(join(__dirname,'..','web',name+'.js'),'utf8');
 function setup() {
   const createElement = tag => ({
-    tag,children:[],setAttribute(k,v){this[k]=v},append(...xs){this.children.push(...xs)}
+    tag,children:[],setAttribute(k,v){this[k]=v},append(...xs){this.children.push(...xs)},
+    addEventListener(k,fn){this['on'+k]=fn},
+    querySelector(q){return this.children.find(n=>'.'+n.className===q)},
+    toggleAttribute(k){return this[k]=!this[k]}
   });
   const document = {createElement};
   const row = (id,from,until,title,extra={}) => ({
@@ -30,7 +33,8 @@ function setup() {
     today:n=>rows.filter(r=>r.from<Math.floor((n+9*3600000)/86400000)*86400000+15*3600000&&n<r.until)
   };
   const window = {TNRoad51:source};
-  for (const name of ['road-guide','air-desk'])vm.runInNewContext(script(name),{window,document});
+  class Clock extends Date {static now(){return at('2027-01-03T13:30')}}
+  for (const name of ['road-guide','air-desk'])vm.runInNewContext(script(name),{window,document,Date:Clock});
   const guide = window.TNRoadGuide;
   return {guide, rows, cards:t=>guide.cards(at(t)), next:window.TNAirDesk.director()};
 }
@@ -72,22 +76,40 @@ test('Board and detail keep the selected source intact. PDF-only plans never reu
   const root={querySelector:q=>q==='.air-panel'?{after(b){board=b;b.remove=()=>{board=null}}}:board};
   const render=i=>guide.mount(root,list,list[i],c=>{opened=c});
   render(1);
-  const [button,credit,other]=board.children;
-  assert.equal(button.children[2].src,list[1].image);
-  assert.equal(credit.children[1].href,list[1].original);
-  other.onclick();assert.equal(opened,list[0]);
+  const [button]=board.children;
+  assert.equal(board.children.length,1);
+  assert.match(button.children[0].textContent,/3件/);
+  assert.equal(button.children[1].src,list[1].image);
   button.onclick();assert.equal(opened,list[1]);
   render(0);
-  assert.equal(board.children[0].children.length,2);
-  assert.equal(board.children[1].children[1].href,list[0].original);
-  let block;
-  guide.detail({append:b=>{block=b}},list[0]);
+  assert.equal(board.children[0].children.length,1);
+  const show=c=>{const blocks=[];guide.detail({append:b=>blocks.push(b)},c);return blocks};
+  const [block,others,...more]=show(list[0]);
   assert.equal(block.children.at(-1).href,list[0].original);
   assert.equal(block.children.some(x=>x.className==='rg-view'),false);
-  guide.detail({append:b=>{block=b}},list[1]);
-  assert.equal(block.children[1].children[0].src,list[1].image);
+  assert.match(others.textContent,/2件/);
+  assert.equal(more.length,2);
+  more.forEach((section,i)=>{
+    assert.equal(section.children[0].textContent,list[i+1].title);
+    assert.equal(section.querySelector('.rg-expanded'),undefined);
+    section.open=true;section.ontoggle();section.ontoggle();
+    assert.equal(section.children.length,3);
+    const original=section.querySelector('.rg-expanded');
+    assert.equal(original.children.at(-1).href,list[i+1].original);
+    const view=original.children[1],zoom=original.children[0].children[1];
+    assert.equal(view.children[0].src,list[i+1].image);
+    zoom.onclick();assert.equal(view['data-zoom'],true);
+    zoom.onclick();assert.equal(view['data-zoom'],false);
+  });
+  assert.equal(show(list[1])[0].children[1].children[0].src,list[1].image);
   guide.mount(root,[]);
   assert.equal(board,null);
-  guide.mount(root,[],null,null,true);
-  assert.match(board.children[0].textContent,/取得できません/);
+  guide.mount(root,[],null,c=>{opened=c},true);
+  const [error]=board.children;
+  assert.equal(error.className,'rg-preview');
+  assert.match(error['aria-label'],/取得できません/);
+  error.onclick();
+  assert.match(opened.detail,/詳しく/);
+  assert.equal(opened.original,undefined);
+  assert.match(opened.speech,/取得できません/);
 });

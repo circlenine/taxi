@@ -4,6 +4,32 @@
 const game=w.TNFreeDrive,desk=w.TNAirDesk;
 if(!game||!desk)return;
 
+// One draw per page load, including when the garden remounts the dashboard.
+// Persist only the remaining cast keys and the last draw, per profile.
+const launches=new Map();
+function drawNavigator(preference,members,again=false){
+ const keys=members.map(m=>m.key);
+ if(!keys.length)return;
+ const previous=launches.get(preference);
+ if(!again&&keys.includes(previous?.last))return previous.last;
+ const key=preference+'/draw-v1';
+ let bag=previous;
+ if(!bag)try{bag=JSON.parse(localStorage.getItem(key))}catch{}
+ const last=bag?.last;
+ let left=bag?.left;
+ if(!Array.isArray(left)||!left.length||!keys.includes(last)||
+    new Set(left).size!==left.length||left.some(k=>!keys.includes(k)||k===last)){
+   left=keys.slice();
+ }
+ // Every remaining navigator is equally likely. Avoid repeating at a cycle boundary.
+ const pool=left.length>1?left.filter(k=>k!==last):left;
+ const pick=pool[Math.floor(Math.random()*pool.length)];
+ const next={last:pick,left:left.filter(k=>k!==pick)};
+ launches.set(preference,next);
+ try{localStorage.setItem(key,JSON.stringify(next))}catch{}
+ return pick
+}
+
 // Keep times, proper names, particles and punctuation together on narrow screens.
 const words=w.Intl?.Segmenter&&new Intl.Segmenter('ja',{granularity:'word'});
 function write(node,value){
@@ -13,6 +39,10 @@ function write(node,value){
  const parts=[];
  for(const token of text.split(/(\d+(?:[.\/:]\d+)*(?:℃|時台|時|分|件|%|mm|日|年|月)?|京セラドーム大阪|大阪城ホール|大阪タクシーセンター|タクシー|JPN TAXI|[\s　]+)/g)){
    if(!token)continue;
+   // Keep venue names broken at middle dots instead of mid-word on phones.
+   if(/^[ァ-ヺー]+(?:・[ァ-ヺー]+)+$/u.test(token)){
+     parts.push(...token.match(/[ァ-ヺー]+・?/gu));continue
+   }
    if(/^\d|^\s|^(京セラドーム大阪|大阪城ホール|大阪タクシーセンター|タクシー|JPN TAXI)$/.test(token)){
      parts.push(token);continue
    }
@@ -87,6 +117,7 @@ function bulletin(host,settings,toGarden){
      <div class="air-bar"><b></b><button type="button" class="air-close">閉じる</button></div>
      <h3></h3><p></p><a rel="noopener noreferrer" target="_blank" hidden>発表元を開く ↗</a><div class="air-traffic" hidden></div>
      <h4>イラストと音声</h4>
+     <small class="air-navigator-info"></small>
      <label>顔の表示<select class="air-face-option"></select></label>
      <button type="button" class="air-listen">この案内を試聴</button>
      <small class="air-info" role="status"></small>
@@ -96,7 +127,7 @@ function bulletin(host,settings,toGarden){
        <label>話す速さ<select class="air-speed"><option value="slow">ゆっくり</option><option value="standard">標準</option><option value="fast">速め</option></select></label>
      </div>
      <small>試聴ではこの案内の詳細を読み上げます。音声のオン・オフは変わりません。聞こえない場合は音量とBluetoothの出力先をご確認ください。</small>
-     <small>端末に合う声がない場合や読み上げに失敗した場合は、補助音声を使います。初回などに約27MBを取得します。読み上げは端末内で行います。</small>
+     <small>「端末内」は男女それぞれの合成音声に声の高さや響きを加えたものです。自動で合う声がない場合も、端末内の音声を使います。初回などに約27MBを取得します。</small>
      <small>停車中に顔の左か右をタップすると、その方向からパンチします。20回で顔と音声が1分休み、文字の案内は続きます。</small>
      <div class="air-two"><button type="button" class="air-stop"></button>
        <button type="button" class="air-old">前の箱庭に戻す</button></div>
@@ -115,16 +146,29 @@ function bulletin(host,settings,toGarden){
  const validStyle=v=>['male','female'].includes(v);
  let style=['alt','female'].includes(saved.style)?'female':'male',face=saved.face!==false;
  mode.value=face?style:'off';faceOption.innerHTML=mode.innerHTML;faceOption.value=mode.value;
- const member=()=>members.find(m=>m.key===person.value)||members[0];
+ let choice=members.some(m=>m.key===saved.person)?saved.person:'random',selected;
+ const member=()=>members.find(m=>m.key===selected);
+ person.add(new Option('ランダム','random'));
  for(const m of members)person.add(new Option(m.name,m.key));
- if(members.some(m=>m.key===saved.person))person.value=saved.person;
+ function choose(value,again=false){
+   choice=value;person.value=choice;
+   selected=choice==='random'?drawNavigator(preference,members,again):choice;
+   const guide=member();
+   if(!guide)return;
+   root.dataset.navigator=guide.key;
+   const status=choice==='random'?'今回のナビは'+guide.name+'です。ランダムでは起動ごとに担当が交代し、7人が一巡するまで同じ人は選ばれません。':
+     'ナビは'+guide.name+'に固定しています。';
+   $('.air-navigator-info').textContent=status;
+   person.setAttribute('aria-label','ナビゲーターの切り替え。現在の担当は'+guide.name);
+ }
+ choose(choice);
  if([...tone.options].some(x=>x.value===saved.tone))tone.value=saved.tone;
  speed.value=['slow','fast'].includes(saved.speed)?saved.speed:'standard';
  const preferenceFor=s=>typeof saved.byStyle?.[s]==='string'?saved.byStyle[s]:'auto';
  const byStyle={male:preferenceFor('male'),female:preferenceFor('female')};
  let soundOn=saved.sound===true;
  function save(){
-   try{localStorage.setItem(preference,JSON.stringify({person:person.value,sound:soundOn,
+   try{localStorage.setItem(preference,JSON.stringify({person:choice,sound:soundOn,
      byStyle,tone:tone.value,speed:speed.value,style,face}))}catch{}
  }
  const drive=w.TNDriveLog?.open(),next=desk.director();
@@ -171,7 +215,7 @@ function bulletin(host,settings,toGarden){
    mode.value=face?style:'off';faceOption.value=mode.value;
    radio?.style(style);
    if(resting||!face)radio?.pause(true);
-   else if(awake()) {radio?.select(person.value);radio?.pause(false)}
+   else if(awake()) {radio?.select(selected);radio?.pause(false)}
  }
  function changeFace(v){
    if(!current()||moving())return;
@@ -196,9 +240,12 @@ function bulletin(host,settings,toGarden){
    const list=matched?voicebox.voices(style):[];
    voice.replaceChildren(new Option('自動・'+gender()+'の声','auto'));
    for(const v of list)voice.add(new Option(v.name,v.voiceURI));
-   if(local)voice.add(new Option('補助音声・'+gender(),'local'));
+   if(local){
+     voice.add(new Option('端末内・標準（'+gender()+'）','local'));
+     for(const v of w.TNAirLocal?.styles||[])voice.add(new Option('端末内・'+v.name,v.id));
+   }
    voice.value=[...voice.options].some(o=>o.value===byStyle[style])?byStyle[style]:'auto';
-   const detail=matched&&voice.value!=='local'?match.name:'補助音声';
+   const detail=w.TNAirLocal?.find?.(voice.value)?.name||(matched&&voice.value!=='local'?match.name:'端末内・標準');
    info.textContent=gender()+'の声（'+detail+'）で読み上げます。'+(!face?'顔は非表示です。':'')
  }
  function controls(){
@@ -242,7 +289,7 @@ function bulletin(host,settings,toGarden){
  voicebox=w.TNAirVoice?.create({...callbacks,fail:fallback,changed:listVoices});
  local=w.TNAirLocal?.create({...callbacks,fail:problem,loading(){
    if(!request)return;
-   const tip=gender()+'の補助音声を準備中です。初回などに約27MBを取得します。';
+   const tip=gender()+'の音声を準備中です。初回などに約27MBを取得します。';
    if(sampling)info.textContent=tip;
    else{messageText.textContent=tip;message.hidden=false}
  }});
@@ -257,7 +304,7 @@ function bulletin(host,settings,toGarden){
    const prefs={style,strict:true,voice:byStyle[style],tone:tone.value,speed:speed.value};
    request={text,index,prefs};
    // Never use a pitch-shifted opposite voice as a substitute for a missing one.
-   if(!voicebox||prefs.voice==='local'){
+   if(!voicebox||prefs.voice==='local'||w.TNAirLocal?.find?.(prefs.voice)){
      voicebox?.stop();return fallback('missing')
    }
    voicebox.say(text,index,prefs)
@@ -294,9 +341,12 @@ function bulletin(host,settings,toGarden){
    prepareAudio();mutedByDevice=false;message.hidden=true;narrate()
  };
  person.onchange=()=>{
-   if(!awake()||moving()||resting||!member())return;
+   if(!awake()||moving()||resting||!(person.value==='random'||members.some(m=>m.key===person.value))){
+     person.value=choice;return
+   }
+   mute();choose(person.value,true);
    if(soundOn){prepareAudio();mutedByDevice=false;message.hidden=true}
-   save();listVoices();radio?.select(person.value);narrate()
+   save();listVoices();faceLayout();narrate()
  };
  for(const select of [voice,tone,speed])select.onchange=()=>{
    if(select===voice)byStyle[style]=voice.value;
@@ -312,6 +362,7 @@ function bulletin(host,settings,toGarden){
    const same=card&&card.kind===c.kind&&card.title===c.title&&
       card.meta===c.meta&&card.urgent===c.urgent;
    card=c;
+   if(!same) $('.air-body').scrollTop=0;
    for(const [selector,key] of [['.air-channel','label'],['.air-body strong','title'],
      ['.air-meta','meta'],['.air-note','note'],['.air-line','line']]){
      const node=$(selector);write(node,c[key]);node.hidden=!c[key]

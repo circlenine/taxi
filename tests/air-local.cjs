@@ -138,3 +138,28 @@ test('a corrupt full-size worker asset fails before any execution or audio',asyn
   }
   assert.equal(instantiated,false);assert.deepEqual(messages,['error']);
 });
+
+test('local voice options preserve each announcement, gender, and valid synthesis settings',()=>{
+  const {box,channels,window}=fixture();
+  const styles=window.TNAirLocal.styles;
+  assert.equal(styles.length,6);
+  const variants=new Set();
+  box.unlock();
+  for(const style of ['male','female']){
+    for(const voice of styles){
+      for(let index=0;index<7;index++){
+        for(const speed of ['slow','standard','fast']){
+          box.say(example,index,{style,speed,voice:voice.id});
+          if(!channels[0].messages[1])channels[0].fire('ready');
+          const msg=channels[0].messages.at(-1);
+          assert.equal(msg.voice,style==='male'?'M1':'F1');
+          assert.equal(msg.text,example);
+          assert.ok(msg.speed>=.65 && msg.speed<=1.4 && Math.abs(msg.pitch)<=.25);
+          if(index===0&&speed==='standard')variants.add([msg.voice,msg.pitch,msg.speed].join('/'));
+        }
+      }
+    }
+  }
+  assert.equal(variants.size,12);
+  box.destroy()
+});

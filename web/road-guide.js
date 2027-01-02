@@ -69,37 +69,32 @@
     if (!list.length && !failed) return;
     const board = node('section','rg-board');
     board.setAttribute('aria-label','交通規制の原本');
-    if (failed) board.append(node('small','rg-missing',list.length ?
-      '規制予定を更新できません。前回取得した原本を表示しています。' : '規制予定を取得できません。下の「詳しく」から道路情報を確認できます。'));
     root.querySelector('.air-panel').after(board);
-    if (!list.length) return;
-    const c = selected || list[0];
     const button = node('button','rg-preview');
     button.type = 'button';
     button.setAttribute('aria-haspopup','dialog');
-    button.setAttribute('aria-label',c.title + '。' + c.label + '、' + c.meta + '。原本と詳細を確認');
-    const caption = node('span','rg-caption');
-    caption.append(node('span','',c.title), node('span','', c.meta + ' ' + c.label));
-    const heading = node('span','rg-heading');
-    heading.append(node('span','',c.line),node('span','rg-enlarge',c.image ? '拡大する ›' : '規制の詳細 ›'));
-    button.append(caption,heading);
-    attachment(button,c,()=>{heading.lastChild.textContent='規制の詳細 ›'});
-    button.onclick = () => open(c);
-    const credit = node('div','rg-credit');
-    credit.append(node('span','','出典　'+c.publisher),sourceLink(c));
-    board.append(button,credit);
-    for (const other of list) {
-      if (other === c) continue;
-      const more = node('button','rg-other');
-      more.type = 'button';
-      more.setAttribute('aria-haspopup','dialog');
-      more.append(node('span','',other.title + '　' + other.meta),node('span','','原本 ›'));
-      more.onclick = () => open(other);
-      board.append(more);
+    if (!list.length) {
+      const title = '規制予定を取得できません';
+      const detail = '画面下の「詳しく」から道路情報を確認できます。';
+      button.setAttribute('aria-label',title+'。確認方法を開く');
+      button.append(node('span','rg-enlarge','規制情報\n取得失敗 ›'));
+      button.onclick = () => open({kind:'road',label:'交通規制',title,detail,speech:title+'。'+detail});
+      board.append(button);
+      return;
     }
+    const c = selected || list[0];
+    button.setAttribute('aria-label',(failed ? '更新失敗。前回分。' : '') + c.title + '。' +
+      c.label + '、' + c.meta + '。交通規制' + list.length + '件の原本と詳細を確認');
+    const label = node('span','rg-enlarge');
+    const shortLabel = image => failed ? '更新失敗\n前回分' :
+      (image ? '規制図' : '規制') + '\n' + (list.length > 1 ? list.length + '件 ›' : image ? '拡大' : '原本 ›');
+    label.textContent = shortLabel(c.image);
+    button.append(label);
+    if (!failed) attachment(button,c,()=>{label.textContent=shortLabel(false)});
+    button.onclick = () => open(c);
+    board.append(button);
   }
-  function detail(traffic,c) {
-    if (!match(c)) return;
+  function originalBlock(c) {
     const block = node('div','rg-expanded');
     const heading = node('div','rg-heading');
     heading.append(node('span','',c.line));
@@ -126,7 +121,28 @@
       };
     }
     block.append(node('small','','出典　'+c.publisher),sourceLink(c));
-    traffic.append(block);
+    return block;
+  }
+  function detail(traffic,c) {
+    if (!match(c)) return;
+    if (w.TNRoad51?.failed) traffic.append(node('small','rg-missing',
+      '規制予定を更新できません。前回取得した原本を表示しています。'));
+    traffic.append(originalBlock(c));
+    const others = cards().filter(row => match(row) &&
+      (row.guide !== c.guide || row.from !== c.from));
+    if (!others.length) return;
+    traffic.append(node('strong','rg-also','ほかの交通規制（'+others.length+'件）'));
+    for (const row of others) {
+      const more = node('details','rg-more');
+      const summary = node('summary','',row.title);
+      summary.append(node('span','',row.meta+' '+row.label));
+      more.append(summary,node('p','',row.detail));
+      // Keep extra full-size originals out of mobile downloads until requested.
+      more.addEventListener('toggle',()=>{
+        if (more.open && !more.querySelector('.rg-expanded')) more.append(originalBlock(row));
+      });
+      traffic.append(more);
+    }
   }
   w.TNRoadGuide = Object.freeze({cards,mount,detail});
 })(window);

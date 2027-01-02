@@ -4,6 +4,42 @@
   'use strict';
   const workerURL='air-local-worker.js?v=f5111cf0025b';
   const profiles=[[-.035,1],[.026,.96],[-.078,.93],[.062,1.02],[-.012,.92],[-.055,1.04],[.015,.98]];
+  // Original treatments of the two local eeh voices, not character recordings.
+  const styles=[
+    ['clear','明るくはっきり',.064,1.04],
+    ['soft','やさしくゆっくり',.021,.89],
+    ['night','落ち着いた低音',-.082,.94],
+    ['radio','タクシー無線',-.016,1.05],
+    ['digital','電子ボイス',.096,1],
+    ['robot','ロボット',-.046,.92]
+  ].map(([id,name,shift,rate])=>Object.freeze({id:'local-'+id,name,shift,rate}));
+  const find=id=>styles.find(x=>x.id===id);
+  // Mono 24 kHz. Process each phrase before queuing it, keeping the original
+  // length so that the end callback and the navigator's mouth stay in sync.
+  function colour(samples,mode){
+    if(!mode)return samples;
+    const out=new Float32Array(samples.length);
+    let bass=0,mid=0;
+    for(let i=0;i<samples.length;i++){
+      const x=samples[i];
+      bass+=.065*(x-bass);
+      mid+=.55*(x-mid);
+      let y=x;
+      switch(mode.id){
+        case 'local-radio': y=.75*Math.tanh(2.3*(mid-bass));break;
+        case 'local-clear': y=x+.32*(x-mid);break;
+        case 'local-soft': y=.55*x+.45*mid;break;
+        case 'local-night': y=x+.36*bass;break;
+        case 'local-digital': {
+          const delay=232+Math.round(15*Math.sin(i*2*Math.PI*2.5/24000));
+          y=.83*x+.21*(samples[i-delay]||0)+.13*(samples[i-445]||0);break;
+        }
+        case 'local-robot': y=x*(.80+.52*Math.sin(i*2*Math.PI*46/24000));break;
+      }
+      out[i]=Math.max(-.99,Math.min(.99,y));
+    }
+    return out
+  }
   function create(callbacks={}){
     let context,worker,ready=false,job=null,sequence=0,dead=false,idle;
     const AC=w.AudioContext||w.webkitAudioContext;
@@ -60,7 +96,7 @@
       if(context.state!=='running')return fail(current,'blocked');
       if(!(samples instanceof Float32Array)||!samples.length)return fail(current,'missing');
       const buffer=context.createBuffer(1,samples.length,24000);
-      buffer.copyToChannel(samples,0);
+      buffer.copyToChannel(colour(samples,current.mode),0);
       const src=context.createBufferSource();
       src.buffer=buffer;
       src.connect(context.destination);
@@ -131,10 +167,12 @@
       if(typeof text!=='string'||!text.trim())return callbacks.fail?.('missing');
       clearTimeout(idle);
       const [base,rate]=profiles[Number.isInteger(index)?index:0]||profiles[0];
-      const pitch=prefs.tone==='bright' ? .08 : prefs.tone==='low' ? -.08 : prefs.tone==='standard' ? 0 : base;
-      const speed=(prefs.speed==='slow' ? .85 : prefs.speed==='fast' ? 1.15 : 1)*rate;
+      const mode=find(prefs.voice);
+      const tone=prefs.tone==='bright' ? .08 : prefs.tone==='low' ? -.08 : prefs.tone==='standard' ? 0 : base;
+      const pitch=tone+(mode?.shift||0);
+      const speed=(prefs.speed==='slow' ? .85 : prefs.speed==='fast' ? 1.15 : 1)*rate*(mode?.rate||1);
       const id=++sequence;
-      const current=job={id,sources:new Set(),next:0,
+      const current=job={id,mode,sources:new Set(),next:0,
         request:{op:'say',id,text,voice:prefs.style==='female'?'F1':'M1',pitch,speed}};
       if(context.state==='running')return load(current);
       try{
@@ -149,5 +187,5 @@
     }
     return {unlock,say,stop,destroy,get busy(){return !!job}};
   }
-  w.TNAirLocal=Object.freeze({create});
+  w.TNAirLocal=Object.freeze({create,styles:Object.freeze(styles),find});
 })(window);
