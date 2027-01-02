@@ -17,7 +17,7 @@
 #tnRace .air[hidden],#tnRace .air [hidden]{display:none!important}
 #tnRace .air-cast{
  position:relative;isolation:isolate;overflow:hidden;min-width:0;min-height:0;
- display:flex;flex-direction:column;justify-content:center;gap:2px;
+ display:flex;flex-direction:column;justify-content:flex-end;gap:2px;
  padding:0 8px 7px;background:linear-gradient(148deg,#172c45,#071322 74%);
  border-right:1px solid #9fdcf12e
 }
@@ -32,7 +32,7 @@
  background:linear-gradient(0deg,#071322 0%,#071322cf 8%,#07132200 32%)
 }
 #tnRace .air[data-playing] .air-stage{opacity:1}
-#tnRace .air[data-playing] .air-cast{justify-content:flex-end;background:#071322}
+#tnRace .air[data-playing] .air-cast{background:#071322}
 #tnRace .air-fx{
  color:#f4f7fc;font-weight:650;font-size:12px;font-size:clamp(11px,3.2cqw,15px);
  letter-spacing:-.015em;line-height:1.27;text-shadow:0 1px 3px #000
@@ -99,5 +99,20 @@
  #tnRace .air-channel i{display:none}
 }
 @media(prefers-reduced-motion:reduce){#tnRace .air-time{display:none}}
-#tnRace .air dialog .air-choose{grid-column:1/-1;color:#a6f8e7}
+#tnRace .air .air-wait,#tnRace .air button.air-start{
+ position:absolute;top:calc(50% - 23px);transform:translateY(-50%);text-align:center;
+ color:#c9e2ef;font:700 clamp(11px,3.25cqw,14px)/1.4 system-ui;letter-spacing:0;
+}
+#tnRace .air .air-wait{left:5px;right:5px}
+/* Don't flash the loading hint between prebuffered cuts. */
+@media(prefers-reduced-motion:no-preference){
+ #tnRace .air .air-wait{animation:tnAirHint .08s linear .28s backwards}
+}
+@keyframes tnAirHint{from{opacity:0}to{opacity:1}}
+#tnRace .air button.air-start{
+ z-index:1;left:7px;width:calc(min(44%,230px) - 14px);min-height:44px;margin:0;
+ padding:4px;color:var(--signal);background:#1b3448;border:1px solid #527388;
+ border-radius:11px;cursor:pointer;touch-action:manipulation
+}
+#tnRace .air button.air-start::before{content:"▶";margin-right:.35em;font-size:.84em}
 #tnRace .air dialog .air-choice{color:#ccdeed;font-size:13px}

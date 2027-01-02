@@ -1,80 +1,120 @@
 // Game-only cast. Never use a portrait, a poster or another actor as a fallback.
 (function(w){
 'use strict';
-// Actor code, display name, optional vehicle number, reviewed local chapters.
-const reels=[["d","ダイスケ","4556",["call","fight","odd","pose","play"]],["s","シュン","1364",["call","fight","odd","pose","play"]],["k","カイト","7143",["call","fight","odd","pose","play"]],["a","アナル","5689",["call","fight","odd","pose","play"]],["j","ジンキチ","773",["call","fight","odd","pose","play"]],["p","ポンコツ","855",["call","fight","odd","pose","play"]],["g","ジュンヤ","",["call","fight","odd","pose","play"]]];
-const cast=reels.map(([key,name,num,films])=>{
- const radio=[],normal=[];
- for(const tag of films){
-   if(!['call','fight','odd','pose','play'].includes(tag))continue;
-   const list=tag==='call'?radio:normal;
-   list.push(key+'-'+tag)
- }
- return {name,num,radio,normal}
-});
-const guest=cast[6];
-w.TNAirDesk?.setGuest?.(guest&&(guest.normal.length||guest.radio.length)?guest.name:null);
-function choices(card){
+const cast=[
+ ['d','ダイスケ','4556'],['s','シュン','1364'],['k','カイト','7143'],
+ ['a','アナル','5689'],['j','ジンキチ','773'],['p','ポンコツ','855'],['g','ジュンヤ','']
+];
+const outfits=['duty','casual'];
+const manifest=w.TNAirManifest||{};
+// Only roll out a new scene when it covers both outfits for the entire cast.
+const tags=Object.keys(manifest).map(k=>/^d-duty-([a-z][a-z0-9]*)$/.exec(k)?.[1])
+ .filter(tag=>tag&&cast.every(([key])=>outfits.every(suit=>
+   /^[a-f0-9]{64}$/.test(manifest[key+'-'+suit+'-'+tag]))));
+const radio=tags.filter(t=>t==='call'),normal=tags.filter(t=>t!=='call');
+w.TNAirDesk?.setGuest?.(tags.length?cast[6][1]:null);
+function programme(card){
  const actor=Number.isInteger(card?.id)&&cast[card.id];
- if(!actor||actor.name!==card.name||actor.num!==String(card.num))return [];
- return card.urgent||card.kind==='warn'||card.kind==='road'?actor.radio:actor.normal
+ if(!actor||actor[1]!==card.name||actor[2]!==String(card.num))return null;
+ const quiet=card.urgent||card.kind==='warn'||card.kind==='road'||!normal.length;
+ const list=quiet?radio:normal;
+ return list.length?{key:actor[0],list,quiet}:null
 }
-// A stable lookup for checks and previews. Only actual playback advances the bag.
-function movie(card){return choices(card)[0]||null}
+// Stable preview. Actual playback consumes a turn only after the video moves.
+function movie(card){
+ const p=programme(card);
+ return p?p.key+'-duty-'+p.list[0]:null
+}
 function video(){
  const v=document.createElement('video');
- v.muted=true;v.defaultMuted=true;v.playsInline=true;
+ v.muted=true;v.defaultMuted=true;v.playsInline=true;v.loop=false;
  v.controls=false;v.disablePictureInPicture=true;v.disableRemotePlayback=true;
  v.setAttribute('playsinline','');v.setAttribute('muted','');
  v.preload='auto';v.tabIndex=-1;
  return v
 }
 function reset(v){v.pause();v.removeAttribute('src');v.load()}
-function create(host,present,film){
- const bags=cast.map(()=>({remaining:[],last:null}));
- let scene=null,release=null;
+function create(host,present,film,enabled=()=>true){
+ const bags=new Map();
+ let scene=null,release=null,waiting=null,resume=null;
  function clear(){
+   waiting=resume=null;
    release?.();release=null;
-   present(false);
-   host.replaceChildren()
+   host.replaceChildren();
+   present(false)
  }
- function stop(){if(scene||release){scene=null;clear()}}
+ function stop(){
+   if(scene||release){scene=null;clear();film?.get(null)}
+ }
  function play(card){
    if(!card){stop();return}
    if(card===scene)return;
    stop();scene=card;
-   const list=choices(card).filter(source=>film?.get(source));
-   if(!list.length){clear();return}
-   const bag=bags[card.id];
-   function pick(consume){
-     // The radio cut loops on its own and never consumes a normal scene.
-     if(list.length===1)return list[0];
+   const p=programme(card);
+   if(!p||!film){present(false,'','unavailable');return}
+   const id=p.key+(p.quiet?'-radio':'-main');
+   if(!bags.has(id))bags.set(id,{remaining:[],last:''});
+   const bag=bags.get(id);
+   function pick(){
      const a=bag.remaining;
      if(!a.length){
-       a.push(...list);
-       for(let i=a.length-1;i>0;i--){
-         const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]
+       const order=[...p.list];
+       for(let i=order.length-1;i>0;i--){
+         const j=Math.floor(Math.random()*(i+1));[order[i],order[j]]=[order[j],order[i]]
        }
-       if(a.at(-1)===bag.last)a.unshift(a.pop())
+       if(order[0]===bag.last&&order.length>1)order.push(order.shift());
+       // Alternate outfits on every cut and exhaust both sets before a repeat.
+       const offset=order.length>2?2:1;
+       for(let i=0;i<order.length;i++){
+         a.push(p.key+'-duty-'+order[i],p.key+'-casual-'+order[(i+offset)%order.length])
+       }
      }
-     if(!consume)return a.at(-1);
-     bag.last=a.pop();return bag.last
+     return a[0]
    }
-   function open(source,retried,prepared){
+   function open(source,retried=false,prepared=null){
+     if(!enabled()||scene!==card){
+       if(prepared)reset(prepared);
+       if(scene===card)stop();
+       return
+     }
+     const [,outfit,tag]=source.split('-');
+     function prompt(reason){
+       resume=()=>{
+         if(!enabled()||scene!==card)return;
+         resume=null;
+         if(reason==='failed')film.retry?.(source);
+         open(source)
+       };
+       present(false,tag,reason,outfit)
+     }
      const cut=film.get(source);
-     if(!cut){clear();return}
+     if(!cut){
+       if(prepared)reset(prepared);
+       waiting={source,done(error){
+         waiting=null;
+         if(film.denied)present(false,tag,'denied',outfit);
+         else if(error)prompt('failed');
+         else open(source,retried)
+       }};
+       present(false,tag,'loading',outfit);
+       return
+     }
+     if(prepared&&prepared.src!==cut.url){reset(prepared);prepared=null}
      const v=prepared||video();
-     const tag=source.split('-')[1];
-     v.loop=false;
-     let active=true,visible=false,timer,frame,last=-1,ever=false,warm=null,detach;
+     v.setAttribute('data-cue',tag);v.setAttribute('data-outfit',outfit);
+     let active=true,visible=false,timer,frame,last=-1,ever=false,warm=null,warming=false;
      const timed=typeof v.requestVideoFrameCallback==='function';
      function reveal(value){
-       if(active&&value!==visible){visible=value;present(value,tag)}
+       if(active&&value!==visible){visible=value;present(value,tag,value?'':'loading',outfit)}
      }
-     function fail(recover){
+     function fail(recover,reason='retry'){
        if(!active)return;
        clear();
-       if(recover&&!retried&&scene===card)open(source,true)
+       if(scene!==card)return;
+       if(!enabled()){stop();return}
+       if(reason==='unsupported'){present(false,tag,reason,outfit);return}
+       if(recover&&!retried)open(source,true);
+       else prompt(reason)
      }
      function watch(ms){
        clearTimeout(timer);
@@ -82,21 +122,21 @@ function create(host,present,film){
      }
      function check(time){
        if(!active||v.paused||v.seeking||v.readyState<2||!v.videoWidth||!Number.isFinite(time)||time===last)return;
-       if(time<cut.from-.01)return;
-       if(time>=cut.until-(timed ? .05 : .27)){
-         if(ever)v.onended();else fail(false);
-         return
-       }
-       const advanced=last>=0;
-       last=time;watch(1100);
+       if(!enabled()){stop();return}
+       const advanced=last>=0&&time>last;
+       last=time;watch(1200);
        // A loaded first frame alone does not count as playback.
        if(!advanced)return;
+       if(!ever&&bag.remaining[0]===source){bag.remaining.shift();bag.last=tag}
        ever=true;reveal(true);
-       // Buffer only the next cut, off screen. A stop or card change releases
-       // it without consuming it. Never autoplay two actors at the same time.
-       if(!warm&&cut.until-time<.8){
-         const preparedCut=film.get(pick(false));
-         if(preparedCut){warm=video();warm.src=preparedCut.url;warm.currentTime=preparedCut.from}
+       // One additional cut can buffer while this one plays. A switch or
+       // stop discards it without advancing the bag or starting two videos.
+       if(!warming&&v.duration-time<1.2){
+         warming=true;
+         film.prefetch?.(pick())?.then(c=>{
+           if(!active||!enabled()||!c?.url)return;
+           warm=video();warm.src=c.url
+         }).catch(()=>{})
        }
      }
      function next(_,meta){
@@ -113,30 +153,36 @@ function create(host,present,film){
        active=false;clearTimeout(timer);
        if(frame!=null)v.cancelVideoFrameCallback?.(frame);
        v.onended=v.onwaiting=v.onpause=v.onerror=v.ontimeupdate=null;
-       detach?.();reset(v);if(warm)reset(warm)
+       reset(v);if(warm)reset(warm)
      };
-     v.onerror=()=>fail(v.error?.code===2);
+     v.onerror=()=>fail(v.error?.code===2,v.error?.code===4?'unsupported':'retry');
      v.onpause=v.onwaiting=hide;
      v.onended=()=>{
        if(!active||scene!==card)return;
        if(!ever){fail(false);return}
        const ready=warm&&!warm.error?warm:null;
        if(ready)warm=null;
-       clear();open(pick(true),false,ready)
+       clear();open(pick(),false,ready)
      };
      host.replaceChildren(v);
+     present(false,tag,'loading',outfit);
      watch(8500);
      try{
-       detach=cut.frame(v,host);
-       if(!prepared){v.src=cut.url;v.currentTime=cut.from}
+       if(!prepared)v.src=cut.url;
        if(timed)frame=v.requestVideoFrameCallback(next);
        else v.ontimeupdate=()=>check(v.currentTime);
-       v.play()?.catch(e=>fail(e?.name==='AbortError'))
+       v.play()?.catch(e=>fail(e?.name==='AbortError',e?.name==='NotAllowedError'?'tap':
+         e?.name==='NotSupportedError'?'unsupported':'retry'))
      }catch{fail(false)}
    }
-   open(pick(true),false)
+   open(pick())
  }
- return {play,stop}
+ return {play,stop,
+   refresh(key,error){
+     if(waiting?.source!==key)return;
+     if(enabled())waiting.done(error);else stop()
+   },
+   retry(){resume?.()}}
 }
 w.TNAirStage=Object.freeze({create,movie});
 })(window);

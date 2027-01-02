@@ -46,6 +46,7 @@ function bulletin(host,settings,toGarden){
      <div class="air-stage" aria-hidden="true"></div>
      <div class="air-fx"></div>
      <div class="air-name"><span></span><small></small></div>
+     <div class="air-wait" hidden></div>
    </div>
    <div class="air-panel">
      <div class="air-channel"><i aria-hidden="true"></i><span></span></div>
@@ -53,15 +54,14 @@ function bulletin(host,settings,toGarden){
    </div>
    <button type="button" class="air-more" aria-label="通知の詳細と表示切替" aria-haspopup="dialog">詳細</button>
    <button type="button" class="air-next" aria-label="次の通知"></button>
+   <button type="button" class="air-start" hidden>動画を再生</button>
    <div class="air-time"></div>
    <dialog aria-label="通知の詳細"><div><b></b><h3></h3><span></span><p></p>
      <div class="air-speech"></div>
      <a rel="noopener noreferrer" target="_blank" hidden>出典を開く ↗</a>
      <button type="button" class="air-stop"></button>
      <button type="button" class="air-old">前の箱庭に戻す</button>
-     <button type="button" class="air-choose">７人の動画を選ぶ</button>
-     <input type="file" hidden class="air-file" accept=".mp4,video/mp4">
-     <span class="air-choice" role="status">「7人の演技集」を一度選ぶと、この端末で自動再生します。外部には送信しません。</span>
+     <span class="air-choice" role="status">メンバー限定の動画を自動再生します。</span>
      <button type="button" class="air-close">閉じる</button></div></dialog>
    <div class="air-lock" hidden>移動中は演出を休止します</div>`;
  host.replaceChildren(root);
@@ -70,27 +70,44 @@ function bulletin(host,settings,toGarden){
  const drive=w.TNDriveLog?.open(),next=desk.director(),motion=w.matchMedia('(prefers-reduced-motion: reduce)');
  const moving=()=>!!drive?.moving||document.documentElement.matches('.tn-guiding,.tn-trip-open');
  let dead=false,away=false,paused=false,held=false,hidden=false,card,scene,stage,evDue=0,started=0;
- let progress,changed=true,beat='';
+ let progress,changed=true,beat='',optIn=false;
  const current=()=>!dead&&settings.current();
  const awake=()=>current()&&!document.hidden&&!hidden&&!away&&!paused&&!moving()&&!dialog.open&&
    !document.querySelector('dialog[open],.modal:not([hidden])');
- const animate=()=>!held&&!motion.matches&&!navigator.connection?.saveData;
+ const animate=()=>!held&&(optIn||!motion.matches&&!navigator.connection?.saveData);
+ const start=$('.air-start'),wait=$('.air-wait');
+ function hint(reason){
+   const button={tap:'動画を再生',retry:'もう一度再生',failed:'動画を再取得',limited:'動画を再生'}[reason];
+   const line={loading:'動画を読み込み中…',unavailable:'再読み込みしてください',denied:'動画の閲覧権限を確認できません',unsupported:'このブラウザでは動画を再生できません',hold:'自動送りを停止中'}[reason];
+   start.hidden=!button;wait.hidden=!line;
+   if(button)start.textContent=button;
+   if(line)wait.textContent=line
+ }
  function stop(){
    stage?.stop();progress?.cancel();progress=null;
-   root.removeAttribute('data-playing')
+   root.removeAttribute('data-playing');hint('')
  }
- const film=w.TNAirFilm?.mount(settings,root,()=>{stop();tick()});
- $('.air-choose').hidden=!film;
- $('.air-choice').hidden=!film;
+ const film=w.TNAirFilm?.mount(settings,root,(key,error)=>{
+   if(!dead)stage?.refresh(key,error)
+ });
+ if(!film)$('.air-choice').textContent='動画を取得できません。';
+ start.onclick=()=>{
+   if(!awake()||held||start.hidden)return;
+   if(!animate()){optIn=true;tick();return}
+   // Stay in the tap handler so Safari can play the already verified clip.
+   stage?.retry()
+ };
  function play(now){
-   if(!animate()){stop();return}
-   if(!stage)stage=w.TNAirStage?.create?.(screen,(on,tag)=>{
+   if(!animate()){stop();hint(held?'hold':'limited');return}
+   if(!stage)stage=w.TNAirStage?.create?.(screen,(on,tag,reason)=>{
      const shown=on&&awake()&&animate();
+     hint(shown?'':reason);
      root.toggleAttribute('data-playing',shown);
      beat=shown&&card&&!card.urgent&&!['road','warn'].includes(card.kind)&&Date.now()-started>=4800
        ?beats[tag]?.[card.id]||'':'';
      if(card)write($('.air-fx'),beat||card.fx)
-   },film);
+   },film,()=>awake()&&animate());
+   if(!stage)hint('unavailable');
    stage?.play(scene);
    if(!progress){
      const duration=card.urgent?13000:10500;
@@ -202,6 +219,7 @@ function bulletin(host,settings,toGarden){
  };
  dialog.onclose=()=>{if(current())tick()};
  const visibility=()=>tick(),leave=()=>{hidden=true;stop()},enter=()=>{hidden=false;tick()};
+ const limitChanged=()=>{optIn=false;tick()};
  const observer=new MutationObserver(visibility);
  observer.observe(document.documentElement,{attributes:true,attributeFilter:['class']});
  const unsub=drive?.subscribe(visibility);
@@ -210,7 +228,8 @@ function bulletin(host,settings,toGarden){
  });
  const resize=w.ResizeObserver&&new ResizeObserver(()=>{if(awake()&&card)fit()});
  io?.observe(host);resize?.observe(host);
- motion.addEventListener?.('change',visibility);
+ motion.addEventListener?.('change',limitChanged);
+ navigator.connection?.addEventListener?.('change',limitChanged);
  document.addEventListener('visibilitychange',visibility);
  w.addEventListener('pageshow',enter);w.addEventListener('pagehide',leave);
  const timer=setInterval(visibility,1000);
@@ -218,7 +237,8 @@ function bulletin(host,settings,toGarden){
  return {update:visibility,setPaused(v){paused=!!v;tick()},destroy(){
    dead=true;stop();film?.destroy();
    clearInterval(timer);unsub?.();drive?.disconnect();observer.disconnect();io?.disconnect();resize?.disconnect();
-   motion.removeEventListener?.('change',visibility);
+   motion.removeEventListener?.('change',limitChanged);
+   navigator.connection?.removeEventListener?.('change',limitChanged);
    document.removeEventListener('visibilitychange',visibility);
    w.removeEventListener('pageshow',enter);w.removeEventListener('pagehide',leave);
    if(dialog.open)dialog.close();
