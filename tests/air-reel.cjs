@@ -52,8 +52,9 @@ test('timeupdate reveals moving video when frame callbacks do not arrive, and st
  }finally{stage.stop()}
  assert.equal(v.ontimeupdate,null);assert.equal(present,false);
 });
-test('screenings available in the production script order',()=>{
- const html=read('index.html'),steps=['air-manifest.js','air-film.js','air-stage.js','air-reel.js','air.js'];
+test('radio navigation takes the place of rotating reels',()=>{
+ const html=read('index.html'),steps=['air-desk.js','air-manifest.js','air-film.js','air-radio.js','air-voice.js','air.js'];
+ assert.doesNotMatch(html,/src="air-(?:stage|reel)[.]js/);
  let prev=-1;
  for(const s of steps){const i=html.indexOf('src="'+s+'?v=');assert.ok(i>prev);prev=i}
 });

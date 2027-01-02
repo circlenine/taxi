@@ -29,230 +29,236 @@ function write(node,value){
  }))
 }
 
-// One small aside on a later shot. Keep the usual catchphrase on the first
-// shot and leave the notice, times, emergency text and shared speech intact.
-const beats={
- fight:['空振りや！','反射神経やで','襟、直しとこ','効いたやろ？','風圧じゃ！','髪が命ずら','眼鏡は無事！'],
- odd:['油さしてや','開いたん！？','ギャップやろ','充電切れやに','曲がるぞい','磨きすぎた','全自動です'],
- pose:['釣り銭波！','忍法、空車！','首、つった','気合い十分！','そこじゃ！','行灯に誓う','ここで切り札'],
- play:['着地どこ？','お玉やった','腰が先や！','にゃんやに','綱、放して！','愛でっせ！','風、強すぎ！'],
- take:[,,,,,,'お待たせ！']
-};
 function bulletin(host,settings,toGarden){
  const root=document.createElement('section');
- root.className='air';root.setAttribute('aria-label','大阪タクシー通信');
+ root.className='air';root.setAttribute('aria-label','乗務ナビ');
  root.innerHTML=`
-   <div class="air-cast">
-     <div class="air-stage" aria-hidden="true"></div>
-     <div class="air-fx"></div>
-     <div class="air-name"><span></span><small></small></div>
-     <div class="air-wait" role="status" hidden></div>
+ <div class="air-cast">
+   <div class="air-stage" aria-hidden="true"></div>
+   <div class="air-cover">
+     <span class="air-wait" role="status"></span>
+     <button type="button" class="air-retry" hidden>映像を再読込</button>
    </div>
-   <div class="air-panel">
-     <div class="air-channel"><i aria-hidden="true"></i><span></span></div>
-     <strong></strong><small></small><div class="air-note"></div><p></p>
+   <label class="air-picker"><span aria-hidden="true">ナビ</span>
+     <select class="air-person" aria-label="ナビゲーターの切り替え"></select>
+   </label>
+ </div>
+ <div class="air-panel">
+   <div class="air-head">
+     <div class="air-channel"></div>
+     <button type="button" class="air-sound" aria-pressed="false" aria-label="音声読み上げ">
+       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
+        <path d="M3 9h4l5-4v14l-5-4H3Z"/><path class="air-mute" d="m17 10 4 4m-4 0 4-4"/>
+        <path class="air-wave" d="M16 9q3 3 0 6m3-9q6 6 0 12"/>
+       </svg><span>音声 OFF</span>
+     </button>
    </div>
-   <button type="button" class="air-more" aria-label="通知の詳細と表示切替" aria-haspopup="dialog">詳細</button>
-   <button type="button" class="air-next" aria-label="次の通知"></button>
-   <button type="button" class="air-start" hidden>動画を再生</button>
-   <div class="air-time"></div>
-   <dialog aria-label="通知の詳細と映像"><div class="air-detail"><b></b><h3></h3><span></span><p></p>
-     <div class="air-speech"></div>
-     <a rel="noopener noreferrer" target="_blank" hidden>出典を開く ↗</a>
-     <button type="button" class="air-films" hidden>▶ 7人の映像</button>
-     <button type="button" class="air-stop"></button>
-     <button type="button" class="air-old">前の箱庭に戻す</button>
-     <span class="air-choice" role="status">メンバー限定の動画を自動再生します。</span>
-     <button type="button" class="air-close">閉じる</button></div></dialog>
-   <div class="air-lock" hidden>移動中は演出を休止します</div>`;
- host.replaceChildren(root);
- host.classList.add('tn-air');
- const $=s=>root.querySelector(s),screen=$('.air-stage'),dialog=$('dialog'),panel=$('.air-panel');
- const drive=w.TNDriveLog?.open(),next=desk.director(),motion=w.matchMedia('(prefers-reduced-motion: reduce)');
+   <div class="air-body">
+     <strong></strong><div class="air-meta"></div><div class="air-note"></div><div class="air-line"></div>
+   </div>
+   <div class="air-actions">
+     <button type="button" class="air-more" aria-haspopup="dialog">詳細・音声設定</button>
+     <button type="button" class="air-next" aria-label="次のお知らせ">次へ <span aria-hidden="true">›</span></button>
+   </div>
+ </div>
+ <div class="air-message" role="status" hidden></div>
+ <dialog aria-label="お知らせの詳細と音声設定">
+   <div class="air-detail">
+     <div class="air-bar"><b></b><button type="button" class="air-close">閉じる</button></div>
+     <h3></h3><p></p><a rel="noopener noreferrer" target="_blank" hidden>発表元を開く ↗</a><div class="air-traffic" hidden></div>
+     <h4>読み上げの設定</h4>
+     <label>日本語の声<select class="air-voice"></select></label>
+     <div class="air-two">
+       <label>声の高さ<select class="air-tone"><option value="auto">ナビ別</option><option value="low">低め</option><option value="standard">標準</option><option value="bright">高め</option></select></label>
+       <label>話す速さ<select class="air-speed"><option value="slow">ゆっくり</option><option value="standard">標準</option><option value="fast">速め</option></select></label>
+     </div>
+     <small class="air-info"></small>
+     <button type="button" class="air-listen">この案内を試聴</button>
+     <div class="air-two"><button type="button" class="air-stop"></button>
+       <button type="button" class="air-old">前の箱庭に戻す</button></div>
+   </div>
+ </dialog>
+ <div class="air-lock" hidden>移動中はナビを休止します</div>`;
+ host.replaceChildren(root);host.classList.add('tn-air');
+ const $=s=>root.querySelector(s),dialog=$('dialog'),person=$('.air-person'),sound=$('.air-sound');
+ const voice=$('.air-voice'),tone=$('.air-tone'),speed=$('.air-speed'),info=$('.air-info');
+ const wait=$('.air-wait'),retry=$('.air-retry'),message=$('.air-message'),listen=$('.air-listen');
+ const api=w.TNAirRadio,members=api?.members||[],preference=settings.key+'/air-nav-v1';
+ let saved={};
+ try{saved=JSON.parse(localStorage.getItem(preference))||{}}catch{}
+ const member=()=>members.find(m=>m.key===person.value)||members[0];
+ for(const m of members)person.add(new Option(m.name,m.key));
+ if(members.some(m=>m.key===saved.person))person.value=saved.person;
+ if([...tone.options].some(x=>x.value===saved.tone))tone.value=saved.tone;
+ speed.value=['slow','fast'].includes(saved.speed)?saved.speed:'standard';
+ let preferred=typeof saved.voice==='string'?saved.voice:'auto',soundOn=saved.sound===true;
+ function save(){
+   try{localStorage.setItem(preference,JSON.stringify({person:person.value,sound:soundOn,
+     voice:preferred,tone:tone.value,speed:speed.value}))}catch{}
+ }
+ const drive=w.TNDriveLog?.open(),next=desk.director();
  const moving=()=>!!drive?.moving||document.documentElement.matches('.tn-guiding,.tn-trip-open');
- let dead=false,away=false,paused=false,held=false,hidden=false,card,scene,stage,evDue=0,started=0;
- let progress,changed=true,beat='',optIn=false,reel,reasonNow='',retryOnline=false;
+ let dead=false,away=false,paused=false,held=false,hidden=false,card,evDue=0;
+ let radio,voicebox,reason='',active=false,sampling=false,started=false,mutedByDevice=false;
  const current=()=>!dead&&settings.current();
  const visible=()=>current()&&!document.hidden&&!hidden&&!paused&&!moving()&&
    !Array.from(document.querySelectorAll('dialog[open],.modal:not([hidden])')).some(el=>
      el!==dialog&&el.getClientRects().length&&getComputedStyle(el).visibility!=='hidden');
  const awake=()=>!away&&!dialog.open&&visible();
- const animate=()=>!held&&(optIn||!motion.matches&&!navigator.connection?.saveData);
- const start=$('.air-start'),wait=$('.air-wait');
- function hint(reason){
-   reasonNow=reason;
-   const button={tap:'動画を再生',retry:'もう一度再生',failed:'動画を再取得',limited:'動画を再生'}[reason];
-   const line={loading:'動画を読み込み中…',unavailable:'動画を取得できません。再読み込みしてください',denied:'動画の閲覧権限を確認できません',unsupported:'このブラウザでは動画を再生できません',hold:'自動送りを停止中',paused:'動画は一時停止中です'}[reason];
-   start.hidden=!button;wait.hidden=!line;
-   if(button)start.textContent=button;
-   if(line)wait.textContent=line
+ function showFilm(state){
+   if(!current())return;
+   reason=state;
+   root.toggleAttribute('data-playing',state==='ready');
+   wait.textContent=({loading:'映像を読込中…',preparing:'ナビを準備中…',failed:'映像を読み込めません',
+     denied:'メンバー認証を確認してください',unavailable:'映像を利用できません'})[state]||'';
+   retry.hidden=state!=='failed';
  }
- function stop(){
-   stage?.stop();progress?.cancel();progress=null;
-   root.removeAttribute('data-playing');hint('')
+ const film=w.TNAirFilm?.mount(settings,root,(key,error)=>radio?.refresh(key,error));
+ radio=api?.create($('.air-stage'),film,showFilm,current);
+ if(!radio)showFilm('unavailable');
+ retry.onclick=()=>{if(awake())radio?.retry()};
+ function listVoices(){
+   const list=voicebox?.voices()||[];
+   voice.replaceChildren(new Option('ナビ別に自動選択','auto'));
+   for(const v of list)voice.add(new Option(v.name,v.voiceURI));
+   voice.value=list.some(v=>v.voiceURI===preferred)?preferred:'auto';
+   info.textContent=list.length?'端末の日本語音声 '+list.length+'種類。ナビ別に声の高さと速さが変わります。':
+     '端末で使える日本語音声が見つかりません。時間をおいて試聴してください。';
  }
- const film=w.TNAirFilm?.mount(settings,root,(key,error)=>{
-   if(!dead)(reel?.visible?reel:stage)?.refresh(key,error)
+ function controls(){
+   sound.setAttribute('aria-pressed',String(soundOn&&!mutedByDevice));
+   $('.air-sound span').textContent='音声 '+(soundOn&&!mutedByDevice?'ON':'OFF');
+   listen.textContent=sampling?'試聴を止める':'この案内を試聴'
+ }
+ function mute(){
+   voicebox?.stop();sampling=false;radio?.speak(false);controls()
+ }
+ function problem(code){
+   const hint=({missing:'端末の日本語音声が見つかりません。設定を確認し、音声をタップしてください。',
+     unsupported:'このブラウザでは音声を利用できません。',
+     blocked:'読み上げが止まりました。音声をタップして再開してください。'})[code];
+   if(sampling){sampling=false;info.textContent=hint}
+   else{
+     message.textContent=hint;message.hidden=false;mutedByDevice=true;
+     radio?.speak(true)
+   }
+   controls()
+ }
+ voicebox=w.TNAirVoice?.create({
+   start(){if(!sampling)radio?.speak(true)},
+   boundary(){if(!sampling)radio?.boundary()},
+   end(){sampling=false;controls();radio?.speak(awake())},
+   fail:problem,changed:listVoices
  });
- reel=w.TNAirReel?.create(dialog,film,visible);
- $('.air-films').onclick=()=>{if(card&&visible())reel?.show(card.id)};
- if(!film)$('.air-choice').textContent='動画を取得できません。';
- start.onclick=()=>{
-   if(!awake()||held||start.hidden)return;
-   if(!animate()){optIn=true;tick();return}
-   // Stay in the tap handler so Safari can play the already verified clip.
-   stage?.retry()
+ function announce(preview=false){
+   if(!card||!current()||!card.speech||!(preview?dialog.open&&visible():awake()))return;
+   sampling=preview;controls();
+   if(!voicebox)return problem('unsupported');
+   voicebox.say(card.speech,member()?.index||0,{voice:preferred,tone:tone.value,speed:speed.value})
+ }
+ function narrate(){
+   if(!soundOn||mutedByDevice){mute();radio?.speak(true)}
+   else announce()
+ }
+ listVoices();controls();
+ sound.onclick=()=>{
+   if(!awake())return;
+   soundOn=!soundOn||mutedByDevice;mutedByDevice=false;
+   message.hidden=true;save();narrate()
  };
- function play(now){
-   if(!animate()){stop();hint(held?'hold':'limited');return}
-   if(!stage)stage=w.TNAirStage?.create?.(screen,(on,tag,reason)=>{
-     const shown=on&&awake()&&animate();
-     hint(shown?'':reason);
-     root.toggleAttribute('data-playing',shown);
-     beat=shown&&card&&!card.urgent&&!['road','warn'].includes(card.kind)&&Date.now()-started>=4800
-       ?beats[tag]?.[card.id]||'':'';
-     if(card)write($('.air-fx'),beat||card.fx)
-   },film,()=>awake()&&animate());
-   if(!stage)hint('unavailable');
-   stage?.play(scene);
-   if(!progress){
-     const duration=card.urgent?13000:10500;
-     progress=$('.air-time').animate?.([{transform:'scaleX(1)'},{transform:'scaleX(0)'}],
-       {duration,fill:'forwards'});
-     if(progress)progress.currentTime=Math.max(0,now-started)
-   }
- }
- function show(c,now){
-   const same=card?.kind==='event'&&c.kind==='event'&&card.at===c.at&&card.id===c.id;
+ person.onchange=()=>{
+   if(!awake()||!member())return;
+   save();radio?.select(person.value);narrate()
+ };
+ for(const select of [voice,tone,speed])select.onchange=()=>{
+   if(select===voice)preferred=voice.value;
+   if(sampling)mute();save()
+ };
+ listen.onclick=()=>{if(sampling)mute();else{listVoices();announce(true)}};
+ function show(c){
+   const same=card&&card.kind===c.kind&&card.title===c.title&&
+      (card.meta===c.meta||c.kind==='weather')&&card.urgent===c.urgent;
    card=c;
-   if(!same){scene=c;started=now;progress?.cancel();progress=null}
-   $('.air-name span').textContent=c.name;$('.air-name small').textContent=c.num||'';
-   $('.air-name small').hidden=!c.num;
-   write($('.air-channel span'),c.label);
-   write($('.air-fx'),c.fx);
-   write($('.air-panel strong'),c.title);
-   write($('.air-panel small'),c.meta);
-   write($('.air-note'),c.note);
+   for(const [selector,key] of [['.air-channel','label'],['.air-body strong','title'],
+     ['.air-meta','meta'],['.air-note','note'],['.air-line','line']]){
+     const node=$(selector);write(node,c[key]);node.hidden=!c[key]
+   }
    root.dataset.kind=c.kind;root.toggleAttribute('data-urgent',!!c.urgent);
-   changed=true
+   return !same
  }
- function fit(){
-   // When a feed supplies an entire paragraph as a title, show a lead-in
-   // ending on a word boundary. 詳細 always opens the unabridged text.
-   const headline=$('.air-panel strong'),note=$('.air-note'),quote=$('.air-panel p');
-   const fields=[note,headline,quote];
-   for(const field of fields){
-     for(const child of field.children)child.hidden=false;
-     field.removeAttribute('data-continued')
-   }
-   root.removeAttribute('data-fit');
-   const available=panel.clientHeight;
-   if(!available)return;
-   const fits=()=>panel.scrollHeight<=available+1;
-   if(!fits())root.dataset.fit='tight';
-   for(const field of fields){
-     if(fits())break;
-     const nodes=field.children,n=nodes.length;
-     if(!n||field.clientHeight<parseFloat(getComputedStyle(field).lineHeight)*1.5)continue;
-     if(n===1){
-       if(field.clientHeight>available/2){
-         nodes[0].hidden=true;
-         field.setAttribute('data-continued','all')
-       }
-       continue
-     }
-     field.setAttribute('data-continued','');
-     let lo=1,hi=n-1;
-     const showTo=end=>{for(let i=0;i<n;i++)nodes[i].hidden=i>=end};
-     while(lo<hi){
-       const mid=Math.ceil((lo+hi)/2);
-       showTo(mid);
-       if(fits())lo=mid;else hi=mid-1
-     }
-     showTo(lo)
-     if(!fits()&&field.clientHeight>available/2){
-       showTo(0);field.setAttribute('data-continued','all')
-     }
-   }
-   if(!fits())root.dataset.fit='short';
-   changed=false
+ function suspend(){
+   active=false;mute();radio?.pause(true)
  }
  function tick(manual=false){
    if(dead)return;
+   root.hidden=!current();
    const lock=moving();
    $('.air-lock').hidden=!lock;
-   $('.air-next').disabled=$('.air-more').disabled=lock;
-   root.hidden=!current();
-   if((lock||root.hidden)&&dialog.open)dialog.close();
-   if(!awake()){
-     stop();
-     if(dialog.open)reel?.update();
-     else if(!lock&&!root.hidden)hint('paused');
+   person.disabled=sound.disabled=$('.air-next').disabled=$('.air-more').disabled=retry.disabled=lock;
+   if(dialog.open){
+     if(lock||root.hidden)dialog.close();
+     if(!visible())suspend();
      return
    }
+   if(!awake()){if(active||voicebox?.busy)suspend();return}
    const now=Date.now();
    if(now>=evDue){
      evDue=now+300000;
-     try{w.TNTownRadio?.refresh(now)}catch{}
      desk.refresh(now).catch(()=>{})
    }
-   const c=next(now,manual,held);
-   if(c)show(c,now);
-   if(!card)return;
-   // Shared face text can arrive after the first notification has mounted.
-   const fx=desk.face?.(card.id);
-   if(fx&&fx!==card.fx){card={...card,fx};write($('.air-fx'),beat||fx)}
-   const text=card.aside&&(!animate()||now-started<5200)?card.aside:card.line;
-   if($('.air-panel p').textContent!==text){write($('.air-panel p'),text);changed=true}
-   if(changed)fit();
-   play(now)
-   if(retryOnline&&reasonNow==='failed'&&animate()){retryOnline=false;stage?.retry()}
+   const c=next(now,manual,held||!!voicebox?.busy);
+   const changed=c&&show(c);
+   if(!started){started=true;radio?.select(person.value)}
+   radio?.pause(false);
+   if(!active)radio?.speak(true);
+   if(card&&(manual||changed||!active))narrate();
+   active=true
  }
  $('.air-next').onclick=()=>tick(true);
  $('.air-close').onclick=()=>dialog.close();
  $('.air-old').onclick=()=>{if(current()&&!moving()){dialog.close();toGarden()}};
  $('.air-stop').onclick=()=>{
-   held=!held;root.toggleAttribute('data-hold',held);dialog.close();
-   tick(!held)
+   held=!held;root.toggleAttribute('data-hold',held);dialog.close()
  };
  $('.air-more').onclick=()=>{
    if(!awake()||!card)return;
    $('dialog b').textContent=card.label;
-   $('dialog h3').textContent=card.title||card.name;
-   $('dialog span').textContent=card.meta;
-   $('dialog p').textContent=[...new Set([card.note,card.detail].filter(x=>x&&x!==card.meta))].join('\n');
-   $('.air-speech').textContent=[card.name,card.num].filter(Boolean).join('　')+'\n'+
-     [...new Set([card.fx,beat,card.aside,card.line].filter(Boolean))].map(t=>'「'+t+'」').join('\n');
+   $('dialog h3').textContent=card.title;
+   $('dialog p').textContent=card.detail||[card.meta,card.note,card.line].filter(Boolean).join('。');
    const link=$('dialog a');
    link.hidden=true;link.removeAttribute('href');
    if(card.url&&/^https:\/\//.test(card.url)){link.href=card.url;link.hidden=false}
+   const traffic=$('.air-traffic');
+   traffic.replaceChildren();
+   if(card.kind==='road'){
+     for(const x of w.TNRoad51?.links||[]){
+       if(!/^https:\/\/www\.(?:jartic\.or\.jp|hanshin-exp\.co\.jp)\//.test(x.url))continue;
+       const a=document.createElement('a');a.href=x.url;a.rel='noopener noreferrer';a.target='_blank';
+       a.textContent=x.title+' ↗';traffic.append(a)
+     }
+   }
+   traffic.hidden=!traffic.childElementCount;
    $('.air-stop').textContent=held?'自動送りを再開':'自動送りを止める';
-   dialog.showModal();stop()
+   suspend();listVoices();dialog.showModal();dialog.scrollTop=0
  };
- dialog.onclose=()=>{reel?.close();if(current())tick()};
- const visibility=()=>tick(),leave=()=>{hidden=true;stop();reel?.update()},enter=()=>{hidden=false;tick()};
- const online=()=>{retryOnline=reasonNow==='failed';tick()};
- const limitChanged=()=>{optIn=false;tick()};
+ dialog.onclose=()=>{if(current()){mute();tick()}};
+ const visibility=()=>tick(),leave=()=>{hidden=true;suspend()},enter=()=>{hidden=false;tick()};
+ const online=()=>{evDue=0;tick();if(reason==='failed'&&awake())radio?.retry()};
  const observer=new MutationObserver(visibility);
  observer.observe(document.documentElement,{attributes:true,attributeFilter:['class']});
  const unsub=drive?.subscribe(visibility);
  const io=w.IntersectionObserver&&new IntersectionObserver(entries=>{
    away=!entries.at(-1).isIntersecting;tick()
  });
- const resize=w.ResizeObserver&&new ResizeObserver(()=>{if(awake()&&card)fit()});
- io?.observe(host);resize?.observe(host);
- motion.addEventListener?.('change',limitChanged);
- navigator.connection?.addEventListener?.('change',limitChanged);
+ io?.observe(host);
  document.addEventListener('visibilitychange',visibility);
  w.addEventListener('pageshow',enter);w.addEventListener('pagehide',leave);
  w.addEventListener('online',online);
  const timer=setInterval(visibility,1000);
  tick();
  return {update:visibility,setPaused(v){paused=!!v;tick()},destroy(){
-   dead=true;stop();reel?.close();film?.destroy();
-   clearInterval(timer);unsub?.();drive?.disconnect();observer.disconnect();io?.disconnect();resize?.disconnect();
-   motion.removeEventListener?.('change',limitChanged);
-   navigator.connection?.removeEventListener?.('change',limitChanged);
+   dead=true;voicebox?.destroy();radio?.destroy();film?.destroy();
+   clearInterval(timer);unsub?.();drive?.disconnect();observer.disconnect();io?.disconnect();
    document.removeEventListener('visibilitychange',visibility);
    w.removeEventListener('pageshow',enter);w.removeEventListener('pagehide',leave);
    w.removeEventListener('online',online);
