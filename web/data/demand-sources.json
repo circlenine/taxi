@@ -1,0 +1,45 @@
+{
+  "checked": "2027-01-02T19:24:00+09:00",
+  "items": [
+    {
+      "day":"2027-01-02","area":"上本町","venue":"シェラトン都ホテル大阪",
+      "times":{"19:30":"新春ブッフェ終了"},
+      "url":"https://www.miyakohotels.ne.jp/osaka/topic/event/2085/"
+    },
+    {
+      "day":"2027-01-02","through":"2027-01-03","area":"堺駅前","venue":"ホテル アゴーラ リージェンシー 大阪堺",
+      "times":{"19:30":"新春ブッフェ第2部終了"},
+      "url":"https://www.agoraregency-sakai.com/event/newyear_buffet/"
+    },
+    {
+      "day":"2027-01-02","area":"桜島・ユニバーサルシティ","venue":"USJ",
+      "times":{"20:00":"閉園"},
+      "url":"https://parkinfo-pc.usj.co.jp/schedule/realtime/realtime_index2.html"
+    },
+    {
+      "day":"2027-01-02","through":"2027-01-03","area":"天保山","venue":"海遊館",
+      "times":{"20:00":"閉館"},
+      "url":"https://www.kaiyukan.com/press/261223_newyear.pdf"
+    },
+    {
+      "day":"2027-01-02","area":"大阪駅・梅田","venue":"ルクア・ルクア イーレ",
+      "times":{"20:30":"物販終了","23:00":"飲食フロア終了"},
+      "url":"https://www.lucua.jp/topics/topic_15.html"
+    },
+    {
+      "day":"2027-01-02","area":"天王寺・阿倍野","venue":"あべのハルカス近鉄本店",
+      "times":{"19:00":"初売り・地階〜11階終了","21:00":"12〜14階飲食終了"},
+      "url":"https://abenoharukas.d-kintetsu.co.jp/business-hours/"
+    },
+    {
+      "day":"2027-01-02","area":"なんば南","venue":"なんばパークス",
+      "times":{"21:00":"物販終了","22:00":"飲食終了（一部を除く）"},
+      "url":"https://nambaparks.com/new/493"
+    },
+    {
+      "day":"2027-01-02","through":"2027-02-14","area":"大阪城・西の丸庭園","venue":"大阪城イルミナージュ",
+      "times":{"21:30":"消灯","22:00":"閉場"},
+      "url":"https://illuminagegroup.com/ja/events/osaka/"
+    }
+  ]
+}
