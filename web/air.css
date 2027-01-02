@@ -116,3 +116,43 @@
 }
 #tnRace .air button.air-start::before{content:"▶";margin-right:.35em;font-size:.84em}
 #tnRace .air dialog .air-choice{color:#ccdeed;font-size:13px}
+
+/* An opaque cover keeps a paused first frame out of view without making
+   the actual video invisible to the browser's playback scheduler. */
+#tnRace .air-stage{opacity:1}
+#tnRace .air:not([data-playing]) .air-stage::after{
+ background:linear-gradient(148deg,#172c45,#071322 74%)
+}
+#tnRace .air dialog button.air-films{
+ grid-column:1/-1;color:#a9fff0;background:#123d40;border-color:#47897f;font-size:15px
+}
+#tnRace .air dialog .air-theatre{gap:10px;padding:13px}
+#tnRace .air dialog .air-theatre-head{
+ grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;font-size:17px
+}
+#tnRace .air dialog .air-done{min-width:68px}
+#tnRace .air dialog .air-frame{
+ position:relative;grid-column:1/-1;overflow:hidden;background:#071322;
+ width:min(100%,315px,52vh);aspect-ratio:264/218;justify-self:center;border-radius:12px
+}
+#tnRace .air-frame div,#tnRace .air-frame video{
+ display:block;width:100%;height:100%;object-fit:contain;pointer-events:none
+}
+#tnRace .air-frame:not([data-running])::after{content:"";position:absolute;inset:0;background:#071322}
+#tnRace .air dialog .air-frame :is(span,button){
+ position:absolute;inset:0;z-index:1;margin:auto;width:max-content;height:max-content;
+ max-width:96%;padding-inline:12px
+}
+#tnRace .air dialog .air-caption{
+ grid-column:1/-1;display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 8px;
+ font-size:14px;min-height:2.7em
+}
+#tnRace .air dialog .air-caption span{color:#ffedce;line-break:strict;text-wrap:balance}
+#tnRace .air dialog .air-theatre label{
+ display:grid;gap:3px;min-width:0;font:600 12px/1.25 system-ui;color:#b7cada
+}
+#tnRace .air dialog .air-theatre select{
+ min-height:44px;width:100%;min-width:0;border-radius:9px;border:1px solid #48617b;
+ font:600 16px/1.3 system-ui;color:white;background:#102035;padding:4px;
+}
+#tnRace .air dialog button.air-shuffle{background:#9ce7da;color:#0c2631}

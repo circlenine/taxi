@@ -192,7 +192,7 @@
         if (!hourSets.has(h)) hourSets.set(h,[]);
         hourSets.get(h).push(r);
       }
-      const grouped = (key, data) => ({k:key,rows:data,n:data.length,v:bandAvg(data)});
+      const grouped = (key, data) => ({k:key,rows:data});
       const hourly = [...hourSets.keys()].sort((a,b) => a-b).map(h =>
         ({...grouped(mnSlotName_(h), hourSets.get(h)),hour:h}));
       const byHour = mnBar_('時間帯別の平均運賃','発車時刻',hourly,{hourly:true});
@@ -277,7 +277,7 @@
     }
     midRankCard.last = standDetails;
     const count = bandCount(rows);
-    const context = [count.n+'件の運賃を集計',count.unk && '運賃不明'+count.unk+'件を除外',count.lv && '離脱'+count.lv+'件を除外'].filter(Boolean);
+    const context = [count.n+'件の運賃を集計','平均のみ特別日を除外',count.unk && '運賃不明'+count.unk+'件を除外',count.lv && '離脱'+count.lv+'件を除外'].filter(Boolean);
     const selection = pick ? '<p class="tnSelection"><b>' + esc(pick.area) + '　' + windowText(pick.h) +
       '</b><button type="button" class="chip" data-tn-clear>全時間帯に戻す</button></p>' : '';
     const help = '<div class="rrHelp"><span>運賃の記録が' + HOT_MIN_N + '件以上の乗り場を比較します。※は' +
@@ -304,14 +304,14 @@
           '" data-tn-time="' + key + '" aria-label="' + esc(area) + ' ' + windowText(h) + '、' + o.n + '件中' + long +
           '件が1万円以上。詳細を表示"><span>' + windowText(h) + '</span>' +
           '<span class="rrHourTrack"><i style="width:' + pct + '%"></i><b>' + pct + '%</b></span>' +
-          '<span>' + long + ' / ' + o.n + '</span><span>' + yen(bandAvg(rows)) + '</span></button>';
+          '<span>' + long + ' / ' + o.n + '</span><span>' + normalMean_(rows).cell + '</span></button>';
       }).join('');
       groups.push('<section class="rrTimeGroup rrArea ' + areaClass(area) + '"><h3>' + esc(area) +
         '<small>' + total + '件</small></h3><div class="rrHour rrHourHead"><span>発車時刻</span><span>1万円以上</span>' +
-        '<span>件数/計</span><span>平均運賃</span></div>' + lines + '</section>');
+        '<span>件数/計</span><span>通常日平均</span></div>' + lines + '</section>');
     }
     return '<section class="card rrPanel rrHourChart tnHourChart"><h2>時間帯別｜1万円以上の割合</h2>' +
-      '<p class="note">発車時刻と運賃が分かる乗車をエリア別に集計。時間帯を押すと詳細を確認できます。</p>' +
+      '<p class="note">発車時刻と運賃が分かる乗車をエリア別に集計。平均のみ特別日を除外。金額の下は対象件数です。時間帯を押すと詳細を確認できます。</p>' +
       (groups.length ? groups.join('') : '<p class="note">集計できる乗車記録がありません。</p>') + '</section>';
   }
   paneRatio = function() {
@@ -345,11 +345,11 @@
       byPlace.get(place).push(row);
     }
     const list = [...byPlace].sort((a,b) => b[1].length-a[1].length).map(([p,items]) =>
-      '<div class="mprow"><b>' + ledgerMap_(p) + '</b><span>' + items.length + '件・平均 ' + yen(bandAvg(items)) + '</span></div>').join('');
+      '<div class="mprow"><b>' + ledgerMap_(p) + '</b><span>' + items.length + '件・通常日平均 ' + normalMean_(items).text + '</span></div>').join('');
     const detail = rows.filter(known).sort((a,b) => String(b.date).localeCompare(String(a.date)) || timeKey(b)-timeKey(a));
     const waiting = rows.filter(r => !isUnk(r.wait)).map(r => +r.wait).filter(Number.isFinite);
     const stats = [
-      ['平均運賃',yen(bandAvg(rows)) + '（' + o.n + '件）'],
+      ['通常日平均',normalMean_(rows).text],
       ['1万円以上',bandPctL(o) + '%（' + (o.L + o.LL) + '/' + o.n + '件）'],
       ['5,000円以上',Math.round((o.M + o.L + o.LL) * 1000 / o.n) / 10 + '%（' + (o.M + o.L + o.LL) + '/' + o.n + '件）'],
       ['待ち時間の中央値',waiting.length ? Math.round(medOf_(waiting)) + '分（' + waiting.length + '件）' : '不明']

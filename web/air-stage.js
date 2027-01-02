@@ -30,6 +30,7 @@ function video(){
  v.muted=true;v.defaultMuted=true;v.playsInline=true;v.loop=false;
  v.controls=false;v.disablePictureInPicture=true;v.disableRemotePlayback=true;
  v.setAttribute('playsinline','');v.setAttribute('muted','');
+ v.setAttribute('webkit-playsinline','');
  v.preload='auto';v.tabIndex=-1;
  return v
 }
@@ -46,16 +47,26 @@ function create(host,present,film,enabled=()=>true){
  function stop(){
    if(scene||release){scene=null;clear();film?.get(null)}
  }
- function play(card){
+ function play(card,sequence){
    if(!card){stop();return}
    if(card===scene)return;
    stop();scene=card;
    const p=programme(card);
    if(!p||!film){present(false,'','unavailable');return}
+   // A private screening may cut between two performers. Limit every
+   // shot to the same reviewed, complete cast and authenticated film gate.
+   const shots=Array.isArray(sequence)?sequence.slice():null;
+   if(shots&&(!shots.length||shots.some(source=>{
+     const [key,suit,cue]=String(source).split('-');
+     return !cast.some(row=>row[0]===key)||!outfits.includes(suit)||
+       !tags.includes(cue)||source!==key+'-'+suit+'-'+cue
+   }))){present(false,'','unavailable');return}
+   let position=0;
    const id=p.key+(p.quiet?'-radio':'-main');
    if(!bags.has(id))bags.set(id,{remaining:[],last:''});
    const bag=bags.get(id);
-   function pick(){
+   function pick(ahead=0){
+     if(shots)return shots[(position+ahead)%shots.length];
      const a=bag.remaining;
      if(!a.length){
        const order=[...p.list];
@@ -65,8 +76,10 @@ function create(host,present,film,enabled=()=>true){
        if(order[0]===bag.last&&order.length>1)order.push(order.shift());
        // Alternate outfits on every cut and exhaust both sets before a repeat.
        const offset=order.length>2?2:1;
+       const start=bag.first??Math.floor(Math.random()*2);
+       bag.first=1-start;
        for(let i=0;i<order.length;i++){
-         a.push(p.key+'-duty-'+order[i],p.key+'-casual-'+order[(i+offset)%order.length])
+         a.push(p.key+'-'+outfits[start]+'-'+order[i],p.key+'-'+outfits[1-start]+'-'+order[(i+offset)%order.length])
        }
      }
      return a[0]
@@ -103,9 +116,10 @@ function create(host,present,film,enabled=()=>true){
      const v=prepared||video();
      v.setAttribute('data-cue',tag);v.setAttribute('data-outfit',outfit);
      let active=true,visible=false,timer,frame,last=-1,ever=false,warm=null,warming=false;
+     const shot=position;
      const timed=typeof v.requestVideoFrameCallback==='function';
      function reveal(value){
-       if(active&&value!==visible){visible=value;present(value,tag,value?'':'loading',outfit)}
+       if(active&&value!==visible){visible=value;present(value,tag,value?'':'loading',outfit,shot)}
      }
      function fail(recover,reason='retry'){
        if(!active)return;
@@ -127,21 +141,24 @@ function create(host,present,film,enabled=()=>true){
        last=time;watch(1200);
        // A loaded first frame alone does not count as playback.
        if(!advanced)return;
-       if(!ever&&bag.remaining[0]===source){bag.remaining.shift();bag.last=tag}
+       if(!ever&&!shots&&bag.remaining[0]===source){bag.remaining.shift();bag.last=tag}
        ever=true;reveal(true);
        // One additional cut can buffer while this one plays. A switch or
        // stop discards it without advancing the bag or starting two videos.
        if(!warming&&v.duration-time<1.2){
          warming=true;
-         film.prefetch?.(pick())?.then(c=>{
+         film.prefetch?.(pick(1))?.then(c=>{
            if(!active||!enabled()||!c?.url)return;
            warm=video();warm.src=c.url
          }).catch(()=>{})
        }
      }
-     function next(_,meta){
+     // Some WebKit builds expose frame callbacks without delivering them
+     // consistently. Use one clock for both paths, and require real progress.
+     function progress(){check(v.currentTime)}
+     function next(){
        if(!active)return;
-       check(meta.mediaTime);
+       progress();
        if(active)frame=v.requestVideoFrameCallback(next)
      }
      function hide(){
@@ -152,7 +169,7 @@ function create(host,present,film,enabled=()=>true){
      release=()=>{
        active=false;clearTimeout(timer);
        if(frame!=null)v.cancelVideoFrameCallback?.(frame);
-       v.onended=v.onwaiting=v.onpause=v.onerror=v.ontimeupdate=null;
+       v.onended=v.onwaiting=v.onpause=v.onerror=v.ontimeupdate=v.onplaying=null;
        reset(v);if(warm)reset(warm)
      };
      v.onerror=()=>fail(v.error?.code===2,v.error?.code===4?'unsupported':'retry');
@@ -162,6 +179,7 @@ function create(host,present,film,enabled=()=>true){
        if(!ever){fail(false);return}
        const ready=warm&&!warm.error?warm:null;
        if(ready)warm=null;
+       if(shots)position++;
        clear();open(pick(),false,ready)
      };
      host.replaceChildren(v);
@@ -169,8 +187,8 @@ function create(host,present,film,enabled=()=>true){
      watch(8500);
      try{
        if(!prepared)v.src=cut.url;
-       if(timed)frame=v.requestVideoFrameCallback(next);
-       else v.ontimeupdate=()=>check(v.currentTime);
+       v.onplaying=v.ontimeupdate=progress;
+       if(timed)try{frame=v.requestVideoFrameCallback(next)}catch{}
        v.play()?.catch(e=>fail(e?.name==='AbortError',e?.name==='NotAllowedError'?'tap':
          e?.name==='NotSupportedError'?'unsupported':'retry'))
      }catch{fail(false)}
@@ -184,5 +202,7 @@ function create(host,present,film,enabled=()=>true){
    },
    retry(){resume?.()}}
 }
-w.TNAirStage=Object.freeze({create,movie});
+w.TNAirStage=Object.freeze({create,movie,
+ members:Object.freeze(cast.map(([key,name,num],id)=>Object.freeze({key,name,num,id}))),
+ cues:Object.freeze(tags.slice())});
 })(window);

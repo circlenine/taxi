@@ -4594,7 +4594,9 @@ function bnGeoControl_(){
               /* ★断られたまま黙ると「壊れている」と思わせます。
                    iPhone の Safari は、いちど断ると二度と聞いてこないので、
                    どこで戻せるかを、1行だけ添えます。 */
-              (bnPosState === 'ng'
+              (bnPosState === 'retry'
+        ? '<span class="bnnote">現在地を取得できません。少し待って自動で再試行します。</span>'
+        : bnPosState === 'ng'
                 ? '<span class="bnnote">Safariの「ぁあ」→サイトの設定→位置情報 で許可できます</span>'
                 : '')));
 }
@@ -4744,6 +4746,16 @@ function bnPosSave(){
   try { localStorage.setItem(BN_POS_KEY, JSON.stringify({ la: bnPos.la, lo: bnPos.lo, at: bnPosAt, acc: bnPosAcc })); } catch (e) {}
 }
 let bnWatchId = null, bnPermissionOK = false;
+let bnRetryAt = 0, bnRetryDelay = 30000;
+function bnResetRetry_(){
+  bnRetryAt = 0;
+  bnRetryDelay = 30000;
+}
+function bnWaitForFix_(){
+  bnPosState = 'retry';
+  bnRetryAt = Date.now() + bnRetryDelay;
+  bnRetryDelay = Math.min(bnRetryDelay * 2, 300000);
+}
 function bnAcceptPos_(p){
   const old = bnPos, wasRough = bnPosRough_();
   const la = p.coords.latitude, lo = p.coords.longitude;
@@ -4751,7 +4763,7 @@ function bnAcceptPos_(p){
   bnPos = { la, lo };
   bnPosAt = Number(p.timestamp) || Date.now();
   bnPosAcc = +p.coords.accuracy || 0;
-  bnPosState = 'ok';
+  bnResetRetry_(); bnPosState = 'ok';
   bnPermissionOK = true;
   const moved = !old || bnDistance_(la, lo, old) >= 100;
   if (moved || wasRough) bnPosSave();
@@ -4764,7 +4776,7 @@ function bnSyncWatch_(){
   if (!active || bnWatchId != null || typeof geo.watchPosition !== 'function') return;
   bnWatchId = geo.watchPosition(bnAcceptPos_, function (error){
     if (error.code !== 1) return;
-    bnPermissionOK = false; bnPosState = 'ng'; bnPos = null;
+    bnResetRetry_(); bnPermissionOK = false; bnPosState = 'ng'; bnPos = null;
     try { localStorage.removeItem(BN_POS_KEY); } catch (e) {}
     bnSyncWatch_(); refreshDriveSky_();
   }, { enableHighAccuracy:true, maximumAge:10000, timeout:20000 });
@@ -4791,8 +4803,16 @@ if (typeof window !== 'undefined' && window.addEventListener) window.addEventLis
 function bnAsk(force){
   try {
     if (!navigator.geolocation) { bnPosState = 'ng'; return; }
-    if (bnPosState === 'asking') return;
+    if (bnPosState === 'asking' || (!force && bnPosState === 'ng')) return;
+    const retry = !force && bnPosState === 'retry';
+    if (retry) {
+      if (document.hidden || tab !== 'in' || Date.now() < bnRetryAt) return;
+      // 二重の権限確認を防ぐ。許可状態の取得待ちにも間隔を置く。
+      bnRetryAt = Date.now() + bnRetryDelay;
+    }
     const go = function (){
+      if (bnPosState === 'asking' || (!force && bnPosState === 'ng')) return;
+      if (retry && (document.hidden || tab !== 'in' || bnPosState !== 'retry')) return;
       bnPosState = 'asking';
       if (tab === 'in') refreshDriveSky_();
       navigator.geolocation.getCurrentPosition(function (p){
@@ -4801,7 +4821,14 @@ function bnAsk(force){
         if (tab === 'in') bnDrawMap_();
         bnTick(true);
       }, function (error){
-        bnPosState = 'ng';
+        if (bnPosState === 'ng') return;
+        if (error.code === 2 || error.code === 3) {
+          // 初回の測位不能・時間切れだけを再試行。拒否後は手動操作を待つ。
+          bnWaitForFix_();
+        } else {
+          bnResetRetry_();
+          bnPosState = 'ng';
+        }
         if (error.code === 1) {
           bnPermissionOK = false; bnPos = null;
           try { localStorage.removeItem(BN_POS_KEY); } catch (e) {}
@@ -4820,14 +4847,22 @@ function bnAsk(force){
       navigator.permissions.query({ name: 'geolocation' }).then(function (st){
         if (st && st.state === 'granted') { go(); return; }
         if (st && st.state === 'denied') {
-          bnPosState = 'ng'; bnPermissionOK = false; bnPos = null;
+          bnResetRetry_(); bnPosState = 'ng'; bnPermissionOK = false; bnPos = null;
           bnSyncWatch_(); if (tab === 'in') refreshDriveSky_(); return;
         }
+        // 権限を再度求める状態なら自動で問い直さない。
+        if (retry) {
+          if (bnPosState === 'retry') {
+            bnResetRetry_(); bnPosState = 'ng';
+            if (tab === 'in') refreshDriveSky_();
+          }
+          return;
+        }
         bnAskOnce_(go);
-      }).catch(function (){ bnAskOnce_(go); });
+      }).catch(function (){ if (retry) go(); else bnAskOnce_(go); });
       return;
     }
-    bnAskOnce_(go);
+    if (retry) go(); else bnAskOnce_(go);
   } catch (e) {}
 }
 /* ★聞くのは「1回の開きにつき1回」まで（2026/12/06）。
@@ -4846,6 +4881,7 @@ function bnAskOnce_(go){
 function bnPosFresh_(){
   if (document.hidden || tab !== 'in' || bnPosState === 'ng') return;
   if (bnPosState === 'asking') return;
+  if (bnPosState === 'retry') { if (Date.now() >= bnRetryAt) bnAsk(false); return; }
   if (bnPosAt && (Date.now() - bnPosAt) < BN_POS_FRESH) return;
   bnAsk(false);
 }
@@ -6491,13 +6527,13 @@ function buzzCard(){
            「📍の列位置は左位置に統一してください」）。
          まん中そろえだと、名前の長さで 📍 の場所がずれていました。 */
     '<th class="pcol">乗り場</th><th>はじめて</th><th class="n">件</th>' +
-    '<th class="n">1本の平均</th></tr></thead><tbody>' +
+    '<th class="n">通常日平均</th></tr></thead><tbody>' +
     L.slice(0, 12).map(function (o){
-      const a = agg(o.rows);
+      const a = normalMean_(o.rows);
       return '<tr><td class="pcol">' + placeLink(o.p) + '</td>' +
         '<td>' + esc(fmtD(o.first)) + '</td>' +
         '<td class="n">' + o.n + '</td>' +
-        '<td class="n">' + (a.fareCount ? yen(a.fare) : UNK) + '</td></tr>';
+        '<td class="n">' + a.cell + '</td></tr>';
     }).join('') + '</tbody></table></div></div>' +
     '<p class="note">お客様の人数ではありません。付けた本数です。</p></div>';
 }
@@ -6706,9 +6742,32 @@ function mapHourLabel_(hour){
   return (h >= 24 ? '翌' : '') + (h % 24) + '時台';
 }
 // Only recorded queue times and fares contribute to the respective averages.
+// 営業日は集計済みの date / work_date を使う。実績件数・明細・割合は元の行を保持する。
+function normalMean_(rows, field = 'fare'){
+  const calendar = window.TNCalendar;
+  const ready = typeof calendar?.regular === 'function';
+  const sample = ready ? calendar.regular(rows).filter(r => {
+    const v = r[field];
+    return !isLeave_(r) && String(r.method || '').trim() !== '離脱' &&
+      !isUnk(v) && (typeof v === 'number' || (typeof v === 'string' && v.trim() !== '')) &&
+      Number.isFinite(+v) && +v >= 0;
+  }) : [];
+  const n = sample.length;
+  const value = n ? sample.reduce((a,r) => a + Number(r[field]), 0) / n : null;
+  const label = !ready ? '暦を確認できません' : !n ? '対象なし' :
+    field === 'fare' ? yen(value) : Math.round(value) + '分';
+  const count = ready ? n + '件' : '未集計';
+  return { rows:sample, n, value, label, count,
+    text: ready ? label + '（' + count + '）' : label,
+    cell: (ready ? label : '—') + '<br><small>' + count + '</small>' };
+}
+function normalRank_(rows){
+  const mean = normalMean_(rows);
+  return {avg:mean.value, avgN:mean.count, avgLabel:mean.label, avgText:mean.text, avgCell:mean.cell};
+}
 function pinStats_(o){
-  const rides=o.rows.filter(r=>!isLeave_(r)), a=agg(rides);
-  return {fare:a.fareCount?yen(a.fare):'不明',wait:rides.some(r=>!isUnk(r.wait))?Math.round(a.wait)+'分':'不明'};
+  const f = normalMean_(o.rows), w = normalMean_(o.rows, 'wait');
+  return {fare:f.text, wait:w.text, fareCell:f.cell, waitCell:w.cell};
 }
 function paneMap(){
   mapDefault_();
@@ -6726,7 +6785,7 @@ function paneMap(){
     return '<tr><td><a class="tnPin" data-stand="'+esc(o.key)+'" href="'+esc(mapUrl(o.key))+
       '" target="_blank" rel="noopener noreferrer" aria-label="'+esc(o.key)+'の位置を見る"><span aria-hidden="true">📍</span><span>'+esc(o.key)+'</span></a>'+
       (aliases.length?'<small>'+aliases.map(p=>ledgerMap_(p)).join('、')+'</small>':'')+'</td>'+
-      '<td>'+o.rows.length+'</td><td>'+a.wait+'</td><td>'+a.fare+'</td>'+
+      '<td>'+o.rows.length+'</td><td>'+a.waitCell+'</td><td>'+a.fareCell+'</td>'+
       '<td><button type="button" class="pmore" data-standinfo="'+esc(o.key)+'" aria-label="'+esc(o.key)+'の内訳を見る">詳細</button>'+
       '<button type="button" class="mini set" data-standedit="'+esc(o.key)+'" aria-label="'+esc(o.key)+'のピンを修正">修正</button></td></tr>';
   }).join('');
@@ -6765,7 +6824,7 @@ function paneMap(){
     ${filterChips(true)}</div>`;
   const list=items?'<div class="card standlist"><h2>乗り場別の実績</h2><div class="standtable">'+
     '<table><thead><tr><th>乗り場</th><th>件数</th><th>平均待ち</th><th>平均運賃</th><th>操作</th></tr></thead>'+
-    '<tbody>'+items+'</tbody></table></div><p class="note">同じ位置の記録を集約。平均は離脱を除き、値が分かる記録のみで計算します。</p></div>':'';
+    '<tbody>'+items+'</tbody></table></div><p class="note">件数は全記録。平均は通常日のみ。離脱と項目ごとの不明分を除き、数値の下に対象件数を表示します。</p></div>':'';
   const missing=missNames.length?'<div class="card"><h2>位置が未登録の乗り場</h2><div class="misslist">'+
     missNames.map(p=>'<div class="missrow"><b>'+ledgerMap_(p)+'</b><i>'+G.miss[p].length+'件</i>'+
       '<button class="mini set" data-pinset="'+esc(p)+'">位置を登録</button></div>').join('')+'</div></div>':'';
@@ -7107,7 +7166,7 @@ function standDetail_(o){
   const body=document.createElement('div');
   body.className='standpop';
   body.innerHTML='<strong>'+esc(o.key)+'周辺　'+rows.length+'件</strong>'+
-    '<div class="standavg">平均 '+stats.fare+'　待ち '+stats.wait+'</div>';
+    '<div class="standavg">通常日平均 '+stats.fare+'　待ち '+stats.wait+'</div>';
   const list=document.createElement('div');
   list.className='standrecords';list.tabIndex=0;
   const more=document.createElement('button');more.type='button';more.textContent='次の20件を見る';
@@ -7149,7 +7208,7 @@ function standWire_(m, box, hit){
     const links=document.createElement('div');links.className='standrecords';
     items.forEach(o=>{
       const b=document.createElement('button');b.type='button';
-      b.textContent=o.key+'　'+o.rows.length+'件　'+pinStats_(o).fare;
+      b.textContent=o.key+'　'+o.rows.length+'件　通常日平均 '+pinStats_(o).fare;
       b.onclick=()=>focus(o);links.appendChild(b);
     });
     body.appendChild(links);return body;
@@ -7224,7 +7283,7 @@ function standWire_(m, box, hit){
   document.querySelectorAll('.standlist button[data-standinfo]').forEach(b=>b.onclick=()=>{
     const o=byName.get(b.dataset.standinfo);if(!o)return;
     const bands=bandCount(o.rows),a=pinStats_(o);
-    const html='<p>記録 '+o.rows.length+'件　平均運賃 '+a.fare+'　平均待ち '+a.wait+'</p>'+
+    const html='<p>記録 '+o.rows.length+'件　通常日平均運賃 '+a.fare+'　平均待ち '+a.wait+'</p>'+
       '<div class="mpband">'+bandBar(bands,true)+bandPctLine(bands)+'</div>'+
       '<p class="note">運賃不明 '+bands.unk+'件・離脱 '+bands.lv+'件は割合の計算から除外</p>'+
       Object.entries(o.pls).map(([name,n])=>'<div class="mprow"><b>'+ledgerMap_(name)+'</b><span>'+n+'件</span></div>').join('');
@@ -9224,10 +9283,7 @@ function bandRow(label, o, avg){
 }
 
 /* その組の平均金額（不明は外す） */
-function bandAvg(rs){
-  const f = rs.filter(r => hasFare(r) && !isLeave_(r));
-  return f.length ? f.reduce((a,r) => a + (+r.fare || 0), 0) / f.length : 0;
-}
+function bandAvg(rs){ return normalMean_(rs).value; }
 
 /**
  * パーセントの画面。
@@ -9261,7 +9317,7 @@ function longRank(rs){
   rs.forEach(function (r){ const p = r.place; if (p) (m[p] = m[p] || []).push(r); });
   return Object.keys(m).map(function (p){
     const o = bandCount(m[p]);
-    return { p: p, o: o, L: bandPctL(o), avg: bandAvg(m[p]), cat: recCat(m[p][0]) };
+    return { p: p, o: o, L: bandPctL(o), ...normalRank_(m[p]), cat: recCat(m[p][0]) };
   }).filter(x => x.o.n >= HOT_MIN_N)
     .sort((a, b) => b.L - a.L || b.avg - a.avg || b.o.n - a.o.n);
 }
@@ -9312,7 +9368,7 @@ function bestHourRows_(rs){
   return [...byHour.keys()].sort((a, b) => a - b).map(function (h){
     const rows = [h - 1, h, h + 1].flatMap(hour => byHour.get(hour) || []);
     const o = bandCount(rows);
-    return { h, o, L: bandPctL(o), avg: bandAvg(rows) };
+    return { h, o, L: bandPctL(o), ...normalRank_(rows) };
   }).filter(row => row.o.n >= HOT_MIN_N);
 }
 
@@ -9404,7 +9460,7 @@ function bestTimeCard(D, noFilt){
       '<span class="bth">' + x.h + '時台</span>' +
       '<span class="btb">' + bandBar(x.o) + bandPctLine(x.o) + '</span>' +
       '<span class="btv">' + x.L + '%</span>' +
-      '<span class="btm">平均 ' + yen(x.avg) + '<i>' + x.o.n + '件</i></span></div>';
+      '<span class="btm">平均 ' + x.avgLabel + '<i>' + x.avgN + '</i></span></div>';
   }).join('');
 
   return '<div class="card"><h2>乗り場別のおすすめ時間帯</h2>' +
@@ -9426,11 +9482,11 @@ function bestTimeCard(D, noFilt){
              ここは、選んでいる乗り場の中身を出す所です。 */
       '<b class="bbp">' + esc(pick) + '</b>' +
       '<span class="bbt">' + top.h + '時台</span>' +
-      '<span class="bbm">ロング ' + top.L + '%／平均 ' + yen(top.avg) +
-        '／' + top.o.n + '件</span>' +
+      '<span class="bbm">ロング ' + top.L + '%／通常日平均 ' + top.avgText +
+        '／全' + top.o.n + '件</span>' +
     '</div>' +
     '<div class="btlist">' + body + '</div>' +
-    '<p class="note">並び始めた時間帯の順。待ち不明は乗車時刻で集計。数字はロング率です。' +
+    '<p class="note">並び始めた時間帯の順。待ち不明は乗車時刻で集計。ロング率は全日、平均は特別日と離脱を除いた通常日の乗車で計算。平均の横は対象件数です。' +
       '<span class="wrap-unit">前後1時間をふくめて数え、</span><span class="wrap-unit">3件未満は出しません。</span>' +
       '<button class="howbtn" type="button" data-how="best">計算方法</button></p>' +
     '<div class="legend">' + BANDS.map(bd => '<span><i style="background:' + bd.c + '"></i>' + bd.n + '</span>').join('') + '</div></div>';
@@ -9462,7 +9518,7 @@ function hourPlanCard(D){
       /* ★「いま／次／そのあと」の札は、出しません（ご指示・2026/11/12）。
            時刻だけで分かります。いまの枠は、赤い枠で見分けます。 */
       '<div class="b3h"><b>' + bk.a + '〜' + bk.b + '時</b>' +
-      '<span>' + (o.n ? ('ロング ' + bandPctL(o) + '%・' + o.n + '件・平均 ' + yen(bandAvg(t))) : '記録なし') + '</span>' +
+      '<span>' + (o.n ? ('ロング ' + bandPctL(o) + '%・' + o.n + '件・通常日平均 ' + normalMean_(t).text) : '記録なし') + '</span>' +
       '</div>' +
       longRows(rk, 3) +
       '</div>';
@@ -9524,8 +9580,7 @@ function hourPop_(h){
   H.push('<div class="mprow"><b>記録</b><span>' + (rows.length) + '件（金額の入ったもの ' +
     o.n + '件' + (o.unk ? '・不明 ' + o.unk + '件' : '') + '）</span></div>');
   if (o.n) {
-    H.push('<div class="mprow"><b>1本の平均</b><span>' + yen(bandAvg(rows)) +
-      '（金額の入った ' + o.n + '件）</span></div>');
+    H.push('<div class="mprow"><b>通常日平均</b><span>' + normalMean_(rows).text + '</span></div>');
     H.push('<div class="mprow"><b>ミドル以上</b><span>' +
       (mid * 100 / o.n).toFixed(1) + '%・¥5,000以上（' +
       mid + '／' + o.n + '件）</span></div>');
@@ -9554,9 +9609,9 @@ function hourPop_(h){
     const ks = Object.keys(cnt).sort(function (a, b){ return cnt[b].length - cnt[a].length; });
     H.push('<p class="mdef">この時間の乗り場</p>');
     ks.slice(0, 3).forEach(function (k){
-      const known = bandCount(cnt[k]).n;
+
       H.push('<div class="mprow"><b>' + esc(k) + '</b><span>' + cnt[k].length +
-        '件・平均 ' + (known ? yen(bandAvg(cnt[k])) : '不明') + '</span></div>');
+        '件・通常日平均 ' + normalMean_(cnt[k]).text + '</span></div>');
     });
     if (ks.length > 3) H.push('<p class="note">ほかに ' + (ks.length - 3) + 'か所あります。</p>');
   }
@@ -9597,7 +9652,7 @@ function midCalc_(p){
   const ob = bandCount(rows);
   const w = rows.filter(function (r){ return !isUnk(r.wait); }).map(function (r){ return +r.wait; });
   const mid = (ob.M || 0) + (ob.L || 0) + (ob.LL || 0);
-  return { p: p, o: ob, avg: bandAvg(rows),
+  return { p: p, o: ob, ...normalRank_(rows),
     pct: ob.n ? (mid * 100 / ob.n) : 0,
     wn: w.length, wmed: w.length ? medOf_(w) : 0 };
 }
@@ -9612,7 +9667,7 @@ function midPlacePop_(p){
       '%（' + ((x.o.M || 0) + (x.o.L || 0) + (x.o.LL || 0)) + '／' + x.o.n + '件）</span></div>');
     H.push('<div class="mprow"><b>ロング</b><span>' + bandPctL(x.o) +
       '%・¥10,000以上（' + ((x.o.L || 0) + (x.o.LL || 0)) + '／' + x.o.n + '件）</span></div>');
-    H.push('<div class="mprow"><b>1本の平均</b><span>' + yen(x.avg) + '</span></div>');
+    H.push('<div class="mprow"><b>通常日平均</b><span>' + x.avgText + '</span></div>');
   } else {
     H.push('<p class="note">金額が分かる乗車は0件です。</p>');
   }
@@ -9647,7 +9702,7 @@ function midRank(rs){
              /* ★ミドル以上 ＝ ¥5,000以上（ミドル＋ロング＋超ロング）。
                     5段階になっても、数え方は変えません。 */
              pct: o.n ? Math.round(((o.M || 0) + (o.L || 0) + (o.LL || 0)) / o.n * 1000) / 10 : 0,
-             avg: bandAvg(m[p]), cat: recCat(m[p][0]) };
+             ...normalRank_(m[p]), cat: recCat(m[p][0]) };
   }).filter(function (x){ return x.o.n >= HOT_MIN_N; })
     .sort(function (a, b){ return b.pct - a.pct || b.o.n - a.o.n || b.avg - a.avg; });
 }
@@ -9755,7 +9810,7 @@ function rankEntry_(x,i){
     '<div class="rrMetrics">' +
     '<div class="rrPrimary"><span>5,000円以上</span><strong>' + x.pct + '<small>%</small></strong>' +
     '<span>' + x.o.n + '件中' + hits + '件' + (x.o.n < MID_FEW_N ? ' ※' : '') + '</span></div>' +
-    '<div><span>平均運賃</span><strong>' + yen(x.avg) + '</strong>' +
+    '<div><span>通常日平均 ' + x.avgN + '</span><strong>' + x.avgLabel + '</strong>' +
     '<span>1万円以上 <b>' + bandPctL(x.o) + '%</b></span></div>' +
     '<div><span>待ち時間</span><strong>' + wait + '</strong>' +
     '<span>' + (x.wn ? x.wn + '件の中央値' : '記録なし') + '</span></div>' +
@@ -9826,7 +9881,7 @@ function longRows(rank, n){
       '<span class="lp">' + ledgerMap_(x.p) +
         '<i>' + esc(x.cat) + '</i></span>' +
       '<span class="lv' + (noL ? ' nov' : '') + '">' + (noL ? '—' : x.L + '%') + '</span>' +
-      '<span class="ln">平均 ' + yen(x.avg) + '<i>' + x.o.n + '件</i></span></div>';
+      '<span class="ln">通常日 ' + x.avgLabel + '<i>' + x.avgN + '</i></span></div>';
   }).join('');
 }
 const longHead = '<div class="lhead"><span class="li"></span><span class="lp">乗り場</span>' +
@@ -9885,7 +9940,7 @@ function paneRatio(){
   const hours = [...grouped.keys()].sort((a,b)=>a-b).map(h => {
     const rows = grouped.get(h);
     hourRows_[h] = rows;
-    return { h, o: bandCount(rows), avg: bandAvg(rows) };
+    return { h, o: bandCount(rows), ...normalRank_(rows) };
   }).filter(x => x.o.n);
   if (hourPick !== '' && !hours.some(x => x.h === +hourPick)) hourPick = '';
   const picked = hourPick !== '';
@@ -9907,11 +9962,11 @@ function paneRatio(){
       '" aria-label="' + rankHourLabel_(x.h) + 'の詳細。' + x.o.n + '件中' + long + '件が1万円以上">' +
       '<span>' + rankHourLabel_(x.h) + '</span>' +
       '<span class="rrHourTrack"><i style="width:' + pct + '%"></i><b>' + pct + '%</b></span>' +
-      '<span>' + long + ' / ' + x.o.n + '</span><span>' + yen(x.avg) + '</span></button>';
+      '<span>' + long + ' / ' + x.o.n + '</span><span>' + x.avgCell + '</span></button>';
   }).join('');
   return rank + '<section class="card rrPanel rrHourChart"><h2>時間帯別｜1万円以上の割合</h2>' +
     primary + '<p class="rrInstruction">時間帯を押すと、運賃の内訳と乗り場を確認できます。</p>' +
-    '<div class="rrHour rrHourHead"><span>発車</span><span>1万円以上</span><span>件数 / 全体</span><span>平均運賃</span></div>' +
+    '<div class="rrHour rrHourHead"><span>発車</span><span>1万円以上</span><span>件数 / 全体</span><span>通常日平均</span></div>' +
     lines + '</section>';
 }
 
@@ -10312,12 +10367,9 @@ function whenAgg(rows){
       const c = dayCls(r.date); dm[c] = (dm[c] || 0) + 1;
     });
     const dys = Object.keys(dm).sort(function (a, b){ return dm[b] - dm[a]; });
-    const f = m[p].filter(hasFare);
-    return { p: p, n: m[p].length, nd: rs.length, hm: hm, hrs: hrs, dm: dm, dys: dys,
-             avg: f.length ? f.reduce(function (a, r){ return a + (+r.fare || 0); }, 0) / f.length : 0,
-             nf: f.length,
-             wait: (function (){ const w = m[p].filter(function (r){ return !isUnk(r.wait); });
-               return w.length ? w.reduce(function (a, r){ return a + (+r.wait || 0); }, 0) / w.length : 0; })() };
+    const f = normalMean_(m[p]), w = normalMean_(m[p], 'wait');
+    return { p:p, n:m[p].length, nd:rs.length, hm, hrs, dm, dys,
+      avg:f.value, nf:f.n, wait:w.value, average:f.text, averageCell:f.cell, waitText:w.text };
   });
   return sortPlaces(out0);
 }
@@ -10402,8 +10454,7 @@ function whenPane(cat, title, label, lead, test, noLead){
          上の【時間】【曜日】の札だけで足ります。 */
       ((o.nd >= 2 && hrs.length >= 2) ? whenBar(o, hrs) : '') +
       '<div class="wmeta">' + o.n + '件' +
-      (o.nf ? '／1本の平均 ' + yen(o.avg) : '') +
-      (o.wait ? '／平均 待ち ' + Math.round(o.wait) + '分' : '') + '</div></div>';
+      '／通常日平均 ' + o.average + '／通常日平均待ち ' + o.waitText + '</div></div>';
   });
   if (!body) body = '<div class="empty">時刻の入った記録が、まだありません</div>';
 
@@ -10460,7 +10511,7 @@ function whenPane(cat, title, label, lead, test, noLead){
                   : '<span class="thh">' + h + '<i>時台</i></span>') +
       '</div>' +
       '<div class="thmeta">' + b.n + '件' +
-      (b.nf ? '／1本の平均 ' + yen(b.avg) : '／金額は 不明') +
+    '／通常日平均 ' + b.average +
       (b.dys.length ? '／よく出るのは ' + esc((DCLS.filter(function (x){ return x[0] === b.dys[0]; })[0] || ['',''])[1]) : '') +
       '</div>' +
       (b.n < HOT_MIN_N ? '<p class="note">まだ ' + b.n + '件です。たまたまの可能性があります。</p>' : '') +
@@ -10474,7 +10525,7 @@ function whenPane(cat, title, label, lead, test, noLead){
       '<p class="note">件数の多い順。時間は、一番よく出る時間帯です。</p>' +
       '<div class="tblwrap"><div class="scroll tbl fit"><table><thead><tr>' +
       '<th>' + esc(label) + '</th><th class="n">件</th><th class="n">時間</th>' +
-      '<th class="n">1本の平均</th><th>曜日</th></tr></thead><tbody>' +
+      '<th class="n">通常日平均</th><th>曜日</th></tr></thead><tbody>' +
       rows2.map(function (o){
         const h = o.hrs.length ? ((o.hrs[0] % 24) + '時') : UNK;
         const d = o.dys.length
@@ -10483,7 +10534,7 @@ function whenPane(cat, title, label, lead, test, noLead){
           '<td class="c-place">' + ledgerMap_(o.p) + '</td>' +
           '<td class="n">' + o.n + '</td>' +
           '<td class="n">' + h + '</td>' +
-          '<td class="n">' + (o.nf ? yen(o.avg) : UNK) + '</td>' +
+          '<td class="n">' + o.averageCell + '</td>' +
           '<td class="' + (o.dys[0] || '') + '">' + esc(d) + '</td>' +
           '</tr>';
       }).join('') + '</tbody></table></div></div></div>';
@@ -10813,19 +10864,29 @@ function popBox_(title, html){
 }
 
 function mnBar_(title, sub, items, {orange = false, hourly = false, minutes = false, extra = ''} = {}){
-  const positive = items.filter(i => i.v > 0);
-  if (!positive.length) return '';
+  // 棒の高さ、件数、タップした時の内訳はすべて同じ通常日標本から作る。
+  title += '（通常日）';
+  if (typeof window.TNCalendar?.regular !== 'function') {
+    return '<div class="card mncard"><h2>' + esc(title) + '</h2><p class="note">暦を確認できないため未集計です。</p></div>';
+  }
+  items = items.map(i => {
+    const m = normalMean_(i.rows, minutes ? 'wait_min' : 'fare');
+    return {...i, rows:m.rows, n:m.n, v:m.value};
+  });
+  const positive = items.filter(i => i.n > 0);
+  if (!positive.length) return '<div class="card mncard"><h2>' + esc(title) +
+    '</h2><p class="note">対象なし（0件）。特別日と離脱、値が不明な記録は平均から除きます。</p></div>';
   const best = positive.reduce((a, b) => (b.v > a.v ? b : a));
   const unit = minutes ? '分' : '千円';
   const number = v => minutes ? Math.round(v * 10) / 10 : Math.round(v / 100) / 10;
   const full = v => minutes ? number(v) + '分' : yen(v);
   const bar = i => {
-    const id = i.v > 0 && i.rows?.length ? mnDetPut_(title + '　' + i.k, i.rows) : '';
+    const id = i.n > 0 && i.rows?.length ? mnDetPut_(title + '　' + i.k, i.rows) : '';
     return '<' + (id ? 'button' : 'div') + ' class="mnbar' + (orange ? ' o' : '') +
       (i === best ? ' top' : '') + '"' +
       (id ? ' type="button" data-mnd="' + id + '" aria-label="' + esc(i.k + '、' + full(i.v) + '、' + i.n + '件') + '"' : '') + '>' +
-      (i.v > 0 ? '<span class="n">' + number(i.v) + '</span>' : '') +
-      '<span class="fill" style="height:' + Math.round(i.v / best.v * 100) + '%"></span>' +
+      (i.n > 0 ? '<span class="n">' + number(i.v) + '</span>' : '<span class="n">—</span>') +
+      '<span class="fill" style="height:' + (best.v > 0 ? Math.round(i.v / best.v * 100) : 0) + '%"></span>' +
       '</' + (id ? 'button' : 'div') + '>';
   };
 
@@ -10833,7 +10894,7 @@ function mnBar_(title, sub, items, {orange = false, hourly = false, minutes = fa
   const plot = groups.filter(part => part.length).map(part =>
     '<div class="mnsegment" style="--slots:' + part.length + '">' +
     '<div class="mnbars">' + part.map(bar).join('') + '</div>' +
-    '<div class="mnx">' + part.map(i => '<span>' + esc(i.k) + '</span>').join('') + '</div></div>'
+    '<div class="mnx">' + part.map(i => '<span>' + esc(i.k) + '<br><small>' + i.n + '件</small></span>').join('') + '</div></div>'
   ).join('');
   return '<div class="card mncard' + (orange ? ' o' : '') + '">' +
     '<div class="mnhead"><b>' + esc(title) + '</b><span class="sub">' + esc(sub) + '（' + unit + '）</span>' +
@@ -10847,7 +10908,7 @@ function mnBar_(title, sub, items, {orange = false, hourly = false, minutes = fa
     '<div class="mnplot' + (hourly ? ' hourly' : '') + '">' + plot + '</div>' +
     '<p class="note"><span class="wrap-unit">' +
     (minutes ? '棒＝1回当たりの待ち時間（分）・' : '棒＝1本の平均金額（千円）・') + '</span>' +
-    '<span class="wrap-unit">' + items.reduce((a, b) => a + b.n, 0) + '件です。</span><br>' +
+    '<span class="wrap-unit">' + items.reduce((a, b) => a + b.n, 0) + '件。特別日・離脱・値が不明な記録を除外。</span><br>' +
     '<b><span class="wrap-unit">棒を押すと、</span><span class="wrap-unit">その中身（乗り場と金額）が出ます。</span></b>' +
     (extra ? '<br>' + esc(extra) : '') + '</p></div>';
 }

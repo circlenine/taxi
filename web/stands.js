@@ -32,7 +32,7 @@
         key + 'の乗車記録を見る">詳細</button>';
       return '<tr><td>' + map +
         (item.missing && page !== 'map' ? '<small>位置未登録</small>' : '') + '</td><td>' + item.rows.length +
-        '</td><td>' + avg.wait + '</td><td>' + avg.fare + '</td><td>' + details + register + '</td></tr>';
+        '</td><td>' + avg.waitCell + '</td><td>' + avg.fareCell + '</td><td>' + details + register + '</td></tr>';
     });
     const id = 'tn-places-' + page;
     const toggle = all ? '' : '<button type="button" class="tnShowPlaces" aria-expanded="' + expanded[page] +
@@ -44,7 +44,7 @@
       markup.slice(previewSize).join('') + '</tbody></table></div>';
     if (page === 'map') return table;
     return '<section class="card standlist tnPlaces" data-tn-places="' + page + '"><h2>' + esc(title) + '</h2>' +
-      table + toggle + '<p class="note">同じピンの記録をまとめ、件数順に表示。平均は離脱と各項目の不明分を除きます。</p></section>';
+      table + toggle + '<p class="note">件数は全記録。待ち・運賃は通常日の平均です。特別日・離脱・各項目の不明分を除いた件数を平均の下に表示します。</p></section>';
   }
   function toggleLabel(count, open) {
     return open ? '上位' + previewSize + 'か所に戻す' : '全' + count + 'か所を見る';
@@ -102,7 +102,7 @@
         (row.method ? ' ・ ' + esc(row.method) : '') + '</small></li>';
     });
     popBox_(group.key + '（' + rides.length + '件）',
-      '<p class="tnStandAvg">平均待ち ' + avg.wait + '　平均運賃 ' + avg.fare + '</p>' +
+      '<p class="tnStandAvg">通常日の平均待ち ' + avg.wait + '　平均運賃 ' + avg.fare + '</p>' +
       '<ul class="tnStandDetail">' + lines.join('') + '</ul>');
     const close = document.querySelector('.tnStandDetail')?.closest('.modalbox')?.querySelector('#pbClose');
     close?.focus({preventScroll:true});
