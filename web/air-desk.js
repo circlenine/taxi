@@ -36,24 +36,6 @@
       url:link(url), urgent, speech:speak(speech)};
   }
 
-  function warning(now) {
-    const warnings = warnNow.filter(x => x && clean(x.name) && fresh(x.at, now, DAY))
-      .sort((a, b) => b.rank - a.rank || b.at - a.at);
-    const first = warnings[0];
-    if (!first) return;
-    const names = [...new Set(warnings.map(x => clean(x.name)))];
-    const time = stamp(first.at);
-    return card('warn', {
-      label:'大阪市の気象情報', title:names[0], meta:time + ' 発表',
-      note:names.length > 1 ? 'ほか' + (names.length - 1) + '件' : '気象庁',
-      line:names.length > 1 ? names.slice(1, 3).join('・') : '詳細から発表元を確認',
-      detail:warnings.map(x => clean(x.name) + '　' + stamp(x.at) + '発表').join('。') + '。解除や変更は気象庁で確認してください。',
-      url:'https://www.jma.go.jp/bosai/warning/#area_type=class20s&area_code=2710000', urgent:true,
-      speech:'大阪市に' + names[0] + '。' + time + '発表です。' +
-        (names.length > 1 ? 'ほかに' + names.slice(1, 3).join('、') + 'も発表されています。' : '')
-    });
-  }
-
   // Use only grouped statistics from the same comparison as the home screen.
   // Free-form place names may contain private text; only known public names are spoken.
   function publicPlace(p) {
@@ -227,51 +209,16 @@
     });
   }
 
-  function forecast(x) {
-    const valid = p => Number.isFinite(p) && p >= 0 && p <= 100;
-    const from = x.rainFrom || x.weakFrom, to = x.rainFrom ? x.rainTo : x.weakTo;
-    const max = x.rainFrom ? x.rainMax : x.weakMax;
-    const hour = h => /^(?:[01]?\d|2[0-3])$/.test(h);
-    if (hour(from) && hour(to) && valid(max)) {
-      const start = Math.floor(x.observedAt / H) * H;
-      const ahead = (+from - Number(clock(start).slice(0, 2)) + 24) % 24;
-      const at = start + ahead * H;
-      const until = at + ((+to - from + 24) % 24 + 1) * H;
-      const range = md(civil(at)) + ' ' + (+from) + '時〜' + (civil(at) !== civil(until) ? '翌' : '') +
-        Number(clock(until).slice(0, 2)) + '時';
-      return {range, period:range + 'まで', max};
-    }
-    if (valid(x.rain3)) return {range:'予報時点から3時間', period:'予報時点から3時間', max:x.rain3};
-  }
-  function weather(now) {
-    const x = bnWx;
-    if (!x || !Number.isFinite(x.temp) || !fresh(x.observedAt, now, 90 * MIN)) return;
-    const old = read(() => bnWxState === 'error');
-    const area = clean(x.source) || '気温';
-    const temp = Math.round(x.temp) + '℃', time = stamp(x.observedAt);
-    const rain = forecast(x);
-    const desc = rain ? rain.period + 'の降水確率は最大' + rain.max + '%です。' : '';
-    const wet = x.rainNow ? '・降水あり' : '';
-    return card('weather', {
-      label:(old ? '前回・' : '') + area, title:temp + wet, meta:time + ' 時点',
-      note:rain?.range || '', line:rain ? '降水確率 最大' + rain.max + '%' : '降水予報は未取得',
-      detail:(old ? '更新に失敗したため前回の情報です。' : '') + time + '時点の' + area + 'は' + temp + wet +
-        '。' + (desc || '降水予報は取得できていません。'),
-      speech:(old ? '更新前の情報です。' : '') + time + 'の' + area + 'は' + temp + 'です。' +
-        (wet ? '降水がありました。' : '') + desc
-    });
-  }
   function status(now) {
     const rides = read(() => rideState(now));
     const reason = rides ? '乗務記録がありません' :
       read(() => lastRideLoad || rideLoadFailed) ? '乗務記録を更新できません' : '乗務記録は未取得です';
-    const wx = read(() => bnWx?.observedAt) ? '気象データの期限切れ' : '気象データは未取得';
     const event = read(() => evData && !evReadFailed && !evData.snapshot && fresh(feedTime(evData.at), now, 48 * H))
       ? '案内できる予定なし' : 'イベント予定は未確認';
     return card('status', {
       label:'情報の取得状況', title:'最新情報がありません',
-      meta:reason, note:wx, line:event,
-      detail:reason + '。' + wx + '。' + event + '。表示できる規制予定はありません。',
+      meta:reason, note:'', line:event,
+      detail:reason + '。' + event + '。表示できる規制予定はありません。',
       speech:'現在、案内できる情報がありません。' + reason + '。'
     });
   }
@@ -299,14 +246,16 @@
       function add(value, key) {
         if (value) choices.push({value, key:key || value.kind});
       }
-      const alert = read(() => warning(now));
-      if (alert) add(alert, 'warn/' + alert.title + '/' + alert.meta);
+      const guide = read(() => w.TNRoadGuide?.card(now));
+      if (guide) add(guide, 'map/' + guide.guide + '/' + guide.meta);
       add(comparison);
       for (const e of read(() => events(now), [])) {
         add(eventCard(e, now), JSON.stringify(['event', e.at, e.edge, e.venue, e.name]));
       }
-      add(read(() => weather(now)));
-      for (const r of read(() => roads(now), [])) add(r, 'road/' + r.title + '/' + r.meta);
+      for (const r of read(() => roads(now), [])) {
+        if (guide && r.title.startsWith('住吉大社')) continue;
+        add(r, 'road/' + r.title + '/' + r.meta);
+      }
       add(totals);
       if (!choices.length) add(status(now));
 
@@ -314,9 +263,9 @@
       const urgent = choices.filter(x => x.value.urgent);
       for (const key of seen) if (!urgent.some(x => x.key === key)) seen.delete(key);
       const incoming = urgent.find(x => !seen.has(x.key));
-      const interrupt = incoming && (!present || incoming.value.kind === 'warn' || !present.value.urgent);
+      const interrupt = incoming && (!present || incoming.value.guide || !present.value.urgent);
       let next;
-      if (interrupt && (!manual || !present || incoming.value.kind === 'warn')) {
+      if (interrupt && (!manual || !present || incoming.value.guide)) {
         next = incoming;
       } else if (present && !manual && (now < due || hold)) {
         next = present;

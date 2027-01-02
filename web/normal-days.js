@@ -104,8 +104,9 @@
   }
 
   // 集計上の目安。期間は両端を含み、年をまたぐ場合も毎年適用する。
+  const yearTurn = { name: '年末年始', start: '12-29', end: '01-03' };
   const defaults = [
-    { name: '年末年始', start: '12-29', end: '01-03' },
+    yearTurn,
     { name: 'ゴールデンウィーク', start: '04-29', end: '05-05' },
     { name: 'お盆', start: '08-13', end: '08-16' },
     { name: 'ハロウィン', start: '10-31', end: '10-31', night: true },
@@ -219,8 +220,34 @@
     return rows.filter(row => category(row) === 'regular' && validDate(workDate(row)));
   }
 
+  // 過去の集計と、これから向かう場所の提案は別。通常日として手動集計しても、
+  // 年末年始の営業状況までは確認できない。照合は暦日ではなく対象の営業日で行う。
+  function forecastRule(date) {
+    if (!validDate(date)) return 'unknown';
+    const md = date.slice(5);
+    if (md >= yearTurn.start || md <= yearTurn.end) return 'year-turn';
+    // 北新地は一律休業ではない。今季は1/4まで休む店もあるため、この日だけ延長。
+    // https://club-dante.com/news.php?id=149
+    // https://kushinobo.co.jp/stores/kitashinchi.html
+    return date === '2027-01-04' ? 'kitashinchi' : 'ordinary';
+  }
+  const shinchi = /北新地|曽根崎新地|曾根崎新地|^新地|^(?:キタ)?シンチ|^(?:kita)?shinchi|^北\d|^[47](?:番(?:乗リ?場)?)?$/;
+  function forecast(rows, targetDate) {
+    const target = forecastRule(targetDate);
+    if (target === 'unknown' || target === 'year-turn') return [];
+    return regular(rows).filter(row => {
+      const date = workDate(row);
+      if (date >= targetDate) return false;
+      const source = forecastRule(date);
+      if (source === 'year-turn') return false;
+      if (target !== 'kitashinchi' && source !== 'kitashinchi') return true;
+      return !shinchi.test(compact(row.place)) && !shinchi.test(compact(row.rawPlace));
+    });
+  }
+
   window.TNCalendar = Object.freeze({
-    reason, baseReason, covered, isSpecial, regularDays, regular, category, setOverrides, setPeriods, setNightShift, sources,
+    reason, baseReason, covered, isSpecial, regularDays, regular, category, forecastRule, forecast,
+    setOverrides, setPeriods, setNightShift, sources,
     holiday: date => holidays.get(date) || ''
   });
 })();

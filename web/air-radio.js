@@ -4,7 +4,7 @@
 'use strict';
 const W=264,H=218,FPS=24;
 // Edits in the original 264x218, 24 fps take. A frame can have a one-pixel
-// registration correction; do not scale, distort or interpolate anyone's face.
+// registration correction. Apply appearance changes only after decoding.
 // key, display, hold frame, lip centre, eye centre, closed→open, real blink
 const takes=[
  ['d','ダイスケ',21,135,157,135,102,[18,21,22,23,25],[37,38,40,[41,-1],[43,-2],[44,-2]]],
@@ -94,6 +94,7 @@ async function prepare(id,url,signal,gesture){
  }
 }
 function create(host,film,report,valid){
+ let look,style='real';
  let deck=null,selected='',request=null,frame=0,hidden=true,dead=false,speaking=false;
  let previous=-1,eyelid=-1,lip=0,goal=0,blinkAt=0,next=0,breath=0,accent=0;
  const screen=layer(W,H),ctx=screen.getContext('2d',{alpha:false});
@@ -101,6 +102,7 @@ function create(host,film,report,valid){
  function draw(n,b){
    if(!deck||n===previous&&b===eyelid)return;
    previous=n;eyelid=b;
+   if(look){look(ctx,n,b,style);return}
    ctx.drawImage(deck.base,0,0);
    for(const area of [deck.lips[n],deck.eyes[b]])if(area)ctx.drawImage(area.pic,area.x,area.y)
  }
@@ -129,7 +131,7 @@ function create(host,film,report,valid){
  function detach(){
    request?.abort();request=null;
    if(frame)w.cancelAnimationFrame(frame);
-   frame=0;host.replaceChildren();deck=null;previous=-1;eyelid=-1;lip=goal=accent=breath=next=0
+   frame=0;host.replaceChildren();deck=null;look=null;previous=-1;eyelid=-1;lip=goal=accent=breath=next=0
  }
  function load(gesture=false){
    if(!selected||dead||!valid()||request||deck)return;
@@ -141,15 +143,21 @@ function create(host,film,report,valid){
    const person=members.find(x=>x.key===selected);
    prepare(person.index,cut.url,task.signal,gesture).then(result=>{
      if(task!==request||dead||!valid())return;
-     request=null;deck=result;draw(0,-1);host.replaceChildren(screen);
+     deck=result;
+     look=w.TNAirLook?.create(deck,person.index,takes[person.index].slice(3,7));
+     draw(0,-1);host.replaceChildren(screen);request=null;
      blinkAt=performance.now()+1800+Math.random()*2200;
      report('ready');kick()
    }).catch(()=>{
      if(task!==request||dead)return;
-     request=null;report('failed')
+     request=null;deck=null;look=null;report('failed')
    })
  }
  return {
+   style(mode){
+     if(!['real','ink','alt'].includes(mode)||style===mode)return;
+     style=mode;previous=-1;if(deck)draw(lip,-1)
+   },
    select(key){
      if(dead||!members.some(m=>m.key===key)||key===selected)return;
      detach();selected=key;load()

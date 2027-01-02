@@ -1,0 +1,143 @@
+/* Scope wrapping to data and controls. The dock, maps and game use their own layouts. */
+:is(#panesTop,#panes,#ktop,.modalbox) :is(h2,h3,.note,.empty,.chip,.btn,.wrap-unit,.mprow,.ledgerMap,.mnhead,.rrContext,.rrHelp) {
+  min-width:0; overflow-wrap:anywhere; line-break:strict
+}
+:is(#panesTop,#panes,#ktop,.modalbox) :is(.chip,.btn,.wrap-unit,.ledgerMap) {
+  max-width:100%; white-space:normal; line-height:1.4
+}
+:is(#panesTop,#panes,#ktop) :is(.chips,.frow,.actions,.mprow,.tnGraphOptions,.tnSelection) > * {
+  min-width:0; max-width:100%; overflow-wrap:anywhere
+}
+:is(#panesTop,#panes,#ktop) .card > h2,.modalbox.popbox > h2 {
+  height:auto; min-height:44px; line-height:1.45; gap:8px; letter-spacing:normal; white-space:normal
+}
+:is(#panesTop,#panes,#ktop) .card > h2 :is(.hhelp,.fmark) {
+  flex:none; height:44px; min-height:44px; min-width:44px; margin-right:0;
+  justify-content:center; align-items:center; font-size:13px; touch-action:manipulation
+}
+:is(#panesTop,#panes,#ktop) .card > h2 .hhelp {padding:0 10px}
+:is(#panesTop,#panes,#ktop) .card > h2 .fmark::before {content:none}
+:is(#panesTop,#panes,#ktop) .card.fold > h2 {margin-bottom:0;padding-bottom:0;border-bottom:0}
+/* The more specific picker grid must not defeat folding. */
+:is(#panesTop,#panes) .card.fold > :not(h2),#ktop.fold > :not(h2) {display:none!important}
+
+/* Keep the selected name, count and arrow in distinct cells.
+   Give search results and the optional map link their own full-width rows. */
+#panesTop .bsel,.tnGraph .tnGraphPicker {
+  display:grid; grid-template-columns:minmax(0,1fr) clamp(76px,24vw,110px);
+  align-items:stretch; gap:8px; margin:10px 0; min-width:0
+}
+#panesTop .bsel .ktfind {display:contents}
+#panesTop .bsel #bestSug,#panesTop .bsel > :is(.mini,a,.tnPin) {grid-column:1/-1; margin:0}
+#panesTop .bsel > a {min-height:40px;justify-self:start;align-items:center}
+#panesTop .bsel #bestSug .chip {min-height:44px}
+#panesTop .bsel :is(input,select),.tnGraph .tnGraphPicker :is(input,select) {
+  margin:0; width:100%; min-width:0; height:100%; min-height:46px; line-height:1.35;
+  padding:8px 10px; font-size:16px; border-radius:9px; box-sizing:border-box
+}
+#panesTop .bsel select,.tnGraph .tnGraphPicker select {padding-right:36px}
+.tnChoice {
+  /* WebKit includes the invisible native option's intrinsic width in page overflow. */
+  display:grid; position:relative; overflow:hidden; align-items:center; grid-template-columns:minmax(0,1fr) 14px;
+  min-width:0; min-height:46px; padding:9px 11px; gap:8px;
+  border-radius:9px; border:1px solid #bc9c68; background:#111c2a; color:#ffe1a8;
+  font:700 16px/1.4 var(--body); overflow-wrap:anywhere
+}
+.tnChoice > span {min-width:0; white-space:normal; overflow-wrap:anywhere}
+.tnChoice::after {content:""; border:6px solid transparent; border-top:8px solid currentColor; border-bottom:none}
+.tnChoice:focus-within {outline:2px solid #ffda88; outline-offset:2px}
+.tnChoice > select {position:absolute; inset:0; opacity:0; cursor:pointer}
+.tnGraph .tnGraphPicker label {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.tnGraph .tnGraphOptions .chip {min-height:44px}
+#panesTop .btrow {grid-template-columns:auto minmax(0,1fr) auto minmax(7.25em,auto); gap:5px}
+#panesTop .btrow .btm {font-variant-numeric:tabular-nums;white-space:normal;overflow-wrap:anywhere}
+@media(max-width:480px) {
+  #panesTop .btrow {grid-template-columns:auto 1fr auto;gap:3px 8px;padding:6px 8px}
+  #panesTop .btrow .btb {grid-column:1/-1;grid-row:2}
+  #panesTop .btrow .btm {font-size:13px}
+  #panesTop .btrow .btm i {display:inline;font-size:12px;margin-left:5px}
+}
+.tnHot :is(.tnHotHead,.tnHotStats,.tnHotTop,.tnHotSort,summary) > * {min-width:0;max-width:100%;overflow-wrap:anywhere}
+.tnHot .tnHotHead b,.tnHot .tnHotStats > span,.tnHot .tnHotTop > span {white-space:normal}
+.tnHot .tnHotHead button {flex:0 0 44px}
+.tnHot .tnHotSort,.tnHot summary {flex-wrap:wrap}
+.tnHot .tnHotSort button {line-height:1.4}
+
+/* The ledger header and all day groups share --sheet-cols. Scroll the sheet, never the page. */
+.tnLedger.card {
+  --col-date:70px; --col-start:48px; --col-wait:46px; --col-depart:52px; --col-fare:84px
+}
+.tnLedger .ledgerRide > .lr-fare,.tnLedger .ledgerRide > .lr-fare .lr-wide {
+  font-size:14px; font-variant-numeric:tabular-nums; letter-spacing:normal; white-space:nowrap
+}
+.tnLedger .ledgerRide > .lr-fare {padding-inline:3px 6px; justify-content:flex-end}
+.tnLedger .lr-total > div,.tnLedger .tnLedgerTitle {flex-wrap:wrap}
+.tnLedger .lr-total > div > span,.tnLedger .ledgerRide > :is(.lr-method,.lr-memo) > span {
+  min-width:0;overflow-wrap:anywhere;white-space:normal
+}
+.tnLedger .lr-total strong {white-space:nowrap}
+#tnColumns :is(button,label) {min-width:0;white-space:normal;overflow-wrap:anywhere}
+#tnColumns label input {flex:none}
+.card.standlist .standtable table {--st-fare:6.8em;--st-wait:5em;--st-n:3em}
+.card.standlist .standtable table tr > :nth-child(4) {padding-inline:3px 5px;font-variant-numeric:tabular-nums}
+.card.standlist .standtable table th {white-space:normal;overflow-wrap:anywhere}
+.card.standlist .standtable .pmore {min-height:44px}
+.card .tblwrap .scroll.tbl {width:100%;margin-inline:0;overflow-x:auto}
+.card .scroll.tbl:not(.fit):not(.wtbl) table {min-width:630px}
+.card .scroll.tbl.wtbl table {min-width:352px}
+.card .scroll.tbl:not(.fit):not(.wtbl) th:nth-child(6),.card .scroll.tbl.wtbl th:nth-child(4),
+.card .scroll.tbl:not(.fit) td.c-fare {
+  width:84px; min-width:84px; font-size:13px; white-space:nowrap; padding-inline:3px 5px;
+  font-variant-numeric:tabular-nums; letter-spacing:normal
+}
+.modalbox .mprow {gap:6px;flex-wrap:wrap}
+.modalbox .mprow > * {min-width:0;max-width:100%;white-space:normal;overflow-wrap:anywhere}
+.modalbox .mndrow {min-width:0;overflow-wrap:anywhere}
+@media(max-width:440px) {
+  .modalbox .mndet {display:block}
+  .modalbox .mndrow {
+    grid-template-columns:max-content minmax(0,1fr) max-content; gap:3px 9px; padding-block:8px; font-size:13px
+  }
+  .modalbox .mndrow .m {grid-area:1/3; font-size:14px}
+  .modalbox .mndrow .p {grid-area:2/1/3/3}
+  .modalbox .mndrow .w {grid-area:2/3;justify-self:end}
+  .modalbox .tnStandDetail li {grid-template-columns:auto minmax(0,1fr) max-content;gap:4px 8px}
+  .modalbox .tnStandDetail li > :first-child {grid-column:1/-1;color:#ffde9e}
+  .modalbox .tnStandDetail strong {white-space:nowrap}
+}
+.tnRanking .rrMetrics > div {min-width:0;grid-template-rows:auto minmax(29px,auto) auto;overflow-wrap:anywhere}
+.tnRanking .rrMetrics strong {font-variant-numeric:tabular-nums;line-height:1.3;font-size:clamp(14px,4vw,18px)}
+.tnHourChart .rrHour {grid-template-columns:1.3fr minmax(4em,1fr) minmax(0,.7fr) minmax(6.2em,1fr)}
+.tnHourChart .rrHour > :last-child {text-align:right;font-variant-numeric:tabular-nums}
+@container ratio (max-width:320px) {
+  .tnHourChart .rrHour {grid-template-columns:minmax(0,1fr) auto minmax(6.2em,auto);gap:3px 7px;padding-block:6px}
+  .tnHourChart .rrHourTrack {grid-row:2;grid-column:1/-1}
+  .tnHourChart .rrHourHead > span:nth-child(2) {display:none}
+  .tnHourChart .rrHourTrack b::before {content:"1万円以上　";font-weight:500}
+}
+
+/* Small samples have an exact fare per touch target and a common zero baseline. */
+.tnGraph .tnSparse {display:grid;gap:6px;font-variant-numeric:tabular-nums}
+.tnGraph .tnSparse button {
+  display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:2px 8px;align-items:baseline;
+  width:100%;min-width:0;min-height:52px;padding:8px 10px;cursor:pointer;touch-action:manipulation;
+  border-radius:9px;border:1px solid #33465b;background:#101f30;color:white;
+  font:600 13px/1.4 var(--body);font-variant-numeric:tabular-nums;text-align:left
+}
+.tnGraph .tnSparse button:focus-visible {outline:2px solid #ffda88;outline-offset:1px}
+.tnSparse button b {font-size:16px}
+.tnSparse button span,.tnSparse button small {color:#d5e2f0;font-size:12px;overflow-wrap:anywhere}
+.tnSparse button strong {font-size:16px;white-space:nowrap;color:#ffe1a8}
+.tnSparse button > :is(small,i) {grid-column:1/-1}
+.tnSparse button > i {margin-top:3px;background:#30445b}
+.tnSparse button i {display:block;height:6px;border-radius:4px}
+.tnSparse button i i {background:#8dd7ff}
+.tnGraphStats .mnplot.hourly {flex-flow:row wrap;gap:12px}
+.tnGraphStats .mnplot.hourly .mnsegment {flex:1 0 min(100%,calc(52px * var(--slots)));max-width:100%}
+.tnGraphStats .mnplot.hourly :is(.mnbars,.mnx) {min-width:calc(48px * var(--slots))}
+.tnGraphStats .mnsegment .mnbars {padding-top:23px;gap:4px}
+.tnGraphStats .mnsegment .mnbar {justify-content:center}
+.tnGraphStats .mnsegment .mnbar .fill {max-width:58px}
+.tnGraphStats .mnsegment .mnbar .n {font-size:13px;line-height:1.3;top:-20px}
+.tnGraphStats .mnsegment .mnx {gap:4px}
+.tnGraphStats .mnsegment .mnx span,.tnGraphStats .mnsegment .mnx small {font-size:12px;line-height:1.4}

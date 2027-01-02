@@ -146,3 +146,87 @@ test('明示した曜日や対象を拡大せず、初期条件の全期間検�
   assert.equal(result.first(),undefined);
   assert.doesNotMatch(result.html(),/tnHotPlace|次の狙い目/);
 });
+
+const yearTurnRows = (place, dep = 21.5) =>
+  ['2026-12-09', '2026-12-16', '2026-12-23'].map(date => ride({date, place, dep}));
+const at = time => new Date(time + ':00+09:00');
+
+test('年末年始のホーム・詳細・無線に通常日を流用しない。全期間・全曜日・件数だけへの拡大も同じ', () => {
+  const records = Object.freeze([...yearTurnRows('新地4'), ...yearTurnRows('北新地７', 25.5),
+    ...yearTurnRows('梅田'), ...yearTurnRows('インテックス')]);
+  for (const extras of [{}, {period:{mode:'auto'}}, {period:{mode:'auto'},visibleAllDay:()=>[]}]) {
+    const {env,cal} = setup(records, extras);
+    const first = env.window.TNNextHot.first;
+    for (const t of ['2026-12-29T16:00', '2026-12-31T23:58', '2027-01-02T05:45',
+        '2027-01-02T17:00', '2027-01-03T15:59', '2027-01-03T17:00']) {
+      const time = at(t);
+      assert.equal(first(time),undefined);
+      assert.match(env.hotNowCard_(time), /年末年始/);
+      assert.doesNotMatch(env.hotNowCard_(time), /いまから|次の狙い目|件数のみ|tnHotPlace/);
+      assert.match(env.hotNowCard_(time,true),/年末年始/);
+    }
+    cal.setPeriods([]);
+    cal.setOverrides({'2027-01-02':'regular'});
+    assert.equal(first(at('2027-01-02T20:30')),undefined);
+    assert.equal(cal.regular(records).length,9);
+    assert.equal(records.length,12);
+  }
+});
+
+test('1/4は北新地の表記揺れ・別名だけ個別に抑制。次営業日を越えて他地域まで隠さない', () => {
+  const rows = [...['新地４', '北新地 7番', '北 ４', '7', 'ｷﾀｼﾝﾁ', '曽根崎新地', 'Kita-shinchi',
+    'インテックス', '大阪城ホール'].flatMap(place => yearTurnRows(place)),
+    ...yearTurnRows('別名').map(r => ride({...r, rawPlace:'北新地21'})),
+    ...yearTurnRows('帝国ホテル').map(r => ride({...r, note:'新年会'})),
+    ...yearTurnRows('梅田').map(r => ride({...r, note:'行先 北新地'}))];
+  const {env,cal} = setup(rows);
+  const first = env.window.TNNextHot.first;
+  const list = result => Array.from(result.rows, x => x.p);
+  for (const t of ['2027-01-03T23:00', '2027-01-04T13:00','2027-01-04T16:00']) {
+    const result = first(at(t));
+    assert.equal(result.date, '2027-01-04');
+    assert.deepEqual(list(result), ['梅田']);
+  }
+  assert.ok(list(first(at('2027-01-05T16:00'))).includes('新地４'));
+  assert.ok(list(first(at('2028-01-04T16:00'))).includes('新地４'));
+  assert.equal(cal.forecast(rows,'2027-01-03').length,0);
+  assert.equal(cal.forecast(rows,'2027-01-04').length,3);
+  assert.equal(cal.forecast(rows,'2027-02-30').length,0);
+});
+
+test('年末年始の記録は手動で通常日として集計しても、自動候補の根拠に使わない', () => {
+  const rows = ['2026-12-30', '2027-01-01', '2027-01-04'].map(date => ride({date,place:'北新地'}));
+  const {env,cal} = setup(rows, {onlyDay:''});
+  cal.setPeriods([]);
+  cal.setOverrides({'2027-01-01':'regular'});
+  assert.deepEqual(cal.regular(rows),rows);
+  assert.equal(cal.forecast(rows,'2027-01-05').length,0);
+  assert.equal(env.window.TNNextHot.first(at('2027-01-05T16:00')),undefined);
+  env.rideLoadFailed = true;
+  const failed = env.hotNowCard_(at('2027-01-02T23:30'));
+  assert.match(failed,/取得できません/);
+  assert.doesNotMatch(failed,/年末年始/);
+});
+
+test('旧版の現在時刻付近・次候補・時間帯別案内にも営業日ごとの除外を適用', () => {
+  const rows = [...yearTurnRows('新地4'), ...yearTurnRows('大阪城ホール')];
+  const context = {date:'2027-01-02', h:21, ah:21};
+  const {env} = setup(rows, {
+    hotNow:()=>context, HOT_TO:28, normalDemand_:rows=>env.window.TNCalendar.regular(rows)
+  });
+  const app = read('app.js');
+  for (const fn of ['hotDist','hotQueueAt_','hotGroup','hotPick','hotUpcoming_','hourPlanCard']) {
+    const start = app.indexOf('function ' + fn + '(');
+    assert.ok(start >= 0, fn);
+    vm.runInContext(app.slice(start, app.indexOf('\n}',start)+2), env, {filename:fn});
+  }
+  for (const date of ['2027-01-02','2027-01-04']) {
+    context.date = date;
+    assert.equal(env.hotPick(context, 1, false).length,0);
+    assert.equal(env.hotUpcoming_(context,rows).length,0);
+    assert.equal(env.hourPlanCard(rows),'');
+  }
+  context.date = '2027-01-05';
+  assert.equal(env.hotPick(context,1,false)[0].p,'新地4');
+  assert.equal(env.hotUpcoming_(context,rows)[0].rows[0].p,'新地4');
+});

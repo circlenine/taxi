@@ -374,7 +374,7 @@ function requestRidePaint_(){
   state.pending=true;
   if (document.hidden) return;
   // Leave unrelated forms and file pickers intact. Their next normal render sees the new records.
-  if (['sys','fb','nippo','news','ev','set'].includes(tab) && lastRideLoad &&
+  if (['sys','nippo','ev','set'].includes(tab) && lastRideLoad &&
       (document.getElementById('panes')?.childElementCount || 0)>0) { stopRidePaint_(); return; }
   const focus=document.activeElement;
   if (state.composing || state.touched.size || state.quietUntil>Date.now() || savingRide ||
@@ -1791,8 +1791,7 @@ function render(){
        中身は【記録】（日べつの記録）と【グラフ】（立ち回り）へ移しています。
        古い行き先で開かれても困らないよう、【記録】へ送ります。 */
     mina: () => '',
-    /* ★お知らせが一番上（ご指示・2026/11/25）。ふきだしの欄は そのあとへ */
-    news: () => paneNews() + paneSays(), ev:paneEv, fb:paneFb, set:paneSet,
+    ev:paneEv, set:paneSet,
     sys: () => (ME.profile.is_admin ? gasStatCard() + paneImport() : '') };
   /* 古い押しどころで来たときは、その形を選んだことにします */
   if (tab === 'heat' || tab === 'tl' || tab === 'sc') { gKindSet(tab); tab = 'g'; tabSave(); }
@@ -1864,7 +1863,6 @@ function render(){
   /* 題の下の一文（前日の万収をほめる） */
   const sb = $('#sub');
   subSet(sb);
-  if (tab === 'news') newsSeen();
   if (tab === 'tro') troDot(false);
   /* ★イベントを開いたら、赤い点は消します（ご指摘・2026/11/12
        「イベント、スクロールし終えても、タブにある、赤い丸が消えません」）。
@@ -2581,7 +2579,7 @@ const HOW_TXT = {
     '平均 ＝ 運賃の合計 ÷ 金額の入った本数',
     '件数 ＝ 金額の入った本数です。',
     '金額が「不明」の記録は、平均にもロング率にも数えていません。0円として数えると、どちらも低く出て嘘になります。',
-    'おすすめの時間帯 … ロング率の高い順です。同じときは、1本の平均金額が高いほうを選びます。'],
+    '過去の通常日をロング率の高い順にしています。同じときは、1本の平均金額が高いほうを選びます。'],
   senpai: ['これは、まーく様が先輩からいただいたデータです。この台帳の記録とは別ものです。',
     'ロングの決まりが違います。先輩＝取り分5,000円以上（仮）・迎車料金と高速代を除く税込／この台帳＝10,000円以上。',
     'そのため、同じ「ロング率」でも 並べて比べられません。',
@@ -2600,7 +2598,7 @@ const HOW_TXT = {
     'ピンは、乗り場のあるあたりを指しています。1件ごとの正確な場所ではありません。',
     'ピンを押すと、乗り場別に明細が表示されます。']
 };
-const HOW_TTL = { best: '乗り場別のおすすめ時間帯', map: '地図のピン',
+const HOW_TTL = { best: '乗り場別の過去実績', map: '地図のピン',
   senpai: '先輩のデータ' };
 /**
  * 1時間ごとの雨を、押したら出します（ご指示・2026/12/07）。
@@ -7546,7 +7544,7 @@ function hotGroup(rs){
  *   sameKind … 同じ種類の夜（金土／日／平日）だけに絞るか
  */
 function hotPick(c, win, sameKind, rows){
-  const R = (rows || visible()).filter(function (r){
+  const R = (window.TNCalendar?.forecast?.(rows || visible(), c.date) || []).filter(function (r){
     if (!r.place || !r.date || (c.date && r.date > c.date)) return false;
     if (sameKind && dayKind(r.date) !== c.kind) return false;
     if (isUnk(r.dep)) return false;      // 時刻が不明なものは、見当に使えない
@@ -8253,7 +8251,7 @@ function radarBoot(){
 function hotUpcoming_(c, rows){
   const start = Math.round(c.ah * 60), end = 31 * 60;
   const timed = [];
-  for (const r of normalDemand_(rows)){
+  for (const r of window.TNCalendar?.forecast?.(rows, c.date) || []){
     if (!r.place || !r.date || r.date >= c.date || isUnk(r.wait) ||
         !Number.isFinite(+r.wait) || +r.wait < 0) continue;
     const q = hotQueueAt_(r);
@@ -8927,7 +8925,7 @@ function scChart(R){
   const cwS  = fS.cw;
   /* ★縦も1画面に収めます（ご指示・2026/11/13）。前は 360px あって、
        説明・ボタン・色の一覧を足すと、1画面に入りませんでした。 */
-  const W = L + Rp + Math.max(1, (x1 - x0)) * cwS, H = 236;
+  const W = Math.max(280, L + Rp + Math.max(1, (x1 - x0)) * cwS), H = 236;
   const top = Math.max(...R.map(r => r.fare)) || 1000;
   /* ★目盛りは4〜5本に。本数が多いと、線だらけで何も読めません。 */
   /* ★上の空きを減らしました（2026/11/22）。
@@ -9399,6 +9397,9 @@ function bestReady_(D, cnt){
 
 function bestTimeCard(D, noFilt){
   if (!D || !D.length) return '';
+  D = normalDemand_(D);
+  if (!D.length) return '<div class="card"><h2>乗り場別の過去実績</h2>' +
+    (noFilt ? '' : filterChips(true)) + '<p class="note">この条件で通常日の記録はありません。催事・バラシ・特別日は除いています。</p></div>';
   /* ★【記録】の画面では、しぼり込みの行を出しません（2026/11/24）。
        すぐ下の「過去の記録」に、同じ4つのプルダウンが並んでいるので、
        2か所に同じものが出ると、どちらを触ったのか分からなくなります。 */
@@ -9455,7 +9456,7 @@ function bestTimeCard(D, noFilt){
       : (filtOn()
           ? '記録が3件以上ある乗り場はありません。絞り込みで期間や曜日を変更できます。'
           : esc(pick) + ' は、3件以上そろった時間帯が、まだありません。');
-    return '<div class="card"><h2>乗り場別のおすすめ時間帯</h2>' +
+    return '<div class="card"><h2>乗り場別の過去実績</h2>' +
       '<div class="bsel">' + sel + '</div>' + fch + go +
       '<div class="empty">' + msg + '</div></div>';
   }
@@ -9473,7 +9474,7 @@ function bestTimeCard(D, noFilt){
       '<span class="btm">平均 ' + x.avgLabel + '<i>' + x.avgN + '</i></span></div>';
   }).join('');
 
-  return '<div class="card"><h2>乗り場別のおすすめ時間帯</h2>' +
+  return '<div class="card"><h2>乗り場別の過去実績</h2>' +
     '<div class="bsel">' + sel +
     ledgerMap_(pick) + '</div>' +
     /* ★曜日や期間でも、この場で絞り込めます（2026/11/22）。
@@ -9496,7 +9497,7 @@ function bestTimeCard(D, noFilt){
         '／全' + top.o.n + '件</span>' +
     '</div>' +
     '<div class="btlist">' + body + '</div>' +
-    '<p class="note">並び始めた時間帯の順。待ち不明は乗車時刻で集計。ロング率は全日、平均は特別日と離脱を除いた通常日の乗車で計算。平均の横は対象件数です。' +
+    '<p class="note">並び始めた時間帯の順。待ち不明は乗車時刻で集計。催事・バラシ・特別日を除いた過去の集計です。現在の営業状況は示しません。平均の横は対象件数です。' +
       '<span class="wrap-unit">前後1時間をふくめて数え、</span><span class="wrap-unit">3件未満は出しません。</span>' +
       '<button class="howbtn" type="button" data-how="best">計算方法</button></p>' +
     '<div class="legend">' + BANDS.map(bd => '<span><i style="background:' + bd.c + '"></i>' + bd.n + '</span>').join('') + '</div></div>';
@@ -9505,6 +9506,8 @@ function bestTimeCard(D, noFilt){
 function hourPlanCard(D){
   if (!D || !D.length) return '';
   const c = hotNow();
+  D = window.TNCalendar?.forecast?.(D, c.date) || [];
+  if (!D.length) return '';
   const blocks = [];
   let st = Math.floor(c.early ? HOT_FROM : c.h);
   while (st <= HOT_TO && blocks.length < 4) {
@@ -12322,7 +12325,7 @@ const CALC_HELP = {
     ['この60日のうちに、はじめて記録がついた乗り場です。',
      'それより前に1件でもあれば、新しいとは見ません。',
      CALC_MIN],
-  '乗り場別のおすすめ時間帯':
+  '乗り場別の過去実績':
     ['選んだ乗り場に並び始めた時間帯で集計。待ち不明は乗車時刻を使います。',
      '乗り場ごとでは件数が少ないので、前後1時間をふくめて数えます。',
      'ロング率 … ロング（¥10,000以上）の本数 ÷ 金額の分かった本数。',

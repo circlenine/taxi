@@ -1,0 +1,33 @@
+/* Keep the street map separate from the face and give it the full width of the navigator. */
+#tnRace .air button.rg-preview, #tnRace .air .rg-expanded {
+  min-width:0; max-width:100%; text-align:left; overflow-wrap:anywhere;
+  display:grid; grid-template-columns:minmax(0,1fr); background:#0a192c;
+}
+#tnRace .air button.rg-preview {
+  grid-column:1/-1; align-self:stretch; border-top:1px solid #39516c;
+  width:100%; margin:0; padding:6px 10px 5px; cursor:zoom-in;
+}
+#tnRace .air button.rg-preview:active {background:#162e47}
+#tnRace .air .rg-caption {
+  display:flex; flex-wrap:wrap; align-items:baseline; gap:1px 10px;
+  font-size:14px; line-height:1.4; font-weight:800; color:#f3f8ff;
+  text-align:left; padding-bottom:2px; font-variant-numeric:tabular-nums;
+}
+#tnRace .air .rg-caption span:last-child {font-size:13px; font-weight:700; color:#ffd595}
+#tnRace .air .rg-heading {
+  display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center;
+  gap:4px; font-size:13px; line-height:1.4; font-weight:700; color:#ffcd91;
+}
+#tnRace .air .rg-heading span:last-child { color:#b5e5ff; }
+#tnRace .air svg.rg-sketch {
+  display:block; width:100%; max-width:440px; height:auto; margin:3px auto 0;
+  font-family:system-ui,-apple-system,"Hiragino Kaku Gothic ProN",sans-serif;
+  font-weight:700; line-height:1; letter-spacing:0;
+}
+#tnRace .air .rg-expanded {
+  padding:10px; gap:6px; border:1px solid #38516c; border-radius:12px;
+}
+#tnRace .air .rg-expanded small {color:#deebfd; line-height:1.5}
+#tnRace .air .rg-expanded a {border-top:1px solid #38516c; padding-block:6px; line-height:1.5}
+#tnRace .air .rg-view {min-width:0; overflow-x:auto; overscroll-behavior-inline:contain}
+#tnRace .air .rg-view[data-zoom] svg.rg-sketch {width:160%; max-width:none}

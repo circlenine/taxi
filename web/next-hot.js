@@ -14,8 +14,9 @@
 
   function prepare(rows, cutoff) {
     const timed = [];
-    for (const r of window.TNCalendar.regular(rows)) {
-      if (!r.date || r.date >= cutoff || !String(r.place || '').trim() ||
+    for (const r of rows) {
+      const date = r.date || r.work_date;
+      if (!date || date >= cutoff || !String(r.place || '').trim() ||
           !recorded(r.wait) || !recorded(r.dep) || +r.dep >= 40) continue;
       const q = hotQueueAt_(r);
       if (q == null || q < 0) continue;
@@ -24,7 +25,7 @@
       const left = isLeave_(r) || String(r.method || '').trim() === '離脱';
       if (!left && (!hasFare(r) || !recorded(r.fare))) continue;
       timed.push({minute:m < boundary ? m + day : m, place:String(r.place).trim(),
-        date:r.date, wait:+r.wait, fare:left ? null : +r.fare});
+        date, wait:+r.wait, fare:left ? null : +r.fare});
     }
     return timed;
   }
@@ -53,26 +54,44 @@
       b.fareMedian - a.fareMedian || b.nights - a.nights || b.fn - a.fn);
   }
 
-  function timeline(now = new Date()) {
-    if (!window.TNCalendar?.regular || rideLoadFailed) return [];
+  function shift(now) {
     const jst = new Date(now.getTime() + 9 * 3600000);
     const today = jst.toISOString().slice(0,10);
     const minute = jst.getUTCHours() * 60 + jst.getUTCMinutes();
     const night = minute < boundary ? prevYmd(today) : today;
     const start = minute < boundary ? minute + day : minute;
+    return {night, start};
+  }
+
+  function timeline(now = new Date()) {
+    const calendar = window.TNCalendar;
+    if (!calendar?.forecast || !calendar.forecastRule || rideLoadFailed) return [];
+    const {night, start} = shift(now);
     const upcoming = nextYmd(night);
+    if (calendar.forecastRule(night) === 'year-turn' && calendar.forecastRule(upcoming) === 'year-turn') return [];
+    // Apply the target night's exclusions before any comparison, even when
+    // widening to all weekdays, all records or counts only. Both target nights
+    // exclude records from the ongoing shift, so equal rules can share a sample.
+    function byNight(rows) {
+      const cache = new Map();
+      return date => {
+        const rule = calendar.forecastRule(date);
+        if (!cache.has(rule)) cache.set(rule, prepare(calendar.forecast(rows, date), night));
+        return cache.get(rule);
+      };
+    }
     // Carry explicitly chosen filters into the next window. Only the default
     // day group follows the new operating day. Never change the ledger filters.
     const automatic = onlyDay === dayCls(filterNight || filterNightDate_(now)) && period.mode === PERIOD_DEF;
     const mixed = automatic && !onlyMine && !onlyPlace && !onlyBig && !onlyCat && !onlyWay && !onlySp;
-    const source = prepare(automatic ? visibleAllDay() : visible(), night);
+    const source = byNight(automatic ? visibleAllDay() : visible());
     const selectedPeriod = periodLabel();
 
     function search(data, when, useMixed, countsOnly) {
       const results = [];
       for (const date of [night, upcoming]) {
         const key = useMixed ? '' : automatic ? dayCls(date) : onlyDay;
-        const items = data.filter(x => dayMatches_(x.date, key));
+        const items = data(date).filter(x => dayMatches_(x.date, key));
         if (!items.length) continue;
         const stop = date === night ? boundary + day : start;
         let from = date === night ? start : boundary;
@@ -107,7 +126,7 @@
     });
     if (chosen.some(list => !list.length)) fill(search(source, selectedPeriod, true, false));
     if (chosen.some(list => !list.length)) {
-      const history = prepare(records, night);
+      const history = byNight(records);
       fill(search(history, '全期間', true, false));
       if (chosen.every(list => !list.length)) return search(history, '全期間', true, true);
     }
@@ -123,14 +142,17 @@
       '<span>運賃中央値 ' + yen(x.fareMedian) + '</span><span>待ち中央値 ' + Math.round(x.wmed) +
       '分（' + x.wn + '件）</span><span>' + x.nights + '営業日・最終 ' + esc(fmtD(x.latest)) + '</span></div>';
   }
-  function markup(now, move = 0) {
+  const holidayNote = '年末年始は店舗ごとに営業状況が異なるため、通常日の実績を使った乗り場の案内を休止しています。';
+  function markup(now = new Date(), move = 0) {
     const slots = timeline(now);
     const context = JSON.stringify([filterNight,onlyDay,onlyMine,onlyPlace,onlyBig,onlyCat,onlyWay,onlySp,period]);
     if (scope !== context || !slots.length) { selected = ''; expanded = false; scope = context; }
     if (!slots.length) {
       const reason = rideLoadFailed ? '乗務記録を取得できません' :
-        !window.TNCalendar?.regular ? '通常日の設定を読み込めません' :
-        !lastRideLoad ? '乗務記録を確認中…' : 'この条件で並び始めを比較できる記録がありません';
+        !window.TNCalendar?.forecast || !window.TNCalendar.forecastRule ? '通常日の設定を読み込めません' :
+        !lastRideLoad ? '乗務記録を確認中…' :
+        window.TNCalendar.forecastRule(shift(now).night) === 'year-turn' ? holidayNote :
+        'この条件で並び始めを比較できる記録がありません';
       return '<section class="tnHot tnHotEmpty"><strong>時間帯別の実績</strong>　' + reason + '</section>';
     }
     const prior = Math.max(0, slots.findIndex(s => slotKey(s) === selected));
@@ -168,7 +190,13 @@
   }});
   const previous = hotNowCard_;
   hotNowCard_ = function(now, detailed) {
-    if (detailed) return previous(now, true);
+    if (detailed) {
+      const date = typeof filterNightDate_ === 'function' ? filterNightDate_(now) : shift(now || new Date()).night;
+      if (window.TNCalendar?.forecastRule?.(date) === 'year-turn' && !rideLoadFailed && lastRideLoad) {
+        return '<section class="tnHot tnHotEmpty"><strong>時間帯別の実績</strong>　' + holidayNote + '</section>';
+      }
+      return previous(now, true);
+    }
     try { return markup(now); }
     catch (_) { return '<section class="tnHot tnHotEmpty">時間帯別の実績を集計できません</section>'; }
   };

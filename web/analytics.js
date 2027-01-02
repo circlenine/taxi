@@ -3,7 +3,7 @@
 (() => {
   'use strict';
   if (typeof paneG !== 'function' || typeof wire !== 'function' || typeof ledgerRide_ !== 'function') return;
-  const initial = '新地4';
+  const initial = ''; // Open comparisons on all stands, even when a single stand has no activity.
   const byId = id => document.getElementById(id);
   const selected = value => value ? ' selected' : '';
   const didLeave = r => isLeave_(r) || String(r.method || '').trim() === '離脱';
@@ -28,6 +28,7 @@
   let formOpen = false, previousTab = '', graphPlace = initial, ratioPick = '';
   let chartSpots = [], timeGroups = new Map(), standDetails = [], ledgerObserver;
   let resizeChart = 0;
+  let showSparseLine = false;
   let ledgerSort = {index:1, dir:-1}, ledgerOffset = 0;
   // Dense plots are easier to read with individual amounts available on tap.
   scOpt.label = false;
@@ -42,6 +43,23 @@
     return '<div class="card tnEmptyFilter">' + filterChips(true) +
       '<p class="note">この条件では、発車時刻が分かる乗車記録がありません。</p></div>';
   };
+
+  // The native picker still handles taps, keyboard selection and VoiceOver.
+  // A separate label may wrap to several lines without covering the arrow.
+  function fitPicker(id, label) {
+    const select = byId(id);
+    if (!select || select.closest('.tnChoice')) return;
+    const frame = document.createElement('span');
+    frame.className = 'tnChoice';
+    const value = document.createElement('span');
+    value.setAttribute('aria-hidden','true');
+    const update = () => { value.textContent = select.selectedOptions[0]?.textContent || label; };
+    update();
+    select.setAttribute('aria-label',label);
+    select.addEventListener('change',update);
+    select.before(frame);
+    frame.append(value,select);
+  }
 
   // One aligned sheet row per ride. Only the inner sheet can scroll sideways.
   const headers = ['名前','営業日','付け時刻','待ち時間','発車時刻','運賃','乗車場所','種類','メモ'];
@@ -74,7 +92,7 @@
       '<button type="button" data-columns="core">主要5列</button><button type="button" data-columns="all">すべて表示</button>' +
       '<button type="button" data-columns="close">完了</button></div><small role="status"></small></div>';
   }
-  function columnStyle(columns) {
+  function columnStyle(columns, rows) {
     // The header and every row use one grid. Text fields take the extra width.
     const widths = columns.map(k => 'var(--col-' + k + ')');
     const hasText = columns.some(k => columnKeys.indexOf(k) >= 6);
@@ -83,7 +101,10 @@
       const weight = k === 'memo' ? 1.3 : k === 'method' ? 0.6 : 1;
       return 'minmax(' + widths[i] + ',' + weight + 'fr)';
     });
-    return '--sheet-width:calc(' + widths.join(' + ') + ');--sheet-cols:' + tracks.join(' ');
+    // Allow extra digits and thousands separators even with just one column visible.
+    const high = columns.includes('fare') ? rows.reduce((max,r) => known(r) ? Math.max(max,+r.fare) : max,0) : 0;
+    const fareWidth = Math.max(84, yen(high).length * 10 + 12);
+    return '--col-fare:' + fareWidth + 'px;--sheet-width:calc(' + widths.join(' + ') + ');--sheet-cols:' + tracks.join(' ');
   }
   const valueAt = [
     r => hanName_(r.who), r => r.date || '', r => isUnk(r.wait) || !hasTime(r) ? null : ledgerEarlier_({dep:(+r.dep - (+r.wait)/60 + 24) % 24}),
@@ -130,7 +151,7 @@
         (columns.includes('fare') ? '<strong>' + (paid.length ? yen(sum) : '合計なし') + '</strong>' : '') + '</div></div>' +
         rides.map(row => ledgerRide_(row,columns)).join('') + '</section>';
     }).join('');
-    return '<div class="tnSheet" role="table" aria-label="営業日ごとの乗車記録" style="' + columnStyle(columns) + '">' +
+    return '<div class="tnSheet" role="table" aria-label="営業日ごとの乗車記録" style="' + columnStyle(columns,rows) + '">' +
       '<div class="tnSheetHead"><div class="ledgerLine ledgerLabels" role="row">' + labels + '</div></div>' +
       '<div class="ledgerTable" tabindex="0" role="group" aria-label="乗車記録の明細">' + parts + '</div></div>';
   };
@@ -163,6 +184,22 @@
       'id="graph-place-search" aria-controls="tnGraphResults" placeholder="探す"></div>' +
       '<div id="tnGraphResults" aria-live="polite" class="tnGraphResults" hidden></div>';
   }
+  // A single point or several overlapping departures cannot show a trend.
+  // Give each its own labelled row on the same zero-based fare scale.
+  function sparseChart(points) {
+    const peak = Math.max(1,...points.map(p => +p.fare));
+    const entries = points.slice().sort((a,b) => a.dep - b.dep || String(a.date).localeCompare(String(b.date)));
+    return '<div class="tnSparse" role="group" aria-label="発車時刻順の運賃">' + entries.map(p => {
+      const title = timeText(Math.round(p.dep*60));
+      const date = p.date ? fmtD(p.date) + '営業分' : '営業日不明';
+      const key = mnDetPut_('発車 ' + title,[p]);
+      const width = (+p.fare / peak * 100).toFixed(2);
+      return '<button type="button" data-mnd="' + key + '"><b>' + esc(title) +
+        '</b><span>' + esc(date) + '</span><strong>' + esc(yen(+p.fare)) + '</strong>' +
+        '<small>' + esc(p.place || '乗り場未入力') + '</small>' +
+        '<i aria-hidden="true"><i style="width:' + width + '%"></i></i></button>';
+    }).join('') + '</div>';
+  }
   paneG = function() {
     // Use the application's own filtering and chart helpers, restoring shared criteria synchronously.
     const previousPlace = onlyPlace, previousDay = onlyDay;
@@ -175,17 +212,22 @@
       const rows = visible().filter(known);
       const points = rows.filter(hasTime).map(r => ({...r,dep:timeKey(r)/60}));
       const name = graphPlace || 'すべての乗り場';
-      const options = [['line','線でつなぐ'],['label','金額を表示']].map(([key,text]) =>
+      const sparse = points.length <= 6;
+      const bars = sparse && !showSparseLine;
+      const switchPlot = sparse ? '<button type="button" class="chip" data-tn-plot>' +
+        (bars ? '折れ線で見る' : '1件ずつ見る') + '</button>' : '';
+      const options = bars ? '' : [['line','線でつなぐ'],['label','金額を表示']].map(([key,text]) =>
         '<button type="button" data-opt="' + key + '" class="chip' + (scOpt[key] ? ' on' : '') +
         '" aria-pressed="' + !!scOpt[key] + '">' + text + '</button>').join('');
+      mnDet_ = {};
       const detail = points.length ?
-        '<div class="tnGraphOptions">' + ledgerMap_(graphPlace) + '<b>' + points.length + '件</b>' + options + '</div>' +
-        '<p class="note">点は催事も含む全実績。下の平均は特別日・催事・バラシを除きます。横軸は発車時刻、縦軸は運賃です。25時は翌1時です。点を押すと詳細が表示されます。</p>' +
-        gChart(gKind, points) :
+        '<div class="tnGraphOptions">' + ledgerMap_(graphPlace) + '<b>' + points.length + '件</b>' + switchPlot + options + '</div>' +
+        (bars ? '<p class="note">催事を含む実績を発車時刻順に表示。各行を押すと詳細が開きます。</p>' + sparseChart(points) :
+          '<p class="note">点は催事も含む全実績。下の平均は特別日・催事・バラシを除きます。横軸は発車時刻、縦軸は運賃です。25時は翌1時です。点を押すと詳細が表示されます。</p>' +
+          gChart(gKind, points)) :
         '<p class="tnEmpty">' + (ledgerMap_(graphPlace) || esc(name)) + 'では、この条件で時刻と運賃が分かる記録がありません。</p>' +
         (graphPlace && chartSpots.some(x => x.n > 0) ? '<button class="chip" type="button" data-tn-stand="">すべての乗り場を見る</button>' : '');
       const head = '<section class="card tnGraph"><h2>発車時刻と運賃</h2>' + picker + filterBlock + detail + '</section>';
-      mnDet_ = {};
       const hourSets = new Map();
       for (const r of points) {
         const h = Math.floor(timeKey(r)/60);
@@ -216,6 +258,13 @@
     if (!selector || !search || !results) return;
     const panel = selector.closest('.tnGraph');
     panel.dataset.vw = String(window.innerWidth);
+    fitPicker('scpSel','グラフの乗り場');
+    const switchPlot = panel.querySelector('[data-tn-plot]');
+    if (switchPlot) switchPlot.onclick = () => {
+      showSparseLine = !showSparseLine;
+      render();
+      document.querySelector('[data-tn-plot]')?.focus({preventScroll:true});
+    };
     selector.onchange = () => pickStand(selector.value);
     const choose = e => {
       const button = e.target.closest('[data-tn-stand]');
@@ -420,6 +469,7 @@
     if (changed) {
       previousTab = tab;
       formOpen = false;
+      showSparseLine = false;
       ledgerOffset = 0;
       ratioPick = '';
       filtOpenSet(false);
@@ -435,6 +485,8 @@
     }
     source.wire.apply(this,arguments);
     if (tab === 'in') {
+      fitPicker('bestPlaceSel','乗り場別の過去実績');
+      byId('bestFind')?.setAttribute('aria-label','乗り場を探す');
       setupRecord();
       wireLedger();
     }

@@ -143,30 +143,15 @@ test('later schedules retain the source edge and no snapshots or archived days l
   const earlier = init({evData,evReadFailed:true});
   check(earlier.next(now), 'status');
 });
-test('warn before imminent event, interrupt hold and remove cleared or expired alerts', () => {
-  const {next, env} = init({bnWx:{temp:5, observedAt:now}});
-  check(next(now), 'weather');
-  env.evData = feed({v:'会場', e:'23:55'});
-  env.warnNow = [
-    {name:'低い方', rank:2, at:now},
-    {name:'大雨警報', rank:3, at:now - H},
-    {name:'未来', rank:5, at:now + H}
-  ];
-  const notice = next(now + 1, false, true);
-  check(notice, 'warn');
-  assert.equal(notice.title, '大雨警報');
-  assert.equal(notice.note, 'ほか1件');
-  assert.equal(notice.urgent, true);
-  assert.equal(next(now + 20000), null);
-  const event = next(now + 20001);
-  check(event, 'event');
-  assert.equal(next(now + 40000), null);
-  env.warnNow.push({name:'大雨特別警報', rank:5, at:now});
-  check(next(now + 40001, false, true), 'warn');
-  env.warnNow = [];
-  check(next(now + 40002, false, true), 'event');
-  env.warnNow = [{name:'古い警報', rank:5, at:now - 24 * H}];
-  assert.equal(next(now + 40003), null);
+test('the navigator never shows or speaks weather or warnings, even during a hold', () => {
+  const {next,env} = init({bnWx:{temp:6,observedAt:now},warnNow:[{name:'強風注意報',at:now,rank:2}]});
+  const card=next(now);
+  check(card,'status');
+  assert.doesNotMatch(JSON.stringify(card), /雨|気象|天気|気温|強風|警報|注意報/);
+  env.evData=feed({v:'試験会場',s:'23:45'});
+  check(next(now+1),'event');
+  env.warnNow.push({name:'大雨特別警報',rank:5,at:now});
+  assert.equal(next(now+2,false,true),null);
 });
 test('road periods and locations remain public plans, including undetermined end dates', () => {
   const {window, next} = init();
@@ -190,23 +175,14 @@ test('road periods and locations remain public plans, including undetermined end
   assert.equal(next(now + 30001, false, true), null);
   assert.equal(next(now + 30002, true, true).title, first.title);
 });
-test('rain periods wrap at midnight and old weather stops being advertised', () => {
-  const t = time('2027-01-20T22:00');
-  const bnWx = {source:'大阪市の推定気温', temp:6.6, observedAt:t, rainFrom:'23', rainTo:'00', rainMax:85};
-  const {env, next} = init({bnWx});
-  const card = next(t);
-  check(card, 'weather');
-  assert.equal(card.title, '7℃');
-  assert.match(card.note, /01\/20 23時〜翌1時/);
-  assert.match(card.speech, /最大85パーセント/);
-  env.bnWxState = 'error';
-  assert.match(next(t).label, /前回/);
-  bnWx.rainFrom = '00';
-  assert.match(next(t).note, /01\/21 0時〜1時/);
-  bnWx.rainFrom = '';
-  bnWx.rain3 = 0;
-  assert.match(next(t).line, /0%/);
-  check(next(t + 91 * MIN, false, true), 'status');
+test('map replaces the older parking notice and is removed at expiry', () => {
+  const {window,next}=init();
+  const road = {title:'住吉大社 駐車場閉鎖',start:'01/20',end:'01/21',detail:'駐車場'};
+  window.TNRoad51 = {active:()=>[road],upcoming:()=>[]};
+  window.TNRoadGuide = {card:t=>t<now+MIN ? {kind:'road',guide:'sumiyoshi',title:'交通規制',meta:'本日',urgent:true} : null};
+  assert.equal(next(now).guide,'sumiyoshi');
+  assert.equal(next(now+1,true),null);
+  assert.equal(next(now+MIN,false,true).title,road.title);
 });
 test('public backup is isolated, rate limited, expires and yields to the primary schedule', async () => {
   const calls = [];

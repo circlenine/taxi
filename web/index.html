@@ -38,8 +38,10 @@
 <link rel="stylesheet" href="town.css?v=d538dd45de4b">
 <link rel="stylesheet" href="town-garden.css?v=57506c810bb4">
 <link rel="stylesheet" href="town-header.css?v=f7fa410f296b">
-<link rel="stylesheet" href="air.css?v=16195f89ef50">
+<link rel="stylesheet" href="air.css?v=fd9ab95b9338">
 <link rel="stylesheet" href="next-hot.css?v=127a65e92352">
+<link rel="stylesheet" href="road-guide.css?v=251956e3e8ca">
+<link rel="stylesheet" href="mobile-fit.css?v=d41b01563b3f">
 </head>
 <body>
 <div id="boot" class="boot">
@@ -101,8 +103,6 @@
 
   <nav id="more" hidden>
     <button data-t="ev"><svg class="dockIcon" aria-hidden="true" focusable="false" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h18v16H3z M3 10h18 M8 3v4 M16 3v4 M8 15h2 M14 15h2"/></svg><b><span class="dot" id="evDot" hidden></span>イベント</b><i>当日と過去7日間</i></button>
-    <button data-t="news"><svg class="dockIcon" aria-hidden="true" focusable="false" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 18h16l-2-4V9a6 6 0 0 0-12 0v5z M10 21h4 M12 1v2"/></svg><b><span class="dot" id="newsDot" hidden></span>お知らせ</b><i>使い方</i></button>
-    <button data-t="fb"><svg class="dockIcon" aria-hidden="true" focusable="false" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4h18v13H9l-5 4v-4H3z M7 9h10 M7 12h6"/></svg><b>フィードバック</b><i>意見を送る</i></button>
     <button data-t="set"><svg class="dockIcon" aria-hidden="true" focusable="false" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h4m4 0h10 M3 12h10m4 0h4 M3 18h4m4 0h10 M11 6a2 2 0 1 1-4 0 2 2 0 1 1 4 0 M17 12a2 2 0 1 1-4 0 2 2 0 1 1 4 0 M11 18a2 2 0 1 1-4 0 2 2 0 1 1 4 0"/></svg><b>設定</b><i>知らせ・ボタン位置</i></button>
     <button data-t="sys" id="moSys" hidden><svg class="dockIcon" aria-hidden="true" focusable="false" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4h18v13H3z M8 21h8 M12 17v4 M6 11h3l2-4 3 7 2-3h2"/></svg><b><span class="onlyme">＊</span>仕組み</b><i>動いている様子</i></button>
   </nav>
@@ -127,10 +127,10 @@
 <script src="news.js?v=472dbb67f5a5"></script>
 <script src="shared.js?v=378f47ef30bf"></script>
 <script src="snow.js?v=c66215e2e005"></script>
-<script src="app.js?v=3f6fb86a0816"></script>
+<script src="app.js?v=f88cfba3948a"></script>
 <script src="shift.js?v=df778d5ba4f3"></script>
-<script src="normal-days.js?v=8c1d9701f59c"></script>
-<script src="next-hot.js?v=aac9649eb555"></script>
+<script src="normal-days.js?v=e5c31218fd8b"></script>
+<script src="next-hot.js?v=22f4714563f5"></script>
 <script src="drive-log.js?v=e3bb629b5e43"></script>
 <script src="ride-recovery.js?v=7fcd2affb524"></script>
 <script>window.tnShiftReady?.()</script>
@@ -141,7 +141,7 @@
 <script src="agenda.js?v=b69a2e671b19"></script>
 <script src="event-recover.js?v=650614f2bf53"></script>
 <script src="scenes.js?v=dcb762df3856"></script>
-<script src="analytics.js?v=895d1c88551e"></script>
+<script src="analytics.js?v=1cbc30b92c32"></script>
 <script src="themes.js?v=6dd1042be5c3"></script>
 <script src="tour-map.js?v=39ac40f6a798"></script>
 <script src="drive-polish.js?v=5610b3573945"></script>
@@ -209,12 +209,16 @@
 <script src="portrait-ink.js?v=a6325a86996a"></script>
 <script src="portrait-editor.js?v=7fd3b36e8a00"></script>
 <script src="portrait-store.js?v=60351a9af236"></script>
-<script src="air-desk.js?v=6a4fa4d8f61b"></script>
+<script src="road-guide.js?v=dfa037a537bf"></script>
+<script src="air-desk.js?v=2a482a2f6928"></script>
 <script src="air-manifest.js?v=77dabaf521a0"></script>
 <script src="air-film.js?v=7e388eb6761f"></script>
-<script src="air-radio.js?v=e7e82f990088"></script>
-<script src="air-voice.js?v=8b2ea41d1ba7"></script>
-<script src="air.js?v=c24049a78696"></script>
+<script src="air-look.js?v=c823319e6f47"></script>
+<script src="air-radio.js?v=fd3cfd4026cb"></script>
+<script src="air-voice.js?v=5aab27aaede0"></script>
+<script src="air-break.js?v=c790e7ceda5d"></script>
+<script src="air-short.js?v=da5ba72f3dfa"></script>
+<script src="air.js?v=d5146dc95c80"></script>
 <script src="track.js?v=e895c5c25dad"></script>
 <script src="duty.js?v=254d2ea23149"></script>
 <script src="cockpit.js?v=75960553dcc9"></script>
