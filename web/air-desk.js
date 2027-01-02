@@ -194,7 +194,7 @@
     const rows = [...active.filter(x => !long(x)), ...soon, ...active.filter(long)];
     const issue = clean(source.asOf);
     const asOf = issue ? issue + '時点' : '更新日不明';
-    return rows.filter(x => clean(x.title) && clean(x.start) && clean(x.end)).map(x => {
+    return rows.filter(x => !(x.special && w.TNRoadGuide?.cards) && clean(x.title) && clean(x.start) && clean(x.end)).map(x => {
       const upcoming = soon.includes(x), period = x.start + '〜' + x.end;
       const detail = clean(x.detail), summary = detail.split('。')[0]
         .replace(/^.*?整備で、|^橋の架け替えで/, '').replace(/の間を通行止め$/, '');
@@ -218,7 +218,7 @@
     return card('status', {
       label:'情報の取得状況', title:'最新情報がありません',
       meta:reason, note:'', line:event,
-      detail:reason + '。' + event + '。表示できる規制予定はありません。',
+      detail:reason + '。' + event + (w.TNRoad51?.failed ? '。規制予定を取得できません。' : '。案内できる規制予定はありません。'),
       speech:'現在、案内できる情報がありません。' + reason + '。'
     });
   }
@@ -246,14 +246,13 @@
       function add(value, key) {
         if (value) choices.push({value, key:key || value.kind});
       }
-      const guide = read(() => w.TNRoadGuide?.card(now));
-      if (guide) add(guide, 'map/' + guide.guide + '/' + guide.meta);
+      const guides = read(() => w.TNRoadGuide?.cards(now), []);
+      for (const guide of guides) add(guide, 'map/' + guide.guide + '/' + guide.from);
       add(comparison);
       for (const e of read(() => events(now), [])) {
         add(eventCard(e, now), JSON.stringify(['event', e.at, e.edge, e.venue, e.name]));
       }
       for (const r of read(() => roads(now), [])) {
-        if (guide && r.title.startsWith('住吉大社')) continue;
         add(r, 'road/' + r.title + '/' + r.meta);
       }
       add(totals);
@@ -263,7 +262,9 @@
       const urgent = choices.filter(x => x.value.urgent);
       for (const key of seen) if (!urgent.some(x => x.key === key)) seen.delete(key);
       const incoming = urgent.find(x => !seen.has(x.key));
-      const interrupt = incoming && (!present || incoming.value.guide || !present.value.urgent);
+      // Let simultaneous restrictions finish speaking before advancing.
+      const interrupt = incoming && (!present || !present.value.urgent ||
+        incoming.value.guide && !present.value.guide);
       let next;
       if (interrupt && (!manual || !present || incoming.value.guide)) {
         next = incoming;

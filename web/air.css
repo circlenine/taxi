@@ -91,7 +91,6 @@
 #tnRace .air button.air-next{min-width:48px;display:flex;align-items:center;gap:5px;justify-content:flex-end;color:var(--signal)}
 #tnRace .air-next span{font-size:22px;line-height:1}
 #tnRace .air-message{grid-column:1/-1;color:#ffda9c;padding:7px 12px;font-size:13px;border-top:1px solid var(--line)}
-#tnRace .air-lock{position:absolute;inset:0;display:grid;place-items:center;z-index:2;background:#081523;color:#c4d9ef}
 #tnRace .air dialog{
  color:#ecf5fe;background:#112137;border:1px solid #45607f;border-radius:18px;
  color-scheme:dark;position:fixed;inset:0;width:min(92vw,445px);max-width:94vw;

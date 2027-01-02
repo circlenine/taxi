@@ -1,0 +1,190 @@
+{
+  "asOf": "2027/01/02",
+  "notices": [
+    {
+      "id": "sumiyoshi-2027-newyear",
+      "title": "住吉大社周辺",
+      "publisher": "住吉・住之江警察署、住吉大社（トラベル Watch 掲載）",
+      "detail": "指定区域は原則車両通行禁止。自転車等と区域内の居住者用・事業所用車両は除きます。終了時刻は目安です。",
+      "url": "https://sumiyoshitaisha.net/newyear/",
+      "original": "https://travel.watch.impress.co.jp/img/trw/docs/2168/272/html/02_o.jpg.html",
+      "image": "roads/sumiyoshi-2027.jpg",
+      "hint": "ピンクの区域・左が北",
+      "special": true,
+      "windows": [
+        ["2026-12-31T23:00", "2027-01-01T19:00"]
+      ]
+    },
+    {
+      "id": "sumiyoshi-2027-days",
+      "title": "住吉大社周辺",
+      "publisher": "住吉・住之江警察署、住吉大社（トラベル Watch 掲載）",
+      "detail": "指定区域は原則車両通行禁止。区域内の居住者用・事業所用車両は除きます。終了時刻は目安です。",
+      "url": "https://sumiyoshitaisha.net/newyear/",
+      "original": "https://travel.watch.impress.co.jp/img/trw/docs/2168/272/html/02_o.jpg.html",
+      "image": "roads/sumiyoshi-2027.jpg",
+      "hint": "緑色の区域・左が北",
+      "special": true,
+      "windows": [
+        ["2027-01-02T10:00", "2027-01-02T19:00"],
+        ["2027-01-03T10:00", "2027-01-03T19:00"]
+      ]
+    },
+    {
+      "id": "sumiyoshi-2027-parking",
+      "title": "住吉大社 駐車場閉鎖",
+      "publisher": "住吉大社",
+      "detail": "神社の駐車場を閉鎖。周辺道路の規制とは時間が異なります。道路の解除は未確認です。",
+      "url": "https://sumiyoshitaisha.net/newyear/",
+      "original": "https://sumiyoshitaisha.net/newyear/",
+      "hint": "神社駐車場の閉鎖期間",
+      "special": false,
+      "start": "12/31",
+      "end": "01/03",
+      "windows": [
+        ["2026-12-31T00:00", "2027-01-04T00:00"]
+      ]
+    },
+    {
+      "id": "tenmangu-2027",
+      "title": "大阪天満宮周辺",
+      "publisher": "大阪天満宮",
+      "detail": "天満宮周辺の道路で交通規制。青の網掛けが規制区間です。終了時刻は目安で、混雑状況により変わります。",
+      "url": "https://osakatemmangu.or.jp/wp/wp-content/uploads/2026/12/0060ebb24e107054c3932c511b430480.pdf",
+      "original": "https://osakatemmangu.or.jp/wp/wp-content/uploads/2026/12/0060ebb24e107054c3932c511b430480.pdf",
+      "image": "roads/tenmangu-2027.jpg",
+      "hint": "青の網掛けが規制区間",
+      "special": true,
+      "windows": [
+        ["2026-12-31T22:00", "2027-01-01T18:00"],
+        ["2027-01-02T09:00", "2027-01-02T18:00"],
+        ["2027-01-03T09:00", "2027-01-03T17:00"]
+      ]
+    },
+    {
+      "id": "shinmidosuji-202701",
+      "title": "新御堂筋 北行き",
+      "publisher": "大阪市建設局",
+      "detail": "淀川区の高架上で夜間の車線規制。天候や工事の進み具合で変更があります。対象は北行きです。",
+      "url": "https://www.city.osaka.lg.jp/kensetsu/page/0000678704.html",
+      "original": "https://www.city.osaka.lg.jp/kensetsu/cmsfiles/contents/0000678/678704/koutei1225.jpg",
+      "image": "roads/shinmidosuji-202701.jpg",
+      "hint": "高架上・北行きの車線規制",
+      "special": true,
+      "windows": [
+        ["2026-12-25T22:00", "2026-12-26T06:00"],
+        ["2026-12-26T22:00", "2026-12-27T06:00"],
+        ["2026-12-28T22:00", "2026-12-29T06:00"],
+        ["2027-01-06T22:00", "2027-01-07T06:00"],
+        ["2027-01-07T22:00", "2027-01-08T06:00"],
+        ["2027-01-08T22:00", "2027-01-09T06:00"],
+        ["2027-01-09T22:00", "2027-01-10T06:00"]
+      ]
+    },
+    {
+      "id": "women-half-2027",
+      "title": "大阪国際女子・ハーフマラソン",
+      "publisher": "大阪国際女子マラソン組織委員会",
+      "detail": "長居・大阪城周辺などで通行や駐停車を規制。規制の時間帯は区間によって異なります。",
+      "url": "https://www.osaka-marathon.jp/traffic_restrictions/",
+      "original": "https://www.osaka-marathon.jp/wp-content/uploads/2027_kisei_jp.pdf",
+      "image": "roads/women-2027.png",
+      "hint": "区間ごとに規制時間が異なります",
+      "special": true,
+      "windows": [
+        ["2027-01-31T11:20", "2027-01-31T15:40"]
+      ]
+    },
+    {
+      "id": "osaka-marathon-2027",
+      "title": "大阪マラソン",
+      "publisher": "大阪マラソン財団",
+      "detail": "大阪市内のコースで通行や横断を規制。規制の時間帯と方向は区間によって異なります。区別の案内は大会公式サイトで確認できます。",
+      "url": "https://www.osaka-marathon.com/2027/info/traffic/",
+      "original": "https://www.pref.osaka.lg.jp/documents/144487/kiseichirashi.pdf",
+      "image": "roads/osaka-marathon-2027.webp",
+      "hint": "区間別の規制時間と通行方向",
+      "special": true,
+      "windows": [
+        ["2027-02-28T07:15", "2027-02-28T16:35"]
+      ]
+    },
+    {
+      "id": "hatatekurabashi-2022",
+      "title": "端建蔵橋 通行止め",
+      "publisher": "大阪市建設局",
+      "detail": "橋の架け替えで北区中之島6丁目と西区川口2丁目の間を通行止め。迂回路は新なにわ筋やあみだ池筋。",
+      "url": "https://www.city.osaka.lg.jp/kensetsu/page/0000570101.html",
+      "original": "https://www.city.osaka.lg.jp/kensetsu/cmsfiles/contents/0000570/570101/ukairozu.jpg",
+      "hint": "通行止めと迂回路",
+      "special": false,
+      "start": "2022/09/15 22:00",
+      "end": "2030/03/31",
+      "windows": [
+        ["2022-09-15T22:00", "2030-04-01T00:00"]
+      ]
+    },
+    {
+      "id": "juso-2023",
+      "title": "十三バイパス 北行き",
+      "publisher": "大阪市建設局",
+      "detail": "大淀インターチェンジ整備で西側の1車線を終日規制。4車線から3車線に減少。",
+      "url": "https://www.city.osaka.lg.jp/kensetsu/page/0000599974.html",
+      "original": "https://www.city.osaka.lg.jp/kensetsu/cmsfiles/contents/0000599/599974/pr2.pdf",
+      "hint": "北行きの車線規制",
+      "special": false,
+      "start": "2023/06/05",
+      "end": "2030年9月下旬（予定）",
+      "windows": [
+        ["2023-06-05T00:00", "2030-10-01T00:00"]
+      ]
+    },
+    {
+      "id": "imamiya-2027",
+      "title": "今宮戎神社周辺",
+      "publisher": "今宮戎神社十日戎振興会・大阪府浪速警察署",
+      "detail": "赤色の道路は車両通行禁止。混雑状況で区域が変わる場合があります。1月9日から11日は阪神高速えびす町入口が混雑時に閉鎖される場合があります。",
+      "url": "https://www.imamiya-ebisu.jp/archives/400",
+      "original": "https://www.imamiya-ebisu.jp/ebisuwp/wp-content/uploads/2026/12/1796444803104-df075a36-cfcb-4621-a06f-12c05912492f_1-e1796444852671.jpg",
+      "image": "roads/imamiya-2027.jpg",
+      "hint": "赤色の道路は車両通行禁止",
+      "special": true,
+      "windows": [
+        ["2027-01-08T09:00", "2027-01-09T00:00"],
+        ["2027-01-09T09:00", "2027-01-10T00:00"],
+        ["2027-01-10T09:00", "2027-01-11T00:00"],
+        ["2027-01-11T09:00", "2027-01-12T00:00"],
+        ["2027-01-12T00:00", "2027-01-12T18:00"]
+      ]
+    },
+    {
+      "id": "horikawa-2027",
+      "title": "堀川戎神社周辺",
+      "publisher": "堀川戎神社",
+      "detail": "橙色の道路は車両通行禁止。斜線区間は左側車線のみ通行禁止です。交通状況により時間が変わります。",
+      "url": "https://www.horikawa-ebisu.or.jp/toka_ebisu2027.htm",
+      "original": "https://www.horikawa-ebisu.or.jp/pdf/map.pdf",
+      "hint": "斜線は左側車線のみ・青は迂回方向",
+      "special": true,
+      "windows": [
+        ["2027-01-09T10:00", "2027-01-09T23:00"],
+        ["2027-01-10T10:00", "2027-01-10T23:00"],
+        ["2027-01-11T10:00", "2027-01-11T23:00"]
+      ]
+    },
+    {
+      "id": "nakanoshima-2027",
+      "title": "中之島競歩大会",
+      "publisher": "大阪陸上競技協会・大阪市",
+      "detail": "大阪市中央公会堂の周辺で通行規制。規制時間は目安です。原図で迂回路を確認してください。",
+      "url": "https://www.city.osaka.lg.jp/keizaisenryaku/page/0000667276.html",
+      "original": "https://www.city.osaka.lg.jp/keizaisenryaku/cmsfiles/contents/0000667/667276/chirashi1.pdf",
+      "image": "roads/nakanoshima-2027.png",
+      "hint": "赤は通行規制・青は迂回路",
+      "special": true,
+      "windows": [
+        ["2027-01-23T09:30", "2027-01-23T16:30"]
+      ]
+    }
+  ]
+}

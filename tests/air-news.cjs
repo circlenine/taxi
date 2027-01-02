@@ -175,13 +175,13 @@ test('road periods and locations remain public plans, including undetermined end
   assert.equal(next(now + 30001, false, true), null);
   assert.equal(next(now + 30002, true, true).title, first.title);
 });
-test('map replaces the older parking notice and is removed at expiry', () => {
+test('short traffic plan takes priority without swallowing a separate parking closure', () => {
   const {window,next}=init();
   const road = {title:'住吉大社 駐車場閉鎖',start:'01/20',end:'01/21',detail:'駐車場'};
   window.TNRoad51 = {active:()=>[road],upcoming:()=>[]};
-  window.TNRoadGuide = {card:t=>t<now+MIN ? {kind:'road',guide:'sumiyoshi',title:'交通規制',meta:'本日',urgent:true} : null};
+  window.TNRoadGuide = {cards:t=>t<now+MIN ? [{kind:'road',guide:'sumiyoshi',title:'交通規制',meta:'本日',urgent:true,from:now}] : []};
   assert.equal(next(now).guide,'sumiyoshi');
-  assert.equal(next(now+1,true),null);
+  assert.equal(next(now+1),null);
   assert.equal(next(now+MIN,false,true).title,road.title);
 });
 test('public backup is isolated, rate limited, expires and yields to the primary schedule', async () => {

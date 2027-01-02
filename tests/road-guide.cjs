@@ -4,92 +4,90 @@ const assert = require('node:assert/strict');
 const {readFileSync} = require('node:fs');
 const {join} = require('node:path');
 const vm = require('node:vm');
-const now = label => Date.parse(label + ':00+09:00');
-const window = {};
-const document = {createElement:() => ({setAttribute(){}})};
-vm.runInNewContext(readFileSync(join(__dirname,'..','web','road-guide.js'),'utf8'),{window,document});
-const guide = window.TNRoadGuide;
-const at = label => guide.card(now(label));
-
-test('New Year plan expires by the JST calendar, not the taxi shift or device timezone', () => {
-  assert.equal(at('2026-12-30T23:59'),null);
-  assert.equal(at('2026-12-31T00:00').urgent,false);
-  assert.equal(at('2026-12-31T22:59').urgent,false);
-  assert.equal(at('2026-12-31T23:00').area,'wide');
-  assert.equal(at('2026-12-31T23:00').urgent,true);
-  assert.equal(at('2027-01-01T18:59').urgent,true);
-  assert.equal(at('2027-01-01T19:00').urgent,false);
-  assert.match(at('2027-01-01T19:00').meta,/1\/2 10時/);
-  assert.equal(at('2027-01-04T00:00'),null);
-  assert.equal(at('2028-01-02T11:30'),null);
-  assert.equal(guide.card(NaN),null);
-});
-
-test('Separate daily windows on January 2 and 3, with no assurance that the road has reopened', () => {
-  for(const d of ['2027-01-02','2027-01-03']){
-    assert.equal(at(d+'T09:59').urgent,false);
-    for(const h of ['10:00','18:59']){
-      const c = at(d+'T'+h);
-      assert.equal(c.kind,'road');
-      assert.equal(c.urgent,true);
-      assert.equal(c.area,'shrine');
-      assert.match(c.meta,/10時〜19時頃/);
-      assert.match(c.detail,/居住者用・事業所用/);
-      assert.match(c.speech,/10時から19時ごろまで/);
-      assert.doesNotMatch(c.speech,/〜|\d:\d|https:|undefined|NaN/);
-    }
-    assert.equal(at(d+'T19:00').urgent,false);
-  }
-  const parking = at('2027-01-03T19:00');
-  assert.equal(parking.area,'parking');
-  assert.match(parking.note,/解除は未確認/);
-  assert.match(parking.meta,/駐車場閉鎖/);
-  assert.equal(at('2027-01-03T23:59').area,'parking');
-});
-
-test('The map expands via the existing detail button, updates in place and leaves with its card', () => {
-  let preview, opened=0;
-  const root={querySelector(selector){
-    if (selector==='.air-panel') return {after(x){preview=x;x.remove=()=>{preview=null}}};
-    if (selector==='.air-more') return {click(){opened++}};
-    if (selector==='.rg-preview') return preview;
-    throw Error(selector);
-  }};
-  guide.mount(root,at('2027-01-02T14:00'));
-  const first = preview;
-  assert.match(preview.innerHTML,/rg-caption.*住吉大社.*1\/2 10時〜19時頃 規制予定/);
-  assert.match(preview.innerHTML,/住吉東駅/);
-  assert.match(preview.innerHTML,/住吉大社駅/);
-  assert.match(preview.innerHTML,/規制範囲の目安/);
-  assert.doesNotMatch(preview.innerHTML,/<img|<iframe/);
-  preview.onclick();
-  assert.equal(opened,1);
-  guide.mount(root,at('2027-01-02T19:00'));
-  assert.equal(preview,first);
-  assert.match(preview.innerHTML,/1\/3 10時〜19時頃 規制予定/);
-  guide.mount(root,at('2027-01-03T23:00'));
-  assert.equal(preview,first);
-  assert.match(preview.innerHTML,/1\/3まで駐車場閉鎖/);
-  assert.doesNotMatch(preview.innerHTML,/規制範囲|#ff9856/);
-  guide.mount(root,{kind:'road',title:'別の規制'});
-  assert.equal(preview,null);
-});
-
-test('Navigator prioritizes the map once, then offers other closures and retires the plan', () => {
-  const feed = {
-    active:() => [
-      {title:'住吉大社 駐車場閉鎖',start:'12/31',end:'01/03',detail:'駐車場の閉鎖。'},
-      {title:'別の規制',start:'2026/12/01',end:'2027/03/31',detail:'橋の通行止め。'}
-    ],
-    upcoming:() => [],asOf:'2026/12/31'
+const at = t => Date.parse(t + ':00+09:00');
+const script = name => readFileSync(join(__dirname,'..','web',name+'.js'),'utf8');
+function setup() {
+  const createElement = tag => ({
+    tag,children:[],setAttribute(k,v){this[k]=v},append(...xs){this.children.push(...xs)}
+  });
+  const document = {createElement};
+  const row = (id,from,until,title,extra={}) => ({
+    id,title,from:at(from),until:at(until),special:true,detail:'指定区間は通行禁止。時間は目安です。',
+    start:from.slice(5).replace('-','/').replace('T',' '),end:until.slice(5).replace('-','/').replace('T',' '),
+    url:'https://example.org/'+id,original:'https://example.org/'+id+'.pdf',image:'roads/'+id+'.jpg',
+    publisher:'主催者',hint:'原図の緑の部分',...extra
+  });
+  const rows = [
+    row('sumiyoshi-2027-newyear','2026-12-31T23:00','2027-01-01T19:00','住吉大社'),
+    ...['02','03'].map(d=>row('sumiyoshi-2027-days','2027-01-'+d+'T10:00','2027-01-'+d+'T19:00','住吉大社')),
+    row('other','2027-01-03T09:00','2027-01-03T17:00','別の神社',{image:undefined}),
+    row('night','2027-01-03T22:00','2027-01-04T06:00','夜間規制'),
+    row('bridge','2026-12-28T00:00','2030-01-01T00:00','長期工事',{special:false})
+  ];
+  const source = {
+    active:n=>rows.filter(r=>r.from<=n&&r.until>n),
+    upcoming:n=>rows.filter(r=>r.from>n && r.from-n<=48*3600000).sort((a,b)=>a.from-b.from),
+    today:n=>rows.filter(r=>r.from<Math.floor((n+9*3600000)/86400000)*86400000+15*3600000&&n<r.until)
   };
-  const app = {TNRoadGuide:guide,TNRoad51:feed};
-  vm.runInNewContext(readFileSync(join(__dirname,'..','web','air-desk.js'),'utf8'),{window:app});
-  const next = app.TNAirDesk.director(), t = now('2027-01-02T17:10');
-  assert.equal(next(t).guide,'sumiyoshi');
-  assert.equal(next(t+1),null);
-  assert.equal(next(t+2,true).title,'別の規制');
-  assert.equal(next(t+3,true).guide,'sumiyoshi');
-  feed.active=()=>[];
-  assert.equal(next(now('2027-01-04T00:00'),false,true).kind,'status');
+  const window = {TNRoad51:source};
+  for (const name of ['road-guide','air-desk'])vm.runInNewContext(script(name),{window,document});
+  const guide = window.TNRoadGuide;
+  return {guide, rows, cards:t=>guide.cards(at(t)), next:window.TNAirDesk.director()};
+}
+
+test('Only the printed JST window is marked active, including after midnight and before 16:00',()=>{
+  const {cards,guide} = setup();
+  assert.equal(cards('2026-12-31T22:59')[0].urgent,false);
+  assert.equal(cards('2026-12-31T23:00')[0].urgent,true);
+  assert.equal(cards('2027-01-01T18:59')[0].urgent,true);
+  assert.equal(cards('2027-01-01T19:00')[0].label,'次の規制予定');
+  assert.equal(cards('2027-01-02T09:59')[0].label,'本日の規制予定');
+  const c=cards('2027-01-02T10:00')[0];
+  assert.equal(c.urgent,true);
+  assert.equal(c.meta,'01/02 10:00〜19:00');
+  assert.match(c.speech,/1月2日10時から1月2日19時/);
+  assert.doesNotMatch(c.speech,/https:|undefined|NaN|解除済/);
+  assert.equal(cards('2027-01-02T19:00')[0].title,'別の神社');
+  assert.equal(cards('2027-01-04T05:59')[0].meta,'01/03 22:00〜01/04 06:00');
+  assert.equal(cards('2027-01-04T06:00').length,0);
+  assert.equal(cards('2028-01-03T13:30').length,0);
+  assert.equal(guide.cards(NaN).length,0);
+});
+test('Simultaneous plans can be read in full and are not repeated as generic road cards',()=>{
+  const {cards,next}=setup(), t=at('2027-01-03T13:30');
+  const list=cards('2027-01-03T13:30');
+  assert.deepEqual(Array.from(list,x=>x.guide),['other','sumiyoshi-2027-days','night']);
+  assert.equal(next(t).guide,'other');
+  assert.equal(next(t+1000),null);
+  assert.equal(next(t+25000,false,true),null);
+  assert.equal(next(t+25001).guide,'sumiyoshi-2027-days');
+  assert.equal(next(t+25002,true).guide,'night');
+  assert.equal(next(t+25003,true).title,'長期工事');
+  assert.equal(next(t+25004,true).guide,'other');
+  assert.equal(next(at('2027-01-04T07:00'),false,true).title,'長期工事');
+});
+test('Board and detail keep the selected source intact. PDF-only plans never reuse another map',()=>{
+  const {cards,guide}=setup(), list=cards('2027-01-03T13:30');
+  let board,opened;
+  const root={querySelector:q=>q==='.air-panel'?{after(b){board=b;b.remove=()=>{board=null}}}:board};
+  const render=i=>guide.mount(root,list,list[i],c=>{opened=c});
+  render(1);
+  const [button,credit,other]=board.children;
+  assert.equal(button.children[2].src,list[1].image);
+  assert.equal(credit.children[1].href,list[1].original);
+  other.onclick();assert.equal(opened,list[0]);
+  button.onclick();assert.equal(opened,list[1]);
+  render(0);
+  assert.equal(board.children[0].children.length,2);
+  assert.equal(board.children[1].children[1].href,list[0].original);
+  let block;
+  guide.detail({append:b=>{block=b}},list[0]);
+  assert.equal(block.children.at(-1).href,list[0].original);
+  assert.equal(block.children.some(x=>x.className==='rg-view'),false);
+  guide.detail({append:b=>{block=b}},list[1]);
+  assert.equal(block.children[1].children[0].src,list[1].image);
+  guide.mount(root,[]);
+  assert.equal(board,null);
+  guide.mount(root,[],null,null,true);
+  assert.match(board.children[0].textContent,/取得できません/);
 });

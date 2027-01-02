@@ -101,8 +101,7 @@ function bulletin(host,settings,toGarden){
      <div class="air-two"><button type="button" class="air-stop"></button>
        <button type="button" class="air-old">前の箱庭に戻す</button></div>
    </div>
- </dialog>
- <div class="air-lock" hidden>移動中はナビを休止します</div>`;
+ </dialog>`;
  host.replaceChildren(root);host.classList.add('tn-air');
  const $=s=>root.querySelector(s),dialog=$('dialog'),person=$('.air-person'),sound=$('.air-sound');
  const voice=$('.air-voice'),tone=$('.air-tone'),speed=$('.air-speed'),info=$('.air-info');
@@ -131,9 +130,10 @@ function bulletin(host,settings,toGarden){
  let dead=false,away=false,paused=false,held=false,hidden=false,card,evDue=0;
  let intermission,radio,voicebox,reason='',active=false,sampling=false,started=false,mutedByDevice=false;
  const recording=w.TNAirShort?.create();
- let resting=false,shortTest=false,guide=null,modalCard=null,guideKey='';
+ let resting=false,shortTest=false,modalCard=null,guideKey='';
  const current=()=>!dead&&settings.current();
- const visible=()=>current()&&!document.hidden&&!hidden&&!paused&&!moving()&&
+ // Movement restricts games and manual settings, never the passive briefing.
+ const visible=()=>current()&&!document.hidden&&!hidden&&!paused&&
    !Array.from(document.querySelectorAll('dialog[open],.modal:not([hidden])')).some(el=>
      el!==dialog&&el.getClientRects().length&&getComputedStyle(el).visibility!=='hidden');
  const awake=()=>!away&&!dialog.open&&visible();
@@ -191,7 +191,7 @@ function bulletin(host,settings,toGarden){
    sampling=shortTest=false;controls();radio?.speak(awake()&&!resting)
  }
  function recordingFailed(){
-   const tip='音声が再生できません。停車中に「詳細・音声」から「音量を確認」を押してください。';
+   const tip='音声を開始できません。停車中に右上の「音声を再開」をタップしてください。';
    if(sampling)info.textContent='録音が再生できません。通信と音量、出力先を確認してください。';
    else{message.textContent=tip;message.hidden=false;mutedByDevice=true}
    finished(false)
@@ -200,7 +200,7 @@ function bulletin(host,settings,toGarden){
    if(resting||!current()||!(sampling?dialog.open&&visible():awake()))return;
    if(!recording)return recordingFailed();
    const c=sampling?modalCard:card;
-   const kind=isTest?'on':c?.guide==='sumiyoshi'&&c.area!=='parking'?'sumiyoshi':c?.kind||'status';
+   const kind=isTest?'on':c?.guide?.startsWith('sumiyoshi-2027-')?'sumiyoshi':c?.kind||'status';
    if(!sampling)radio?.speak(true);
    recording.play(kind,finished,recordingFailed)
  }
@@ -229,11 +229,26 @@ function bulletin(host,settings,toGarden){
    if(!soundOn||mutedByDevice){mute();radio?.speak(face)}
    else announce()
  }
+ // A saved ON preference may precede the first allowed playback on a new page.
+ // Respect OFF, manual pauses and explicit controls; retry a blocked cue only
+ // from a real interaction, never from GPS updates or the carousel timer.
+ let prime=true;
+ function prepareAudio(){
+   recording?.unlock();prime=false;
+ }
+ function userGesture(event){
+   if(!event.isTrusted||!soundOn||resting||!awake()||event.target.closest?.('button,select,input,a,textarea,[contenteditable]'))return;
+   if(prime||mutedByDevice)prepareAudio();
+   if(!mutedByDevice)return;
+   mutedByDevice=false;message.hidden=true;narrate()
+ }
+ document.addEventListener('click',userGesture,true);
+ document.addEventListener('touchend',userGesture,{capture:true,passive:true});
  listVoices();controls();
  sound.onclick=()=>{
    if(!awake()||resting)return;
    soundOn=!soundOn||mutedByDevice;mutedByDevice=false;
-   if(soundOn)recording?.unlock();
+   if(soundOn)prepareAudio();
    message.hidden=true;save();narrate()
  };
  person.onchange=()=>{
@@ -273,9 +288,8 @@ function bulletin(host,settings,toGarden){
    intermission?.sync();
    const lock=moving();
    hit.disabled=!intermission||lock||resting||!face||reason!=='ready';
-   $('.air-lock').hidden=!lock;mode.disabled=lock;
-   person.disabled=sound.disabled=$('.air-next').disabled=$('.air-more').disabled=retry.disabled=lock;
-   sound.disabled=lock||resting;
+   mode.disabled=person.disabled=reveal.disabled=$('.air-next').disabled=$('.air-more').disabled=retry.disabled=lock;
+   sound.disabled=resting;
    if(dialog.open){
      if(lock||root.hidden)dialog.close();
      if(!visible())suspend();
@@ -287,23 +301,23 @@ function bulletin(host,settings,toGarden){
      evDue=now+300000;
      desk.refresh(now).catch(()=>{})
    }
-   const map=w.TNRoadGuide;
-   guide=map?.card(now);
-   const nextMap=guide?[guide.area,guide.label,guide.meta].join('/'):'';
-   if(guideKey!==nextMap){
-     guideKey=nextMap;map?.mount(root,guide);
-     const mapButton=$('.rg-preview');
-     if(mapButton)mapButton.onclick=()=>openDetails(guide);
-   }
    const c=next(now,manual,held||!!voicebox?.busy||!!recording?.busy);
    const changed=c&&show(c);
+   const map=w.TNRoadGuide, list=map?.cards(now)||[];
+   const failed=!!w.TNRoad51?.failed;
+   const selected=list.find(x=>x.guide===card?.guide&&x.from===card.from)||list[0];
+   const nextMap=JSON.stringify([list, selected?.guide, selected?.from, failed]);
+   if(guideKey!==nextMap){
+     guideKey=nextMap;map?.mount(root,list,selected,openDetails,failed)
+   }
+   for(const b of root.querySelectorAll('.rg-preview,.rg-other'))b.disabled=lock;
    if(!started){started=true;faceLayout()}
    radio?.pause(!face||resting);
    if(!active&&!resting&&face)radio?.speak(true);
    if(card&&(manual||changed||!active))narrate();
    active=true
  }
- intermission=w.TNAirBreak?.attach(root,settings.key,()=>awake()&&face&&!resting,seconds=>{
+ intermission=w.TNAirBreak?.attach(root,settings.key,()=>awake()&&!moving()&&face&&!resting,seconds=>{
    const was=resting;
    resting=seconds>0;
    if(resting){mute();message.hidden=true}
@@ -318,14 +332,14 @@ function bulletin(host,settings,toGarden){
  };
  $('.air-more').onclick=()=>openDetails(card);
  function openDetails(card){
-   if(!awake()||!card)return;
+   if(!awake()||moving()||!card)return;
    modalCard=card;
    $('dialog b').textContent=card.label;
    $('dialog h3').textContent=card.title;
    $('dialog p').textContent=card.detail||[card.meta,card.note,card.line].filter(Boolean).join('。');
    const link=$('dialog a');
    link.hidden=true;link.removeAttribute('href');
-   if(card.url&&/^https:\/\//.test(card.url)){link.href=card.url;link.hidden=false}
+   if(card.url!==card.original&&card.url&&/^https:\/\//.test(card.url)){link.href=card.url;link.hidden=false}
    const traffic=$('.air-traffic');
    traffic.replaceChildren();
    w.TNRoadGuide?.detail(traffic,card);
@@ -341,7 +355,7 @@ function bulletin(host,settings,toGarden){
    suspend();listVoices();dialog.showModal();dialog.scrollTop=0
  };
  dialog.onclose=()=>{modalCard=null;if(current()){mute();tick()}};
- const visibility=()=>tick(),leave=()=>{hidden=true;suspend()},enter=()=>{hidden=false;tick()};
+ const visibility=()=>tick(),leave=()=>{hidden=true;prime=true;suspend()},enter=()=>{hidden=false;tick()};
  const online=()=>{evDue=0;tick();if(reason==='failed'&&awake())radio?.retry()};
  const observer=new MutationObserver(visibility);
  observer.observe(document.documentElement,{attributes:true,attributeFilter:['class']});
@@ -352,15 +366,17 @@ function bulletin(host,settings,toGarden){
  io?.observe(host);
  document.addEventListener('visibilitychange',visibility);
  w.addEventListener('pageshow',enter);w.addEventListener('pagehide',leave);
- w.addEventListener('online',online);
+ w.addEventListener('online',online);w.addEventListener('tn-road51',visibility);
  const timer=setInterval(visibility,1000);
  tick();
  return {update:visibility,setPaused(v){paused=!!v;tick()},destroy(){
    dead=true;intermission?.destroy();recording?.destroy();voicebox?.destroy();radio?.destroy();film?.destroy();
    clearInterval(timer);unsub?.();drive?.disconnect();observer.disconnect();io?.disconnect();
    document.removeEventListener('visibilitychange',visibility);
+   document.removeEventListener('click',userGesture,true);
+   document.removeEventListener('touchend',userGesture,true);
    w.removeEventListener('pageshow',enter);w.removeEventListener('pagehide',leave);
-   w.removeEventListener('online',online);
+   w.removeEventListener('online',online);w.removeEventListener('tn-road51',visibility);
    if(dialog.open)dialog.close();
    root.remove();host.classList.remove('tn-air')
  }}

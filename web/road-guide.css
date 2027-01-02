@@ -1,33 +1,43 @@
-/* Keep the street map separate from the face and give it the full width of the navigator. */
-#tnRace .air button.rg-preview, #tnRace .air .rg-expanded {
-  min-width:0; max-width:100%; text-align:left; overflow-wrap:anywhere;
-  display:grid; grid-template-columns:minmax(0,1fr); background:#0a192c;
+/* Use the complete notice, including its actual legend, orientation and publisher. */
+#tnRace .air .rg-board, #tnRace .air button.rg-preview, #tnRace .air .rg-expanded {
+  display:grid; grid-template-columns:minmax(0,1fr); min-width:0; max-width:100%;
+  text-align:left; overflow-wrap:anywhere; background:#0a192c;
+}
+#tnRace .air .rg-board {
+  grid-column:1/-1; align-self:stretch; border-top:1px solid #39516c;
+  width:100%; padding:7px 10px 0;
 }
 #tnRace .air button.rg-preview {
-  grid-column:1/-1; align-self:stretch; border-top:1px solid #39516c;
-  width:100%; margin:0; padding:6px 10px 5px; cursor:zoom-in;
+  width:100%; margin:0; gap:4px; cursor:zoom-in; color:#f4f7ff;
+  opacity:1; -webkit-text-fill-color:currentColor; line-height:1.4
 }
 #tnRace .air button.rg-preview:active {background:#162e47}
 #tnRace .air .rg-caption {
   display:flex; flex-wrap:wrap; align-items:baseline; gap:1px 10px;
-  font-size:14px; line-height:1.4; font-weight:800; color:#f3f8ff;
-  text-align:left; padding-bottom:2px; font-variant-numeric:tabular-nums;
+  font-size:14px; font-weight:800; color:#f3f8ff;
+  text-align:left; font-variant-numeric:tabular-nums;
 }
 #tnRace .air .rg-caption span:last-child {font-size:13px; font-weight:700; color:#ffd595}
-#tnRace .air .rg-heading {
+#tnRace .air .rg-heading,#tnRace .air .rg-credit {
   display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center;
-  gap:4px; font-size:13px; line-height:1.4; font-weight:700; color:#ffcd91;
+  gap:2px 7px; font-size:13px; line-height:1.45; font-weight:700; color:#ffcd91
 }
-#tnRace .air .rg-heading span:last-child { color:#b5e5ff; }
-#tnRace .air svg.rg-sketch {
-  display:block; width:100%; max-width:440px; height:auto; margin:3px auto 0;
-  font-family:system-ui,-apple-system,"Hiragino Kaku Gothic ProN",sans-serif;
-  font-weight:700; line-height:1; letter-spacing:0;
+#tnRace .air .rg-credit {color:#c5d9ec; font-size:12px; padding-top:3px}
+#tnRace .air .rg-credit a {display:inline-flex;align-items:center;min-height:44px;color:#9adffd;font-size:13px;text-underline-offset:3px}
+#tnRace .air .rg-heading .rg-enlarge {color:#b5e5ff}
+#tnRace .air button.rg-preview:disabled .rg-enlarge {visibility:hidden}
+#tnRace .air button.rg-other {
+  display:flex; justify-content:space-between; gap:8px; text-align:left; align-items:center;
+  padding:8px 0; color:#eff5ff; font-size:13px; line-height:1.5; border-top:1px solid #39516c;
+  opacity:1; -webkit-text-fill-color:currentColor
 }
-#tnRace .air .rg-expanded {
-  padding:10px; gap:6px; border:1px solid #38516c; border-radius:12px;
-}
+#tnRace .air button.rg-other span:last-child {flex:none;color:#9adffd}
+#tnRace .air .rg-sheet {display:block; width:100%; max-width:100%; height:auto; margin:auto; background:#fff}
+#tnRace .air .rg-preview .rg-sheet {width:auto;max-height:clamp(170px,74cqw,330px);object-fit:contain}
+#tnRace .air .rg-missing {color:#ffda9c;display:block;font-size:13px;line-height:1.55;padding:6px 0}
+#tnRace .air .rg-expanded {padding:10px; gap:6px; border:1px solid #38516c; border-radius:12px}
 #tnRace .air .rg-expanded small {color:#deebfd; line-height:1.5}
 #tnRace .air .rg-expanded a {border-top:1px solid #38516c; padding-block:6px; line-height:1.5}
-#tnRace .air .rg-view {min-width:0; overflow-x:auto; overscroll-behavior-inline:contain}
-#tnRace .air .rg-view[data-zoom] svg.rg-sketch {width:160%; max-width:none}
+#tnRace .air .rg-view {min-width:0; overflow:auto; overscroll-behavior:contain; touch-action:pan-x pan-y pinch-zoom}
+#tnRace .air .rg-view[data-zoom] {max-height:50vh; max-height:50dvh}
+#tnRace .air .rg-view[data-zoom] .rg-sheet {width:340%; max-width:none}

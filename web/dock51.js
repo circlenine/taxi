@@ -67,13 +67,16 @@
   const dates = row => [row.start, row.end].filter(Boolean).join(' 〜 ');
   function drawRoads(active, soon, links, asOf) {
     roads.replaceChildren();
+    if(window.TNRoad51?.failed)roads.append(node('p',asOf ? '最新の規制情報を取得できません。前回確認した予定です。' : '規制情報を取得できません。道路情報で確認してください。'));
     for (const [title, list] of [['規制予定時間内', active], ['48時間以内に始まる規制予定', soon]]) {
       if (!list.length) continue;
       roads.append(node('h3', title));
       for (const entry of list) {
         const card = document.createElement('article');
         card.append(node('strong', entry.title), node('span', dates(entry)), node('p', entry.detail));
-        addLink(card, '規制の詳細を見る ↗', entry.url);
+        if(entry.publisher)card.append(node('span','出典　'+entry.publisher));
+        if(entry.original)addLink(card, '規制の原本を開く ↗', entry.original);
+        if(entry.url!==entry.original)addLink(card, '発表元を見る ↗', entry.url);
         roads.append(card);
       }
     }
@@ -155,7 +158,7 @@
         addLink(warnings, '気象庁で確認 ↗', 'https://www.jma.go.jp/bosai/warning/#area_type=class20s&area_code=2710000');
       }
     }
-    const schedule = JSON.stringify([active, soon, links, asOf]);
+    const schedule = JSON.stringify([active, soon, links, asOf,source?.failed]);
     if (schedule !== lastRoads) {
       lastRoads = schedule;
       drawRoads(active, soon, links, asOf);
