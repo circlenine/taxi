@@ -1,6 +1,6 @@
 {
- "at": "2027-01-02 15:38",
- "ver": "U207ver / V140ver",
+ "at": "2027-01-02 16:05",
+ "ver": "U208ver / V140ver",
  "sync": {
   "at": "12-23 06:53",
   "n": 0
@@ -44,13 +44,13 @@
   }
  ],
  "web": true,
- "beat": "01-02 15:31",
- "beatMin": 7,
+ "beat": "01-02 16:01",
+ "beatMin": 4,
  "stop": false,
- "budMin": 7,
+ "budMin": 8,
  "budMax": 90,
  "budStop": 60,
- "verNo": 400,
+ "verNo": 402,
  "depMax": 20,
  "depN": 5,
  "errN": 5,
