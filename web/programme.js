@@ -130,8 +130,9 @@
     const time=(t,title,ms=at(x.d,t))=>!t?'':(date(ms)!==x.d?'翌':'')+hm(ms)+' '+title;
     const start=time(x.s,x.crew?'作業開始':clean(x.sk)||'開始');
     const finish=time(x.e,x.crew?'作業終了':clean(x.ek)||'終了',times(x)[1])+(x.e&&x.g?'（推定）':'');
-    const label=x.crew&&/onetoone-jp\.com/.test(x.u)?'ワントゥワン':x.official?'公式予定':'配信元';
-    const more=x.candidate?'公演日からの候補です。作業日・解散時刻は確認できていません。':
+    const council=x.u==='https://www.cosmosquare-djc.jp/eventinfo/';
+    const label=council?'コスモスクエア開発協議会':x.crew&&/onetoone-jp\.com/.test(x.u)?'ワントゥワン':x.official?'公式予定':'配信元';
+    const more=council?'会場サイトを取得できず、協議会の月間予定表を参照。開催時間は搬出作業の時刻とは別です。':x.candidate?'公演日からの候補です。作業日・解散時刻は確認できていません。':
       x.crew?'作業の予定です。来場者の退場時刻とは別です。':
       x.conflict?'発表内容に差があるため、終了時刻を保留しています。':
       x.g?'終了は推定です。変更は主催者にご確認ください。':
@@ -139,7 +140,7 @@
     return '<article class="pgRow pg-'+x.k+'"><div class="pgTop"><span>'+labels[x.k]+'</span><b>'+esc(desc(x,now))+'</b></div>'+
       '<h3>'+ledgerMap_(x.v)+'</h3><p>'+esc(x.t||'催事名未掲載')+'</p>'+
       '<div class="pgClock">'+(start?'<span>'+esc(start)+'</span>':'')+(finish?'<b>'+esc(finish)+'</b>':!start?'<span>時刻未確認</span>':'')+'</div>'+
-      (full?'<p>'+esc(fmtD(x.d))+'　'+(x.official?'公式サイトを確認':'既存の予定表から取得')+(x.endSource?' ・ 終了情報 '+stamp(x.endSource):'')+'</p>':'')+
+      (full?'<p>'+esc(fmtD(x.d))+'　'+(council?'協議会の予定表':x.official?'公式サイトを確認':'既存の予定表から取得')+(x.endSource?' ・ 終了情報 '+stamp(x.endSource):'')+'</p>':'')+
       (full&&x.r?'<p>'+esc(clean(x.r))+'</p>':'')+
       (more?'<small>'+esc(more)+'</small>':'')+
       '<footer><span>'+(x.source?stamp(x.source)+(x.official?' 確認':' 配信'):'更新未確認')+'</span>'+
@@ -246,7 +247,7 @@
   async function refresh(now=Date.now()){
     if(busy||now<retry||typeof fetch!=='function'||document.hidden||w.TaxiPreviewEvents)return;
     busy=true;
-    const ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),16000);
+    const ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),23000);
     try{
       const r=await fetch('/api/osaka-programme',{credentials:'omit',referrerPolicy:'no-referrer',redirect:'error',signal:ctl.signal});
       const data=r.ok&&await r.json();

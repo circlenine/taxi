@@ -105,9 +105,12 @@ async function collectVenues({now = Date.now(), fetcher = globalThis.fetch, days
     const rows = new Map(), kind = read === hotel ? 'hotel' : 'event';
     const c = {
       first, last, venue, url, incomplete:false, failed:false, seen:false,
-      async get(href) {
-        try { return await bounded(href, fetcher, signal, now); }
-        catch { c.failed = true; return ''; }
+      async get(href, optional=false) {
+        try {
+          const limit = read === intex && !optional ? AbortSignal.any([signal,AbortSignal.timeout(7200)]) : signal;
+          return await bounded(href, fetcher, limit, now);
+        }
+        catch { if(!optional)c.failed = true; return ''; }
       },
       add(name, date, start, end, link, label = '開始') {
         if (!date || !usable(name) || (start && !clock(start)) || (end && !clock(end))) {
@@ -133,7 +136,7 @@ async function collectVenues({now = Date.now(), fetcher = globalThis.fetch, days
     };
     try { await read(c); } catch { c.failed = true; }
     const count = rows.size;
-    const state = c.failed ? 'error' : c.incomplete || !c.seen ? 'unconfirmed' : count ? 'ok' : 'empty';
+    const state = c.failed && count ? 'unconfirmed' : c.failed ? 'error' : c.incomplete || !c.seen ? 'unconfirmed' : count ? 'ok' : 'empty';
     return {rows:[...rows.values()], source:{venue, url, state, count}};
   }));
   const rows = results.flatMap(r => r.rows).sort((a, b) => a.date.localeCompare(b.date) ||
@@ -227,7 +230,9 @@ async function hotel(c) {
 // The static home page contains the featured event's hours. The search page's calendar
 // checkboxes are not evidence for an event time, and a blank dynamic list is not "none".
 async function intex(c) {
-  const html = await c.get(c.url);
+  // Independent monthly calendar for this venue. Do not follow listings' outgoing links.
+  const regional = 'https://www.cosmosquare-djc.jp/eventinfo/';
+  const [html, schedule] = await Promise.all([c.get(c.url),c.get(regional, true)]);
   const parts = html.split(/<h3\b[^>]*>/i);
   for (let j=1; j<Math.min(100,parts.length); j++) {
     const part = parts[j];
@@ -258,8 +263,44 @@ async function intex(c) {
       else c.add(name,dates[0],null,null,c.url);
     } else if (!parsed) c.incomplete = true;
   }
+  // Only use the council fallback if the primary page did not load. A removed,
+  // postponed or cancelled event on a working venue page must not come back.
+  if (!html && schedule) council(c, schedule, regional);
   // Only selected listings, never evidence that the entire venue is closed.
   if (!c.seen) c.incomplete = true;
+}
+
+function council(c, html, link) {
+  // Only the Intex table. ATC and hotel tables on this page are independent.
+  for (const block of html.matchAll(/<table\b[^>]*>([\s\S]*?)<\/table>/gi)) {
+    const period = plain(block[1].match(/<thead\b[^>]*>([\s\S]*?)<\/thead>/i)?.[1] || '')
+      .replace(/\s/g,'').match(/^インテックス大阪(20\d\d)年(\d{1,2})月(?:[~〜-](?:(20\d\d)年)?(\d{1,2})月)?分?予定表$/);
+    if(!period)continue;
+    const y=+period[1], m=+period[2], last=+(period[4]||m);
+    const endYear=+(period[3]||(last<m?y+1:y));
+    if (!dateOf(y,m,1)||!dateOf(endYear,last,1)||!([0,1].includes(12*(endYear-y)+last-m)))continue;
+    let activeMonth=m;
+    for (const row of block[1].matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/gi)) {
+      const fields=Array.from(row[1].matchAll(/<td\b[^>]*>([\s\S]*?)<\/td>/gi),a=>plain(a[1]));
+      if(fields.length<3)continue;
+      const [title,span,when]=fields;
+      const match=span.replace(/\s/g,'').match(/^(?:(\d{1,2})月)?(\d{1,2})日\(([日月火水木金土])(?:[・祝休]*)\)(?:[~〜-](?:(\d{1,2})月)?(\d{1,2})日\(([日月火水木金土])(?:[・祝休]*)\))?$/);
+      if (!match)continue;
+      const a=+(match[1]||activeMonth), b=+(match[4]||a);
+      if(![m,last].includes(a)||![m,last].includes(b))continue;
+      activeMonth=b;
+      if(!usable(title)||inactive.test(fields.join(''))||/一般非公開|関係者限定|招待者のみ/.test(fields.join('')))continue;
+      const start=dateOf(a===m?y:endYear,a,match[2]),end=dateOf(b===m?y:endYear,b,match[5]||match[2]);
+      if(!start||!end||end<start||wall(end,'00:00')-wall(start,'00:00')>14*DAY)continue;
+      const weekday=d=>'日月火水木金土'[new Date(d).getUTCDay()];
+      if(weekday(start)!==match[3]||weekday(end)!==(match[6]||match[3]))continue;
+      const hours=when.replace(/\s/g,'').match(/^(\d{1,2}:\d\d)[~〜-](\d{1,2}:\d\d)(?:\(最終日は(\d{1,2}:\d\d)まで\))?$/);
+      for(let t=wall(start,'00:00');t<=wall(end,'00:00');t+=DAY){
+        const d=datestr(t);
+        c.add(title,d,hours?.[1]||null,hours?.[d===end&&hours[3]?3:2]||null,link);
+      }
+    }
+  }
 }
 
 function months(c) {

@@ -116,3 +116,18 @@ test('Intex uses same-card civil badges for a single day only and never joins mu
   const {rows} = await run({[i]:cards},{now:t('01-08T17:30')});
   assert.deepEqual(rows.map(x=>[x.date,x.start,x.end]),[['2027-01-10','11:00','15:00']]);
 });
+test('Intex monthly fallback excludes adjacent venues and separates each final closing time',async()=>{
+  const link='https://www.cosmosquare-djc.jp/eventinfo/';
+  const row=(name,date,time)=>'<tr><td>'+name+'</td><td>'+date+'</td><td>'+time+'</td></tr>';
+  const table=(venue,rows)=>'<table><thead><tr><th>'+venue+' 2027年1月～2月分予定表</th></tr></thead><tbody>'+rows+'</tbody></table>';
+  const monthly=table('インテックス大阪',
+    row('公開催事','10日（日）','11：00～15：00')+row('週末の展示会','16日（土）〜17日（日）','10:00～17:00 （最終日は16:00まで）')+
+    row('曜日違い','16日（月）','11:00～15:00')+row('中止・催事','16日（土）','11:00～15:00')+row('時刻なし','17日（日）','ウェブサイト参照'))+
+    table('ATC',row('別施設','10日（日）','12:00〜15:00'));
+  const {rows,sources}=await run({[link]:monthly},{days:17});
+  assert.deepEqual(rows.map(r=>[r.date,r.end]),[['2027-01-10','15:00'],['2027-01-16','17:00'],['2027-01-17','16:00'],['2027-01-17',null]]);
+  assert.ok(rows.every(x=>x.kind==='event'&&x.url===link));
+  assert.equal(sources[2].state,'unconfirmed');
+  const cancel=await run({[link]:monthly,[i]:'<h3>開催中止</h3>開催時間 未定 料金 未定'},{days:17});
+  assert.equal(cancel.rows.length,0);
+});
