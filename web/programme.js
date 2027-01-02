@@ -297,14 +297,22 @@
   }
   document.addEventListener('visibilitychange',tick);
   setInterval(tick,60000);
+  // Only the published programme can supply text for an optional external voice.
+  // A merged row may have a different end time from the local calendar.
+  const published = new WeakSet();
   function broadcast(now){
     if(!usable())return [];
     return activeDates().slice(0,3).flatMap(d=>(lookup(d)?.list||[])).filter(x=>x.official&&!x.crew&&!x.conflict).map(x=>{
       const [s,e]=times(x),start=s>now;
-      return {at:start?s:e,venue:x.v,name:x.t,url:start?x.u:(x.endUrl||x.u),source:start?x.source:(x.endSource||x.source),
+      const item = {at:start?s:e,venue:x.v,name:x.t,url:start?x.u:(x.endUrl||x.u),source:start?x.source:(x.endSource||x.source),
         what:start?x.sk:x.ek,kind:x.k,estimated:!start&&!!x.g,
         other:start&&Number.isFinite(e)?hm(e)+(x.g?' 終了（推定）':' 終了予定'):start?'終了時刻は未確認':''};
+      if (!x.endSource && !x.endUrl && !x.g && (snapshot.days.get(x.d)||[]).some(row =>
+          ['v','t','u','k','s','e','sk','ek','source'].every(key => x[key] === row[key]))) {
+        published.add(Object.freeze(item));
+      }
+      return item;
     }).filter(x=>x.at>now);
   }
-  w.TNProgramme=Object.freeze({merge,refresh,board,home,evidence,broadcast});
+  w.TNProgramme=Object.freeze({merge,refresh,board,home,evidence,broadcast,isPublished:x=>published.has(x)});
 })(window);

@@ -10,6 +10,7 @@
     const [m,d] = md(t).split('/'), [h,min] = hm(t).split(':');
     return +m + '月' + +d + '日' + +h + '時' + (+min ? +min + '分' : '');
   };
+  const published = new WeakSet();
   function make(row, now) {
     const {from,until,title,hint,detail,publisher,original,image,url,id} = row;
     const active = now >= from, same = day(from) === day(until);
@@ -17,11 +18,13 @@
     const label = active ? '規制予定時間内' : day(now) === day(from) ? '本日の規制予定' : '次の規制予定';
     const note = detail.split('。')[0];
     const safety = '実際の規制は現地の標識や警察の誘導を確認してください。';
-    return {
+    const card = {
       kind:'road', guide:id, from, until, label, title, meta, note, line:hint,
       detail:meta + 'の予定。' + detail + safety, urgent:active, url, publisher, original, image,
       speech:title + '。' + speechTime(from) + 'から' + speechTime(until) + 'ごろまでの予定です。' + note + '。' + safety
     };
+    if (url && original && publisher) published.add(Object.freeze(card));
+    return card;
   }
   function cards(now = Date.now()) {
     const source = w.TNRoad51;
@@ -144,5 +147,5 @@
       traffic.append(more);
     }
   }
-  w.TNRoadGuide = Object.freeze({cards,mount,detail});
+  w.TNRoadGuide = Object.freeze({cards,mount,detail,isPublished:x=>published.has(x)});
 })(window);

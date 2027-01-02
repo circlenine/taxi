@@ -122,6 +122,7 @@ function bulletin(host,settings,toGarden){
      <button type="button" class="air-listen">この案内を試聴</button>
      <small class="air-info" role="status"></small>
      <label>日本語の声<select class="air-voice"></select></label>
+     <small class="air-credit"></small>
      <div class="air-two">
        <label>声の高さ<select class="air-tone"><option value="auto">ナビ別</option><option value="low">低め</option><option value="standard">標準</option><option value="bright">高め</option></select></label>
        <label>話す速さ<select class="air-speed"><option value="slow">ゆっくり</option><option value="standard">標準</option><option value="fast">速め</option></select></label>
@@ -175,8 +176,8 @@ function bulletin(host,settings,toGarden){
  const moving=()=>!!drive?.moving||document.documentElement.matches('.tn-guiding,.tn-trip-open');
  let dead=false,away=false,paused=false,held=false,hidden=false,card,evDue=0;
  let intermission,radio,voicebox,reason='',active=false,sampling=false,started=false,mutedByDevice=false;
- let local,request=null,resting=false,modalCard=null,guideKey='';
- const busy=()=>!!(voicebox?.busy||local?.busy);
+ let local,quest,request=null,resting=false,modalCard=null,guideKey='';
+ const busy=()=>!!(voicebox?.busy||local?.busy||quest?.busy);
  const current=()=>!dead&&settings.current();
  // Movement restricts games and manual settings, never the passive briefing.
  const visible=()=>current()&&!document.hidden&&!hidden&&!paused&&
@@ -244,7 +245,18 @@ function bulletin(host,settings,toGarden){
      voice.add(new Option('端末内・標準（'+gender()+'）','local'));
      for(const v of w.TNAirLocal?.styles||[])voice.add(new Option('端末内・'+v.name,v.id));
    }
+   if(quest)for(const v of w.TNAirQuest.styles)voice.add(new Option('VOICEVOX:'+v.name,v.id));
    voice.value=[...voice.options].some(o=>o.value===byStyle[style])?byStyle[style]:'auto';
+   const external=quest&&w.TNAirQuest.find(voice.value);
+   const credit=$('.air-credit');
+   credit.textContent=quest?'VOICEVOXを選ぶと、発表元を確認した交通規制とイベントの案内文だけをTTS QUESTに送ります。乗務情報や現在地は送りません。通信できない時やその他の案内には端末の声を使います。':'';
+   tone.disabled=!!external;
+   if(external){
+     const eligible=desk.publicSpeech?.(modalCard||card);
+     info.textContent='VOICEVOX:'+external.name+' を選択中です。'+
+       (eligible?'この案内を試聴できます。':'この案内は端末の声で読み上げます。');
+     return
+   }
    const detail=w.TNAirLocal?.find?.(voice.value)?.name||(matched&&voice.value!=='local'?match.name:'端末内・標準');
    info.textContent=gender()+'の声（'+detail+'）で読み上げます。'+(!face?'顔は非表示です。':'')
  }
@@ -256,7 +268,7 @@ function bulletin(host,settings,toGarden){
    listen.textContent=sampling?'試聴を止める':'この案内を試聴'
  }
  function mute(){
-   request=null;voicebox?.stop();local?.stop();sampling=false;radio?.speak(false);controls()
+   request=null;quest?.stop();voicebox?.stop();local?.stop();sampling=false;radio?.speak(false);controls()
  }
  function finished(){
    if(!current()||!request)return;
@@ -280,13 +292,22 @@ function bulletin(host,settings,toGarden){
  const callbacks={
    start(){
      if(!request||!current())return;
-     if(sampling)info.textContent=gender()+'の声でこの案内を試聴中です。';
+     if(sampling)info.textContent=(request.external?'VOICEVOX:'+request.external:
+       request.backup?request.backup+'端末の声':gender()+'の声')+'でこの案内を試聴中です。';
      else{radio?.speak(face);message.hidden=true}
    },
    boundary(){if(!sampling&&request)radio?.boundary()},
    end(){const preview=sampling;finished();if(preview)listVoices()}
  };
  voicebox=w.TNAirVoice?.create({...callbacks,fail:fallback,changed:listVoices});
+ quest=w.TNAirQuest?.create({...callbacks,fail(why){
+   if(!request?.external||!current())return;
+   request.external='';
+   request.backup=why==='private'?'':why==='limited'?'利用制限中です。':'外部音声を利用できません。';
+   request.prefs.voice='auto';
+   if(!voicebox)return fallback(why);
+   voicebox.say(request.text,request.index,request.prefs)
+ }});
  local=w.TNAirLocal?.create({...callbacks,fail:problem,loading(){
    if(!request)return;
    const tip=gender()+'の音声を準備中です。初回などに約27MBを取得します。';
@@ -298,11 +319,19 @@ function bulletin(host,settings,toGarden){
    if(resting||!current()||!(preview?dialog.open&&visible():awake()))return;
    const text=desk.speech?.(c)||c?.speech;
    if(!text)return mute();
+   quest?.stop();
    if(local?.busy)local.stop();
    radio?.speak(false);sampling=preview;controls();
    const index=member()?.index||0;
    const prefs={style,strict:true,voice:byStyle[style],tone:tone.value,speed:speed.value};
    request={text,index,prefs};
+   const external=quest&&w.TNAirQuest.find(prefs.voice);
+   if(external){
+     voicebox?.stop();
+     request.external=external.name;
+     if(preview)info.textContent='VOICEVOX:'+external.name+' の音声を準備中です。';
+     return quest.say(c,external.id,prefs.speed)
+   }
    // Never use a pitch-shifted opposite voice as a substitute for a missing one.
    if(!voicebox||prefs.voice==='local'||w.TNAirLocal?.find?.(prefs.voice)){
      voicebox?.stop();return fallback('missing')
@@ -319,6 +348,7 @@ function bulletin(host,settings,toGarden){
  // from a real interaction, never from GPS updates or the carousel timer.
  let prime=true;
  function prepareAudio(){
+   if(w.TNAirQuest?.find(byStyle[style]))quest?.unlock();
    local?.unlock();prime=false;
  }
  function userGesture(event){
@@ -462,7 +492,7 @@ function bulletin(host,settings,toGarden){
  return {update:visibility,setPaused(v){paused=!!v;tick()},destroy(){
    dead=true;
    if(cabin){plate.onloadedmetadata=plate.onloadeddata=plate.onseeked=plate.onerror=null;plate.removeAttribute('src');plate.load();cabin.destroy()}
-   intermission?.destroy();local?.destroy();voicebox?.destroy();radio?.destroy();film?.destroy();
+   intermission?.destroy();quest?.destroy();local?.destroy();voicebox?.destroy();radio?.destroy();film?.destroy();
    clearInterval(timer);unsub?.();drive?.disconnect();observer.disconnect();io?.disconnect();
    document.removeEventListener('visibilitychange',visibility);
    document.removeEventListener('click',userGesture,true);
