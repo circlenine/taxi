@@ -170,7 +170,9 @@ test('a proxy omitting totals requires a final empty page, not a guessed page ca
 test('the real garage only observes verified snapshots; reconnect and replay cannot duplicate credit',async()=>{
   const f=model(700), {ctx,doc,win}=f;
   const storage=new Map(),lane={querySelector:()=>null};
-  doc.getElementById=id=>id==='panesTop'?lane:null;
+  const appRoot={hidden:false};
+  doc.getElementById=id=>id==='panesTop'?lane:id==='app'?appRoot:null;
+  ctx.tab='in';
   doc.querySelector=()=>null;
   doc.documentElement={classList:{contains:()=>false}};
   win.TNCrew=require('../web/crew.js');
@@ -225,4 +227,20 @@ test('an invalidated account cannot publish a delayed ledger response',async()=>
  await f.load();assert.equal(f.failed(),true);
  assert.equal(f.ctx.records.length,0);assert.equal(f.paints.some(rows=>rows.length),false);
  const n=f.calls.length;await f.retry();assert.equal(f.calls.length,n);
+});
+
+test('admin status distinguishes pending checks and historical differences from success',()=>{
+  const start=app.indexOf('function gasSyncHTML_'), end=app.indexOf('function gasStatCard',start);
+  assert.ok(start>0&&end>start);
+  const ctx={esc:String};
+  vm.runInNewContext(app.slice(start,end),ctx,{timeout:1000});
+  for(const [state,n,review,label] of [
+    ['running',null,null,'実行開始'],['ok',0,null,'正常終了'],
+    ['review',0,4,'要照合 4件'],['error',null,null,'同期未完了'],
+    ['review',null,null,'結果不明'],[undefined,null,null,'結果不明']
+  ]){
+    const result=ctx.gasSyncHTML_({at:'01-03 00:00',state,n,review});
+    assert.ok(result.includes(label));
+    if(state!=='ok')assert.ok(!result.includes('正常終了'));
+  }
 });
